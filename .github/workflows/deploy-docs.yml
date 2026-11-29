@@ -56,7 +56,7 @@ jobs:
         run: make openapi-lint
 
       - name: Generate site with SSG
-        uses: spagu/ssg@0ca1576d48c3aebe93f054c659baf2f8402fc4bf # v1.9.12
+        uses: spagu/ssg@1cb436f60d6c90bbd3adfa982d8d8165e17083b9 # v1.9.15
         with:
           # Pinned: the build depends on output validation from 1.8.18
           # (check_links/images/meta/orphans), static_sources from 1.8.19,
