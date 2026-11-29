@@ -26,10 +26,10 @@
     "all": "npm run format:check && npm run lint && npm run test:coverage && npm run build && npm run package"
   },
   "devDependencies": {
-    "@types/chrome": "^0.3.7",
+    "@types/chrome": "^0.3.8",
     "@types/jest": "^30.0.0",
-    "@types/node": "^26.6.6",
-    "@typescript-eslint/eslint-plugin": "^8.73.0",
+    "@types/node": "^26.6.11",
+    "@typescript-eslint/eslint-plugin": "^8.74.0",
     "@typescript-eslint/parser": "^8.20.0",
     "esbuild": "^0.28.2",
     "eslint": "^10.15.0",
@@ -38,7 +38,7 @@
     "prettier": "^3.10.1",
     "ts-jest": "^29.4.15",
     "typescript": "^6.0.3",
-    "undici": "^8.12.4"
+    "undici": "^8.13.1"
   },
   "overrides": {
     "minimatch@>=7.0.0 <11.0.1": "^11.0.1"
