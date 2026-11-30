@@ -358,12 +358,11 @@ cd ../mddbd
 git clone https://github.com/tradik/mddb.git
 cd mddb
 
-# Build all binaries
+# Build the server and the CLI (services/mddbd/mddbd, services/mddb-cli/mddb-cli)
 make build
 
-# Build and install CLI + man page
-make build-cli
-make install-all
+# The CLI names the version and commit it was built from
+services/mddb-cli/mddb-cli --version   # mddb-cli version 2.19.13 (commit c87c340b9f0d)
 
 # Run server
 make run

@@ -47,7 +47,8 @@ func newRootCmd() *cobra.Command {
 It provides an interface similar to mysql-client for managing markdown documents.`,
 		// OPS-019: the release workflow's -X main.Version had nothing to
 		// write to, so this literal was every released binary's answer.
-		Version: CurrentVersion(),
+		// #467: the commit follows the version, so local builds differ.
+		Version: VersionLine(),
 	}
 
 	rootCmd.PersistentFlags().StringVarP(&serverURL, "server", "s", defaultServer(), "MDDB server URL (env "+serverEnv+")")

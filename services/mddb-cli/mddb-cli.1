@@ -33,7 +33,17 @@ Enable verbose output
 Display help information
 .TP
 .BR \-\-version
-Display version information
+Display version information: the version, then the commit in parentheses when
+the build recorded one, e.g.
+.B mddb-cli version 2.19.13 (commit c87c340b9f0d)
+for
+.BR "make build" ,
+.B dev (commit c87c340b9f0d-dirty)
+for a plain
+.B go build
+in a checkout with local changes, and
+.B dev
+alone when nothing was recorded.
 .SH COMMANDS
 .SS reference
 Index other projects' code as reference collections and search them (v2.18.8).

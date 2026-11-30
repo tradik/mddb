@@ -4,6 +4,17 @@
 # through two releases.
 MDDB_VERSION := $(shell sed -n 's/.*VERSION[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' services/mddbd/main.go | head -1)
 
+# The commit a local build comes from (#467): the abbreviated hash, "-dirty"
+# when tracked files differ. --exclude='*' keeps tags out, so the version stays
+# MDDB_VERSION (self-update compares it) and this carries only the commit.
+# Empty outside a git checkout; mddb-cli then falls back to Go's VCS stamp.
+MDDB_COMMIT := $(shell git describe --always --dirty --abbrev=12 --exclude='*' 2>/dev/null)
+
+# Linker flags for mddb-cli, shared by build and build-windows. The release
+# workflow passes the same -X main.Version (the tag); mddbd takes no -X flag
+# because its version is a constant (OPS-022).
+CLI_LDFLAGS := -s -w -X main.Version=$(MDDB_VERSION) -X main.Commit=$(MDDB_COMMIT)
+
 .PHONY: build build-windows soak bench-profile bench-profile-docs check-source-encoding test-source-encoding test-shard test-test-shards check-sonar-exclusions sonar-local test-sonar test-es-compat test-qdrant-compat brand-icons test-export-brand docs-linkcheck help dev-start dev-stop dev-logs dev-build dev-clean test lint fmt fmt-check vet sec test-graphql lint-all test-all ci chat-build chat-dev chat-test widget-build widget-dev dev-logs-chat check-version test-version agent-instructions check-agent-instructions check-changelog test-changelog test-load-md-folder docs-dev docs-build openapi-lint airbyte-build airbyte-push airbyte-test airbyte-spec airbyte-check airbyte-clean gha-install gha-build gha-test gha-coverage gha-lint gha-check gha-verify-dist gha-clean chrome-install chrome-build chrome-package chrome-test chrome-coverage chrome-lint chrome-audit chrome-check chrome-clean grafana-install grafana-build grafana-test grafana-coverage grafana-lint grafana-check grafana-package grafana-docker grafana-clean
 
 help: ## Show this help message
@@ -200,14 +211,15 @@ widget-build: ## Build chat widget
 widget-dev: ## Run widget dev server
 	cd services/mddb-chat-widget && npm run dev
 
-version: ## Show current version
+version: ## Show current version and the commit a build would record
 	@echo "MDDB Version: $(MDDB_VERSION)"
+	@echo "Commit:       $(or $(MDDB_COMMIT),unknown)"
 
-build: ## Build the server and CLI for the host platform
-	@echo "Building $(MDDB_VERSION) for $$(go env GOOS)/$$(go env GOARCH)"
+build: ## Build the server and CLI (version + commit in mddb-cli --version) for the host platform
+	@echo "Building $(MDDB_VERSION) ($(or $(MDDB_COMMIT),no commit)) for $$(go env GOOS)/$$(go env GOARCH)"
 	@set -e; \
 	cd services/mddbd && go build -trimpath -ldflags="-s -w" -o mddbd . ; \
-	cd ../mddb-cli && go build -trimpath -ldflags="-s -w -X main.Version=$(MDDB_VERSION)" -o mddb-cli .
+	cd ../mddb-cli && go build -trimpath -ldflags="$(CLI_LDFLAGS)" -o mddb-cli .
 	@echo "  services/mddbd/mddbd"
 	@echo "  services/mddb-cli/mddb-cli"
 
@@ -220,7 +232,7 @@ build-windows: ## Cross-compile the Windows binaries into dist/windows-amd64 (WI
 		go build -trimpath -ldflags="-s -w" \
 		-o ../../dist/windows-amd64/mddbd.exe . ; \
 	cd ../mddb-cli && CGO_ENABLED=0 GOOS=windows GOARCH=amd64 \
-		go build -trimpath -ldflags="-s -w -X main.Version=$(MDDB_VERSION)" \
+		go build -trimpath -ldflags="$(CLI_LDFLAGS)" \
 		-o ../../dist/windows-amd64/mddb-cli.exe .
 	@ls -l dist/windows-amd64
 

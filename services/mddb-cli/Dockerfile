@@ -24,7 +24,13 @@ RUN go mod download
 
 COPY services/mddb-cli/ ./
 
-RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath -ldflags="-s -w" -o /build/mddb-cli .
+# .git is not in the build context, so Go records no VCS stamp here; pass
+# --build-arg MDDB_VERSION=... --build-arg MDDB_COMMIT=... for an image whose
+# --version names its source (#467). Without them it reports "dev".
+ARG MDDB_VERSION=""
+ARG MDDB_COMMIT=""
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath \
+    -ldflags="-s -w -X main.Version=${MDDB_VERSION} -X main.Commit=${MDDB_COMMIT}" -o /build/mddb-cli .
 
 # Runtime stage
 FROM alpine:3.24

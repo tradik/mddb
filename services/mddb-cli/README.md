@@ -9,12 +9,24 @@ A command-line client for MDDB (Markdown Database), providing an interface simil
 ### Build from Source
 
 ```bash
-# From project root
-make build-cli
-
-# Install to system
-make install-all
+# From project root: builds services/mddbd/mddbd and services/mddb-cli/mddb-cli
+make build
 ```
+
+`make build` stamps the release version and the commit into the binary, so
+`mddb-cli --version` says which source it came from:
+
+```text
+mddb-cli version 2.19.13 (commit c87c340b9f0d)        # make build
+mddb-cli version 2.19.13 (commit c87c340b9f0d-dirty)  # ... with uncommitted changes
+mddb-cli version dev (commit c87c340b9f0d)            # plain go build in a checkout
+mddb-cli version dev                                  # nothing recorded (no git, -buildvcs=false)
+```
+
+The version is always the first word after `version`; the commit, when known,
+follows in parentheses. A plain `go build` inside the git checkout takes the
+commit from the VCS stamp Go records; `-dirty` means the tree had local changes.
+Self-update treats a `dev` build as a development build and leaves it alone.
 
 ### Docker
 
@@ -23,6 +35,10 @@ client from `clients/go/mddb`:
 
 ```bash
 docker build -f services/mddb-cli/Dockerfile -t mddb-cli .
+# The build context has no .git; name the source explicitly, or --version says "dev":
+docker build -f services/mddb-cli/Dockerfile -t mddb-cli \
+  --build-arg MDDB_VERSION="$(make -s version | sed -n 's/^MDDB Version: //p')" \
+  --build-arg MDDB_COMMIT="$(git describe --always --dirty --abbrev=12 --exclude='*')" .
 docker run --rm -e MDDB_SERVER=http://host.docker.internal:11023 mddb-cli stats
 ```
 
@@ -64,7 +80,7 @@ mddb-cli backup
 -j, --json           Output raw JSON
 -v, --verbose        Verbose output
 -h, --help           Show help
---version            Show version
+--version            Show version and, when known, the commit it was built from
 ```
 
 ### Commands

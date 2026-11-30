@@ -21,21 +21,92 @@ import (
 // exists.
 var Version = ""
 
+// Commit is the revision this binary was built from, as
+// `-ldflags "-X main.Commit=..."` sets it (`make build` passes
+// `git describe --always --dirty`). Empty means: use the VCS stamp Go records
+// when it builds inside a git checkout (#467).
+var Commit = ""
+
 // devVersion is what a binary built outside the release pipeline reports.
 const devVersion = "dev"
 
-// CurrentVersion reports this binary's version.
-//
-// Three sources, in descending order of trust: the linker-injected value, the
-// module version Go records for `go install`ed binaries, and finally "dev".
-func CurrentVersion() string {
-	if Version != "" {
-		return Version
+// shortRevisionLength is how much of a VCS revision --version shows; twelve
+// hex digits stay unambiguous in a repository of this size.
+const shortRevisionLength = 12
+
+// readBuildInfo is debug.ReadBuildInfo; a test replaces it.
+var readBuildInfo = debug.ReadBuildInfo
+
+// buildInfo is this binary's build info, or nil when Go recorded none.
+func buildInfo() *debug.BuildInfo {
+	if info, ok := readBuildInfo(); ok {
+		return info
 	}
-	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" && info.Main.Version != "(devel)" {
+	return nil
+}
+
+// CurrentVersion reports this binary's version: one token, no commit, because
+// self-update compares it and the User-Agent carries it.
+func CurrentVersion() string {
+	return releaseVersion(Version, buildInfo())
+}
+
+// VersionLine is what `mddb-cli --version` prints after "mddb-cli version":
+// the version, then the commit in parentheses when one is known (#467).
+func VersionLine() string {
+	return describeBuild(Version, Commit, buildInfo())
+}
+
+// releaseVersion picks the version from three sources, in descending order of
+// trust: the linker-injected value, the module version Go records for
+// `go install pkg@version`, and finally "dev". info may be nil.
+func releaseVersion(injected string, info *debug.BuildInfo) string {
+	if injected != "" {
+		return injected
+	}
+	if info != nil && info.Main.Version != "" && info.Main.Version != "(devel)" {
 		return info.Main.Version
 	}
 	return devVersion
+}
+
+// buildCommit picks the commit: the linker-injected value, else the VCS stamp
+// shortened and marked "-dirty" when the tree had local changes — the same
+// shape `git describe --always --dirty` gives. "" when neither is known.
+func buildCommit(injected string, info *debug.BuildInfo) string {
+	if injected != "" || info == nil {
+		return injected
+	}
+	var revision, modified string
+	for _, setting := range info.Settings {
+		switch setting.Key {
+		case "vcs.revision":
+			revision = setting.Value
+		case "vcs.modified":
+			modified = setting.Value
+		}
+	}
+	if revision == "" {
+		return ""
+	}
+	if len(revision) > shortRevisionLength {
+		revision = revision[:shortRevisionLength]
+	}
+	if modified == "true" {
+		revision += "-dirty"
+	}
+	return revision
+}
+
+// describeBuild renders the version line. The version stays the first token,
+// as before #467, so scripts that read it keep working; the commit follows in
+// parentheses only when known, so "dev" alone means nothing was recorded.
+func describeBuild(version, commit string, info *debug.BuildInfo) string {
+	line := releaseVersion(version, info)
+	if c := buildCommit(commit, info); c != "" {
+		line += " (commit " + c + ")"
+	}
+	return line
 }
 
 // IsDevelopmentBuild reports whether this binary came from outside a release.
