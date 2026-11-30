@@ -17,8 +17,8 @@ make build
 `mddb-cli --version` says which source it came from:
 
 ```text
-mddb-cli version 2.19.13 (commit c87c340b9f0d)        # make build
-mddb-cli version 2.19.13 (commit c87c340b9f0d-dirty)  # ... with uncommitted changes
+mddb-cli version 2.19.14 (commit c87c340b9f0d)        # make build
+mddb-cli version 2.19.14 (commit c87c340b9f0d-dirty)  # ... with uncommitted changes
 mddb-cli version dev (commit c87c340b9f0d)            # plain go build in a checkout
 mddb-cli version dev                                  # nothing recorded (no git, -buildvcs=false)
 ```

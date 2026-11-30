@@ -204,3 +204,5 @@ sonar-reports/
 /.bench-profile-work/
 tools/bench/profile/profile
 BACKLOG.md
+TOKEN-COST-BRIEF.md
+token-cost-samples/

@@ -2571,7 +2571,8 @@ always current. For one collection's document count without waiting, use
 **Does a collection exist?** `GET /v1/stats` answers it: a collection with at
 least one document is in `collections`, at once after its first write. A
 collection that has a configuration but no documents is not counted there;
-`GET /v1/collection-configs` lists those. gRPC `Stats` and GraphQL `stats`
+`GET /v1/collection-configs` lists those. For one named collection, a search
+or symbol lookup says it too ([`collectionExists`](#post-v1fts)). gRPC `Stats` and GraphQL `stats`
 list collections the same way, without the `countsPending` flag (a new
 collection shows zero counts until the next count); the MCP `get_stats` tool
 carries `countsPending`, `statsComputedAt` and `statsAgeSeconds`.
