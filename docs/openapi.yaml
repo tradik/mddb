@@ -2254,16 +2254,20 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "401":
-          description: Auth is on and the request carries no valid credentials
+          description: >
+            Auth is on and no credential was accepted. The body is
+            `{"error":"missing authentication"}`, `{"error":"invalid api key"}`
+            or `{"error":"invalid token"}`, sent as text/plain.
           content:
-            application/json:
+            text/plain:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "403":
           description: >
-            Auth is on and the caller has no read permission on the collection,
-            whether or not the collection exists (permission is checked before
-            the search). Body `{"error":"forbidden"}`.
+            Auth is on and the caller has no read permission on the collection
+            (or names none and holds none on "*"), whether or not the
+            collection exists (permission is checked before the search). Body
+            `{"error":"forbidden"}`.
           content:
             application/json:
               schema:
@@ -5223,6 +5227,10 @@ paths:
                         python: true,
                         rust: true,
                       }
+        "401":
+          description: >
+            Auth is on and no credential was accepted (bodies as for /v1/symbol).
+            Any valid credential may read the table.
         "405":
           description: Method not allowed
 
@@ -5291,6 +5299,11 @@ paths:
                 $ref: "#/components/schemas/SymbolResult"
         "400":
           description: Missing collection or name, or an unreadable body
+        "401":
+          description: >
+            Auth is on and no credential was accepted. The body is
+            `{"error":"missing authentication"}`, `{"error":"invalid api key"}`
+            or `{"error":"invalid token"}`, sent as text/plain.
         "403":
           description: No read permission on the collection, whether or not it exists
         "422":
@@ -5316,6 +5329,16 @@ paths:
                 $ref: "#/components/schemas/SymbolResult"
         "400":
           description: Missing collection or name, or an unreadable body
+        "401":
+          description: >
+            Auth is on and no credential was accepted. The body is
+            `{"error":"missing authentication"}`, `{"error":"invalid api key"}`
+            or `{"error":"invalid token"}`, sent as text/plain.
+        "403":
+          description: >
+            Auth is on and the credential holds no read permission on the
+            collection (or names none and holds none on "*"), whether or not
+            the collection exists. Body `{"error":"forbidden"}`.
         "422":
           description: Unknown relation in include
         "503": { $ref: "#/components/responses/SearchBusy" }
@@ -5393,6 +5416,16 @@ paths:
                 $ref: "#/components/schemas/CodeGraphResponse"
         "400":
           description: Missing collection/key, or an unknown direction
+        "401":
+          description: >
+            Auth is on and no credential was accepted. The body is
+            `{"error":"missing authentication"}`, `{"error":"invalid api key"}`
+            or `{"error":"invalid token"}`, sent as text/plain.
+        "403":
+          description: >
+            Auth is on and the credential holds no read permission on the
+            collection (or names none and holds none on "*"), whether or not
+            the collection exists. Body `{"error":"forbidden"}`.
         "404":
           description: No such document in the collection
         "503": { $ref: "#/components/responses/SearchBusy" }
@@ -5448,6 +5481,16 @@ paths:
                 $ref: "#/components/schemas/CodeGraphResponse"
         "400":
           description: Missing collection/key, or an unknown direction
+        "401":
+          description: >
+            Auth is on and no credential was accepted. The body is
+            `{"error":"missing authentication"}`, `{"error":"invalid api key"}`
+            or `{"error":"invalid token"}`, sent as text/plain.
+        "403":
+          description: >
+            Auth is on and the credential holds no read permission on the
+            collection (or names none and holds none on "*"), whether or not
+            the collection exists. Body `{"error":"forbidden"}`.
         "404":
           description: No such document in the collection
         "503": { $ref: "#/components/responses/SearchBusy" }

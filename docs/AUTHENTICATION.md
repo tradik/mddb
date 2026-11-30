@@ -187,9 +187,13 @@ MDDB implements Role-Based Access Control with per-collection permissions.
 
 | Permission | Operations | Description |
 |------------|------------|-------------|
-| **read** | Get, Search, Export, FTS | View documents |
+| **read** | Get, Search, Export, FTS, symbol lookup, code graph | View documents |
 | **write** | Add, Update, Delete, Import | Modify documents |
-| **admin** | Backup, Restore, Stats, User management | Database operations |
+| **admin** | Backup, Restore, User management (on `"*"` only) | Database operations |
+
+The three are independent: `write` or `admin` on a collection does not include
+`read` on it. Only a global admin (`admin` on `"*"`) passes every check. The
+route-by-route list is in [Permissions per endpoint](#permissions-per-endpoint).
 
 ### Granting Permissions
 
@@ -346,6 +350,161 @@ minted from the key has its scope. See
 [MCP.md — Scoped keys](MCP.md#scoped-keys-collections-read-only-a-chat-scenario-v2199).
 With main auth on and MCP keys off, the MCP listener requires the main
 credentials and every tool call is gated by RBAC.
+
+### Permissions per endpoint
+
+What each HTTP route needs while `MDDB_AUTH_ENABLED=true`. The tables are
+`httpAccessRules` written out; `TestPermissionTableMatchesAccessRules` fails
+when a route has no row here, or a row says something its rule does not.
+
+**Permission** column:
+
+| Value | Meaning |
+|---|---|
+| `none` | No credentials |
+| `authenticated` | Any valid credential; the route reads no collection data |
+| `read`, `write` | That permission on **every** collection the request names (query `collection`, `collections`; JSON body `collection`, `sourceCollection`, `collections`, `targetCollections`). A request naming none needs it on `"*"`, and a tenant user is refused |
+| `read (listing)` | `read` on the named collection; naming none lists every collection the caller's tenant holds |
+| `read *`, `write *` | The permission on `"*"`, whatever the request names |
+| `read * (listing)` | `read` on `"*"`; a tenant user may call it and sees its tenant's collections only |
+| `read memory`, `write memory` | The permission on all three memory collections (`memory_sessions`, `memory_messages`, `memory_summaries`) |
+| `write (GET: read)` | `read` for `GET` and `HEAD`, `write` for every other method |
+| `admin` | A global admin: `admin` on `"*"` |
+| `handler` | The gate lets the request through and the handler checks, once it knows the collection (a job, rule or alias looked up by id, a multipart form, a collection in the path, a protocol carried in the body) |
+
+**Collection-scoped user** column: whether a user (and its `mddb_live_` API
+keys) holding the permission on some collections only can call the route.
+`its collections` means yes, naming one of them; `no` means it needs the
+permission on `"*"` or global admin; `memory grants` means it needs grants on
+the three memory collections.
+
+#### Code endpoints
+
+What a client of a collection built by `mddb-cli autoindex` calls. None needs
+a code-specific permission: `read` on the collection is enough.
+
+| Endpoint | Permission | Collection-scoped user | Notes |
+|---|---|---|---|
+| `/v1/symbol` | `read` | `its collections` | `GET` (query `collection`) or `POST` (body `collection`) |
+| `/v1/code-graph` | `read` | `its collections` | `GET` or `POST` |
+| `/v1/fts` | `read` | `its collections` | Full-text search, `format: "passages"` for code |
+| `/v1/hybrid-search` | `read` | `its collections` | |
+| `/v1/vector-search` | `read` | `its collections` | |
+| `/v1/cross-search` | `read` | `its collections` | `read` on `sourceCollection` and on every target; a `role:<role>` target needs `read` on each collection it expands to (`role:reference` for reference collections) |
+| `/v1/search` | `read` | `its collections` | Metadata search, for example by `path` |
+| `/v1/get` | `read` | `its collections` | One file by key |
+| `/v1/autocomplete` | `read` | `its collections` | |
+| `/v1/search-advisor` | `read` | `its collections` | `apply=true` also needs `write`, checked by the handler |
+| `/v1/indexing-status` | `read` | `its collections` | Name `?collection=`; without it the route needs `read` on `"*"` |
+| `/v1/code-languages` | `authenticated` | `yes` | The extension table; no collection |
+
+`code_search` has no HTTP route; it is an MCP tool (see below).
+
+#### Other endpoints
+
+| Endpoints | Permission | Collection-scoped user | Notes |
+|---|---|---|---|
+| `/health`, `/v1/health`, `/v1/auth/login` | `none` | `yes` | |
+| `/metrics`, `/v1/endpoints`, `/v1/system/info`, `/v1/config`, `/v1/mcp/config`, `/v1/compliance-status`, `/v1/replication/status`, `/v1/fts-languages`, `/v1/features`, `/v1/geo-encode`, `/v1/geo-decode`, `/v1/rerank`, `/v1/extract/process`, `/playground` | `authenticated` | `yes` | Server information and helpers that read no collection. `/metrics` needs nothing with `MDDB_METRICS_PUBLIC=true` |
+| `/v1/auth/me`, `/v1/auth/api-key`, `/v1/auth/api-keys`, `/v1/auth/api-keys/` | `authenticated` | `yes` | The caller's own account and keys; deleting another user's key is refused by the handler |
+| `/v1/chat/scenarios`, `/v1/vector_stores`, `/v1/chat/mcp/call` | `authenticated` | `yes` | The lists are filtered to what the caller may read; `/v1/chat/mcp/call` checks the scenario's collections when it reads it |
+| `/tools`, `/resources` | `authenticated` | `yes` | MCP listener: the lists |
+| `/v1/export`, `/v1/doc-meta`, `/v1/checksum`, `/v1/meta-keys`, `/v1/revisions`, `/v1/image`, `/v1/validate`, `/v1/schema/get` | `read` | `its collections` | |
+| `/v1/classify`, `/v1/find-duplicates`, `/v1/aggregate`, `/v1/vector-projection`, `/v1/geo-search`, `/v1/geo-within`, `/v1/geo-polygon`, `/v1/eval`, `/v1/temporal/query`, `/v1/temporal/hot`, `/v1/temporal/histogram`, `/v1/spell-suggest`, `/v1/spell-cleanup` | `read` | `its collections` | |
+| `/v1/documents:deleteWhere`, `/v1/documents:updateWhere`, `/v1/documents:setTTLWhere` | `read` | `its collections` | `read` for `dryRun`; the handler requires `write` for a real run |
+| `/v1/bulk-ingest-jobs` | `read` | `its collections` | Name `?collection=`; without it the route lists every job and needs `read` on `"*"` |
+| `/v1/add`, `/v1/add-batch`, `/v1/ingest`, `/v1/bulk-ingest-job`, `/v1/update`, `/v1/set-ttl`, `/v1/import-url`, `/v1/delete`, `/v1/delete-batch`, `/v1/delete-collection`, `/v1/truncate`, `/v1/revisions/restore` | `write` | `its collections` | |
+| `/v1/schema/set`, `/v1/schema/delete`, `/v1/vector-reindex`, `/v1/vector-compact`, `/v1/fts-reindex`, `/v1/sync/refresh` | `write` | `its collections` | `/v1/sync/refresh` runs only the sync rules that write to the named collection |
+| `/v1/synonyms`, `/v1/stopwords`, `/v1/spell-dictionary`, `/v1/collection-config`, `/v1/eval-queries` | `write (GET: read)` | `its collections` | |
+| `/v1/webhooks` | `write (GET: admin)` | `its collections (GET: no)` | `POST` registers a hook on its collection (`"*"` when none); the `GET` list shows every hook's URL |
+| `/v1/webhooks/delete` | `write *` | `no` | |
+| `/v1/storage` | `read (listing)` | `its collections` | |
+| `/v1/stats`, `/v1/vector-stats`, `/v1/collection-configs`, `/v1/corpus` | `read * (listing)` | `no` | |
+| `/v1/geo-stats`, `/v1/schema/list`, `/v1/gain` | `read *` | `no` | |
+| `/v1/memory/recall`, `/v1/memory/sessions`, `/v1/memory/history` | `read memory` | `memory grants` | |
+| `/v1/memory/session`, `/v1/memory/message`, `/v1/memory/summarize` | `write memory` | `memory grants` | |
+| `/v1/upload`, `/v1/import-wiki` | `handler` | `per handler` | `write` on the multipart form's `collection` |
+| `/v1/bulk-ingest-job/`, `/v1/vector-reindex/jobs`, `/v1/vector-reindex/jobs/`, `/v1/curation`, `/v1/aliases`, `/v1/aliases/` | `handler` | `per handler` | The collection of the job, rule or alias looked up |
+| `/v1/chat/scenarios/`, `/v1/chat/conversations`, `/v1/chat/conversations/`, `/v1/features/`, `/v1/tenants/` | `handler` | `per handler` | Scenario writes and `/access` need a global admin, reads the scenario's collections; conversations live in the caller's tenant's chat collection; `PUT /v1/features/{name}` needs a global admin; a tenant's own admin may read its tenant |
+| `/v1/web-search`, `/v1/events`, `/events` | `handler` | `per handler` | Every collection the caller may read, checked one by one; events are filtered per event |
+| `/v1/vector_stores/`, `/es`, `/es/`, `/qdrant`, `/qdrant/` | `handler` | `per handler` | `read` (or `write`) on the collection or index in the path |
+| `/graphql` | `handler` | `per handler` | Per field, `graphqlAccessRules` |
+| `/mcp`, `/sse`, `/message`, `/tools/call`, `/resources/read` | `handler` | `per handler` | MCP listener: per tool and resource, `mcpToolAccessRules` |
+| `/v1/backup`, `/v1/restore`, `/v1/backups`, `/v1/backups/`, `/v1/tenants`, `/v1/replication/promote`, `/v1/replication/demote`, `/v1/placement`, `/v1/placement/move`, `/v1/geo-reindex`, `/v1/admin/diagnose`, `/v1/audit`, `/v1/audit/exporters`, `/v1/encryption/status`, `/v1/encryption/rotate`, `/v1/encryption/jobs`, `/v1/encryption/jobs/` | `admin` | `no` | |
+| `/v1/embedding-configs`, `/v1/embedding-configs/`, `/v1/embedding-configs/set-default`, `/v1/automation`, `/v1/automation/`, `/v1/automation-logs`, `/v1/forge-tokens`, `/v1/corpus/build`, `/v1/corpus/install`, `/v1/corpus/inspect`, `/v1/corpus/remove`, `/v1/training/profiles`, `/v1/training/datasets`, `/v1/training/datasets/`, `/v1/training/jobs`, `/v1/training/jobs/` | `admin` | `no` | A sync's webhook, `/v1/automation/{id}/hook`, needs no credentials: its handler verifies the signature |
+| `/v1/chat/skills`, `/v1/chat/skills/`, `/v1/chat/mcp-secrets`, `/v1/chat/mcp-secrets/`, `/v1/chat/mcp/inspect`, `/v1/chat/log`, `/v1/chat/log/export`, `/v1/chat/gaps`, `/v1/mcp/keys`, `/v1/mcp/keys/disable` | `admin` | `no` | |
+| `/v1/auth/register`, `/v1/auth/permissions`, `/v1/auth/users`, `/v1/auth/users/`, `/v1/auth/groups`, `/v1/auth/groups/`, `/v1/auth/group-permissions`, `/debug/pprof/`, `/debug/pprof/cmdline`, `/debug/pprof/profile`, `/debug/pprof/symbol`, `/debug/pprof/trace` | `admin` | `no` | pprof only with `MDDB_PPROF_ENABLED=true` |
+
+gRPC methods follow the same rules (`grpcAccessRules`): `CodeSymbol` and `FTS`
+need `read` on their collection.
+
+#### Refusals
+
+The auth middleware answers a request it cannot authenticate; the access gate
+answers one whose credential lacks the permission. The gate runs before the
+handler, so a `403` says nothing about whether the collection exists.
+
+| Case | Status | Body | Content-Type |
+|---|---|---|---|
+| No credentials | `401` | `{"error":"missing authentication"}` | `text/plain; charset=utf-8` |
+| Unknown or expired API key, in `X-API-Key` or as `Authorization: Bearer mddb_live_…` | `401` | `{"error":"invalid api key"}` | `text/plain; charset=utf-8` |
+| Invalid or expired JWT, or a JWT whose user was deleted or disabled | `401` | `{"error":"invalid token"}` | `text/plain; charset=utf-8` |
+| An MCP API key (`mcp_…`) on the HTTP API, which does not accept them | `401` | `{"error":"invalid api key"}` in `X-API-Key`, `{"error":"invalid token"}` as `Bearer` | `text/plain; charset=utf-8` |
+| Valid credential without the permission: another collection, `write` without `read`, or no collection named and no grant on `"*"` | `403` | `{"error":"forbidden"}` | `application/json` |
+
+The `401` bodies are JSON text, but are sent as `text/plain`. A client can
+tell the cases apart by status alone: `401` means the credential was not
+accepted (log in again or fix the key), `403` means it was accepted and lacks
+a grant. `TestCodeEndpointsRefusals` checks this table on `/v1/symbol` and
+`/v1/fts`.
+
+#### A least-privilege client for code search
+
+A client that calls `POST /v1/symbol` and `POST /v1/fts` on the collection
+`repo` needs:
+
+1. **Which permission:** `read` on `repo`. There is no code-specific scope;
+   `write` and `admin` on `repo` are not needed and do not include `read`.
+2. **Whether a collection-scoped credential works:** yes. A user granted
+   `read` on `repo` only, and that user's `mddb_live_` API keys, can call both
+   routes on `repo`. The same calls on any other collection answer `403`. An
+   MCP API key scoped with `collections` (see below) is for the MCP listener
+   and is refused by the HTTP API with `401`.
+3. **What a refusal looks like:** `401` when the key is missing or not
+   accepted, `403 {"error":"forbidden"}` when the key is valid but holds no
+   `read` on the collection (table above).
+
+```bash
+# as an admin: a user that may read repo, and nothing else
+curl -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:11023/v1/auth/register \
+  -d '{"username":"code-reader","password":"…"}'
+curl -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:11023/v1/auth/permissions \
+  -d '{"username":"code-reader","collection":"repo","read":true,"write":false,"admin":false}'
+
+# as code-reader: its API key
+curl -H "Authorization: Bearer $READER_TOKEN" http://localhost:11023/v1/auth/api-key \
+  -d '{"description":"code search"}'
+
+# the client
+curl -H "X-API-Key: mddb_live_…" http://localhost:11023/v1/symbol \
+  -d '{"collection":"repo","name":"SearchHybrid","include":["definitions","callers"]}'
+curl -H "X-API-Key: mddb_live_…" http://localhost:11023/v1/fts \
+  -d '{"collection":"repo","query":"hybrid search"}'
+```
+
+#### MCP
+
+On the MCP listener every `tools/call` and `resources/read` is checked
+against `mcpToolAccessRules`. With main auth (MCP API keys off) the rules
+above apply by RBAC: the code tools `code_symbol`, `code_search` and
+`code_graph` need `read` on their collection, and the `reference_*` tools
+`read` on the named collections or, naming none, on every reference
+collection. A refused call answers `tool "…": forbidden`. An MCP API key
+scoped to collections, `readOnly` or a chat scenario may call the read tools
+on the collections in its scope, and never the every-collection,
+administration or handler tools; tools it can never call are left out of
+`tools/list`. Details, including how an unscoped key is limited by toolsets
+only: [MCP.md — Scoped keys](MCP.md#scoped-keys-collections-read-only-a-chat-scenario-v2199).
 
 ### Example Scenarios
 
