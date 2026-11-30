@@ -2499,11 +2499,16 @@ Get server and database statistics.
   - `documentCount`: Number of documents in collection
   - `revisionCount`: Number of revisions in collection
   - `metaIndexCount`: Number of metadata indices in collection
+  - `countsPending` (2.19.14+): `true` when the collection holds documents
+    the snapshot below has not counted yet, for example one created after it;
+    its counts are the snapshot's (zero for a new collection) until the next
+    count. Absent otherwise.
 - `totalDocuments`: Total documents across all collections
 - `totalRevisions`: Total revisions across all collections
 - `totalMetaIndices`: Total metadata indices across all collections
 - `statsComputedAt`, `statsAgeSeconds`: when the counts were computed
-- `statsPending`: `true` when the first count after a start is still running
+- `statsPending`: `true` when the first count after a start is still running;
+  the collections are listed all the same, each with `countsPending`
 
 **How fresh the counts are.** Counting walks every document,
 revision and metadata-index key, which on a database of millions of documents
@@ -2517,6 +2522,19 @@ counts now come from a snapshot shared with gRPC, MCP and `/metrics`:
   at once with its age, and a new count runs in the background at most every
   `MDDB_STATS_TTL` seconds (300).
 
+No write clears the snapshot, so on a large and busy database it can be
+`MDDB_STATS_TTL` plus one count old, which can be hours. The counts are the
+only cached part: **the list of collections is read live on every call**
+(2.19.14+, #466). Reading it costs one lookup per collection, whatever the
+collection's size, and no document is read. Every collection that holds at
+least one document is listed, whichever way it was written (HTTP, gRPC, MCP,
+bulk ingest, batch, import, restore, `mddb-cli autoindex`); one created
+after the snapshot is listed with `countsPending: true`, and one deleted
+since is left out. When the list and the snapshot disagree, a new count
+starts at once instead of waiting for `MDDB_STATS_TTL`, so the counts follow
+after one count. There is no parameter that forces a count: on a large
+database it would be the wait that #349 removed.
+
 The first call after a start waits up to `MDDB_STATS_WAIT` seconds (2) and
 answers `statsPending: true` if the count is not done. `GET /v1/vector-stats`
 takes its document, embedding and chunk counts from the same snapshot, and
@@ -2524,6 +2542,14 @@ takes its document, embedding and chunk counts from the same snapshot, and
 `statsComputedAt` and `statsAgeSeconds`. `databaseSize` is
 always current. For one collection's document count without waiting, use
 `POST /v1/aggregate {"collection": "..."}` and read `totalDocs`.
+
+**Does a collection exist?** `GET /v1/stats` answers it: a collection with at
+least one document is in `collections`, at once after its first write. A
+collection that has a configuration but no documents is not counted there;
+`GET /v1/collection-configs` lists those. gRPC `Stats` and GraphQL `stats`
+list collections the same way, without the `countsPending` flag (a new
+collection shows zero counts until the next count); the MCP `get_stats` tool
+carries `countsPending`, `statsComputedAt` and `statsAgeSeconds`.
 
 **cURL Example**:
 ```bash

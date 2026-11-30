@@ -194,6 +194,29 @@ type outputCase struct {
 	args     map[string]any
 	maxLimit int  // the server's result cap for this call; 0 keeps the default
 	empty    bool // run on a server without any collection
+	// prepare, when set, puts the server in the state the call needs and
+	// returns what puts it back.
+	prepare func(t *testing.T, s *Server) func()
+}
+
+// statsWithAPendingCollection adds a collection the stats snapshot has not
+// counted, with no walk to count it until the returned func runs (#466).
+func statsWithAPendingCollection(t *testing.T, s *Server) func() {
+	if s.dbStats(statsWait()) == nil {
+		t.Fatal("no stats snapshot")
+	}
+	s.walks.mu.Lock()
+	e := s.walks.entry(statsKey)
+	e.took, e.running = 2*cheapWalk, make(chan struct{})
+	s.walks.mu.Unlock()
+	t.Setenv("MDDB_STATS_TTL", "3600")
+	addTestDoc(t, s, "pending", "a", "en", "after the snapshot", nil)
+	return func() {
+		if _, err := s.deleteCollection("pending"); err != nil {
+			t.Error(err)
+		}
+		s.walks.reset()
+	}
 }
 
 // outputSchemaCases holds, for every tool with an output schema, calls that
@@ -212,6 +235,7 @@ func outputSchemaCases() map[string][]outputCase {
 		"get_stats": {
 			{name: "stats", args: map[string]any{}},
 			{name: "empty", args: map[string]any{}, empty: true},
+			{name: "countsPending", args: map[string]any{}, prepare: statsWithAPendingCollection},
 		},
 		"vector_stats": {
 			{name: "stats", args: map[string]any{}},
@@ -432,6 +456,10 @@ func TestMCPOutputSchemas_StructuredContent(t *testing.T) {
 		for _, c := range calls {
 			on := surfaces[c.empty]
 			on.server.SearchMaxLimit = c.maxLimit
+			undo := func() {}
+			if c.prepare != nil {
+				undo = c.prepare(t, on.server)
+			}
 			label := name + "/" + c.name
 			params := func() map[string]any { return map[string]any{"name": name, "arguments": c.args} }
 
@@ -446,10 +474,11 @@ func TestMCPOutputSchemas_StructuredContent(t *testing.T) {
 			on.http.handleToolCall(rec, httptest.NewRequest(http.MethodPost, "/mcp/tools/call", bytes.NewReader(body)))
 			if rec.Code != http.StatusOK {
 				t.Errorf("%s (POST /tools/call): %d %s", label, rec.Code, rec.Body.String())
-				continue
+			} else {
+				checkToolResult(t, label+" (POST /tools/call)", schema, decodeExact(t, rec.Body.String()), seen)
 			}
-			checkToolResult(t, label+" (POST /tools/call)", schema, decodeExact(t, rec.Body.String()), seen)
 			on.server.SearchMaxLimit = 0
+			undo()
 		}
 		for _, p := range declaredPaths("$", schema) {
 			if !seen[p] {

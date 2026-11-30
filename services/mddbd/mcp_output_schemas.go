@@ -130,6 +130,8 @@ var mcpToolOutputSchemas = map[string]map[string]interface{}{
 		"total_documents":    outType("integer"),
 		"total_revisions":    outType("integer"),
 		"total_meta_indices": outType("integer"),
+		"statsComputedAt":    outType("string"),
+		"statsAgeSeconds":    outType("integer"),
 		// null on a server without any collection.
 		"collections": outWith(outType("array", "null"), map[string]interface{}{
 			"items": outObject(map[string]interface{}{
@@ -137,6 +139,7 @@ var mcpToolOutputSchemas = map[string]map[string]interface{}{
 				"document_count":   outType("integer"),
 				"revision_count":   outType("integer"),
 				"meta_index_count": outType("integer"),
+				"countsPending":    outType("boolean"),
 			}),
 		}),
 	}),

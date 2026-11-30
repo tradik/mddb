@@ -31,6 +31,11 @@ import (
 //
 // A caller with no snapshot at all waits at most MDDB_STATS_WAIT and is told
 // the counts are pending if the walk takes longer.
+//
+// No write invalidates the snapshot: on an expensive database it can be the
+// TTL plus one walk old, which on a large and busy one is hours. Which
+// collections exist is therefore read live on every stats call
+// (db_stats_live.go, #466); only the counts are cached.
 
 // collectionCounts is one collection's line in a snapshot.
 type collectionCounts struct {
@@ -107,23 +112,15 @@ func (s *Server) cachedWalk(key string, wait time.Duration, compute func() (any,
 	commits := (&serverMetricsStats{s: s}).DBWriteTransactions()
 	c := &s.walks
 	c.mu.Lock()
-	if c.entries == nil {
-		c.entries = map[string]*walkEntry{}
-	}
-	e := c.entries[key]
-	if e == nil {
-		e = &walkEntry{}
-		c.entries[key] = e
-	}
+	e := c.entry(key)
 	if e.val != nil && e.commits == commits {
 		val, at := e.val, e.computedAt
 		c.mu.Unlock()
 		return val, at, false
 	}
 	cheap := e.val == nil || e.took < cheapWalk
-	if (cheap || time.Since(e.computedAt) >= statsTTL()) && e.running == nil {
-		e.running = make(chan struct{})
-		go s.runWalk(e, commits, compute)
+	if cheap || time.Since(e.computedAt) >= statsTTL() {
+		s.startWalk(e, commits, compute)
 	}
 	running, val, at := e.running, e.val, e.computedAt
 	c.mu.Unlock()
@@ -138,6 +135,38 @@ func (s *Server) cachedWalk(key string, wait time.Duration, compute func() (any,
 		c.mu.Unlock()
 	}
 	return val, at, val == nil
+}
+
+// refreshWalk starts a walk of key now unless one is running, whatever the
+// TTL: for a change the commit counter cannot tell from any other write, such
+// as a collection created or deleted (#466).
+func (s *Server) refreshWalk(key string, compute func() (any, error)) {
+	commits := (&serverMetricsStats{s: s}).DBWriteTransactions()
+	s.walks.mu.Lock()
+	s.startWalk(s.walks.entry(key), commits, compute)
+	s.walks.mu.Unlock()
+}
+
+// entry is key's entry, created on first use. The caller holds c.mu.
+func (c *walkCache) entry(key string) *walkEntry {
+	if c.entries == nil {
+		c.entries = map[string]*walkEntry{}
+	}
+	e := c.entries[key]
+	if e == nil {
+		e = &walkEntry{}
+		c.entries[key] = e
+	}
+	return e
+}
+
+// startWalk runs compute into e in the background unless a walk of e is
+// running already: one walk per key at a time. The caller holds s.walks.mu.
+func (s *Server) startWalk(e *walkEntry, commits uint64, compute func() (any, error)) {
+	if e.running == nil {
+		e.running = make(chan struct{})
+		go s.runWalk(e, commits, compute)
+	}
 }
 
 func (s *Server) runWalk(e *walkEntry, commits uint64, compute func() (any, error)) {
@@ -159,12 +188,20 @@ func (s *Server) runWalk(e *walkEntry, commits uint64, compute func() (any, erro
 	close(done)
 }
 
+// statsKey is the counts snapshot's key in the walk cache.
+const statsKey = "stats"
+
 // dbStats is the shared counts snapshot, or nil while the first walk runs.
+// The stats answers list collections through dbStatsView, which adds the
+// ones created since (#466).
 func (s *Server) dbStats(wait time.Duration) *dbStatsSnapshot {
-	val, _, _ := s.cachedWalk("stats", wait, func() (any, error) { return s.walkStats() })
+	val, _, _ := s.cachedWalk(statsKey, wait, s.computeStats)
 	snap, _ := val.(*dbStatsSnapshot)
 	return snap
 }
+
+// computeStats is walkStats as the walk cache runs it.
+func (s *Server) computeStats() (any, error) { return s.walkStats() }
 
 // walkStats counts every collection in one pass.
 func (s *Server) walkStats() (*dbStatsSnapshot, error) {

@@ -484,14 +484,16 @@ func (g *GRPCServer) Stats(ctx context.Context, req *proto.StatsRequest) (*proto
 	}
 
 	// #349: the shared snapshot; it used to walk the database on every call.
-	snap := g.server.dbStats(statsWait())
-	if snap == nil {
+	// #466: the collections are listed live; one created since the snapshot
+	// has the snapshot's counts, which are zero.
+	view := g.server.dbStatsView(statsWait())
+	if view.Pending {
 		return nil, status.Error(codes.Unavailable, "database statistics are being computed; retry shortly")
 	}
-	for _, name := range snap.sortedNames() {
-		cc := snap.Collections[name]
+	for _, line := range view.Collections {
+		cc := line.Counts
 		resp.Collections = append(resp.Collections, &proto.CollectionStats{
-			Name: name, DocumentCount: safeInt32(cc.Documents), RevisionCount: safeInt32(cc.Revisions),
+			Name: line.Name, DocumentCount: safeInt32(cc.Documents), RevisionCount: safeInt32(cc.Revisions),
 			MetaIndexCount: safeInt32(cc.MetaIndices),
 		})
 		resp.TotalDocuments += safeInt32(cc.Documents)

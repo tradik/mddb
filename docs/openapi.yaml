@@ -481,7 +481,14 @@ paths:
       tags:
         - Health
       summary: Server statistics
-      description: Get detailed server and database statistics
+      description: >-
+        Get detailed server and database statistics. The counts come from a
+        shared snapshot that can be up to MDDB_STATS_TTL plus one count old on a
+        database whose count is slow (statsComputedAt, statsAgeSeconds); the list
+        of collections is read live on every call (v2.19.14+, #466), so a
+        collection with at least one document is listed at once after its first
+        write, with countsPending until it is counted. Use it to check which
+        collections exist.
       operationId: getStats
       responses:
         "200":
@@ -13908,6 +13915,9 @@ components:
                 type: string
                 description: 8-character hex CRC32 checksum of the collection
                 example: a1b2c3d4
+              countsPending:
+                type: boolean
+                description: "(v2.19.14+, #466) The collection holds documents the counts snapshot has not counted yet (for example it was created after it); its counts are the snapshot's, zero for a new collection, until the next count. Absent otherwise. The list of collections itself is read live on every call."
         totalDocuments:
           type: integer
           example: 42
@@ -13941,7 +13951,7 @@ components:
           description: (v2.18.5+) Age of the counts. Zero-ish on a database written since only by cheap walks
         statsPending:
           type: boolean
-          description: (v2.18.5+) The first walk after a start is still running; counts are omitted, ask again shortly
+          description: "(v2.18.5+) The first walk after a start is still running; ask again shortly for counts. Since v2.19.14 the collections are listed all the same, each with countsPending (#466)"
         indexQueue:
           type: object
           description: >-

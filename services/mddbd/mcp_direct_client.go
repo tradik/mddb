@@ -52,14 +52,17 @@ func (c *DirectClient) Stats(ctx context.Context) (*MCPStats, error) {
 	}
 
 	// #349: the shared snapshot; it used to walk the database on every call.
-	snap := c.server.dbStats(statsWait())
-	if snap == nil {
+	// #466: the collections are listed live, the counts are the snapshot's.
+	view := c.server.dbStatsView(statsWait())
+	if view.Pending {
 		return nil, errors.New("database statistics are being computed; retry shortly")
 	}
-	for _, name := range snap.sortedNames() {
-		cc := snap.Collections[name]
-		stats.Collections = append(stats.Collections, MCPCollectionStats{Name: name, DocumentCount: cc.Documents,
-			RevisionCount: cc.Revisions, MetaIndexCount: cc.MetaIndices})
+	stats.StatsComputedAt = view.ComputedAt.UTC().Format(time.RFC3339)
+	stats.StatsAgeSeconds = int(time.Since(view.ComputedAt).Seconds())
+	for _, line := range view.Collections {
+		cc := line.Counts
+		stats.Collections = append(stats.Collections, MCPCollectionStats{Name: line.Name, DocumentCount: cc.Documents,
+			RevisionCount: cc.Revisions, MetaIndexCount: cc.MetaIndices, CountsPending: line.Pending})
 		stats.TotalDocuments += cc.Documents
 		stats.TotalRevisions += cc.Revisions
 		stats.TotalMetaIndices += cc.MetaIndices

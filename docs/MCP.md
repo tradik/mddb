@@ -1100,7 +1100,7 @@ supports `retrieval_mode`/`window_size` (passage-level results) and
 
 | Tool | Description |
 |------|-------------|
-| `get_stats` | Get MDDB server statistics. |
+| `get_stats` | Get MDDB server statistics. The counts come from the shared snapshot described under [GET /v1/stats](API.md#get-v1stats) (`statsComputedAt`, `statsAgeSeconds`, 2.19.14+); the list of collections is read live, so a collection with at least one document is listed at once after its first write, with `countsPending: true` until it is counted (#466). |
 | `export_documents` | Export documents from a collection in NDJSON format. Optional `keys` (2.19.7+, `[{key, lang}]`) exports only those documents. |
 | `create_backup` | Create a backup of the MDDB database. |
 | `restore_backup` | Restore the MDDB database from a backup file. |

@@ -168,6 +168,8 @@ func (s *Server) handleStats(w http.ResponseWriter, r *http.Request) {
 		Description    string `json:"description,omitempty"`
 		Icon           string `json:"icon,omitempty"`
 		Color          string `json:"color,omitempty"`
+		// #466: listed live; its counts are not in the snapshot yet.
+		CountsPending bool `json:"countsPending,omitempty"`
 	}
 
 	// Check read permission (database-wide stats)
@@ -218,29 +220,28 @@ func (s *Server) handleStats(w http.ResponseWriter, r *http.Request) {
 
 	// Tenant users only see (and count) collections inside their namespace.
 	tenant := TenantFromContext(r.Context())
-	snap := s.dbStats(statsWait())
-	if snap == nil {
-		stats.StatsPending = true
-	} else {
-		stats.StatsComputedAt = snap.ComputedAt.UTC().Format(time.RFC3339)
-		stats.StatsAgeSeconds = int(time.Since(snap.ComputedAt).Seconds())
-		for _, name := range snap.sortedNames() {
-			if !CollectionInTenant(tenant, name) {
-				continue
-			}
-			cc := snap.Collections[name]
-			cs := CollectionStats{Name: name, DocumentCount: cc.Documents, RevisionCount: cc.Revisions,
-				MetaIndexCount: cc.MetaIndices, Checksum: cc.Checksum}
-			if s.CollectionManager != nil {
-				if cfg, ok := s.CollectionManager.Get(name); ok {
-					cs.Type, cs.Description, cs.Icon, cs.Color = cfg.Type, cfg.Description, cfg.Icon, cfg.Color
-				}
-			}
-			stats.Collections = append(stats.Collections, cs)
-			stats.TotalDocuments += cc.Documents
-			stats.TotalRevisions += cc.Revisions
-			stats.TotalMetaIndices += cc.MetaIndices
+	view := s.dbStatsView(statsWait())
+	stats.StatsPending = view.Pending
+	if !view.Pending {
+		stats.StatsComputedAt = view.ComputedAt.UTC().Format(time.RFC3339)
+		stats.StatsAgeSeconds = int(time.Since(view.ComputedAt).Seconds())
+	}
+	for _, line := range view.Collections {
+		if !CollectionInTenant(tenant, line.Name) {
+			continue
 		}
+		cc := line.Counts
+		cs := CollectionStats{Name: line.Name, DocumentCount: cc.Documents, RevisionCount: cc.Revisions,
+			MetaIndexCount: cc.MetaIndices, Checksum: cc.Checksum, CountsPending: line.Pending}
+		if s.CollectionManager != nil {
+			if cfg, ok := s.CollectionManager.Get(line.Name); ok {
+				cs.Type, cs.Description, cs.Icon, cs.Color = cfg.Type, cfg.Description, cfg.Icon, cfg.Color
+			}
+		}
+		stats.Collections = append(stats.Collections, cs)
+		stats.TotalDocuments += cc.Documents
+		stats.TotalRevisions += cc.Revisions
+		stats.TotalMetaIndices += cc.MetaIndices
 	}
 
 	// Async meta-indexing queue health

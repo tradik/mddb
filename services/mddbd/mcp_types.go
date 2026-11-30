@@ -41,6 +41,9 @@ type MCPStats struct {
 	TotalDocuments   int                  `json:"total_documents"`
 	TotalRevisions   int                  `json:"total_revisions"`
 	TotalMetaIndices int                  `json:"total_meta_indices"`
+	// #466: when the counts were taken; the collection list is read live.
+	StatsComputedAt string `json:"statsComputedAt,omitempty"`
+	StatsAgeSeconds int    `json:"statsAgeSeconds"`
 }
 
 // MCPCollectionStats represents collection statistics.
@@ -49,6 +52,8 @@ type MCPCollectionStats struct {
 	DocumentCount  int    `json:"document_count"`
 	RevisionCount  int    `json:"revision_count"`
 	MetaIndexCount int    `json:"meta_index_count"`
+	// #466: listed live; its counts are not in the snapshot yet.
+	CountsPending bool `json:"countsPending,omitempty"`
 }
 
 // MCPAddRequest represents request to add/update a document.
