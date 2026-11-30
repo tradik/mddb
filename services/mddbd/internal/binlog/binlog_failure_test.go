@@ -83,9 +83,13 @@ func TestASyncFailureStopsTheLog(t *testing.T) {
 
 func TestAWriteOrFlushFailureStopsTheLog(t *testing.T) {
 	bl := openIn(t, t.TempDir(), BinlogConfig{})
-	appendN(t, bl, 1) // buffered
-	_ = bl.file.Close()
+	appendN(t, bl, 1)
+	// The periodic flusher may already have written that entry out, which
+	// would leave the buffer empty and move the failure from the flush to the
+	// sync. Buffering under the lock keeps the flusher out until flush runs.
 	bl.mu.Lock()
+	_, _ = bl.writer.Write([]byte{0})
+	_ = bl.file.Close()
 	err := bl.flush()
 	bl.mu.Unlock()
 	if err == nil || !strings.Contains(err.Error(), "flush") {
