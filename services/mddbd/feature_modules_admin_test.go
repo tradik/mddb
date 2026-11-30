@@ -167,6 +167,7 @@ func TestSwitchedOffWebhooksStillDeliver(t *testing.T) {
 
 func TestSwitchedOffFTSTuningStillExpandsSynonyms(t *testing.T) {
 	s := featureServer(t)
+	addTestDoc(t, s, "docs", "a", "en", "bicycle", nil) // the collection exists; nothing in it matches
 	if err := s.SynonymManager.Set("docs", "car", []string{"automobile"}); err != nil {
 		t.Fatal(err)
 	}

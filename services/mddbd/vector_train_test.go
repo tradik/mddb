@@ -218,6 +218,9 @@ func assertTrainingReported(t *testing.T, s *Server) {
 
 func TestExplicitIVFBeforeAndAfterTraining(t *testing.T) {
 	s, ivf := trainServer(t, map[string]int{"docs": 40})
+	if err := s.CollectionManager.Set("docs", &CollectionConfig{}); err != nil { // an existing, empty collection
+		t.Fatal(err)
+	}
 	loadReturns(t, s)
 	waitStarted(t, ivf, "docs")
 

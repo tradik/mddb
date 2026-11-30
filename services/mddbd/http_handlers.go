@@ -350,6 +350,9 @@ func (s *Server) handleTruncate(w http.ResponseWriter, r *http.Request) {
 // --- utils
 
 func ok(w http.ResponseWriter, v any) {
+	if writeMissingCollection(w, v) { // #465: 404, not an empty 200
+		return
+	}
 	b, _ := json.Marshal(v)
 	w.WriteHeader(200)
 	_, _ = w.Write(b) // #nosec G705 -- response write to http.ResponseWriter

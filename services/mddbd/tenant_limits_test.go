@@ -127,6 +127,9 @@ func TestTenantWriteRateOnEverySurface(t *testing.T) {
 func TestKeyRateIsPerCredential(t *testing.T) {
 	t.Setenv("MDDB_KEY_READ_RPS", "1")
 	s := limitServer(t)
+	for _, coll := range []string{"t1/notes", "docs"} { // the collections exist; nothing in them matches
+		addTestDoc(t, s, coll, "a", "en", "bicycle", nil)
+	}
 	body := `{"collection":"t1/notes","query":"x"}`
 	if rec := restRec(t, s, tina, http.MethodPost, "/v1/fts", body); rec.Code != http.StatusOK {
 		t.Fatalf("first read: %d %s", rec.Code, rec.Body.String())

@@ -888,8 +888,9 @@ and `code_symbol` answer a collection that does not exist as before, with an
 empty list, and add `"collectionExists": false`, in the text and in
 `structuredContent`, in the results and the passages format and with
 `fields`. The field is in the output schemas of the four search tools, and is
-left out of every answer about an existing collection. The HTTP endpoints
-behave the same; see [API.md](API.md#post-v1fts).
+left out of every answer about an existing collection. A tool answer has no
+status code; the HTTP endpoints answer `404` instead, see
+[API.md](API.md#post-v1fts).
 
 ## Toolsets
 

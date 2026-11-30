@@ -497,6 +497,9 @@ func TestMainHandleFTS_NilFTSIndex(t *testing.T) {
 func TestMainHandleFTS_EmptyResults(t *testing.T) {
 	s, cleanup := newHandlerTestServer(t)
 	defer cleanup()
+	if err := s.CollectionManager.Set("blog", &CollectionConfig{}); err != nil { // an existing, empty collection
+		t.Fatal(err)
+	}
 
 	payload := FTSSearchRequest{
 		Collection: "blog",

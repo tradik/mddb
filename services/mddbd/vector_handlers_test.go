@@ -138,20 +138,8 @@ func TestHandleVectorSearch_EmptyCollectionResults(t *testing.T) {
 	}
 	rec := doRequest(t, s.handleVectorSearch, payload)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d; body: %s", rec.Code, rec.Body.String())
-	}
-
-	var resp VectorSearchResponseHTTP
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-
-	if resp.Total != 0 {
-		t.Errorf("expected 0 results, got %d", resp.Total)
-	}
-	if len(resp.Results) != 0 {
-		t.Errorf("expected empty results slice, got %d", len(resp.Results))
+	if rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), `"collectionExists":false`) {
+		t.Fatalf("a collection that does not exist: %d %s", rec.Code, rec.Body.String())
 	}
 }
 

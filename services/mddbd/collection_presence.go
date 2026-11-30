@@ -1,15 +1,19 @@
 package main
 
-import "fmt"
+import (
+	"fmt"
+	"net/http"
+)
 
 // Whether a searched collection exists (#465).
 //
-// A search or symbol lookup of a collection that does not exist answers 200
-// with an empty result, as it always has; an answer for a missing collection
-// also carries "collectionExists": false, so a caller can tell a typo in a
-// collection name from a query that matched nothing. The field is left out
-// otherwise: an answer about an existing collection stays byte for byte what
-// it was, and an answer with hits needs no check at all.
+// A search or symbol lookup of a collection that does not exist used to
+// answer 200 with an empty result, the answer of a query that matched
+// nothing. Over HTTP it now answers 404 (ok writes it, see
+// writeMissingCollection); over MCP, which has no status, the answer carries
+// "collectionExists": false, or says so in one line. An answer about an
+// existing collection stays byte for byte what it was, and an answer with
+// hits needs no check at all.
 
 // CollectionPresence is embedded in search answers. CollectionExists is nil
 // (left out) unless the collection does not exist, when it is false.
@@ -33,6 +37,23 @@ func (s *Server) collectionPresence(collection string, hits int) CollectionPrese
 // Missing reports whether the answer says the collection does not exist.
 func (p CollectionPresence) Missing() bool {
 	return p.CollectionExists != nil && !*p.CollectionExists
+}
+
+// missingCollectionReporter is an answer that may be about a collection
+// which does not exist: every type that embeds CollectionPresence.
+type missingCollectionReporter interface {
+	Missing() bool
+}
+
+// writeMissingCollection answers 404 when v is an answer about a collection
+// that does not exist, and reports whether it did. The body does not repeat
+// the name: for a tenant it is the stored name, prefix included.
+func writeMissingCollection(w http.ResponseWriter, v any) bool {
+	if r, is := v.(missingCollectionReporter); !is || !r.Missing() {
+		return false
+	}
+	writeJSONError(w, http.StatusNotFound, map[string]any{"error": "collection not found", "collectionExists": false})
+	return true
 }
 
 // withPresence adds the field to a projected MCP answer when it is set.

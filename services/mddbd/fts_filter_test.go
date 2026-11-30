@@ -216,6 +216,9 @@ func TestFTSFilterMeta_Integration(t *testing.T) {
 func TestFTSFilterMeta_EmptyCollection(t *testing.T) {
 	s, cleanup := newHandlerTestServer(t)
 	defer cleanup()
+	if err := s.CollectionManager.Set("empty", &CollectionConfig{}); err != nil { // an existing, empty collection
+		t.Fatal(err)
+	}
 
 	payload := FTSSearchRequest{
 		Collection: "empty",

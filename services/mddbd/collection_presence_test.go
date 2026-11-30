@@ -7,11 +7,14 @@ import (
 	"testing"
 )
 
-// #465: a search of a collection that does not exist still answers 200, and
-// says "collectionExists": false; an answer about an existing collection
-// does not carry the field at all.
+// #465: over HTTP a search of a collection that does not exist answers 404
+// with "collectionExists": false; over MCP the answer carries the field. An
+// answer about an existing collection does not carry it at all.
 
 const presenceMissing = `"collectionExists":false`
+
+// presenceNotFound is the whole body of the HTTP 404.
+const presenceNotFound = `{"collectionExists":false,"error":"collection not found"}`
 
 // presenceServer is a handler test server with one existing collection,
 // "repo", that has a document and vectors, and a configured collection
@@ -67,7 +70,7 @@ func TestCollectionPresence_HTTP(t *testing.T) {
 				t.Fatalf("layout %s not in effect", layout)
 			}
 			for name, call := range presenceCalls(t, s) {
-				if rec := call("nope"); rec.Code != 200 || !strings.Contains(rec.Body.String(), presenceMissing) {
+				if rec := call("nope"); rec.Code != 404 || rec.Body.String() != presenceNotFound {
 					t.Errorf("%s, unknown collection: %d %s", name, rec.Code, rec.Body.String())
 				}
 				for _, coll := range []string{"repo", "configured"} {
@@ -91,7 +94,7 @@ func TestCollectionPresence_HybridGeoEmpty(t *testing.T) {
 	seedHybridGeoDoc(t, s, "places", "berlin", "pump station", 52.52, 13.405)
 	geo := `,"geo":{"lat":-33.86,"lng":151.2,"radiusMeters":1000}}`
 	rec, _ := postHybrid(t, s, `{"collection":"nope","query":"pump"`+geo)
-	if rec.Code != 200 || !strings.Contains(rec.Body.String(), presenceMissing) {
+	if rec.Code != 404 || rec.Body.String() != presenceNotFound {
 		t.Fatalf("unknown collection: %d %s", rec.Code, rec.Body.String())
 	}
 	rec, _ = postHybrid(t, s, `{"collection":"places","query":"pump"`+geo)
