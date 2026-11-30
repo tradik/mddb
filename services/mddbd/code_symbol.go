@@ -97,8 +97,9 @@ type SymbolResult struct {
 	Truncated bool `json:"truncated,omitempty"`
 	// Totals is how many passages each cut relation held before Limit, so a
 	// caller knows what a second call would bring, and whether to make it.
-	Totals      map[string]int `json:"totals,omitempty"`
-	LimitReport                // limit, limitCapped: set when the server's cap lowered the request's limit (#368)
+	Totals             map[string]int `json:"totals,omitempty"`
+	LimitReport                       // limit, limitCapped: set when the server's cap lowered the request's limit (#368)
+	CollectionPresence                // collectionExists: false when the collection does not exist (#465)
 }
 
 var errSymbolRequest = errors.New("collection and name are required")
@@ -200,6 +201,7 @@ func (s *Server) LookupSymbol(req SymbolRequest) (*SymbolResult, error) {
 		dropTestPassages(res)
 	}
 	res.Truncated = cutRelations(res, req.Limit) || found.cut
+	res.CollectionPresence = s.collectionPresence(req.Collection, len(defs)+len(users)+len(sem.defs)) // #465
 	return res, nil
 }
 

@@ -93,9 +93,10 @@ type FTSSearchResponse struct {
 	ContextTruncated bool `json:"contextTruncated,omitempty"`
 	// passages is set for format "passages" and is what the caller gets
 	// instead of this response (AGT-002).
-	passages     *PassagesResponse
-	LimitReport  // limit, limitCapped: set when the server's cap lowered the request's limit (#368)
-	RerankResult // rerank, rerankSkipped (RAG-011)
+	passages           *PassagesResponse
+	LimitReport        // limit, limitCapped: set when the server's cap lowered the request's limit (#368)
+	RerankResult       // rerank, rerankSkipped (RAG-011)
+	CollectionPresence // collectionExists: false when the collection does not exist (#465)
 }
 
 // FTSResultWithDoc includes the full document in the result.

@@ -87,10 +87,10 @@ func projectSearchResult(resp *MCPSearchResponse, fields []string, includeConten
 	for i := range resp.Documents {
 		docs[i] = projectMCPDocument(resp.Documents[i], fields, includeContent)
 	}
-	return withLimitReport(map[string]interface{}{
+	return withLimitReport(resp.withPresence(map[string]interface{}{
 		"documents": docs,
 		"total":     resp.Total,
-	}, resp.LimitReport)
+	}), resp.LimitReport)
 }
 
 // withLimitReport adds limit and limitCapped to a projected response when
@@ -131,7 +131,7 @@ func projectFTSResult(resp *MCPFTSSearchResponse, fields []string, includeConten
 	if resp.Lang != "" {
 		out["lang"] = resp.Lang
 	}
-	return withLimitReport(out, resp.LimitReport)
+	return withLimitReport(resp.withPresence(out), resp.LimitReport)
 }
 
 // projectVectorResult builds the projected view of a semantic_search response,
@@ -145,12 +145,12 @@ func projectVectorResult(resp *MCPVectorSearchResponse, fields []string, include
 			"rank":     resp.Results[i].Rank,
 		}
 	}
-	return withLimitReport(map[string]interface{}{
+	return withLimitReport(resp.withPresence(map[string]interface{}{
 		"results":        results,
 		"total":          resp.Total,
 		"model":          resp.Model,
 		"dimensions":     resp.Dimensions,
 		"algorithm":      resp.Algorithm,
 		"distanceMetric": resp.DistanceMetric,
-	}, resp.LimitReport)
+	}), resp.LimitReport)
 }

@@ -155,14 +155,15 @@ func (c *DirectClient) FTSSearch(ctx context.Context, req *MCPFTSSearchRequest) 
 	}
 
 	resp := &MCPFTSSearchResponse{
-		Algorithm:      full.Algorithm,
-		Fuzzy:          full.Fuzzy,
-		Lang:           req.Lang,
-		Results:        make([]MCPFTSResult, 0, len(full.Results)),
-		Facets:         full.Facets,
-		ResponsePrompt: c.server.ResponsePrompt(req.Collection, req.Query),
-		LimitReport:    full.LimitReport,
-		RerankResult:   full.RerankResult,
+		Algorithm:          full.Algorithm,
+		Fuzzy:              full.Fuzzy,
+		Lang:               req.Lang,
+		Results:            make([]MCPFTSResult, 0, len(full.Results)),
+		Facets:             full.Facets,
+		ResponsePrompt:     c.server.ResponsePrompt(req.Collection, req.Query),
+		LimitReport:        full.LimitReport,
+		RerankResult:       full.RerankResult,
+		CollectionPresence: full.CollectionPresence, // #465
 	}
 	for _, r := range full.Results {
 		doc := r.Document
@@ -334,6 +335,8 @@ func (c *DirectClient) hybridSearch(ctx context.Context, req *MCPHybridSearchReq
 		LimitReport:     httpReq.limitReport,
 		RerankResult:    httpReq.rerankRun.Result(),
 		Facets:          hybridFacets(items, req.FacetBy, req.FacetMaxValues),
+		// #465
+		CollectionPresence: c.server.collectionPresence(req.Collection, len(items)),
 	}
 	for _, item := range items {
 		resp.Results = append(resp.Results, MCPHybridSearchResult{

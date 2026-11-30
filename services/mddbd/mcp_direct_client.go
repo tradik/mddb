@@ -249,7 +249,8 @@ func (c *DirectClient) Search(ctx context.Context, req *MCPSearchRequest) (*MCPS
 		doc.Revision = d.Revision // #425: the revision a get reports
 		docs = append(docs, doc)
 	}
-	return &MCPSearchResponse{Documents: docs, Total: total, LimitReport: limitReport}, nil
+	return &MCPSearchResponse{Documents: docs, Total: total, LimitReport: limitReport,
+		CollectionPresence: c.server.collectionPresence(req.Collection, total)}, nil // #465
 }
 
 // Delete removes a document via the direct client.

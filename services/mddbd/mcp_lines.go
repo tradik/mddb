@@ -68,8 +68,12 @@ func countLine(shown, total int) string {
 //	path:line  in Enclosing.Func: text        references, tests
 //
 // Each relation asked for has a count line, also when it is empty, and a
-// passage names its target definition when the lookup found several.
+// passage names its target definition when the lookup found several. A
+// collection that does not exist is one line saying so (#465).
 func symbolLines(req *SymbolRequest, res *SymbolResult) string {
+	if res.Missing() {
+		return missingCollectionLine(res.Collection)
+	}
 	w := &lineWriter{}
 	head := res.Symbol
 	if res.Precision != "" {

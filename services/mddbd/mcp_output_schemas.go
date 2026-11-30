@@ -75,6 +75,11 @@ func outLimitProps() map[string]interface{} {
 	}
 }
 
+// outPresenceProps is set when the collection searched does not exist (#465).
+func outPresenceProps() map[string]interface{} {
+	return map[string]interface{}{"collectionExists": outType("boolean")}
+}
+
 // outGroupProps are set on a result when the request had group_by (SRCH-016).
 func outGroupProps() map[string]interface{} {
 	return map[string]interface{}{
@@ -143,12 +148,12 @@ var mcpToolOutputSchemas = map[string]map[string]interface{}{
 			}),
 		}),
 	}),
-	"search_documents": outObject(outWith(outLimitProps(), map[string]interface{}{
+	"search_documents": outObject(outWith(outWith(outLimitProps(), outPresenceProps()), map[string]interface{}{
 		"total":     outType("integer"),
 		"documents": outArray(outObject(outWith(outDocumentProps(), map[string]interface{}{"revision": outType("string")}))),
 		"passages":  outPassages(false),
 	})),
-	"semantic_search": outObject(outWith(outLimitProps(), map[string]interface{}{
+	"semantic_search": outObject(outWith(outWith(outLimitProps(), outPresenceProps()), map[string]interface{}{
 		"total":          outType("integer"),
 		"model":          outType("string"),
 		"dimensions":     outType("integer"),
@@ -166,7 +171,7 @@ var mcpToolOutputSchemas = map[string]map[string]interface{}{
 			"endLine":    outType("integer"),
 		}))),
 	})),
-	"full_text_search": outObject(outWith(outLimitProps(), map[string]interface{}{
+	"full_text_search": outObject(outWith(outWith(outLimitProps(), outPresenceProps()), map[string]interface{}{
 		"total":     outType("integer"),
 		"algorithm": outType("string"),
 		"fuzzy":     outType("integer"),
@@ -187,7 +192,7 @@ var mcpToolOutputSchemas = map[string]map[string]interface{}{
 			})),
 		}))),
 	})),
-	"hybrid_search": outObject(outWith(outLimitProps(), map[string]interface{}{
+	"hybrid_search": outObject(outWith(outWith(outLimitProps(), outPresenceProps()), map[string]interface{}{
 		"total":           outType("integer"),
 		"strategy":        outType("string"),
 		"ftsAlgorithm":    outType("string"),

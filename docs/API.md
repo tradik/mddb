@@ -907,6 +907,7 @@ Perform semantic (vector) search using natural language queries. Documents are a
 - `dimensions`: Vector dimensionality
 - `algorithm`: The index that answered
 - `plan` (with `explain`): `{algorithm, prefilter, strategy, candidates, iterativeScan, reasons}`
+- `collectionExists`: `false` when the collection does not exist (the answer is still `200` with no results); left out otherwise. See [`collectionExists`](#post-v1fts).
 
 **How It Works**:
 1. When a document is added via `/v1/add`, its content is automatically embedded in the background
@@ -1379,7 +1380,7 @@ When `highlight: true`, each result gains a `highlights` array:
 
 | Case | Answer |
 |---|---|
-| The collection does not exist, auth off or the caller may read that name (admin, `*`, or a permission on the name) | `200` with `"results": []`, `"total": 0` — the same as a query that matches nothing. There is no `404`. |
+| The collection does not exist, auth off or the caller may read that name (admin, `*`, or a permission on the name) | `200` with `"results": []`, `"total": 0` and `"collectionExists": false`. There is no `404`. |
 | Auth on, the caller has no `read` on the collection — existing or not | `403 {"error":"forbidden"}` |
 | Auth on, no credentials | `401` |
 | `collection` or `query` missing | `400` |
@@ -1388,6 +1389,30 @@ Permission is checked before the search, so `403` says nothing about whether
 the collection exists. `/v1/vector-search`, `/v1/hybrid-search`,
 `/v1/cross-search` (the source and every target) and `/v1/symbol` answer `403`
 the same way.
+
+**`collectionExists`.** An answer about a collection that does not exist
+carries `"collectionExists": false`, in either answer shape (`results` or
+`passages`). An answer about an existing collection does not carry the field,
+so its body is the same as before; a query that matches nothing in an
+existing collection answers `"total": 0` without it. A collection exists when
+it has a configuration (`/v1/collection-config`) or at least one document.
+The check reads the store on each request, in either storage layout, and is
+made only when the answer is empty; it does not use the cached `/v1/stats`
+answer. `/v1/vector-search`, `/v1/hybrid-search` and `/v1/symbol` carry the
+same field. To check that a collection exists, send it any of these
+requests and read the field, for example
+`GET /v1/symbol?collection=blog&name=x&include=definitions`.
+
+**Two answer shapes.** `/v1/fts` answers with `{"results": [...], "total",
+"algorithm", "mode", ...}` (above) by default, and with `{"passages": [...],
+"total"}` (see [Passages instead of documents](#passages-instead-of-documents))
+when the request sends `"format": "passages"`, or sends no `format` and the
+collection's retrieval profile has `"format": "passages"`. `mddb-cli autoindex`
+applies the search advisor, which sets that profile format for a collection
+that is mostly source code; a collection of mostly other files (data, prose)
+keeps `results`. `GET /v1/collection-config?collection=<name>` shows the
+profile. The shape therefore says nothing about whether the collection
+exists; `collectionExists` does.
 
 **`total`** is the number of results in this response (`len(results)`, or
 `len(passages)` with `"format": "passages"`), after `limit`, the server's cap
@@ -3303,6 +3328,10 @@ Hybrid search combining full-text (sparse) and vector (dense) results using alph
   "searchStats": { "durationMs": 12 }
 }
 ```
+
+A collection that does not exist answers `200` with no results and
+`"collectionExists": false`, in either answer shape; the field is left out for
+an existing collection. See [`collectionExists`](#post-v1fts).
 
 ---
 
@@ -6268,7 +6297,10 @@ be the cut one or not. To see more of one relation, ask for it alone
 the server's cap (`MDDB_SEARCH_MAX_LIMIT`, the collection's `maxTopK`) lowered
 the requested `limit`, the response also carries `limit` (the per-relation
 limit used) and `limitCapped: true`; `truncated` is then judged against that
-lower limit.
+lower limit. A collection that does not exist answers `200` with empty lists
+and `"collectionExists": false`; the field is left out for an existing
+collection (see [`collectionExists`](#post-v1fts)). The MCP `code_symbol`
+tool says so in one line with `format: "lines"`.
 Candidates come from the metadata index (`defines`, `uses`) and, for uses the
 extractor cannot see such as `x.Method()`, from the full-text index; spans are
 computed from the documents at query time, so nothing is stored and a reindex
@@ -6351,6 +6383,9 @@ The extension → language table the server classifies source by:
 take `"format": "passages"` and `"passageLines"`. The response is then
 `{"passages": [Passage], "total", "contextTruncated"}` — each passage a path,
 a line range, the definition holding it and its text — instead of documents.
+A collection whose retrieval profile sets `"format": "passages"` answers this
+way without the request asking; a request's `"format": "results"` overrides
+it. A collection that does not exist adds `"collectionExists": false`.
 (v2.19.13) `"passageTokens"` (1 to 8000) bounds one passage; a passage cut
 around a hit holds at most 500 tokens by default. A passage over the bound
 loses context lines first, then the end of its hit line (marked ` […]`), and

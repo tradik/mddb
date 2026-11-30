@@ -375,6 +375,8 @@ func (r *vectorRun) response(items []MCPVectorSearchResult, imageHits []ImageRef
 		// collection wants its answers shaped.
 		ResponsePrompt: s.ResponsePrompt(req.Collection, req.Query),
 		RerankResult:   r.rerank.Result(),
+		// #465
+		CollectionPresence: s.collectionPresence(req.Collection, len(items)),
 	}
 	s.setModel(resp)
 

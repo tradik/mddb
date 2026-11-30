@@ -521,3 +521,14 @@ func TestHandleVectorReindex_ReportsChunksTheIndexRefused(t *testing.T) {
 		t.Errorf("errors = %v, want one per document naming the index as the cause", resp.Errors)
 	}
 }
+
+// A store that cannot be read loads nothing, and says so, rather than
+// installing an empty index as if the collection had no vectors.
+func TestLoadCollectionVectors_StoreUnreadable(t *testing.T) {
+	s, cleanup := newHandlerTestServer(t)
+	defer cleanup()
+	closeStorage(t, s, "docs")
+	if recs, loaded := s.loadCollectionVectors("docs", newVectorLoadState(map[string]int{"docs": 1})); loaded || recs != nil {
+		t.Fatalf("loaded = %v, records = %v from a closed store", loaded, recs)
+	}
+}

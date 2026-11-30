@@ -142,9 +142,10 @@ type HybridSearchResponse struct {
 	Plan *SearchPlan `json:"plan,omitempty"`
 	// ImageHits are the images the query matched by their picture, with
 	// includeImages and a provider that embeds images (RAG-010).
-	ImageHits    []ImageRef `json:"imageHits,omitempty"`
-	LimitReport             // limit, limitCapped: set when the server's cap lowered the request's limit (#368)
-	RerankResult            // rerank, rerankSkipped (RAG-011)
+	ImageHits          []ImageRef `json:"imageHits,omitempty"`
+	LimitReport                   // limit, limitCapped: set when the server's cap lowered the request's limit (#368)
+	RerankResult                  // rerank, rerankSkipped (RAG-011)
+	CollectionPresence            // collectionExists: false when the collection does not exist (#465)
 }
 
 // runVectorSearch executes the vector portion of hybrid search, for callers

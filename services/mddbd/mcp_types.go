@@ -100,8 +100,9 @@ type MCPSearchResponse struct {
 	Total     int           `json:"total"`
 	// Passages is set when the request asked for format "passages"; the tool
 	// returns it instead of the results (AGT-002).
-	Passages    *PassagesResponse `json:"-"`
-	LimitReport                   // limit, limitCapped: set when the server's cap lowered the request's limit (#368)
+	Passages           *PassagesResponse `json:"-"`
+	LimitReport                          // limit, limitCapped: set when the server's cap lowered the request's limit (#368)
+	CollectionPresence                   // collectionExists: false when the collection does not exist (#465)
 }
 
 // MCPDeleteRequest represents request to delete a document.
@@ -333,9 +334,10 @@ type MCPVectorSearchResponse struct {
 	ImageHits []ImageRef `json:"imageHits,omitempty"`
 	// Passages is set when the request asked for format "passages"; the tool
 	// returns it instead of the results (AGT-002).
-	Passages     *PassagesResponse `json:"-"`
-	LimitReport                    // limit, limitCapped: set when the server's cap lowered the request's limit (#368)
-	RerankResult                   // rerank, rerankSkipped (RAG-011)
+	Passages           *PassagesResponse `json:"-"`
+	LimitReport                          // limit, limitCapped: set when the server's cap lowered the request's limit (#368)
+	RerankResult                         // rerank, rerankSkipped (RAG-011)
+	CollectionPresence                   // collectionExists: false when the collection does not exist (#465)
 }
 
 // MCPVectorReindexRequest represents a reindex request.
@@ -455,9 +457,10 @@ type MCPFTSSearchResponse struct {
 	ResponsePrompt string `json:"responsePrompt,omitempty"`
 	// Passages is set when the request asked for format "passages"; the tool
 	// returns it instead of the results (AGT-002).
-	Passages     *PassagesResponse `json:"-"`
-	LimitReport                    // limit, limitCapped: set when the server's cap lowered the request's limit (#368)
-	RerankResult                   // rerank, rerankSkipped (RAG-011)
+	Passages           *PassagesResponse `json:"-"`
+	LimitReport                          // limit, limitCapped: set when the server's cap lowered the request's limit (#368)
+	RerankResult                         // rerank, rerankSkipped (RAG-011)
+	CollectionPresence                   // collectionExists: false when the collection does not exist (#465)
 }
 
 // MCPFTSReindexRequest represents a request to reindex FTS for a collection.
@@ -575,9 +578,10 @@ type MCPHybridSearchResponse struct {
 	Facets FacetResult `json:"facets,omitempty"`
 	// Passages is set when the request asked for format "passages"; the tool
 	// returns it instead of the results (AGT-002).
-	Passages     *PassagesResponse `json:"-"`
-	LimitReport                    // limit, limitCapped: set when the server's cap lowered the request's limit (#368)
-	RerankResult                   // rerank, rerankSkipped (RAG-011)
+	Passages           *PassagesResponse `json:"-"`
+	LimitReport                          // limit, limitCapped: set when the server's cap lowered the request's limit (#368)
+	RerankResult                         // rerank, rerankSkipped (RAG-011)
+	CollectionPresence                   // collectionExists: false when the collection does not exist (#465)
 }
 
 // MCPGeoSearchRequest represents a geo radius search.

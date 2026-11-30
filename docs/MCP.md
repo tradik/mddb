@@ -870,6 +870,27 @@ app/main.go:5  in run: f.Close()  -> file/file.go#File.Close
 With `include_content: true` the text of a definition follows its line,
 indented by four spaces.
 
+A collection that does not exist is one line, in every `code_search` mode and
+in `code_symbol` with `format: "lines"`, in place of an empty list and its
+count:
+
+```text
+collection "repo" does not exist
+```
+
+A query that matches nothing in an existing collection still ends with its
+count (`0 of 0 hits`).
+
+## Unknown Collections
+
+`search_documents`, `full_text_search`, `semantic_search`, `hybrid_search`
+and `code_symbol` answer a collection that does not exist as before, with an
+empty list, and add `"collectionExists": false`, in the text and in
+`structuredContent`, in the results and the passages format and with
+`fields`. The field is in the output schemas of the four search tools, and is
+left out of every answer about an existing collection. The HTTP endpoints
+behave the same; see [API.md](API.md#post-v1fts).
+
 ## Toolsets
 
 Every tool's schema sits in the model's context on every turn, and a long menu

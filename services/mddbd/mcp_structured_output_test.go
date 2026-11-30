@@ -287,6 +287,8 @@ func outputSchemaCases() map[string][]outputCase {
 			{name: "phrase", args: q(map[string]any{"query": "pump seal", "mode": "phrase", "fields": []any{"title"}})},
 			{name: "no-match-projected", args: q(map[string]any{"query": "zzqx", "fields": []any{"title"}})},
 			{name: "no-match-passages", args: q(map[string]any{"query": "zzqx", "format": "passages"})},
+			{name: "unknown-collection", args: map[string]any{"collection": "nothing", "query": "pump"}},
+			{name: "unknown-collection-projected", args: map[string]any{"collection": "nothing", "query": "pump", "fields": []any{"title"}}},
 		},
 		"semantic_search": {
 			{name: "full", args: q(map[string]any{"top_k": 3})},

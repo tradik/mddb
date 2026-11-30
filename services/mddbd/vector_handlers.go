@@ -108,9 +108,10 @@ type VectorSearchResponseHTTP struct {
 	Plan *SearchPlan `json:"plan,omitempty"`
 	// ImageHits are the images the query matched by their picture, with
 	// includeImages and a provider that embeds images (RAG-010).
-	ImageHits    []ImageRef `json:"imageHits,omitempty"`
-	LimitReport             // limit, limitCapped: set when the server's cap lowered the request's limit (#368)
-	RerankResult            // rerank, rerankSkipped (RAG-011)
+	ImageHits          []ImageRef `json:"imageHits,omitempty"`
+	LimitReport                   // limit, limitCapped: set when the server's cap lowered the request's limit (#368)
+	RerankResult                  // rerank, rerankSkipped (RAG-011)
+	CollectionPresence            // collectionExists: false when the collection does not exist (#465)
 }
 
 // VectorReindexRequestHTTP represents a reindex request.
@@ -558,6 +559,8 @@ func (s *Server) handleVectorSearch(w http.ResponseWriter, r *http.Request) {
 		ImageHits:        imageHits,
 		LimitReport:      limitReport,
 		RerankResult:     rr.Result(),
+		// #465
+		CollectionPresence: s.collectionPresence(req.Collection, len(items)),
 	}
 	if s.Embedding != nil {
 		resp.Model = s.Embedding.Model()

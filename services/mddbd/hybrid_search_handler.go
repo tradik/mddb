@@ -50,7 +50,9 @@ func (s *Server) handleHybridSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if area.empty() {
-		ok(w, emptyHybridResponse(&req))
+		resp := emptyHybridResponse(&req)
+		resp.CollectionPresence = s.collectionPresence(req.Collection, 0) // #465
+		ok(w, resp)
 		return
 	}
 
@@ -110,6 +112,7 @@ func (s *Server) handleHybridSearch(w http.ResponseWriter, r *http.Request) {
 	resp.ImageHits = imageHits
 	resp.ContextTruncated = contextTruncated
 	resp.RerankResult = req.rerankRun.Result()
+	resp.CollectionPresence = s.collectionPresence(req.Collection, len(items)) // #465
 	s.decorateHybridResponse(&resp, &req, start)
 	ok(w, resp)
 }

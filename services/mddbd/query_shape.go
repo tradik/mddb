@@ -155,7 +155,8 @@ func filterShape(fm map[string][]string, f MetaFilter, ranges int) (metrics.Filt
 	return ops, conds
 }
 
-// shapedFTS is searchFTS, counted, holding a search slot (GO-053). Callers
+// shapedFTS is searchFTS, counted, holding a search slot (GO-053), with the
+// collection's presence on an empty answer (#465). Callers
 // that serve a request use it; measurement (eval) and cross-collection fan-out
 // call searchFTS directly, under the slot their own request holds.
 func (s *Server) shapedFTS(ctx context.Context, req FTSSearchRequest, start time.Time) (*FTSSearchResponse, error) {
@@ -171,6 +172,7 @@ func (s *Server) shapedFTS(ctx context.Context, req FTSSearchRequest, start time
 	ops, conds := filterShape(req.FilterMeta, req.Filter, len(req.RangeMeta))
 	s.recordSearch(ctx, metrics.SearchShape{Mode: metrics.ModeFTS, Collection: req.Collection, Algorithm: resp.Algorithm,
 		FilterOps: ops, Conditions: conds, Results: len(resp.Results), LimitCapped: resp.LimitCapped})
+	resp.CollectionPresence = s.collectionPresence(req.Collection, len(resp.Results)) // #465
 	return resp, nil
 }
 

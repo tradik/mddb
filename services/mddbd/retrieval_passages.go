@@ -98,9 +98,10 @@ type PassagesResponse struct {
 	Indexing         *IndexWaitResult `json:"indexing,omitempty"`
 	// ImageHits are the images the query matched by their picture, with
 	// includeImages and a provider that embeds images (RAG-010).
-	ImageHits    []ImageRef `json:"imageHits,omitempty"`
-	LimitReport             // limit, limitCapped: set when the server's cap lowered the request's limit (#368)
-	RerankResult            // rerank, rerankSkipped (RAG-011)
+	ImageHits          []ImageRef `json:"imageHits,omitempty"`
+	LimitReport                   // limit, limitCapped: set when the server's cap lowered the request's limit (#368)
+	RerankResult                  // rerank, rerankSkipped (RAG-011)
+	CollectionPresence            // collectionExists: false when the collection does not exist (#465)
 }
 
 // ResolveFormat applies the precedence rule to the result format: the
@@ -125,7 +126,8 @@ func (s *Server) finishPassages(collection string, passages []Passage, indexing 
 	if s.Gain != nil {
 		s.Gain.Hits(passageHits(passages))
 	}
-	return PassagesResponse{Passages: passages, Total: len(passages), ContextTruncated: truncated, Indexing: indexing}
+	return PassagesResponse{Passages: passages, Total: len(passages), ContextTruncated: truncated, Indexing: indexing,
+		CollectionPresence: s.collectionPresence(collection, len(passages))}
 }
 
 // passageAtHit builds the passage around a document's best hit: the first

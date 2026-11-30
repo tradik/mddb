@@ -107,10 +107,14 @@ func (r codeSearchRequest) passageOptions() PassageOptions {
 	return PassageOptions{Format: FormatPassages, PassageLines: codeSearchContext}
 }
 
-// rankedLines renders the passages of a ranked search, at most hits of them.
+// rankedLines renders the passages of a ranked search, at most hits of them,
+// or the one line saying the collection does not exist (#465).
 func (r codeSearchRequest) rankedLines(p *PassagesResponse) string {
 	if p == nil {
 		return passageLines(nil, false, nil)
+	}
+	if p.Missing() {
+		return missingCollectionLine(r.collection)
 	}
 	shown := p.Passages
 	more := len(shown) > r.hits()
@@ -166,6 +170,9 @@ func (s *MCPToolServer) codeSearchExact(ctx context.Context, r codeSearchRequest
 			Offset: scanned, Limit: codeSearchPage, IncludeContent: true, PassageOptions: PassageOptions{Format: FormatResults}})
 		if err != nil {
 			return "", err
+		}
+		if resp.Missing() { // #465
+			return missingCollectionLine(r.collection), nil
 		}
 		files = append(files, exactFiles(resp.Documents, r.query)...)
 		scanned, total = scanned+len(resp.Documents), resp.Total

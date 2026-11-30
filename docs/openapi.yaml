@@ -2246,8 +2246,12 @@ paths:
         "200":
           description: >
             Full-text search results. A collection that does not exist answers
-            200 with no results and total 0, like a query that matches nothing;
-            there is no 404.
+            200 with no results, total 0 and collectionExists false; there is
+            no 404. The answer is FTSSearchResponse by default and
+            PassagesResponse when the request sends format "passages", or
+            sends no format and the collection's retrieval profile sets
+            format "passages" (mddb-cli autoindex sets it for a collection
+            that is mostly source code).
           content:
             application/json:
               schema:
@@ -12355,6 +12359,14 @@ components:
         (v2.18.10, #368) The result count the search used. Present only with
         limitCapped.
       example: 1000
+    CollectionExists:
+      type: boolean
+      description: >
+        (#465) false when the collection named in the request does not exist;
+        the answer is still 200 with an empty result. Absent for an existing
+        collection, including one where nothing matched. A collection exists
+        when it has a configuration or at least one document.
+      example: false
     LimitCapped:
       type: boolean
       description: >
@@ -12373,6 +12385,7 @@ components:
           $ref: "#/components/schemas/RerankSkipped"
         limit: { $ref: "#/components/schemas/LimitUsed" }
         limitCapped: { $ref: "#/components/schemas/LimitCapped" }
+        collectionExists: { $ref: "#/components/schemas/CollectionExists" }
         passages:
           { type: array, items: { $ref: "#/components/schemas/Passage" } }
         total: { type: integer }
@@ -12537,6 +12550,7 @@ components:
       properties:
         limit: { $ref: "#/components/schemas/LimitUsed" }
         limitCapped: { $ref: "#/components/schemas/LimitCapped" }
+        collectionExists: { $ref: "#/components/schemas/CollectionExists" }
         collection: { type: string }
         symbol: { type: string }
         definitions:
@@ -14383,6 +14397,7 @@ components:
           $ref: "#/components/schemas/RerankSkipped"
         limit: { $ref: "#/components/schemas/LimitUsed" }
         limitCapped: { $ref: "#/components/schemas/LimitCapped" }
+        collectionExists: { $ref: "#/components/schemas/CollectionExists" }
         imageHits:
           type: array
           items: { $ref: "#/components/schemas/ImageRef" }
@@ -14999,6 +15014,7 @@ components:
           $ref: "#/components/schemas/RerankSkipped"
         limit: { $ref: "#/components/schemas/LimitUsed" }
         limitCapped: { $ref: "#/components/schemas/LimitCapped" }
+        collectionExists: { $ref: "#/components/schemas/CollectionExists" }
         results:
           type: array
           items:
@@ -15997,6 +16013,7 @@ components:
           $ref: "#/components/schemas/RerankSkipped"
         limit: { $ref: "#/components/schemas/LimitUsed" }
         limitCapped: { $ref: "#/components/schemas/LimitCapped" }
+        collectionExists: { $ref: "#/components/schemas/CollectionExists" }
         imageHits:
           type: array
           items: { $ref: "#/components/schemas/ImageRef" }
