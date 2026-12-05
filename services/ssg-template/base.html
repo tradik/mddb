@@ -1,5 +1,36 @@
 {{define "gtm_id"}}GTM-K296KCVM{{end}}
 
+{{/* Analytics, and the consent that has to come before it (#477).
+
+     Nothing here contacts Tag Manager on its own. The loader is written as
+     type="text/plain" with a consent category, so the browser does not run it;
+     the banner (js/cookie-consent.js, the ssg cookie-consent worker's client)
+     starts it once the visitor allows analytics, and on later pages reads the
+     stored choice. Consent Mode v2 defaults every storage type to denied
+     before that, so a tag that does load knows where it stands.
+
+     The loader also checks the hostname: a local build (localhost, 127.0.0.1)
+     and the *.pages.dev copy of the site are not the site, and their page
+     views do not belong in its numbers.
+
+     There is no <noscript> iframe: it would load the container whenever
+     scripting is off, before any choice can be made. */}}
+{{define "tracking"}}
+<link rel="stylesheet" href="/css/cookie-consent.css">
+<script id="ssg-consent-config" type="application/json">{{$.Vars.cookie_consent | toJSON}}</script>
+<script src="/js/cookie-consent.js" defer></script>
+<script>
+window.dataLayer = window.dataLayer || [];
+function gtag() { dataLayer.push(arguments); }
+gtag('consent', 'default', { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
+</script>
+<script type="text/plain" data-consent-category="analytics">
+if (location.hostname === 'mddb.tradik.com') {
+    (function (w, d, s, l, i) { w[l] = w[l] || []; w[l].push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' }); var f = d.getElementsByTagName(s)[0], j = d.createElement(s), dl = l != 'dataLayer' ? '&l=' + l : ''; j.async = true; j.src = 'https://www.googletagmanager.com/gtm.js?id=' + i + dl; f.parentNode.insertBefore(j, f); })(window, document, 'script', 'dataLayer', '{{template "gtm_id" .}}');
+}
+</script>
+{{end}}
+
 {{define "head_meta"}}
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -24,7 +55,7 @@
      sidebar starts collapsed instead of flashing open. Without JavaScript the
      class never appears and the sidebar stays a plain, always-open list. */ -}}
 <script>document.documentElement.classList.add('js');</script>
-<script>(function (w, d, s, l, i) { w[l] = w[l] || []; w[l].push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' }); var f = d.getElementsByTagName(s)[0], j = d.createElement(s), dl = l != 'dataLayer' ? '&l=' + l : ''; j.async = true; j.src = 'https://www.googletagmanager.com/gtm.js?id=' + i + dl; f.parentNode.insertBefore(j, f); })(window, document, 'script', 'dataLayer', '{{template "gtm_id" .}}');</script>
+{{template "tracking" .}}
 {{end}}
 
 {{/* Cloudflare rewrites every email address it finds in a page into a
@@ -41,11 +72,6 @@
      every page, because an address can appear in any document. */ -}}
 {{define "email_off"}}{{ "<!--email_off-->" | safeHTML }}{{end}}
 {{define "email_on"}}{{ "<!--/email_off-->" | safeHTML }}{{end}}
-
-{{define "gtm_noscript"}}
-<noscript><iframe title="Google Tag Manager" src='https://www.googletagmanager.com/ns.html?id={{template "gtm_id" .}}' height="0" width="0"
-        style="display:none;visibility:hidden"></iframe></noscript>
-{{end}}
 
 {{define "navbar"}}
 <a href="#main-content" class="skip-to-main">Skip to main content</a>
@@ -208,6 +234,8 @@
             <a href="https://github.com/tradik/mddb/blob/main/LICENSING.md">BUSL-1.1 · clients BSD-3-Clause</a>
             <span class="footer-sep">·</span>
             <span>Made by <a href="https://tradik.com" rel="noopener">tradik</a></span>
+            <span class="footer-sep">·</span>
+            <a href="/cookie-policy/">Cookies</a>
         </div>
     </div>
 </footer>

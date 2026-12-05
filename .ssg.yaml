@@ -73,6 +73,31 @@ variables:
   # The compressed pull size of tradik/mddb:<tag> on Docker Hub (2.19.8
   # amd64: 46.7 MB, arm64: 43.0 MB): `curl -s https://hub.docker.com/v2/repositories/tradik/mddb/tags/<tag>`.
   mddbDockerSize: "~47MB"
+  # The cookie banner (#477): the client config of the ssg cookie-consent
+  # worker, serialised into every page by the "tracking" template in
+  # services/ssg-template/base.html. The banner itself is the worker's client,
+  # kept in the theme as js/cookie-consent.js and css/cookie-consent.css (from
+  # `ssg new worker cookie-consent`, public/; copy them again to update).
+  # Tag Manager waits for the analytics category. `geoMode: always` shows the
+  # banner to every visitor and calls no Pages Function, so the site stays
+  # static. Bump `version` when docs/COOKIE-POLICY.md changes what is
+  # collected: the banner asks again.
+  cookie_consent:
+    version: "1"
+    policyUrl: /cookie-policy/
+    position: bottom
+    geoMode: always
+    expiryDays: 180
+    categories:
+      - { id: necessary, required: true }
+      - { id: analytics }
+
+# Cloudflare Pages also serves every deployment at <project>.pages.dev. That
+# copy answered 200 with the whole site and no canonical host of its own, so a
+# crawler could index it beside mddb.tradik.com (#477).
+headers:
+  "https://:project.pages.dev/*":
+    X-Robots-Tag: noindex
 
 # Native mermaid rendering: ```mermaid fences become <pre class="mermaid">
 # and the runtime is injected only on pages/posts that contain a diagram.

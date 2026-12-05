@@ -29,7 +29,7 @@
         content="Search Markdown, documents and source code by keyword or meaning, with a call graph and a built-in MCP server. One binary, no config file.">
     <meta property="twitter:image" content="https://mddb.tradik.com/og-image.png">
 
-    <script>(function (w, d, s, l, i) { w[l] = w[l] || []; w[l].push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' }); var f = d.getElementsByTagName(s)[0], j = d.createElement(s), dl = l != 'dataLayer' ? '&l=' + l : ''; j.async = true; j.src = 'https://www.googletagmanager.com/gtm.js?id=' + i + dl; f.parentNode.insertBefore(j, f); })(window, document, 'script', 'dataLayer', '{{template "gtm_id" .}}');</script>
+    {{template "tracking" .}}
 
     <title>MDDB: Knowledge Database and Code Intelligence for AI Agents</title>
     <link rel="canonical" href="https://{{.Domain}}/" />
@@ -117,7 +117,6 @@
 
 <body>
     {{template "email_off" .}}
-    {{template "gtm_noscript" .}}
     {{template "navbar" .}}
 
     <!-- Main Content -->
@@ -177,6 +176,7 @@
                                 rel="noopener">Licensing map and FAQ</a></li>
                         <li><a href="https://github.com/tradik/mddb/blob/main/CONTRIBUTING.md" target="_blank"
                                 rel="noopener">Contributing</a></li>
+                        <li><a href="/cookie-policy/">Cookie policy</a></li>
                     </ul>
                 </div>
             </div>

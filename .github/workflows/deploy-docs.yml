@@ -56,7 +56,7 @@ jobs:
         run: make openapi-lint
 
       - name: Generate site with SSG
-        uses: spagu/ssg@1cb436f60d6c90bbd3adfa982d8d8165e17083b9 # v1.9.15
+        uses: spagu/ssg@00d9109f9f849ff4242d556ed98533b84e0276dc # v1.9.20
         with:
           # Pinned: the build depends on output validation from 1.8.18
           # (check_links/images/meta/orphans), static_sources from 1.8.19,
@@ -86,7 +86,7 @@ jobs:
           # not landed fails this job with a 404 on ssg-linux-amd64.tar.gz. The
           # check is one command:
           #   gh release view v1.8.58 --repo spagu/ssg --json assets
-          version: 'v1.9.12'
+          version: 'v1.9.20'
           source: '.'
           template: 'ssg-template'
           domain: 'mddb.tradik.com'

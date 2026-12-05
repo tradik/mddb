@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **The documentation site asks before it counts visits** (#477) — `mddb.tradik.com` loaded Google Tag Manager on every page at once, which started Google Analytics 4 and set its cookies before a visitor had been asked anything. The site now carries a consent banner: Tag Manager is not requested until the visitor allows analytics, refusing takes one click, and the choice can be changed from the new [cookie policy](docs/COOKIE-POLICY.md) page (`/cookie-policy/`, linked from every footer). Consent Mode v2 declares every storage type denied until then. The `<noscript>` container iframe is gone, because it loaded the container whenever scripting was off, before any choice.
+- **Local builds and the `pages.dev` copy no longer reach analytics or search results** (#477) — the Tag Manager loader runs only on the hostname `mddb.tradik.com`, so a build served from `localhost` or `127.0.0.1` sends no page views. The copy Cloudflare Pages serves at `<project>.pages.dev` answered `200` with the whole site and nothing to tell a crawler it was a duplicate; it now sends `X-Robots-Tag: noindex`.
+- **The documentation site deploys again** — the 2.19.14 dependency batch moved the site generator's action to v1.9.15 and left the binary it downloads at v1.9.12, and the template test that keeps the two equal stopped the deploy, so `mddb.tradik.com` still showed 2.19.13. Both pins are now v1.9.20.
+
 ## [2.19.14] - 2026-11-30
 
 A client could not tell a collection that does not exist from one where nothing matched, and `/v1/stats` could miss a collection for hours after it was created. This release answers both, names the commit a local `mddb-cli` was built from, and documents the permission every HTTP route needs. One answer changes its status: a search of a collection that does not exist is now `404` (see Changed); the rest is additive.
