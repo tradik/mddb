@@ -5,7 +5,7 @@ go 1.27
 toolchain go1.27.4
 
 require (
-	github.com/go-sql-driver/mysql v1.10.2
+	github.com/go-sql-driver/mysql v1.11.0
 	github.com/lib/pq v1.12.3
 	go.mongodb.org/mongo-driver v1.17.10
 	google.golang.org/grpc v1.85.0
