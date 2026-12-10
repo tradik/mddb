@@ -205,10 +205,14 @@ func (s *Server) loadCollectionVectors(collection string, load *vectorLoadState)
 
 	// SRCH-023: the graph and the trained structures come from the
 	// collection's checkpoint when it has one that matches these vectors;
-	// pending is what each index read that way still has to be given.
+	// pending is what each index read that way still has to be given. A
+	// disk-only collection populates the quantized index alone, so that
+	// is the only checkpoint it is offered.
 	var pending annPending
-	if !diskOnly {
-		pending = s.restoreIndexes(collection, collVecs)
+	if diskOnly {
+		pending = s.restoreIndexes(collection, collVecs, map[string]bool{"quantized": true})
+	} else {
+		pending = s.restoreIndexes(collection, collVecs, nil)
 	}
 
 	refused, sinceReport := 0, 0
