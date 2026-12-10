@@ -171,9 +171,11 @@ func (s *Server) annStamp(collection string) uint64 {
 
 // restoreIndexes gives the indexes their structures from the collection's
 // checkpoint and records where each came from. vectors is everything the
-// store holds for the collection. The result says which vectors each
-// restored index still needs; nil when nothing was restored.
-func (s *Server) restoreIndexes(collection string, vectors map[string][]float32) annPending {
+// store holds for the collection. names, when set, limits which indexes
+// are offered the checkpoint — a disk-only collection restores the
+// quantized index alone, the only one it populates. The result says which
+// vectors each restored index still needs; nil when nothing was restored.
+func (s *Server) restoreIndexes(collection string, vectors map[string][]float32, names map[string]bool) annPending {
 	if !s.annEnabled() || len(vectors) == 0 {
 		return nil
 	}
@@ -186,6 +188,9 @@ func (s *Server) restoreIndexes(collection string, vectors map[string][]float32)
 		st.Reason = err.Error()
 	}
 	for name, p := range s.persistables() {
+		if names != nil && !names[name] {
+			continue
+		}
 		st.Indexes[name] = annRebuilt
 		if cp == nil {
 			continue

@@ -47,7 +47,7 @@ func (s *Server) indexChunkWhere(collection, chunkKey string, vec []float32, dis
 			keep(searcher.Add(collection, chunkKey, vec))
 		}
 	}
-	if s.QuantizedVecIndex != nil {
+	if s.QuantizedVecIndex != nil && pending.needs("quantized", chunkKey) {
 		keep(s.QuantizedVecIndex.Add(collection, chunkKey, vec))
 	}
 	return first

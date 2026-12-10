@@ -24,9 +24,10 @@ import (
 // the old checkpoint is still whole, only older.
 
 // Persistable is an index whose built structure can be checkpointed: the
-// HNSW graph, and the indexes that train a structure (IVF, PQ, OPQ, SQ,
-// SQ4). The flat and binary indexes have nothing to keep — they are their
-// vectors — and are filled from the store as before.
+// HNSW graph, the indexes that train a structure (IVF, PQ, OPQ, SQ,
+// SQ4), and the quantized index's payloads. The flat and binary indexes
+// have nothing to keep — they are their vectors — and are filled from
+// the store as before.
 type Persistable interface {
 	VectorSearcher
 	// PersistStamp changes whenever the collection's structure does, so a
@@ -53,9 +54,10 @@ type snapshotEncoder interface {
 
 // Section layouts.
 const (
-	persistKindEnd     byte = 0
-	persistKindGraph   byte = 1
-	persistKindTrained byte = 2
+	persistKindEnd       byte = 0
+	persistKindGraph     byte = 1
+	persistKindTrained   byte = 2
+	persistKindQuantized byte = 3
 )
 
 // CheckpointMeta says what a checkpoint was built from.
@@ -243,6 +245,8 @@ func decodeCheckpoint(r io.Reader, size int64) (*Checkpoint, error) {
 			cp.sections[name] = decodeGraphSection(d)
 		case persistKindTrained:
 			cp.sections[name] = decodeTrainedSection(d)
+		case persistKindQuantized:
+			cp.sections[name] = decodeQuantizedSection(d)
 		default:
 			d.fail(corruptf("section of unknown kind %d", kind))
 		}

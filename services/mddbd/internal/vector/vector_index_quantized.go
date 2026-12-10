@@ -20,6 +20,12 @@ type QuantizedVectorIndex struct {
 type quantizedCollection struct {
 	quantType QuantizationType
 	vectors   map[string]*QuantizedVector // key -> quantized vector
+	// fingerprints is the vectorFingerprint of the float32 vector each
+	// entry was quantized from, kept so a checkpoint can be matched
+	// against the stored vectors without quantizing them again.
+	fingerprints map[string]uint64
+	// stamp grows on every change and backs PersistStamp (SRCH-023).
+	stamp uint64
 }
 
 // NewQuantizedVectorIndex creates a new quantized vector index.
@@ -59,12 +65,15 @@ func (qi *QuantizedVectorIndex) Add(collection, docID string, vector []float32) 
 	coll := qi.collections[collection]
 	if coll == nil {
 		coll = &quantizedCollection{
-			quantType: qt,
-			vectors:   make(map[string]*QuantizedVector),
+			quantType:    qt,
+			vectors:      make(map[string]*QuantizedVector),
+			fingerprints: make(map[string]uint64),
 		}
 		qi.collections[collection] = coll
 	}
 	coll.vectors[docID] = qv
+	coll.fingerprints[docID] = vectorFingerprint(vector)
+	coll.stamp++
 	return nil
 }
 
@@ -73,7 +82,11 @@ func (qi *QuantizedVectorIndex) Remove(collection, docID string) {
 	qi.mu.Lock()
 	defer qi.mu.Unlock()
 	if coll, ok := qi.collections[collection]; ok {
-		delete(coll.vectors, docID)
+		if _, had := coll.vectors[docID]; had {
+			delete(coll.vectors, docID)
+			delete(coll.fingerprints, docID)
+			coll.stamp++
+		}
 	}
 }
 
