@@ -434,7 +434,7 @@ func TestVectorPersistWaitsForTheLoad(t *testing.T) {
 	if _, err := os.Stat(s.Path + ".ann"); !os.IsNotExist(err) {
 		t.Fatal("written before the load")
 	}
-	if s.restoreIndexes("docs", nil) != nil {
+	if s.restoreIndexes("docs", nil, nil) != nil {
 		t.Fatal("restored nothing into something")
 	}
 }
