@@ -1104,7 +1104,7 @@ Airbyte record `{"id":"u-42","email":"a@b.c","tags":["pro","beta"]}` on stream `
 
 - HTTP retry 3× with exponential backoff on `429`/`5xx` (`urllib3.Retry`).
 - Flush on every `AirbyteMessage(STATE)` so partial syncs don't lose in-flight batches.
-- 40 unit tests, 97% coverage, CI matrix on Python 3.12 & 3.13.
+- 40 unit tests, 97% coverage, CI matrix on Python 3.13 & 3.14.
 
 ### Example flow: Postgres → MDDB
 
