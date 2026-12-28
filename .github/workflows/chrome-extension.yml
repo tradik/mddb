@@ -30,7 +30,6 @@ jobs:
       fail-fast: false
       matrix:
         # Node 24 and 26 only, as package.json engines (>=24) and the action's node24 runtime say.
-        # npm 10 (Node 22) also misreads the range-keyed minimatch override in the lockfile.
         node-version: ['24', '26']
     defaults:
       run:
