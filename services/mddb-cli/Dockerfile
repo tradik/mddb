@@ -8,7 +8,7 @@
 
 # Build stage
 # Cross-compiled on the host's platform for the target (#410).
-FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine AS builder
 ARG TARGETOS=linux
 ARG TARGETARCH
 

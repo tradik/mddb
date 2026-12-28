@@ -1,6 +1,6 @@
-# bbolt v1.5.0 with mddb patches
+# bbolt v1.5.1 with mddb patches
 
-This is go.etcd.io/bbolt v1.5.0 (MIT, see LICENSE), used by mddbd through a
+This is go.etcd.io/bbolt v1.5.1 (MIT, see LICENSE), used by mddbd through a
 `replace` directive in `services/mddbd/go.mod`. The `cmd/`, `.github/`,
 `scripts/` and `tests/` directories of the release are left out (`tests/`
 holds integration suites that need gofail or root), and `go.mod` names the

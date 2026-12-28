@@ -9,7 +9,7 @@ import (
 	fl "go.etcd.io/bbolt/internal/freelist"
 )
 
-// Deferred freelist loading — an mddb patch to bbolt v1.5.0.
+// Deferred freelist loading — an mddb patch to bbolt v1.5.1.
 //
 // A writable open loads the freelist before it returns. Without a stored
 // freelist (NoFreelistSync) that walks every page of the file, which on a
