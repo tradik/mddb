@@ -52,13 +52,21 @@
     "prettier": "^3.10.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "ts-jest": "^29.4.15",
+    "ts-jest": "^29.4.16",
     "ts-loader": "^9.6.2",
     "typescript": "^6.0.3",
-    "webpack": "^5.114.3",
-    "webpack-cli": "^7.3.4"
+    "webpack": "^5.114.4",
+    "webpack-cli": "^8.0.0"
   },
   "overrides": {
-    "minimatch@>=7.0.0 <11.0.1": "^11.0.1"
+    "glob": "^14.0.9",
+    "minimatch": "^11.0.28",
+    "parse5": "^8.1.1",
+    "eslint-plugin-react": {
+      "minimatch": "^3.1.5"
+    },
+    "i18next-pseudo": {
+      "i18next": "^27.2.17"
+    }
   }
 }
