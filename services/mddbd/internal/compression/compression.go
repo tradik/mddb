@@ -135,8 +135,8 @@ func DecompressDoc(data []byte) ([]byte, error) {
 		return nil, errors.New("empty data")
 	}
 
-	flag := data[0]
-	payload := data[1:]
+	flag := data[0]     // #nosec G602 -- data is not empty, checked above
+	payload := data[1:] // #nosec G602 -- likewise
 
 	switch flag {
 	case FlagUncompressed:
