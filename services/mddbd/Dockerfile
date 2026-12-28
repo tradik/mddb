@@ -2,7 +2,7 @@
 # Stage 1: Build
 # Built on the host's platform and cross-compiled for the target, so an arm64
 # image gets an arm64 binary and no QEMU is needed (#410).
-FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine AS builder
 ARG TARGETOS=linux
 ARG TARGETARCH
 
