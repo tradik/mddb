@@ -40,14 +40,19 @@
 <script>
     /**
      * Replaces the video poster link with the YouTube player when clicked.
-     * Returns the iframe it inserted, or null when there was no poster.
+     * Returns the iframe it inserted, or null when there was no poster or its
+     * data-video-id is not a YouTube video id.
      */
     function playHeroVideo(link, doc) {
         if (!link || !link.parentNode) {
             return null;
         }
+        var videoId = link.getAttribute('data-video-id');
+        if (!/^[\w-]{11}$/.test(videoId)) {
+            return null;
+        }
         var frame = doc.createElement('iframe');
-        frame.src = 'https://www.youtube-nocookie.com/embed/' + link.getAttribute('data-video-id') +
+        frame.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(videoId) +
             '?autoplay=1&rel=0';
         frame.title = link.getAttribute('data-video-title');
         frame.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
@@ -61,8 +66,10 @@
         var link = document.querySelector('.hero-video-play');
         if (link) {
             link.addEventListener('click', function (e) {
-                e.preventDefault();
-                playHeroVideo(link, document);
+                // Without a player the link still opens the video on YouTube.
+                if (playHeroVideo(link, document)) {
+                    e.preventDefault();
+                }
             });
         }
     })();

@@ -57,9 +57,9 @@ test('the video sits under the calls to action as a poster linking to YouTube', 
   assert.doesNotMatch(hero, /<iframe/, 'no player before the visitor asks for it');
 });
 
-function videoSetup(withParent = true) {
+function videoSetup(withParent = true, videoId = 'Idg6NyNYQnU') {
   const attrs = {
-    'data-video-id': 'Idg6NyNYQnU',
+    'data-video-id': videoId,
     'data-video-title': 'MDDB video',
   };
   const link = { getAttribute: (k) => attrs[k] ?? null, parentNode: null };
@@ -88,6 +88,14 @@ test('no poster, or one already replaced, does nothing', () => {
   assert.equal(playHeroVideo(null, videoSetup().doc), null);
   const v = videoSetup(false);
   assert.equal(playHeroVideo(v.link, v.doc), null);
+});
+
+test('a malformed video id leaves the poster link in place', () => {
+  for (const id of [null, '', 'short', '../../evil?x=', 'Idg6NyNYQnU"><b>']) {
+    const v = videoSetup(true, id);
+    assert.equal(playHeroVideo(v.link, v.doc), null, String(id));
+    assert.deepEqual(v.replaced, []);
+  }
 });
 
 // ----- "Powers" strip -----

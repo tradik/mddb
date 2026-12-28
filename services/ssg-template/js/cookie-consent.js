@@ -216,6 +216,47 @@
     return cfg.categories.filter(function (c) { return c.required; }).map(function (c) { return c.id; });
   }
 
+  // node creates an element from attributes and children. String children
+  // become text nodes, so configured text is never parsed as HTML.
+  function node(tag, attrs, children) {
+    var el = document.createElement(tag);
+    Object.keys(attrs).forEach(function (name) { el.setAttribute(name, attrs[name]); });
+    (children || []).forEach(function (child) {
+      el.appendChild(typeof child === "string" ? document.createTextNode(child) : child);
+    });
+    return el;
+  }
+
+  // safeUrl lets the policy link point at a web page only: any scheme other
+  // than http(s), such as javascript:, falls back to the default policy page.
+  function safeUrl(url) {
+    try {
+      var protocol = new URL(url, location.href).protocol;
+      if (protocol === "https:" || protocol === "http:") return String(url);
+    } catch (e) { /* not a URL: use the default */ }
+    return DEFAULTS.policyUrl;
+  }
+
+  // categoryRow renders one consent category; a required one is always on.
+  function categoryRow(c, t) {
+    var attrs = { type: "checkbox", "data-cat": c.id };
+    if (c.required) {
+      attrs.checked = "";
+      attrs.disabled = "";
+    }
+    return node("label", { class: "ssg-cc-cat" }, [
+      node("input", attrs),
+      node("span", {}, [
+        node("strong", {}, [t[c.id] || c.id]),
+        node("small", {}, [t[c.id + "_d"] || ""]),
+      ]),
+    ]);
+  }
+
+  function actionButton(act, variant, label) {
+    return node("button", { type: "button", class: "ssg-cc-btn ssg-cc-" + variant, "data-act": act }, [label]);
+  }
+
   function buildDialog(cfg, t, onDone) {
     var wrap = document.createElement("div");
     var pos = cfg.position === "top" || cfg.position === "center" ? cfg.position : "bottom";
@@ -224,28 +265,16 @@
     wrap.setAttribute("aria-modal", "true");
     wrap.setAttribute("aria-labelledby", "ssg-cc-title");
 
-    var rows = cfg.categories.map(function (c) {
-      var label = t[c.id] || c.id;
-      var desc = t[c.id + "_d"] || "";
-      var checked = c.required ? "checked disabled" : "";
-      return (
-        '<label class="ssg-cc-cat">' +
-        '<input type="checkbox" data-cat="' + c.id + '" ' + checked + ">" +
-        "<span><strong>" + label + "</strong><small>" + desc + "</small></span>" +
-        "</label>"
-      );
-    }).join("");
-
-    wrap.innerHTML =
-      '<div class="ssg-cc-box">' +
-      '<h2 id="ssg-cc-title">' + t.title + "</h2>" +
-      "<p>" + t.body + ' <a href="' + cfg.policyUrl + '">' + t.policy + "</a>.</p>" +
-      '<div class="ssg-cc-cats">' + rows + "</div>" +
-      '<div class="ssg-cc-actions">' +
-      '<button type="button" class="ssg-cc-btn ssg-cc-secondary" data-act="reject">' + t.rejectAll + "</button>" +
-      '<button type="button" class="ssg-cc-btn ssg-cc-secondary" data-act="save">' + t.save + "</button>" +
-      '<button type="button" class="ssg-cc-btn ssg-cc-primary" data-act="accept">' + t.acceptAll + "</button>" +
-      "</div></div>";
+    wrap.appendChild(node("div", { class: "ssg-cc-box" }, [
+      node("h2", { id: "ssg-cc-title" }, [t.title]),
+      node("p", {}, [t.body + " ", node("a", { href: safeUrl(cfg.policyUrl) }, [t.policy]), "."]),
+      node("div", { class: "ssg-cc-cats" }, cfg.categories.map(function (c) { return categoryRow(c, t); })),
+      node("div", { class: "ssg-cc-actions" }, [
+        actionButton("reject", "secondary", t.rejectAll),
+        actionButton("save", "secondary", t.save),
+        actionButton("accept", "primary", t.acceptAll),
+      ]),
+    ]));
 
     wrap.addEventListener("click", function (e) {
       var act = e.target && e.target.getAttribute && e.target.getAttribute("data-act");
