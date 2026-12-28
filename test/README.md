@@ -40,7 +40,7 @@ CI build + vet (GO-011). Build/run any of them with `go run ./<dir>`:
   it in the `es-compat` job. See [QDRANT_COMPAT.md](../docs/QDRANT_COMPAT.md).
 
 ### Docker
-- `docker-compose.benchmark.yml` - MySQL 9.1 and PostgreSQL 17 containers
+- `docker-compose.benchmark.yml` - MySQL 9.7 and PostgreSQL 17 containers
 
 ### Generated Files
 - `lorem-*.md` - Test documents (3 sizes: ~124B, ~707B, ~1876B)
@@ -63,7 +63,7 @@ cd test
 ```
 
 This will:
-1. Start MySQL 9.1 and PostgreSQL 17 in Docker
+1. Start MySQL 9.7 and PostgreSQL 17 in Docker
 2. Run MDDB (gRPC) benchmark
 3. Run MySQL benchmark
 4. Run PostgreSQL benchmark
@@ -132,7 +132,7 @@ Each test uses 3 document sizes rotated evenly:
 ### Databases Tested
 
 1. **MDDB (gRPC)** - Embedded BoltDB with gRPC/Protobuf
-2. **MySQL 9.1** - Traditional relational database
+2. **MySQL 9.7** - Traditional relational database
 3. **PostgreSQL 17** - Advanced relational database
 
 ### Metrics Collected
