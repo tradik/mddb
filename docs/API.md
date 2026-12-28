@@ -1067,7 +1067,9 @@ indexes came from at the last load (`source`: `disk`, `rebuilt` or
 `partial`; `indexes`, per index; `reason`; `loadMs`; `caughtUp`, vectors
 stored after the checkpoint) and its last checkpoint write (`checkpoint`:
 `at`, `bytes`, `durationMs`, `indexes`, `error`) — and `hnswTombstones`, the
-removed or overwritten nodes `POST /v1/vector-compact` would clear. See
+removed or overwritten nodes `POST /v1/vector-compact` would clear. A
+collection configured with `quantization` also lists `quantized` under
+`indexes`; a disk-only collection lists nothing else. See
 [SEARCH.md](SEARCH.md#index-checkpoints-v2198).
 
 ```json

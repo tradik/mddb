@@ -14700,10 +14700,13 @@ components:
         indexes:
           type: object
           additionalProperties: { type: string, enum: [disk, rebuilt] }
-          description: The same per index (hnsw, ivf, pq, opq, sq, sq4).
+          description: >-
+            The same per index (hnsw, ivf, pq, opq, sq, sq4). Since v2.19.15 a
+            collection configured with quantization also has quantized, and a
+            disk-only collection has quantized alone.
         reason:
           type: string
-          description: Why something was rebuilt (no checkpoint, a failed checksum, another format version, another embedding model, stale vectors).
+          description: Why something was rebuilt (no checkpoint, a failed checksum, another format version, another embedding model, another quantization, stale vectors).
         loadMs:
           type: integer
           description: Time spent reading and matching the checkpoint.
