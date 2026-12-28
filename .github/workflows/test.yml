@@ -446,7 +446,7 @@ jobs:
           echo "All Go files are gofmt-formatted."
 
       - name: Run golangci-lint
-        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9
+        uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10
         with:
           version: latest
           working-directory: services/mddbd
@@ -455,7 +455,7 @@ jobs:
           args: --timeout=10m
 
       - name: Run golangci-lint (shared Go client)
-        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9
+        uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10
         with:
           version: latest
           working-directory: clients/go/mddb
@@ -466,14 +466,14 @@ jobs:
       # under test; both now carry real code, and gosec runs inside
       # golangci-lint as well as in the SAST workflow.
       - name: Run golangci-lint (mddb-cli)
-        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9
+        uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10
         with:
           version: latest
           working-directory: services/mddb-cli
           args: --timeout=5m
 
       - name: Run golangci-lint (tools/bench)
-        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9
+        uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10
         with:
           version: latest
           working-directory: tools/bench
@@ -1054,7 +1054,7 @@ jobs:
 
       - name: Scan
         if: env.SONAR_TOKEN != ''
-        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
         with:
           args: >
             -Dsonar.go.coverage.reportPaths=${{ runner.temp }}/sonar-reports/go-mddbd.out,${{ runner.temp }}/sonar-reports/go-cli.out,${{ runner.temp }}/sonar-reports/go-client.out
