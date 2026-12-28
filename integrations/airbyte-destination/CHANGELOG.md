@@ -3,10 +3,17 @@
 ## [Unreleased]
 
 ### Security
+- The image no longer installs `orjson` or `nltk`, both of which have open
+  advisories; `airbyte-cdk` is 7.53.0. `wcmatch` 10.0 stays because the CDK
+  pins it exactly; the connector does not load it.
 - The image installs from `requirements.lock`, every package pinned with its
   hashes, wheels only (`--only-binary :all: --require-hashes`). It installed
   `requirements.txt` ranges, so a build could pick up any new release, and an
   sdist's setup script could run during it. `make lock` regenerates the lock.
+
+### Changed
+- Base image is `python:3.14-slim` (was `3.13-slim`); CI runs Python `3.13`
+  and `3.14`.
 
 ## [0.1.1] — 2026-05-17
 

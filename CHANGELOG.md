@@ -7,8 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.19.15] - 2026-12-28
+
+Two full-text search defects are repaired, a quantized collection starts without computing its `int8` or `int4` vectors again, and the dependencies with open advisories are updated across the server, the clients and the integrations. Two answers change because they were wrong: a phrase with a stop word matches by the real distance between its words, and a highlight no longer marks a term inside a longer non-ASCII word.
+
+### Added
+
+- **Quantized vectors are read back at start (#487).** The index checkpoint of a collection configured with `quantization` now also holds its `int8` or `int4` vectors, so a start no longer computes them again. Disk-only collections get a checkpoint for the first time; it holds only those vectors. Each one is used only if the stored vector is unchanged and the collection still has the same `quantization`; the others are computed from the store. `/v1/vector-stats` lists the index as `quantized` under `indexPersistence.indexes`, and `/health` counts disk-only collections in `vectorIndexCheckpoints`. There is nothing to configure. After a downgrade to v2.19.8–v2.19.14, the older release logs `section of unknown kind 3` for a quantized collection, builds its indexes from the stored vectors once and writes its own checkpoint.
+
+### Security
+
+- **LangChain integration:** a checkout installed from the lock file no longer contains `orjson`, which has four advisories without a fixed release, among them memory corruption when serializing crafted lists. `wcmatch` moves to 13, which fixes slow matching on hostile paths. An install with pip on Python 3.10 still gets `orjson` through LangChain's own packages; on Python 3.11 or newer it does not.
+- **Airbyte destination:** the image no longer installs `orjson` or `nltk`, both with open advisories, and uses `airbyte-cdk` 7.53.0.
+- **Admin panel:** the HTML parser used to display documents is parse5 8.1.1. A document with certain malformed Unicode characters could make rendering fail (GHSA-wp8c-jm64-5g84).
+- **Chat skills imported from a URL:** an address with a `.` or `..` path segment is no longer read as a file in a GitHub repository, and every segment of the address the server then requests is escaped.
+- **Documentation site:** the cookie banner and the home page video player no longer interpret text from the page as HTML. The banner's policy link accepts only web addresses, and the player only a valid video id.
+- **Build and test tools** of the panel, the Chrome extension, the GitHub Action and the Grafana data source: packages with known vulnerabilities are updated (cross-spawn, glob, minimatch, i18next, parse5, semver, ws, protobufjs).
+
+### Changed
+
+- The server and the CLI are built with Go 1.27.5; their Docker images and the panel's use Alpine 3.25.
+- Go, Rust and Python dependencies are current, among them the TLS, HTTP/2 and cryptography libraries.
+- **Node.js client:** requires `@grpc/proto-loader` 0.8 and `@grpc/grpc-js` 1.14.7 and installs one copy of proto-loader where it installed two. The client API is unchanged.
+- The Airbyte destination image runs Python 3.14, and the Grafana image with the MDDB data source is Grafana 13.4.1. The chat widget is built with TypeScript 7 and the GitHub Action's bundle is rebuilt with current dependencies.
+- The development compose file uses Ollama 0.40.26.
+
 ### Fixed
 
+- **Phrase search finds phrases that contain a stop word.** `"state of the art"` returned nothing even for a document with exactly that text, because the words around a stop word were expected next to each other. A stop word in a phrase now holds its place and matches any one word there; `"state of the art"` no longer matches `state art`. No re-index is needed.
+- **Highlighting works on text in any script.** With `highlight: true`, a document containing certain letters (such as `Ⱥ`) or invalid UTF-8 could make the request fail or mark the wrong words, and fragments of non-ASCII text could begin or end in the middle of a character. Fragments now always break between characters, and a term is no longer marked inside a longer non-ASCII word.
+- **Storage engine:** bbolt 1.5.1. Deleting a bucket that holds other buckets no longer skips some of them, and the consistency check covers overflow pages.
 - **The documentation site asks before it counts visits** (#477) — `mddb.tradik.com` loaded Google Tag Manager on every page at once, which started Google Analytics 4 and set its cookies before a visitor had been asked anything. The site now carries a consent banner: Tag Manager is not requested until the visitor allows analytics, refusing takes one click, and the choice can be changed from the new [cookie policy](docs/COOKIE-POLICY.md) page (`/cookie-policy/`, linked from every footer). Consent Mode v2 declares every storage type denied until then. The `<noscript>` container iframe is gone, because it loaded the container whenever scripting was off, before any choice.
 - **Local builds and the `pages.dev` copy no longer reach analytics or search results** (#477) — the Tag Manager loader runs only on the hostname `mddb.tradik.com`, so a build served from `localhost` or `127.0.0.1` sends no page views. The copy Cloudflare Pages serves at `<project>.pages.dev` answered `200` with the whole site and nothing to tell a crawler it was a duplicate; it now sends `X-Robots-Tag: noindex`.
 - **The documentation site deploys again** — the 2.19.14 dependency batch moved the site generator's action to v1.9.15 and left the binary it downloads at v1.9.12, and the template test that keeps the two equal stopped the deploy, so `mddb.tradik.com` still showed 2.19.13. Both pins are now v1.9.20.

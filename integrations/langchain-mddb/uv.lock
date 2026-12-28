@@ -1331,7 +1331,7 @@ wheels = [
 
 [[package]]
 name = "langchain-mddb"
-version = "2.19.14"
+version = "2.19.15"
 source = { editable = "." }
 dependencies = [
     { name = "langchain-core", version = "1.7.7", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
@@ -1637,7 +1637,7 @@ wheels = [
 
 [[package]]
 name = "mddb-client"
-version = "2.19.14"
+version = "2.19.15"
 source = { directory = "../../clients/python" }
 dependencies = [
     { name = "grpcio" },
