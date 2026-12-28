@@ -100,11 +100,10 @@ updates:
       docker-minor-patch:
         update-types: [minor, patch]
     ignore:
-      # airbyte-cdk (every 7.x release, incl. latest) pins requires-python
-      # <3.14 — the connector cannot move past python:3.13 until the CDK
-      # lifts that cap. Re-check when airbyte-cdk 8 ships.
+      # airbyte-cdk 7.53 pins requires-python <3.15 — the connector cannot
+      # move past python:3.14 until the CDK lifts that cap.
       - dependency-name: python
-        versions: [">=3.14"]
+        versions: [">=3.15"]
 
   # --- GitHub Actions used by all workflows ---
   - package-ecosystem: github-actions

@@ -36,7 +36,7 @@ check: ## Run check command (URL=<mddb base url>)
 	python3 -m json.tool
 
 lock: ## Regenerate requirements.lock (hashes) from requirements.txt, in the image's Python
-	docker run --rm -v "$$PWD":/src -w /src python:3.13-slim sh -c '\
+	docker run --rm -v "$$PWD":/src -w /src python:3.14-slim sh -c '\
 	  pip install -q --root-user-action=ignore pip-tools && \
 	  pip-compile -q --generate-hashes --allow-unsafe --strip-extras --no-header \
 	    --output-file requirements.lock requirements.txt && \

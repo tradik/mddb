@@ -19,7 +19,7 @@ on:
   workflow_dispatch:
 
 env:
-  PYTHON_VERSION: '3.13'
+  PYTHON_VERSION: '3.14'
   WORKING_DIR: integrations/airbyte-destination
   DOCKER_HUB_USERNAME: tradik
   IMAGE_NAME: airbyte-destination-mddb
@@ -34,7 +34,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ['3.12', '3.13']
+        python-version: ['3.13', '3.14']
     defaults:
       run:
         working-directory: ${{ env.WORKING_DIR }}
@@ -65,7 +65,7 @@ jobs:
             -v
 
       - name: Upload coverage artifact
-        if: matrix.python-version == '3.13'
+        if: matrix.python-version == '3.14'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: coverage-xml

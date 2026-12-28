@@ -47,3 +47,15 @@ testpaths = ["tests"]
 # find it, because it is not there.
 [tool.uv.sources]
 mddb-client = { path = "../../clients/python" }
+
+# orjson has no release that fixes its open advisories (GHSA-x24x-6cph-g679,
+# GHSA-8w9h-qcf8-jg86, GHSA-gxwc-9pfr-x84p, GHSA-xx49-6mph-j9xm). langsmith and
+# langgraph-sdk moved to the meteorjson fork, but only in releases that need
+# Python 3.11. On 3.10 the fork's compatibility extra stands in for `import
+# orjson`. Both settings shape this checkout's lock only; they are not part of
+# the published package. Remove them when Python 3.10 support ends.
+[tool.uv]
+exclude-dependencies = ["orjson"]
+
+[dependency-groups]
+dev = ["meteorjson[orjson]>=3.13.0; python_version < '3.11'"]

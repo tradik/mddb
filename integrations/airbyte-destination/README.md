@@ -2,7 +2,7 @@
 
 [![Airbyte CDK](https://img.shields.io/badge/Airbyte%20CDK-python-615EFF?logo=airbyte&logoColor=white)](https://docs.airbyte.com/connector-development/cdk-python/)
 [![MDDB](https://img.shields.io/badge/MDDB-2.9.5%2B-1f7a8c)](https://github.com/tradik/mddb)
-[![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Coverage](https://img.shields.io/badge/coverage-97%25-brightgreen)](#tests)
 [![License](https://img.shields.io/badge/license-BSD--3--Clause-green)](#license)
 
@@ -119,17 +119,14 @@ make airbyte-test
 
 ## Known audit findings
 
-`pip-audit -r requirements.txt` reports 55 findings in two packages: `nltk`
-3.9.4 (53) and `setuptools` 80.10.2 (2). Both are pinned by `airbyte-cdk`
-itself — `nltk==3.9.4` and `setuptools<81` in every release up to 7.30.0 — so
-neither can be raised here without breaking the CDK's declared constraints.
+`pip-audit -r requirements.lock --disable-pip --require-hashes` reports two
+findings in one package: `wcmatch` 10.0 (CVE-2026-132276, CVE-2026-141598),
+slow matching of paths against hostile wildcard patterns. `airbyte-cdk` pins
+`wcmatch==10.0` in every release up to 7.53.0, so it cannot be raised here.
 
-This connector does not reach them. Its only import from the CDK is
-`airbyte_cdk.destinations.Destination`; nothing here imports `nltk`,
-`setuptools` or `pkg_resources`, or the CDK's file-based and document-parsing
-modules that use them. Upstream tracks the pin as
-[airbytehq/airbyte-python-cdk#1146](https://github.com/airbytehq/airbyte-python-cdk/issues/1146);
-the findings clear with the CDK release that lifts it.
+The connector does not reach it. Its only import from the CDK is
+`airbyte_cdk.destinations.Destination`; the CDK's file-based sources use
+`wcmatch`, and this connector has none.
 
 ## CI/CD
 
@@ -137,7 +134,7 @@ Workflow: [`.github/workflows/airbyte-destination.yml`](../../.github/workflows/
 
 | Job | When | What |
 | --- | --- | --- |
-| `test` | every PR + push (matrix: Python 3.12, 3.13) | `pytest --cov --cov-fail-under=90`, uploads `coverage.xml`. |
+| `test` | every PR + push (matrix: Python 3.13, 3.14) | `pytest --cov --cov-fail-under=90`, uploads `coverage.xml`. |
 | `smoke-spec` | every PR + push | Build image with Buildx + gha cache, run `spec` (assert `mddbUrl`/`apiKey` present), run `check` against `https://mddb.tradik.com`. |
 | `build-and-push` | **only push to `main`** | Multi-arch `linux/amd64,linux/arm64` build, push to Docker Hub and GHCR, SLSA build-provenance attestation. Tag comes from `metadata.yaml`'s `dockerImageTag`. |
 
