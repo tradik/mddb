@@ -732,8 +732,8 @@ k-means on each collection, so the load time grew with the number of
 vectors, and HNSW insertion and the training dominated it. Since v2.19.8 the
 built structures are also kept on disk and read back at start — see
 [Index checkpoints](#index-checkpoints-v2198) below. Collections with vectors
-enabled but none stored cost nothing. A disk-only collection loads its
-quantized vectors only.
+enabled but none stored cost nothing. A disk-only collection keeps only its
+quantized vectors in memory.
 
 Collections load smallest first, and each one is searchable as
 soon as its own vectors are in: a small collection answers while a large one
@@ -764,7 +764,12 @@ parameters, with each index's train state, are written to a checkpoint file
 and read back at the next start. A collection whose checkpoint matches skips
 the HNSW inserts and the k-means training: it answers on every algorithm as
 soon as its vectors are read. Flat and BQ have nothing to train and are
-filled from the stored vectors as before; so is a disk-only collection.
+filled from the stored vectors.
+
+Since v2.19.15 the checkpoint of a collection configured with
+`quantization` also holds its `int8` or `int4` vectors, which a start then
+does not compute again. A disk-only collection has no other index in memory,
+so its checkpoint holds the quantized vectors alone.
 
 **The store stays the truth.** The checkpoint is never trusted because of
 when it was written. It records, for every vector a structure was built
@@ -780,7 +785,11 @@ matched against the stored vectors one by one:
   a document removed or re-embedded after the checkpoint means the graph is
   built again;
 - a trained structure that covers fewer than half of the stored vectors
-  describes another corpus and is trained again.
+  describes another corpus and is trained again;
+- a quantized vector is used if the stored vector is unchanged and the
+  collection still has the same `quantization`; the others are quantized
+  from the store. After a change between `int8` and `int4` that is all of
+  them, and with `quantization` turned off none is loaded.
 
 Anything that cannot be verified is built exactly as before, and never stops
 the start: a missing, truncated or damaged file (any failed checksum),
@@ -788,6 +797,12 @@ another format version, another embedding model or variant (the collection's
 recorded provenance), another dimension, or other HNSW `m` /
 `efConstruction` or PQ / OPQ subspace settings. Indexes are decided one by
 one, so a start can read some and build others (`source: "partial"`).
+
+**Going back to an older release.** Releases from v2.19.8 to v2.19.14 do not
+know the quantized vectors and refuse a checkpoint that holds them. They log
+`index checkpoint is corrupt: section of unknown kind 3`, build all indexes
+of that collection from the stored vectors and write a checkpoint of their
+own. Collections without `quantization` are not affected.
 
 **When it is written.** A background writer checks every two seconds. A
 collection is written when its indexes changed and either
@@ -807,7 +822,9 @@ vectors of 128 dimensions: 26 ms for the HNSW graph, 16 ms for IVF) — and is
 then written with no lock held. The memory held is one index's capture plus
 a 1 MiB frame buffer. The file is about the size of the HNSW links plus 10
 bytes per vector per trained index, and the codebooks; tombstones carry their
-full vector, since the graph routes through them. For the 200,000-vector
+full vector, since the graph routes through them. Quantized vectors add one
+byte per dimension with `int8` and half a byte with `int4`, plus about 30
+bytes and the document key per vector. For the 200,000-vector
 collection above the file of all six indexes was 58 MB, written in under a
 second.
 

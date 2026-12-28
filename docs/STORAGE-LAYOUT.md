@@ -77,6 +77,8 @@ as it needs to.
 Since v2.19.8 the built vector indexes (HNSW graph, IVF, PQ, OPQ, SQ, SQ4)
 of each collection are kept in a checkpoint file, so a start reads them
 instead of building them ([SEARCH.md](SEARCH.md#index-checkpoints-v2198)).
+Since v2.19.15 the file also holds the `int8` or `int4` vectors of a
+quantized collection; a disk-only collection's file holds only those.
 It is a separate file, not a bbolt bucket: it is large, written as a whole
 and read sequentially.
 

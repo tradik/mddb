@@ -220,6 +220,9 @@ Notes:
 - Vectors are stored on disk in **full precision** for this mode, so the
   exact rescoring phase has lossless data to work with.
 - `vector-stats` reports `diskOnlyVectors: true` for such collections.
+- Since v2.19.15 the quantized vectors are kept in the collection's
+  [index checkpoint](SEARCH.md#index-checkpoints-v2198) and read back at
+  start.
 - Ideal for edge deployments and small VPS instances hosting large archives.
 
 ## Backward Compatibility
