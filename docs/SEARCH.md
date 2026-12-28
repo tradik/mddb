@@ -525,7 +525,7 @@ Tunables on the request:
 - `maxHighlights` — cap fragments per result (default 3).
 - `fragmentSize` — approx chars per fragment (default 150, snapped to word boundaries).
 
-Selection strategy: the extractor clusters nearby matches into one fragment so adjacent hits don't fragment into N tiny snippets, ranks clusters by hit count, trims to `maxHighlights`, then re-sorts the final list by document offset so UIs display them in reading order. Matching is case-insensitive on ASCII word boundaries — `"rust"` matches `Rust`, `RUST`, but not the `rust` inside `rustic`.
+Selection strategy: the extractor clusters nearby matches into one fragment so adjacent hits don't fragment into N tiny snippets, ranks clusters by hit count, trims to `maxHighlights`, then re-sorts the final list by document offset so UIs display them in reading order. Matching is case-insensitive and on whole words in any script: `"rust"` matches `Rust` and `RUST` but not the `rust` inside `rustic`, and `"кот"` does not match inside `скот`.
 
 ```bash
 curl -X POST http://localhost:11023/v1/fts \
