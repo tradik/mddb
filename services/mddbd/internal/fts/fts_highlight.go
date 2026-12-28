@@ -4,6 +4,7 @@ import (
 	"sort"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // --- Defaults ---
@@ -135,8 +136,8 @@ func ExtractHighlights(content string, terms []string, opts HighlightOptions) []
 // --- Hit detection ---
 
 // termHit is a single occurrence of one query term in the content. Both
-// offsets are byte positions, so len() arithmetic on content slices works
-// without Unicode awareness.
+// offsets are byte positions in the original content and fall between
+// characters, never inside one.
 type termHit struct {
 	term  string
 	start int
@@ -148,7 +149,7 @@ type termHit struct {
 // term and content are both folded to lowercase before comparison but
 // offsets refer to the original byte positions.
 func findTermHits(content string, terms []string) []termHit {
-	lowerContent := strings.ToLower(content)
+	folded := foldContent(content)
 	unique := make(map[string]struct{}, len(terms))
 	for _, t := range terms {
 		t = strings.ToLower(strings.TrimSpace(t))
@@ -165,14 +166,14 @@ func findTermHits(content string, terms []string) []termHit {
 	for term := range unique {
 		searchFrom := 0
 		for {
-			idx := strings.Index(lowerContent[searchFrom:], term)
+			idx := strings.Index(folded.text[searchFrom:], term)
 			if idx < 0 {
 				break
 			}
 			start := searchFrom + idx
 			end := start + len(term)
-			if isWordBoundary(lowerContent, start, end) {
-				hits = append(hits, termHit{term: term, start: start, end: end})
+			if isWordBoundary(folded.text, start, end) {
+				hits = append(hits, termHit{term: term, start: folded.origin(start), end: folded.origin(end)})
 			}
 			searchFrom = start + 1
 		}
@@ -181,19 +182,69 @@ func findTermHits(content string, terms []string) []termHit {
 	return hits
 }
 
+// foldedContent is a document body in lowercase, with the way back to the
+// original offsets. Lowercasing changes the encoded length of a few letters
+// ("Ⱥ" takes two bytes, "ⱥ" three) and of invalid bytes, so an offset in one
+// text is not always the same offset in the other.
+type foldedContent struct {
+	text   string
+	shifts []foldShift // in text order; empty when every length was kept
+}
+
+// foldShift says that from offset at of the lowercase text on, the original
+// offset is delta further.
+type foldShift struct{ at, delta int }
+
+func foldContent(content string) foldedContent {
+	f := foldedContent{text: strings.ToLower(content)}
+	at, delta := 0, 0
+	for i, r := range content {
+		if r < utf8.RuneSelf {
+			at++
+			continue
+		}
+		_, size := utf8.DecodeRuneInString(content[i:])
+		lowerSize := utf8.RuneLen(unicode.ToLower(r))
+		at += lowerSize
+		if size != lowerSize {
+			delta += size - lowerSize
+			f.shifts = append(f.shifts, foldShift{at: at, delta: delta})
+		}
+	}
+	return f
+}
+
+// origin converts an offset in the lowercase text to the original content.
+func (f foldedContent) origin(offset int) int {
+	i := sort.Search(len(f.shifts), func(i int) bool { return f.shifts[i].at > offset })
+	if i == 0 {
+		return offset
+	}
+	return offset + f.shifts[i-1].delta
+}
+
 // isWordBoundary returns true when a substring at [start, end) sits
 // between non-alphanumeric characters (or at the text edges). Matches
 // the standard "\b...\b" regex intuition without paying the regex cost.
 func isWordBoundary(content string, start, end int) bool {
-	before := start == 0 || !isWordChar(rune(content[start-1]))
-	after := end == len(content) || !isWordChar(rune(content[end]))
-	return before && after
+	return !wordCharBefore(content, start) && !wordCharAt(content, end)
 }
 
-// isWordChar classifies letters, digits and underscore as part of a word —
-// identical to the standard regex "\w" class. ASCII-only for speed; real
-// Unicode letter classes would require iterating runes, which doubles
-// work for the hot loop. Good enough for highlight boundaries.
+// wordCharBefore and wordCharAt report whether the whole character that ends
+// or begins at byte i is part of a word; false at the text edges.
+func wordCharBefore(content string, i int) bool {
+	r, _ := utf8.DecodeLastRuneInString(content[:i])
+	return isWordChar(r)
+}
+
+func wordCharAt(content string, i int) bool {
+	r, _ := utf8.DecodeRuneInString(content[i:])
+	return isWordChar(r)
+}
+
+// isWordChar classifies letters and digits of any script, and underscore, as
+// part of a word. It takes a decoded character: the bytes of a multi-byte
+// letter read one at a time are not letters.
 func isWordChar(r rune) bool {
 	return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_'
 }
@@ -300,41 +351,40 @@ func buildFragment(content string, startOff, endOff int, cluster []termHit, opts
 }
 
 // snapLeft advances `i` rightward until it sits at a word boundary,
-// so the fragment doesn't begin mid-word. Caps the walk at FragmentSize
-// to stop pathological inputs (one-long-token docs) from spinning.
+// so the fragment doesn't begin mid-word. Caps the walk at half the default
+// fragment size to stop pathological inputs (one-long-token docs) from
+// spinning; it then starts mid-word, but never inside a character.
 func snapLeft(content string, i int) int {
-	if i <= 0 {
-		return 0
+	for i < len(content) && !utf8.RuneStart(content[i]) {
+		i++
 	}
-	cap := i + defaultHighlightFragmentSize/2
-	if cap > len(content) {
-		cap = len(content)
-	}
-	for j := i; j < cap; j++ {
-		if !isWordChar(rune(content[j-1])) || !isWordChar(rune(content[j])) {
+	limit := min(i+defaultHighlightFragmentSize/2, len(content))
+	for j := i; j < limit; {
+		if !wordCharBefore(content, j) || !wordCharAt(content, j) {
 			return j
 		}
+		_, size := utf8.DecodeRuneInString(content[j:])
+		j += size
 	}
 	return i
 }
 
 // snapRight moves `i` leftward to the nearest word boundary so the
-// fragment doesn't cut mid-word either.
+// fragment doesn't cut mid-word either, nor inside a character.
 func snapRight(content string, i int) int {
 	if i >= len(content) {
 		return len(content)
 	}
-	floor := i - defaultHighlightFragmentSize/2
-	if floor < 0 {
-		floor = 0
+	for i > 0 && !utf8.RuneStart(content[i]) {
+		i--
 	}
-	for j := i; j > floor; j-- {
-		if j >= len(content) {
-			continue
-		}
-		if !isWordChar(rune(content[j])) || (j > 0 && !isWordChar(rune(content[j-1]))) {
+	floor := max(i-defaultHighlightFragmentSize/2, 0)
+	for j := i; j > floor; {
+		if !wordCharBefore(content, j) || !wordCharAt(content, j) {
 			return j
 		}
+		_, size := utf8.DecodeLastRuneInString(content[:j])
+		j -= size
 	}
 	return i
 }
