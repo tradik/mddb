@@ -61,7 +61,7 @@ jobs:
           cache-dependency-path: ${{ matrix.module.path }}/go.sum
 
       - name: Install govulncheck
-        run: go install golang.org/x/vuln/cmd/govulncheck@v1.6.0 # NOSONAR -- immutable, explicitly pinned tool version
+        run: go install golang.org/x/vuln/cmd/govulncheck@v1.11.0 # NOSONAR -- immutable, explicitly pinned tool version
 
       # Through a gate rather than bare: govulncheck cannot be told an
       # advisory is wrong, and GO-2026-6443 lists grpc v1.84.0 as affected
@@ -108,7 +108,7 @@ jobs:
       # job to fail — red for a reason that has nothing to do with the
       # dependencies it was meant to check.
       - name: Install cargo-audit
-        run: cargo install cargo-audit --version 0.22.2 --locked --force # NOSONAR -- immutable, explicitly pinned tool version
+        run: cargo install cargo-audit --version 0.23.0 --locked --force # NOSONAR -- immutable, explicitly pinned tool version
 
       - name: Audit dependencies
         working-directory: services/mddb-chat
