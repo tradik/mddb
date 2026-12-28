@@ -49,8 +49,8 @@ func (de *DeltaEncoder) Decode(baseData, encodedData []byte) ([]byte, error) {
 		return nil, fmt.Errorf("empty encoded data")
 	}
 
-	flag := encodedData[0]
-	data := encodedData[1:]
+	flag := encodedData[0]  // #nosec G602 -- encodedData is not empty, checked above
+	data := encodedData[1:] // #nosec G602 -- likewise
 
 	if flag == 0 {
 		// Full data

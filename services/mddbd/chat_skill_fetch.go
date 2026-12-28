@@ -56,6 +56,9 @@ func parseGitHubFileURL(u *url.URL) (gitHubFile, bool) {
 	default:
 		return gitHubFile{}, false
 	}
+	if hasDotSegment(seg) {
+		return gitHubFile{}, false // not a file: it would walk out of the repository
+	}
 	rest := seg[2:]
 	f := gitHubFile{owner: seg[0], repo: seg[1], rest: strings.Join(rest, "/")}
 	if len(rest) > 3 && rest[0] == "refs" && (rest[1] == "heads" || rest[1] == "tags") {
@@ -63,6 +66,27 @@ func parseGitHubFileURL(u *url.URL) (gitHubFile, bool) {
 	}
 	f.ref, f.path = rest[0], strings.Join(rest[1:], "/")
 	return f, true
+}
+
+// hasDotSegment reports whether a path holds an empty, "." or ".." segment,
+// which joining would resolve to another path than the one written.
+func hasDotSegment(seg []string) bool {
+	for _, s := range seg {
+		if s == "" || s == "." || s == ".." {
+			return true
+		}
+	}
+	return false
+}
+
+// repositoryFilePath is the URL path of a file in a repository, every
+// segment escaped so none is read as path syntax.
+func repositoryFilePath(owner, repo, path string) string {
+	seg := append([]string{owner, repo}, strings.Split(path, "/")...)
+	for i, s := range seg {
+		seg[i] = url.PathEscape(s)
+	}
+	return strings.Join(seg, "/")
 }
 
 // isCommitSHA reports whether s is a full Git commit id.
@@ -96,7 +120,7 @@ func resolveGitHubCommit(ctx context.Context, f gitHubFile) string {
 	if isCommitSHA(f.ref) {
 		return f.ref
 	}
-	target, _ := url.JoinPath(chatSkillGitHubAPI, "repos", f.owner, f.repo, "commits", f.ref)
+	target, _ := url.JoinPath(chatSkillGitHubAPI, "repos", url.PathEscape(f.owner), url.PathEscape(f.repo), "commits", url.PathEscape(f.ref))
 	body, err := chatSkillGet(ctx, target, 64, "application/vnd.github.sha")
 	if sha := strings.TrimSpace(string(body)); err == nil && isCommitSHA(sha) {
 		return sha
@@ -117,7 +141,7 @@ func fetchChatSkill(ctx context.Context, rawURL string) (text string, src *ChatS
 		if commit = resolveGitHubCommit(ctx, f); commit != "" {
 			at = commit + "/" + f.path
 		}
-		target, _ = url.JoinPath(chatSkillGitHubRaw, f.owner, f.repo, at)
+		target = strings.TrimRight(chatSkillGitHubRaw, "/") + "/" + repositoryFilePath(f.owner, f.repo, at)
 	}
 	body, err := chatSkillGet(ctx, target, int64(chatSkillMaxBytes())+chatSkillFrontMatterAllowance, "")
 	if err != nil {

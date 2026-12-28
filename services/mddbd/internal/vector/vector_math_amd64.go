@@ -67,7 +67,7 @@ func CosineSimilarity(a, b []float32) float32 {
 	if useAVX2 {
 		if n := len(a) &^ 7; n > 0 {
 			var parts [3]float32
-			cosinePartsAVX2(&a[0], &b[0], n, &parts)
+			cosinePartsAVX2(&a[0], &b[0], n, &parts) // #nosec G602 -- n > 0 and the lengths are equal
 			dotProduct, normA, normB = parts[0], parts[1], parts[2]
 			i = n
 		}
@@ -95,7 +95,7 @@ func dotProductSimilarity(a, b []float32) float32 {
 	i := 0
 	if useAVX2 {
 		if n := len(a) &^ 7; n > 0 {
-			sum = dotAVX2(&a[0], &b[0], n)
+			sum = dotAVX2(&a[0], &b[0], n) // #nosec G602 -- n > 0 and the lengths are equal
 			i = n
 		}
 	}

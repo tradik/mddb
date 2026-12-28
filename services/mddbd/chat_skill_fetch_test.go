@@ -36,6 +36,9 @@ func TestParseGitHubFileURL(t *testing.T) {
 		"https://gist.githubusercontent.com/acme/0123/raw/SKILL.md":                  {},
 		"https://example.com/acme/skills/blob/main/SKILL.md":                         {},
 		"https://github.com/acme/skills/blob/main":                                   {},
+		"https://raw.githubusercontent.com/acme/skills/main/../../other/SKILL.md":    {},
+		"https://raw.githubusercontent.com/acme/./main/SKILL.md":                     {},
+		"https://github.com/acme/skills/blob/main//SKILL.md":                         {},
 		"https://raw.githubusercontent.com/acme/skills/refs/heads/main/b/c/SKILL.md": {"acme", "skills", "main", "b/c/SKILL.md", "refs/heads/main/b/c/SKILL.md"},
 	} {
 		u, err := url.Parse(raw)
@@ -46,6 +49,9 @@ func TestParseGitHubFileURL(t *testing.T) {
 		if got != want || isGitHub != (want.owner != "") {
 			t.Errorf("%s: %+v %v, want %+v", raw, got, isGitHub, want)
 		}
+	}
+	if got := repositoryFilePath("acme", "sk ills", "main/a b/SKILL.md"); got != "acme/sk%20ills/main/a%20b/SKILL.md" {
+		t.Errorf("repositoryFilePath: %s", got)
 	}
 	if isCommitSHA("main") || isCommitSHA(strings.Repeat("z", 40)) || isCommitSHA("abcd") || !isCommitSHA(skillShaOne) {
 		t.Error("isCommitSHA")

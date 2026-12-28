@@ -79,7 +79,7 @@ func UnmarshalBinlogEntry(data []byte) (*BinlogEntry, int, error) {
 	pos += 8
 
 	// Type
-	entryType := BinlogEntryType(data[pos])
+	entryType := BinlogEntryType(data[pos]) // #nosec G602 -- data holds a whole header, checked above
 	pos++
 
 	// Timestamp
