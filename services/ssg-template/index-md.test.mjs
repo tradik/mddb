@@ -47,3 +47,9 @@ test('chat widget starts only on a local host', () => {
   for (const host of ['localhost', '127.0.0.1', '[::1]']) assert.ok(re.test(host), host);
   for (const host of ['mddb.tradik.com', 'localhost.example.com', 'evil-localhost']) assert.ok(!re.test(host), host);
 });
+
+test('only assistant markdown is rendered as HTML; visitor text stays text', () => {
+  const sinks = [...html.matchAll(/^.*\.innerHTML = (?!'[^']*';).*$/gm)].map((m) => m[0].trim());
+  assert.deepEqual(sinks, ["if (m.role === 'assistant') el.innerHTML = md(m.content);"]);
+  assert.ok(html.includes('else el.textContent = m.content;'));
+});

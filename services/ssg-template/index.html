@@ -221,7 +221,7 @@
             const raw = codeEl.textContent;
             const lang = codeEl.getAttribute('data-terminal') || 'bash';
             const lines = raw.split('\n');
-            codeEl.innerHTML = '';
+            codeEl.replaceChildren();
             codeEl.dataset.animated = 'done';
 
             let inContinuation = false;
@@ -439,8 +439,6 @@
                 return h;
             }
 
-            function esc(t) { const d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
-
             // A character scan, not replace(/<[^>]*>/g, ''). That regex needs a
             // closing > to match, so an unterminated tag survives it whole:
             // "hi <img src=x onerror=alert(1)" comes out unchanged. This scan
@@ -635,11 +633,12 @@
 
                 // Messages
                 if (state.messages.length !== lastMsgCount || state.isStreaming) {
-                    msgsEl.innerHTML = '';
+                    msgsEl.replaceChildren();
                     for (const m of state.messages) {
                         const el = document.createElement('div');
                         el.className = 'msg ' + m.role;
-                        el.innerHTML = m.role === 'assistant' ? md(m.content) : esc(m.content);
+                        if (m.role === 'assistant') el.innerHTML = md(m.content);
+                        else el.textContent = m.content;
                         msgsEl.appendChild(el);
                     }
                     lastMsgCount = state.messages.length;
