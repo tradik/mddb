@@ -158,3 +158,9 @@ func TestCodeIndexIsReachableByProseQueries(t *testing.T) {
 		}
 	}
 }
+
+func TestSplitCamelOfNothing(t *testing.T) {
+	if got := splitCamel(""); got != nil {
+		t.Errorf("splitCamel(\"\") = %v, want nil", got)
+	}
+}

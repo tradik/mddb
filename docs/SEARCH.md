@@ -218,7 +218,7 @@ curl -X POST http://localhost:11023/v1/fts \
 
 #### Phrase Search
 
-Matches exact sequences of consecutive terms using the positional index.
+Matches exact sequences of consecutive terms using the positional index. Stop words are not indexed, but they keep their place: `"state of the art"` finds that text, and also any text with two other words between `state` and `art`. It does not match `state art`.
 
 ```bash
 curl -X POST http://localhost:11023/v1/fts \
