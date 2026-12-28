@@ -24,10 +24,10 @@ import (
 // the old checkpoint is still whole, only older.
 
 // Persistable is an index whose built structure can be checkpointed: the
-// HNSW graph, the indexes that train a structure (IVF, PQ, OPQ, SQ,
-// SQ4), and the quantized index's payloads. The flat and binary indexes
-// have nothing to keep — they are their vectors — and are filled from
-// the store as before.
+// HNSW graph, the indexes that train a structure (IVF, PQ, OPQ, SQ, SQ4),
+// and the quantized index's payloads. The flat and binary indexes have
+// nothing to keep — they are their vectors — and are filled from the store
+// as before.
 type Persistable interface {
 	VectorSearcher
 	// PersistStamp changes whenever the collection's structure does, so a
@@ -52,7 +52,10 @@ type snapshotEncoder interface {
 	encode(e *persistEncoder)
 }
 
-// Section layouts.
+// Section layouts. A section has no length, so a build that does not know a
+// kind cannot step over it: it reports the checkpoint as corrupt, builds
+// every index of the collection from the store and writes the file again.
+// That is what a release before 2.19.15 does with persistKindQuantized.
 const (
 	persistKindEnd       byte = 0
 	persistKindGraph     byte = 1
@@ -76,7 +79,7 @@ type CheckpointMeta struct {
 // Checkpoint is a decoded, verified checkpoint file.
 type Checkpoint struct {
 	Meta     CheckpointMeta
-	sections map[string]any // by index name: *graphSection or *trainedSection
+	sections map[string]any // by index name: *graphSection, *trainedSection or *quantizedSection
 }
 
 // CheckpointInfo describes a checkpoint just written.
@@ -270,6 +273,9 @@ func (cp *Checkpoint) Has(name string) bool {
 	return ok
 }
 
+// Sections is how many indexes the checkpoint holds a structure for.
+func (cp *Checkpoint) Sections() int { return len(cp.sections) }
+
 // Restore gives the named index its structure from the checkpoint, matched
 // against vectors — everything the store holds for the collection. It
 // returns the vectors the checkpoint did not cover, for the caller to add,
@@ -288,7 +294,7 @@ func (cp *Checkpoint) Restore(name string, searcher VectorSearcher, vectors map[
 
 // missingFrom lists the stored vectors an index did not take from a
 // checkpoint, sorted so they are added in the same order every start.
-func missingFrom(vectors, covered map[string][]float32) []string {
+func missingFrom[V any](vectors map[string][]float32, covered map[string]V) []string {
 	var missing []string
 	for id := range vectors {
 		if _, ok := covered[id]; !ok {

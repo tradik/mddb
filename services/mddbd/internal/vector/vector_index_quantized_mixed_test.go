@@ -100,3 +100,15 @@ func TestQuantizedSimilarityNeverReadsPastThePayload(t *testing.T) {
 		})
 	}
 }
+
+// Add stores int8 and int4 only; a vector of any other type is not scored.
+func TestAQuantizedSearchSkipsAnUnknownType(t *testing.T) {
+	qi := NewQuantizedVectorIndex(func(string) QuantizationType { return QuantInt8 })
+	if err := qi.Add("c", "known", vec(8, 0.1)); err != nil {
+		t.Fatal(err)
+	}
+	qi.collections["c"].vectors["unknown"] = &storedQuantized{QuantizedVector: QuantizedVector{Type: QuantNone, Dims: 8}}
+	if got := qi.Search("c", vec(8, 0.1), 5, -1, nil); len(got) != 1 || got[0].DocID != "known" {
+		t.Errorf("found %v", got)
+	}
+}

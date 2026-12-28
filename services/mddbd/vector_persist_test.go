@@ -21,10 +21,10 @@ import (
 // SRCH-023: the HNSW graph and the trained structures are read back from a
 // checkpoint at start instead of being built again.
 
-// persistAlgorithms are the indexes the server runs.
-func persistSearchers(flat *vec.VectorIndex) map[string]vec.VectorSearcher {
+// persistSearchers are the indexes the server runs, in small settings.
+func persistSearchers(s *Server) map[string]vec.VectorSearcher {
 	return map[string]vec.VectorSearcher{
-		"flat": flat, "hnsw": vec.NewHNSWIndex(8, 64, 64), "ivf": vec.NewIVFIndex(4, 5),
+		"flat": s.VectorIndex, "quantized": s.QuantizedVecIndex, "hnsw": vec.NewHNSWIndex(8, 64, 64), "ivf": vec.NewIVFIndex(4, 5),
 		"pq": vec.NewPQIndex(4, 16, 5), "opq": vec.NewOPQIndex(4, 16, 3, 2),
 		"sq": vec.NewSQIndex(), "sq4": vec.NewSQ4Index(), "bq": vec.NewBQIndex(4),
 	}
@@ -44,7 +44,7 @@ func persistServer(t *testing.T, sizes map[string]int) *Server {
 		_ = os.RemoveAll(collectionDir(s.Path))
 	})
 	s.Metrics = metrics.NewMetrics(true, nil)
-	s.VectorSearchers = persistSearchers(s.VectorIndex)
+	s.VectorSearchers = persistSearchers(s)
 	for coll, n := range sizes {
 		putPersistVectors(t, s, coll, 0, n, 1)
 	}
@@ -86,7 +86,8 @@ func restart(t *testing.T, s *Server, stop bool) {
 		s.stopCheckpoints()
 	}
 	s.VectorIndex = vec.NewVectorIndex()
-	s.VectorSearchers = persistSearchers(s.VectorIndex)
+	s.QuantizedVecIndex = vec.NewQuantizedVectorIndex(s.collectionQuantType)
+	s.VectorSearchers = persistSearchers(s)
 	s.vectorLoad.persist.mu.Lock()
 	s.vectorLoad.persist.state = nil
 	s.vectorLoad.persist.loop = nil
@@ -157,7 +158,7 @@ func TestVectorPersistCatchesUpLaterWrites(t *testing.T) {
 		t.Fatalf("%+v", st)
 	}
 	for name, sr := range s.VectorSearchers {
-		if sr.CollectionSize("docs") != 160 {
+		if name != "quantized" && sr.CollectionSize("docs") != 160 {
 			t.Errorf("%s holds %d", name, sr.CollectionSize("docs"))
 		}
 	}
@@ -359,7 +360,7 @@ func TestVectorPersistWriteFailureIsReported(t *testing.T) {
 		s.VectorSearchers[name] = vec.NewVectorIndex()
 	}
 	s.VectorSearchers["hnsw"] = stampOnly{vec.NewHNSWIndex(8, 64, 64)}
-	s.writeCheckpoint("docs", s.vectorLoad.persist.entry("docs"), 1)
+	s.writeCheckpoint("docs", s.vectorLoad.persist.entry("docs"), annStamp{sum: 1})
 	if _, err := os.Stat(s.annIndexPath("docs")); !os.IsNotExist(err) {
 		t.Fatal("an empty checkpoint left the old file")
 	}
@@ -374,21 +375,22 @@ func TestVectorPersistDue(t *testing.T) {
 	t.Setenv("MDDB_VECTOR_INDEX_CHECKPOINT_INTERVAL_SEC", "60")
 	t.Setenv("MDDB_VECTOR_INDEX_CHECKPOINT_CHANGES", "100")
 	now := time.Now()
+	at := func(writes uint64) annStamp { return annStamp{sum: 3 * writes, writes: writes} }
 	cases := []struct {
-		st    annCollection
-		stamp uint64
-		want  bool
+		st     annCollection
+		writes uint64
+		want   bool
 	}{
 		{annCollection{}, 1, true},
-		{annCollection{lastWrite: now.Add(-time.Hour), current: true, stamp: 1}, 2, true},
-		{annCollection{lastWrite: now.Add(-time.Second), current: true, stamp: 1}, 500, false},
-		{annCollection{lastWrite: now.Add(-30 * time.Second), current: true, stamp: 1}, 500, true},
-		{annCollection{lastWrite: now.Add(-30 * time.Second), current: true, stamp: 1}, 50, false},
+		{annCollection{lastWrite: now.Add(-time.Hour), current: true, stamp: at(1)}, 2, true},
+		{annCollection{lastWrite: now.Add(-time.Second), current: true, stamp: at(1)}, 500, false},
+		{annCollection{lastWrite: now.Add(-30 * time.Second), current: true, stamp: at(1)}, 500, true},
+		{annCollection{lastWrite: now.Add(-30 * time.Second), current: true, stamp: at(1)}, 50, false},
 		{annCollection{lastWrite: now.Add(-30 * time.Second), lastDuration: 2 * time.Second}, 1, false},
 		{annCollection{lastWrite: now.Add(-30 * time.Second)}, 1, true},
 	}
 	for i, c := range cases {
-		if got := c.st.due(c.stamp, now); got != c.want {
+		if got := c.st.due(at(c.writes), now); got != c.want {
 			t.Errorf("case %d: due %v", i, got)
 		}
 	}
@@ -434,7 +436,7 @@ func TestVectorPersistWaitsForTheLoad(t *testing.T) {
 	if _, err := os.Stat(s.Path + ".ann"); !os.IsNotExist(err) {
 		t.Fatal("written before the load")
 	}
-	if s.restoreIndexes("docs", nil, nil) != nil {
+	if s.restoreIndexes("docs", nil) != nil {
 		t.Fatal("restored nothing into something")
 	}
 }

@@ -135,8 +135,8 @@ func (s *Server) annCollections() []string {
 // checkpointCollection writes a collection's checkpoint if it is due.
 func (s *Server) checkpointCollection(collection string, final bool) {
 	p := &s.vectorLoad.persist
-	stamp := s.annStamp(collection)
-	if stamp == 0 {
+	stamp := s.indexStamp(collection)
+	if stamp.sum == 0 {
 		// No index holds anything for it: deleted, or never indexed.
 		p.forget(collection)
 		_ = os.Remove(s.annIndexPath(collection))
@@ -153,7 +153,7 @@ func (s *Server) checkpointCollection(collection string, final bool) {
 
 // due reports whether a collection whose indexes are at stamp should be
 // written now. Caller holds the persistence lock.
-func (st *annCollection) due(stamp uint64, now time.Time) bool {
+func (st *annCollection) due(stamp annStamp, now time.Time) bool {
 	if st.lastWrite.IsZero() {
 		return true
 	}
@@ -161,7 +161,7 @@ func (st *annCollection) due(stamp uint64, now time.Time) bool {
 	if elapsed >= annCheckpointInterval() {
 		return true
 	}
-	behind := !st.current || stamp-st.stamp >= annCheckpointChanges()
+	behind := !st.current || stamp.writes-st.stamp.writes >= annCheckpointChanges()
 	return behind && elapsed >= max(annMinSpacing, 20*st.lastDuration)
 }
 
@@ -173,7 +173,7 @@ func (st *annCollection) due(stamp uint64, now time.Time) bool {
 // or replication snapshot (which takes the write lock, then writeMu to drop
 // the files) waits for a write in progress instead of having the database
 // closed under it, and never the other way round.
-func (s *Server) writeCheckpoint(collection string, st *annCollection, stamp uint64) {
+func (s *Server) writeCheckpoint(collection string, st *annCollection, stamp annStamp) {
 	s.restoreMu.RLock()
 	defer s.restoreMu.RUnlock()
 	p := &s.vectorLoad.persist
@@ -184,7 +184,7 @@ func (s *Server) writeCheckpoint(collection string, st *annCollection, stamp uin
 	path := s.annIndexPath(collection)
 	meta := vec.CheckpointMeta{
 		Collection: collection, Fingerprint: s.annFingerprint(collection),
-		Vectors:     uint64(s.VectorIndex.CollectionSize(collection)), // #nosec G115 -- a count
+		Vectors:     s.indexedVectors(collection),
 		CreatedUnix: start.Unix(),
 	}
 	info, err := vec.WriteCheckpoint(path, meta, s.VectorSearchers)
@@ -210,6 +210,16 @@ func (s *Server) writeCheckpoint(collection string, st *annCollection, stamp uin
 		"Time the last index checkpoint of a collection took to write.", labels, took.Seconds())
 	s.Metrics.SetGauge("mddb_vector_index_checkpoint_bytes",
 		"Size of a collection's index checkpoint file.", labels, float64(info.Bytes))
+}
+
+// indexedVectors is how many vectors the collection has in memory. A
+// disk-only collection has none in the flat index.
+func (s *Server) indexedVectors(collection string) uint64 {
+	n := s.VectorIndex.CollectionSize(collection)
+	if s.QuantizedVecIndex != nil {
+		n = max(n, s.QuantizedVecIndex.CollectionSize(collection))
+	}
+	return uint64(n) // #nosec G115 -- a count
 }
 
 // invalidateCheckpoints removes every checkpoint and forgets what was known
