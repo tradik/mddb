@@ -3,7 +3,7 @@ data:
   connectorType: destination
   connectorSubtype: api
   definitionId: 1e3a1f9a-0e7d-4e3d-9c1c-2f51b1b1dddb
-  dockerImageTag: 0.1.1
+  dockerImageTag: 0.1.2
   dockerRepository: tradik/airbyte-destination-mddb
   documentationUrl: https://github.com/tradik/mddb/tree/main/integrations/airbyte-destination
   githubIssueLabel: destination-mddb

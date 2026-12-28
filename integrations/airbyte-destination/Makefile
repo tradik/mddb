@@ -4,7 +4,7 @@
 
 SHELL      := /bin/bash
 IMAGE      := tradik/airbyte-destination-mddb
-TAG        := 0.1.1
+TAG        := 0.1.2
 URL        ?= https://mddb.tradik.com
 VENV       := .venv
 

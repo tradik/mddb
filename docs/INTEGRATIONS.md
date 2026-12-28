@@ -1046,8 +1046,8 @@ graph TB
 
 | Registry | Image |
 | --- | --- |
-| Docker Hub | `tradik/airbyte-destination-mddb:0.1.1` |
-| GHCR | `ghcr.io/tradik/airbyte-destination-mddb:0.1.1` (multi-arch + SLSA build-provenance) |
+| Docker Hub | `tradik/airbyte-destination-mddb:0.1.2` |
+| GHCR | `ghcr.io/tradik/airbyte-destination-mddb:0.1.2` (multi-arch + SLSA build-provenance) |
 
 Source: [integrations/airbyte-destination/](https://github.com/tradik/mddb/tree/main/integrations/airbyte-destination)
 
@@ -1057,7 +1057,7 @@ Source: [integrations/airbyte-destination/](https://github.com/tradik/mddb/tree/
 2. Fill in:
    - **Connector display name:** `MDDB`
    - **Docker repository name:** `tradik/airbyte-destination-mddb`
-   - **Docker image tag:** `0.1.1`
+   - **Docker image tag:** `0.1.2`
    - **Connector documentation URL:** `https://github.com/tradik/mddb/tree/main/integrations/airbyte-destination`
 3. **Add**. Airbyte runs `spec` and renders the form.
 4. **Destinations → ⊕ New destination → MDDB** → fill `mddbUrl` (e.g. `https://mddb.tradik.com`) and optional `apiKey` (bearer `vk_…`) → **Set up destination**. Airbyte executes `check` against the MDDB instance and should report `SUCCEEDED`.

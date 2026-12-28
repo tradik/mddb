@@ -1,7 +1,7 @@
 FROM python:3.14-slim
 
 LABEL io.airbyte.name=airbyte/destination-mddb \
-      io.airbyte.version=0.1.1 \
+      io.airbyte.version=0.1.2 \
       org.opencontainers.image.title="Airbyte Destination MDDB" \
       org.opencontainers.image.source="https://github.com/tradik/airbyte" \
       org.opencontainers.image.licenses="BSD-3-Clause"

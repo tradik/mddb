@@ -18,7 +18,7 @@ Two full-text search defects are repaired, a quantized collection starts without
 ### Security
 
 - **LangChain integration:** a checkout installed from the lock file no longer contains `orjson`, which has four advisories without a fixed release, among them memory corruption when serializing crafted lists. `wcmatch` moves to 13, which fixes slow matching on hostile paths. An install with pip on Python 3.10 still gets `orjson` through LangChain's own packages; on Python 3.11 or newer it does not.
-- **Airbyte destination:** the image no longer installs `orjson` or `nltk`, both with open advisories, and uses `airbyte-cdk` 7.53.0.
+- **Airbyte destination:** the image no longer installs `orjson` or `nltk`, both with open advisories, and uses `airbyte-cdk` 7.53.0. It is published as `tradik/airbyte-destination-mddb:0.1.2`; it also installs from a lock file with hashes, wheels only.
 - **Admin panel:** the HTML parser used to display documents is parse5 8.1.1. A document with certain malformed Unicode characters could make rendering fail (GHSA-wp8c-jm64-5g84).
 - **Chat skills imported from a URL:** an address with a `.` or `..` path segment is no longer read as a file in a GitHub repository, and every segment of the address the server then requests is escaped.
 - **Documentation site:** the cookie banner and the home page video player no longer interpret text from the page as HTML. The banner's policy link accepts only web addresses, and the player only a valid video id.

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.2] — 2026-12-28
+
 ### Security
 - The image no longer installs `orjson` or `nltk`, both of which have open
   advisories; `airbyte-cdk` is 7.53.0. `wcmatch` 10.0 stays because the CDK
