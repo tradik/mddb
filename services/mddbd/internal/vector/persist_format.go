@@ -295,7 +295,8 @@ func (d *persistDecoder) read(p []byte) {
 	}
 }
 
-// fixed reads n bytes into the scratch buffer; n is small and constant.
+// fixed reads n bytes into the scratch buffer, which the next read reuses;
+// n is small: a record's fixed fields, or at most persistMaxString.
 func (d *persistDecoder) fixed(n int) []byte {
 	if cap(d.scratch) < n {
 		d.scratch = make([]byte, n)
@@ -330,7 +331,7 @@ func (d *persistDecoder) str() string {
 		d.fail(corruptf("string of %d bytes", n))
 		return ""
 	}
-	return string(d.bytes(d.count(uint64(n), 1)))
+	return string(d.fixed(d.count(uint64(n), 1)))
 }
 
 // bytes reads n bytes into a slice of its own; n has been through count.

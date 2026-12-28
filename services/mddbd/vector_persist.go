@@ -21,7 +21,9 @@ import (
 // vectors took about a minute of graph inserts and one to two minutes of
 // k-means, during which a search got flat or a 503. Each collection now has
 // a checkpoint file with those structures (internal/vector/persist_*.go),
-// written in the background and at a clean stop, and read back at start.
+// written in the background and at a clean stop, and read back at start. A
+// quantized collection's int8 or int4 vectors are in it too; for a disk-only
+// collection they are all that is.
 //
 // The store stays the truth. A checkpoint is matched against the stored
 // vectors one by one; what it does not know is added the usual way, and a
@@ -87,7 +89,7 @@ type annCollection struct {
 	// Checkpoint is the last attempt to write one.
 	Checkpoint *annCheckpointStatus `json:"checkpoint,omitempty"`
 
-	stamp        uint64        // the indexes' stamp the file on disk was written at
+	stamp        annStamp      // the indexes' stamp the file on disk was written at
 	current      bool          // the file on disk is what stamp describes
 	lastWrite    time.Time     // the last attempt
 	lastDuration time.Duration // how long it took
@@ -158,24 +160,47 @@ func (s *Server) persistables() map[string]vec.Persistable {
 	return out
 }
 
-// annStamp changes whenever a checkpoint of the collection would differ
-// from the last: the sum of what each index counts, each of which only
-// grows. Zero means no index has built anything for it.
-func (s *Server) annStamp(collection string) uint64 {
-	var stamp uint64
+// checkpointedIndexes are the persistables that hold something for the
+// collection as it is configured: the quantized index only when the
+// collection is quantized, and nothing but it when it is disk-only.
+func (s *Server) checkpointedIndexes(collection string) map[string]vec.Persistable {
+	out := s.persistables()
+	diskOnly, quantized := s.collectionDiskOnly(collection), s.collectionQuantType(collection) != vec.QuantNone
+	for name := range out {
+		if (name == "quantized" && !quantized) || (name != "quantized" && diskOnly) {
+			delete(out, name)
+		}
+	}
+	return out
+}
+
+// annStamp says how far a collection's indexes are, from what each counts.
+// The counts only grow while the collection exists.
+type annStamp struct {
+	// sum changes whenever a checkpoint would differ from the last. Zero
+	// means no index has built anything.
+	sum uint64
+	// writes grows by one with each vector write. HNSW and the quantized
+	// index both count every write, so it is the largest count.
+	writes uint64
+}
+
+// indexStamp reads the collection's stamp.
+func (s *Server) indexStamp(collection string) annStamp {
+	var stamp annStamp
 	for _, p := range s.persistables() {
-		stamp += p.PersistStamp(collection)
+		n := p.PersistStamp(collection)
+		stamp.sum += n
+		stamp.writes = max(stamp.writes, n)
 	}
 	return stamp
 }
 
 // restoreIndexes gives the indexes their structures from the collection's
 // checkpoint and records where each came from. vectors is everything the
-// store holds for the collection. names, when set, limits which indexes
-// are offered the checkpoint — a disk-only collection restores the
-// quantized index alone, the only one it populates. The result says which
-// vectors each restored index still needs; nil when nothing was restored.
-func (s *Server) restoreIndexes(collection string, vectors map[string][]float32, names map[string]bool) annPending {
+// store holds for the collection. The result says which vectors each
+// restored index still needs; nil when nothing was restored.
+func (s *Server) restoreIndexes(collection string, vectors map[string][]float32) annPending {
 	if !s.annEnabled() || len(vectors) == 0 {
 		return nil
 	}
@@ -187,10 +212,7 @@ func (s *Server) restoreIndexes(collection string, vectors map[string][]float32,
 	if err != nil {
 		st.Reason = err.Error()
 	}
-	for name, p := range s.persistables() {
-		if names != nil && !names[name] {
-			continue
-		}
+	for name, p := range s.checkpointedIndexes(collection) {
 		st.Indexes[name] = annRebuilt
 		if cp == nil {
 			continue
@@ -209,10 +231,12 @@ func (s *Server) restoreIndexes(collection string, vectors map[string][]float32,
 	}
 	st.Source = annSource(st.Indexes)
 	st.LoadMs = time.Since(start).Milliseconds()
-	// A checkpoint that was read whole and covered everything is still the
-	// one to keep; anything else is written again once the load is done.
-	if st.Source == annFromDisk && st.CaughtUp == 0 {
-		st.stamp, st.current, st.lastWrite = s.annStamp(collection), true, time.Now()
+	// A checkpoint that covered everything and holds nothing else is still
+	// the one to keep; any other is written again once the load is done. One
+	// holds more when the collection's quantization was turned off, or it
+	// became disk-only, since it was written.
+	if st.Source == annFromDisk && st.CaughtUp == 0 && cp.Sections() == len(st.Indexes) {
+		st.stamp, st.current, st.lastWrite = s.indexStamp(collection), true, time.Now()
 	}
 	s.vectorLoad.persist.set(collection, st)
 	s.reportIndexLoad(collection, st)

@@ -203,17 +203,11 @@ func (s *Server) loadCollectionVectors(collection string, load *vectorLoadState)
 	// vectors are never loaded into the float32 searchers.
 	diskOnly := s.collectionDiskOnly(collection)
 
-	// SRCH-023: the graph and the trained structures come from the
-	// collection's checkpoint when it has one that matches these vectors;
-	// pending is what each index read that way still has to be given. A
-	// disk-only collection populates the quantized index alone, so that
-	// is the only checkpoint it is offered.
-	var pending annPending
-	if diskOnly {
-		pending = s.restoreIndexes(collection, collVecs, map[string]bool{"quantized": true})
-	} else {
-		pending = s.restoreIndexes(collection, collVecs, nil)
-	}
+	// SRCH-023: the graph, the trained structures and the quantized vectors
+	// come from the collection's checkpoint when it has one that matches
+	// these vectors; pending is what each index read that way still has to
+	// be given.
+	pending := s.restoreIndexes(collection, collVecs)
 
 	refused, sinceReport := 0, 0
 	for docID, rec := range records {

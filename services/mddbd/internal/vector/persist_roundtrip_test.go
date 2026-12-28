@@ -37,6 +37,8 @@ func persistIndexes() map[string]VectorSearcher {
 		"sq":   NewSQIndex(),
 		"sq4":  NewSQ4Index(),
 		"bq":   NewBQIndex(4),
+
+		"quantized": persistQuantized(QuantInt8),
 	}
 }
 
@@ -87,7 +89,7 @@ func TestPersistRoundTripAnswersAlike(t *testing.T) {
 	}
 
 	cp, info, _ := persistWrite(t, orig, coll)
-	want := []string{"hnsw", "ivf", "opq", "pq", "sq", "sq4"}
+	want := []string{"hnsw", "ivf", "opq", "pq", "quantized", "sq", "sq4"}
 	if !reflect.DeepEqual(info.Sections, want) || info.Bytes <= 0 {
 		t.Fatalf("sections %v bytes %d", info.Sections, info.Bytes)
 	}
@@ -146,7 +148,7 @@ func TestPersistRestoreReportsWhatTheCheckpointMissed(t *testing.T) {
 	// One replaced vector: the trained indexes file it again; the graph
 	// cannot, so it is stale.
 	stored["d1"] = persistVecs(1, 8, 5)["d0"]
-	for _, name := range []string{"ivf", "pq", "opq"} {
+	for _, name := range []string{"ivf", "pq", "opq", "quantized"} {
 		missing, err := cp.Restore(name, persistIndexes()[name], stored)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
@@ -175,7 +177,7 @@ func TestPersistRestoreRefusesAnotherCorpus(t *testing.T) {
 	persistFill(t, orig, coll, persistVecs(100, 8, 6))
 	cp, _, _ := persistWrite(t, orig, coll)
 	other := persistVecs(100, 8, 7)
-	for _, name := range []string{"ivf", "pq", "opq", "sq", "sq4", "hnsw"} {
+	for _, name := range []string{"ivf", "pq", "opq", "sq", "sq4", "hnsw", "quantized"} {
 		if _, err := cp.Restore(name, persistIndexes()[name], other); !errors.Is(err, ErrCheckpointStale) {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -211,6 +213,7 @@ func TestPersistRestoreRefusesOtherSettingsAndSections(t *testing.T) {
 		{"ivf from pq", "pq", NewIVFIndex(4, 5), ErrCheckpointCorrupt},
 		{"sq from sq4", "sq4", NewSQIndex(), ErrCheckpointCorrupt},
 		{"sq4 from ivf", "ivf", NewSQ4Index(), ErrCheckpointCorrupt},
+		{"quantized from sq", "sq", persistQuantized(QuantInt8), ErrCheckpointCorrupt},
 		{"sq4 from sq", "sq", NewSQ4Index(), ErrCheckpointCorrupt},
 	}
 	for _, c := range cases {

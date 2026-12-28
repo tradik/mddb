@@ -18,14 +18,20 @@ type QuantizedVectorIndex struct {
 }
 
 type quantizedCollection struct {
-	quantType QuantizationType
-	vectors   map[string]*QuantizedVector // key -> quantized vector
-	// fingerprints is the vectorFingerprint of the float32 vector each
-	// entry was quantized from, kept so a checkpoint can be matched
-	// against the stored vectors without quantizing them again.
-	fingerprints map[string]uint64
+	vectors map[string]*storedQuantized // key -> quantized vector
 	// stamp grows on every change and backs PersistStamp (SRCH-023).
 	stamp uint64
+}
+
+// storedQuantized is a vector as the index holds it. It is replaced when the
+// document changes and never modified, so a checkpoint reads it without the
+// lock (SRCH-023). The fingerprint is kept beside the vector because it is
+// free there: Go allocates 64 bytes for a QuantizedVector of 56.
+type storedQuantized struct {
+	QuantizedVector
+	// fingerprint is the vectorFingerprint of the float32 vector this was
+	// quantized from: what a checkpoint is matched against the store by.
+	fingerprint uint64
 }
 
 // NewQuantizedVectorIndex creates a new quantized vector index.
@@ -49,30 +55,21 @@ func (qi *QuantizedVectorIndex) Add(collection, docID string, vector []float32) 
 	if err := CheckVector(vector, 0); err != nil {
 		return err
 	}
-	qt := qi.resolveQuantType(collection)
-	if qt == QuantNone {
-		return nil // not quantized, skip
-	}
-
-	qv := QuantizeFloat32(vector, qt)
+	qv := QuantizeFloat32(vector, qi.resolveQuantType(collection))
 	if qv == nil {
-		return nil
+		return nil // the collection is not quantized
 	}
+	item := &storedQuantized{QuantizedVector: *qv, fingerprint: vectorFingerprint(vector)}
 
 	qi.mu.Lock()
 	defer qi.mu.Unlock()
 
 	coll := qi.collections[collection]
 	if coll == nil {
-		coll = &quantizedCollection{
-			quantType:    qt,
-			vectors:      make(map[string]*QuantizedVector),
-			fingerprints: make(map[string]uint64),
-		}
+		coll = &quantizedCollection{vectors: make(map[string]*storedQuantized)}
 		qi.collections[collection] = coll
 	}
-	coll.vectors[docID] = qv
-	coll.fingerprints[docID] = vectorFingerprint(vector)
+	coll.vectors[docID] = item
 	coll.stamp++
 	return nil
 }
@@ -84,7 +81,6 @@ func (qi *QuantizedVectorIndex) Remove(collection, docID string) {
 	if coll, ok := qi.collections[collection]; ok {
 		if _, had := coll.vectors[docID]; had {
 			delete(coll.vectors, docID)
-			delete(coll.fingerprints, docID)
 			coll.stamp++
 		}
 	}
@@ -145,7 +141,7 @@ func (qi *QuantizedVectorIndex) search(collection string, query []float32, topK 
 		if q == nil {
 			continue
 		}
-		score := similarityFor(qv.Type)(q, qv)
+		score := similarityFor(qv.Type)(q, &qv.QuantizedVector)
 		if float64(score) >= threshold {
 			results = append(results, VectorResult{DocID: docID, Score: score})
 		}
