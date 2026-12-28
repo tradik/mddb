@@ -48,7 +48,7 @@ mkdir -p "${OUT}/in" "${OUT}/reports"
 # A dry run prints the Docker plan when neither is installed.
 docker_scanner=(docker run --rm -e SONAR_TOKEN -v "${REPO}:${REPO}" -v "${OUT}:${OUT}" -w "${REPO}"
 	--user "$(id -u):$(id -g)" "${SCANNER_IMAGE}")
-if command -v docker >/dev/null; then
+if docker version >/dev/null 2>&1; then
 	scanner=("${docker_scanner[@]}")
 elif command -v sonar-scanner >/dev/null; then
 	scanner=(sonar-scanner)

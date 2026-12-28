@@ -224,6 +224,29 @@ func mergePhraseResults(a, b []FTSResult) []FTSResult {
 	return a
 }
 
+// countPhraseStarts counts the positions in firstPositions from which every
+// later term of the phrase follows at its distance. positionsOf reads one
+// term's positions in the document; each term is read once, and only while
+// a start is still possible.
+func countPhraseStarts(firstPositions []uint32, phraseTerms []positionedTerm, positionsOf func(term string) []uint32) int {
+	starts := firstPositions
+	first := phraseTerms[0]
+	for _, next := range phraseTerms[1:] {
+		if len(starts) == 0 {
+			return 0
+		}
+		termPositions := positionsOf(next.term)
+		kept := make([]uint32, 0, len(starts))
+		for _, startPos := range starts {
+			if containsPos(termPositions, startPos+next.pos-first.pos) {
+				kept = append(kept, startPos)
+			}
+		}
+		starts = kept
+	}
+	return len(starts)
+}
+
 // searchPhraseTerms finds documents where phraseTerms occur as far apart as
 // their positions say.
 func (f *FTSIndex) searchPhraseTerms(collection string, phraseTerms []positionedTerm) ([]FTSResult, error) {
@@ -253,30 +276,9 @@ func (f *FTSIndex) searchPhraseTerms(collection string, phraseTerms []positioned
 				continue
 			}
 
-			firstPositions := decodePositions(v)
-			if len(firstPositions) == 0 {
-				continue
-			}
-
-			// For each starting position, check that the remaining terms follow at their distance
-			matchCount := 0
-			for _, startPos := range firstPositions {
-				match := true
-				for _, next := range phraseTerms[1:] {
-					termKey := ftspKey(collection, next.term, docID)
-					posData := bPos.Get(termKey)
-					termPositions := decodePositions(posData)
-					expected := startPos + next.pos - first.pos
-					if !containsPos(termPositions, expected) {
-						match = false
-						break
-					}
-				}
-				if match {
-					matchCount++
-				}
-			}
-
+			matchCount := countPhraseStarts(decodePositions(v), phraseTerms, func(term string) []uint32 {
+				return decodePositions(bPos.Get(ftspKey(collection, term, docID)))
+			})
 			if matchCount > 0 {
 				scores[docID] = &docScore{id: docID, count: matchCount}
 			}
