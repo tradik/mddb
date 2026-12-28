@@ -1272,7 +1272,7 @@ Perform full-text search across document content. Supports multiple search modes
 **Search Modes**:
 - **simple**: Standard full-text search with TF-IDF/BM25/BM25F/PMISparse scoring
 - **boolean**: Boolean operators — `rust AND performance`, `rust OR golang`, `NOT java`, `+required -excluded`
-- **phrase**: Exact phrase matching — `"machine learning algorithms"` (consecutive terms)
+- **phrase**: Exact phrase matching — `"machine learning algorithms"` (consecutive terms; a stop word in the phrase matches any one word in its place)
 - **wildcard**: Pattern matching — `prog*` (any suffix), `te?t` (single char)
 - **proximity**: Terms within N words — `"rust systems"` with `distance: 5`
 - **auto**: Auto-detects mode from query syntax (default)

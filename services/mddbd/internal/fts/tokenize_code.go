@@ -213,12 +213,12 @@ func mergeCodeQueryTerms(terms map[string]int, text string, stopWords map[string
 
 // tokenizeOrderedCode is the phrase reading of source: whole identifiers in
 // order, as TokenizePositionsCode stored them.
-func tokenizeOrderedCode(text string) []string {
-	var out []string
+func tokenizeOrderedCode(text string) []positionedTerm {
+	var out []positionedTerm
 	var cur strings.Builder
 	flush := func() {
 		if cur.Len() > 0 {
-			out = append(out, strings.ToLower(cur.String()))
+			out = append(out, positionedTerm{term: strings.ToLower(cur.String()), pos: uint32(len(out))}) // #nosec G115 -- a word count of one phrase
 			cur.Reset()
 		}
 	}

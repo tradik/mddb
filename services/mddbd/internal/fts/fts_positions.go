@@ -3,6 +3,7 @@ package fts
 import (
 	"bytes"
 	"encoding/binary"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -48,76 +49,49 @@ func decodePositions(data []byte) []uint32 {
 	return positions
 }
 
+// positionedTerm is a term and its word position in the text it came from.
+type positionedTerm struct {
+	term string
+	pos  uint32
+}
+
+// eachPositionedTerm passes the terms of a text to emit, in order. A stop
+// word yields no term but still takes up a position, so the distance between
+// two terms is the same in a document and in a phrase quoted from it. A
+// one-byte word takes none.
+func eachPositionedTerm(text string, stemmer Stemmer, stopWords map[string]bool, emit func(positionedTerm)) {
+	var pos uint32
+	separator := func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }
+	for w := range strings.FieldsFuncSeq(strings.ToLower(text), separator) {
+		if len(w) < 2 {
+			continue
+		}
+		if !stopWords[w] {
+			if stemmer != nil {
+				w = stemmer.Stem(w)
+			}
+			emit(positionedTerm{term: w, pos: pos})
+		}
+		pos++
+	}
+}
+
 // TokenizePositions splits text into a map of term -> positions (word offsets).
 func (f *FTSIndex) TokenizePositions(text string) map[string][]uint32 {
-	positions := make(map[string][]uint32)
-	text = strings.ToLower(text)
-
-	var word strings.Builder
-	var pos uint32
-	for _, r := range text {
-		if unicode.IsLetter(r) || unicode.IsDigit(r) {
-			word.WriteRune(r)
-		} else {
-			if word.Len() >= 2 {
-				w := word.String()
-				if !f.stopWords[w] {
-					if f.stemmer != nil {
-						w = f.stemmer.Stem(w)
-					}
-					positions[w] = append(positions[w], pos)
-				}
-				pos++
-			}
-			word.Reset()
-		}
-	}
-	if word.Len() >= 2 {
-		w := word.String()
-		if !f.stopWords[w] {
-			if f.stemmer != nil {
-				w = f.stemmer.Stem(w)
-			}
-			positions[w] = append(positions[w], pos)
-		}
-	}
-	return positions
+	return tokenizePositions(text, f.stemmer, f.stopWords)
 }
 
 // TokenizePositionsLang splits text into a map of term -> positions using language-specific processing.
 func (f *FTSIndex) TokenizePositionsLang(text, lang string) map[string][]uint32 {
 	stemmer, stopWords := f.resolveLang(lang)
-	positions := make(map[string][]uint32)
-	text = strings.ToLower(text)
+	return tokenizePositions(text, stemmer, stopWords)
+}
 
-	var word strings.Builder
-	var pos uint32
-	for _, r := range text {
-		if unicode.IsLetter(r) || unicode.IsDigit(r) {
-			word.WriteRune(r)
-		} else {
-			if word.Len() >= 2 {
-				w := word.String()
-				if !stopWords[w] {
-					if stemmer != nil {
-						w = stemmer.Stem(w)
-					}
-					positions[w] = append(positions[w], pos)
-				}
-				pos++
-			}
-			word.Reset()
-		}
-	}
-	if word.Len() >= 2 {
-		w := word.String()
-		if !stopWords[w] {
-			if stemmer != nil {
-				w = stemmer.Stem(w)
-			}
-			positions[w] = append(positions[w], pos)
-		}
-	}
+func tokenizePositions(text string, stemmer Stemmer, stopWords map[string]bool) map[string][]uint32 {
+	positions := make(map[string][]uint32)
+	eachPositionedTerm(text, stemmer, stopWords, func(t positionedTerm) {
+		positions[t.term] = append(positions[t.term], t.pos)
+	})
 	return positions
 }
 
@@ -175,34 +149,7 @@ func (f *FTSIndex) IndexPositions(collection, docID, content string) error {
 	}
 
 	return f.update(collection, func(tx *bolt.Tx) error {
-		bPos := tx.Bucket(bucketFTSPos)
-		if bPos == nil {
-			return nil
-		}
-
-		// Remove old entries via reverse index
-		revKey := ftspRevKey(collection, docID)
-		if old := bPos.Get(revKey); old != nil {
-			oldTerms := strings.Split(string(old), ",")
-			for _, term := range oldTerms {
-				if term != "" {
-					_ = bPos.Delete(ftspKey(collection, term, docID))
-				}
-			}
-		}
-
-		// Store new entries
-		termList := make([]string, 0, len(positions))
-		for term, posSlice := range positions {
-			k := ftspKey(collection, term, docID)
-			if err := bPos.Put(k, encodePositions(posSlice)); err != nil {
-				return err
-			}
-			termList = append(termList, term)
-		}
-
-		// Store reverse index
-		return bPos.Put(revKey, []byte(strings.Join(termList, ",")))
+		return f.indexPositionsInTx(tx, putNow, collection, docID, positions)
 	})
 }
 
@@ -233,16 +180,19 @@ func (f *FTSIndex) removePositionsInTx(tx *bolt.Tx, collection, docID string) {
 	_ = bPos.Delete(revKey)
 }
 
-// SearchPhrase finds documents containing an exact phrase (consecutive terms).
+// SearchPhrase finds documents containing an exact phrase: its terms in the
+// same order and at the same distances. A stop word in the phrase is not in
+// the index, so it stands for any one word at its place.
 func (f *FTSIndex) SearchPhrase(collection string, phrase string, limit int) ([]FTSResult, error) {
-	results, err := f.searchPhraseTerms(collection, f.tokenizeOrdered(phrase))
+	prose := f.tokenizeOrdered(phrase)
+	results, err := f.searchPhraseTerms(collection, prose)
 	if err != nil {
 		return nil, err
 	}
 	// Source stores whole identifiers as positions, so "mem_page_alloc" is
 	// one term there, not three (#326). Both readings are searched; a
 	// document found by both keeps the higher count.
-	if code := tokenizeOrderedCode(phrase); len(code) > 0 && !sameTerms(code, f.tokenizeOrdered(phrase)) {
+	if code := tokenizeOrderedCode(phrase); len(code) > 0 && !slices.Equal(code, prose) {
 		more, err := f.searchPhraseTerms(collection, code)
 		if err != nil {
 			return nil, err
@@ -254,18 +204,6 @@ func (f *FTSIndex) SearchPhrase(collection string, phrase string, limit int) ([]
 		results = results[:limit]
 	}
 	return results, nil
-}
-
-func sameTerms(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
 }
 
 func mergePhraseResults(a, b []FTSResult) []FTSResult {
@@ -286,8 +224,9 @@ func mergePhraseResults(a, b []FTSResult) []FTSResult {
 	return a
 }
 
-// searchPhraseTerms finds documents where phraseTerms occur consecutively.
-func (f *FTSIndex) searchPhraseTerms(collection string, phraseTerms []string) ([]FTSResult, error) {
+// searchPhraseTerms finds documents where phraseTerms occur as far apart as
+// their positions say.
+func (f *FTSIndex) searchPhraseTerms(collection string, phraseTerms []positionedTerm) ([]FTSResult, error) {
 	if len(phraseTerms) == 0 {
 		return nil, nil
 	}
@@ -305,7 +244,8 @@ func (f *FTSIndex) searchPhraseTerms(collection string, phraseTerms []string) ([
 		}
 
 		// Get document IDs that contain the first term
-		firstPrefix := ftspKey(collection, phraseTerms[0], "")
+		first := phraseTerms[0]
+		firstPrefix := ftspKey(collection, first.term, "")
 		c := bPos.Cursor()
 		for k, v := c.Seek(firstPrefix); k != nil && bytes.HasPrefix(k, firstPrefix); k, v = c.Next() {
 			docID := string(k[len(firstPrefix):])
@@ -318,15 +258,15 @@ func (f *FTSIndex) searchPhraseTerms(collection string, phraseTerms []string) ([
 				continue
 			}
 
-			// For each starting position, check if remaining terms follow consecutively
+			// For each starting position, check that the remaining terms follow at their distance
 			matchCount := 0
 			for _, startPos := range firstPositions {
 				match := true
-				for offset := 1; offset < len(phraseTerms); offset++ {
-					termKey := ftspKey(collection, phraseTerms[offset], docID)
+				for _, next := range phraseTerms[1:] {
+					termKey := ftspKey(collection, next.term, docID)
 					posData := bPos.Get(termKey)
 					termPositions := decodePositions(posData)
-					expected := startPos + uint32(offset)
+					expected := startPos + next.pos - first.pos
 					if !containsPos(termPositions, expected) {
 						match = false
 						break
@@ -347,12 +287,13 @@ func (f *FTSIndex) searchPhraseTerms(collection string, phraseTerms []string) ([
 		return nil, err
 	}
 
+	matched := termsOf(phraseTerms)
 	results := make([]FTSResult, 0, len(scores))
 	for _, ds := range scores {
 		results = append(results, FTSResult{
 			DocID:        ds.id,
 			Score:        float64(ds.count),
-			MatchedTerms: phraseTerms,
+			MatchedTerms: matched,
 		})
 	}
 	return results, nil
@@ -360,7 +301,7 @@ func (f *FTSIndex) searchPhraseTerms(collection string, phraseTerms []string) ([
 
 // SearchProximity finds documents where phrase terms appear within N words of each other.
 func (f *FTSIndex) SearchProximity(collection string, phrase string, distance int, limit int) ([]FTSResult, error) {
-	phraseTerms := f.tokenizeOrdered(phrase)
+	phraseTerms := termsOf(f.tokenizeOrdered(phrase))
 	if len(phraseTerms) < 2 {
 		return nil, nil
 	}
@@ -443,38 +384,19 @@ func (f *FTSIndex) SearchProximity(collection string, phrase string, distance in
 	return results, nil
 }
 
-// tokenizeOrdered returns terms in order (preserving sequence for phrase matching).
-func (f *FTSIndex) tokenizeOrdered(text string) []string {
-	text = strings.ToLower(text)
-	var terms []string
-	var word strings.Builder
-
-	for _, r := range text {
-		if unicode.IsLetter(r) || unicode.IsDigit(r) {
-			word.WriteRune(r)
-		} else {
-			if word.Len() >= 2 {
-				w := word.String()
-				if !f.stopWords[w] {
-					if f.stemmer != nil {
-						w = f.stemmer.Stem(w)
-					}
-					terms = append(terms, w)
-				}
-			}
-			word.Reset()
-		}
-	}
-	if word.Len() >= 2 {
-		w := word.String()
-		if !f.stopWords[w] {
-			if f.stemmer != nil {
-				w = f.stemmer.Stem(w)
-			}
-			terms = append(terms, w)
-		}
-	}
+// tokenizeOrdered returns a phrase's terms in order, with their positions.
+func (f *FTSIndex) tokenizeOrdered(text string) []positionedTerm {
+	var terms []positionedTerm
+	eachPositionedTerm(text, f.stemmer, f.stopWords, func(t positionedTerm) { terms = append(terms, t) })
 	return terms
+}
+
+func termsOf(terms []positionedTerm) []string {
+	out := make([]string, len(terms))
+	for i, t := range terms {
+		out[i] = t.term
+	}
+	return out
 }
 
 // containsPos checks if a position slice contains a specific value.
