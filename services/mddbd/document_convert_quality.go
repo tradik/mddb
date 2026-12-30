@@ -119,4 +119,9 @@ func conversionMeta(meta map[string][]string, c conversion) {
 			meta[k] = v
 		}
 	}
+	if c.Format == formatDicom {
+		// Not the caller's to override: it keeps the text from the embedding
+		// provider (mayEmbed).
+		meta[metaKind] = []string{dicomKindFile}
+	}
 }

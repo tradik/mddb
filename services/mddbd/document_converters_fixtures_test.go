@@ -343,7 +343,7 @@ func TestConvertFixturesGolden(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			c, err := convertToMarkdown(formatFromFilename(name), data, false)
+			c, err := convertToMarkdown(formatFromFilename(name), data, convertOptions{})
 			if name == "random.bin" {
 				if err == nil {
 					t.Fatalf("random bytes converted: %+v", c)
@@ -378,7 +378,7 @@ func TestConvertFixturesConfidence(t *testing.T) {
 		if name == "random.bin" {
 			continue
 		}
-		c, err := convertToMarkdown(formatFromFilename(name), data, false)
+		c, err := convertToMarkdown(formatFromFilename(name), data, convertOptions{})
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}

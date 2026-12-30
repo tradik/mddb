@@ -25,10 +25,17 @@ func marshalAndEncrypt(doc *storage.Doc, collection string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	return sealForCollection(buf, collection)
+}
+
+// sealForCollection returns data as it is stored in the given collection:
+// sealed when the collection is opted into at-rest encryption and a key is
+// loaded, unchanged otherwise. maybeDecrypt is the inverse.
+func sealForCollection(data []byte, collection string) ([]byte, error) {
 	if globalEncryptor == nil {
-		return buf, nil
+		return data, nil
 	}
-	return globalEncryptor.Encrypt(buf, collection)
+	return globalEncryptor.Encrypt(data, collection)
 }
 
 // maybeDecrypt returns plaintext for data — transparently decrypting

@@ -31,7 +31,8 @@ const (
 // bucket missing here cannot be read once the old key is removed.
 var sealedBuckets = [][]byte{
 	[]byte("docs"), []byte("rev"),
-	bucketImages, // RAG-010
+	bucketImages,  // RAG-010
+	bucketVolumes, // pixels of image series
 }
 
 // RotationJob is a single re-encryption pass. The struct is read by

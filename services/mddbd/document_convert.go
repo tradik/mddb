@@ -85,19 +85,35 @@ var (
 		"pptx": true, "odp": true, "epub": true}
 )
 
+// convertOptions is how files are converted.
+type convertOptions struct {
+	// TextOnly (RAG-004) extracts the words without rebuilding structure; it
+	// changes html, docx, odt, epub and email HTML bodies.
+	TextOnly bool
+	// Dicom converts a DICOM file; nil while the dicom module is off, and
+	// such a file is then one of no supported format.
+	Dicom func(data []byte) (string, conversionSignals, error)
+}
+
+// convertOptions are the options of this server's conversions.
+func (s *Server) convertOptions(textOnly bool) convertOptions {
+	opts := convertOptions{TextOnly: textOnly}
+	if s.featureEnabled(FeatureDicom) {
+		opts.Dicom = s.dicomToMarkdown
+	}
+	return opts
+}
+
 // convertToMarkdown turns a file of the given format into Markdown, scored
 // (GO-046), with any documents it holds as parts.
-//
-// textOnly (RAG-004) extracts the words without rebuilding structure; it
-// changes html, docx, odt, epub and email HTML bodies.
-func convertToMarkdown(format string, data []byte, textOnly bool) (conversion, error) {
-	return convertDepth(format, data, textOnly, 0)
+func convertToMarkdown(format string, data []byte, opts convertOptions) (conversion, error) {
+	return convertDepth(format, data, opts, 0)
 }
 
 // convertDepth is convertToMarkdown at a nesting depth: an email attachment
 // is converted one level down, and the depth bounds how far that recurses.
-func convertDepth(format string, data []byte, textOnly bool, depth int) (conversion, error) {
-	format, err := resolveFormat(format, data)
+func convertDepth(format string, data []byte, opts convertOptions, depth int) (conversion, error) {
+	format, err := resolveFormat(format, data, opts)
 	if err != nil {
 		return conversion{Format: format}, err
 	}
@@ -112,7 +128,7 @@ func convertDepth(format string, data []byte, textOnly bool, depth int) (convers
 	case "tex", "latex":
 		c.Markdown = texToMarkdown(data)
 	case "html":
-		if textOnly {
+		if opts.TextOnly {
 			c.Markdown = htmlToText(data)
 		} else {
 			c.Markdown = htmlToMarkdown(data)
@@ -122,13 +138,16 @@ func convertDepth(format string, data []byte, textOnly bool, depth int) (convers
 	case "csv", "tsv":
 		c.Markdown, sig = csvToMarkdown(data, format)
 	case "eml":
-		err = emlConvert(&c, data, textOnly, depth)
+		err = emlConvert(&c, data, opts, depth)
 		sig.Warnings = c.Warnings
 	case "mbox":
-		err = mboxConvert(&c, data, textOnly, depth)
+		err = mboxConvert(&c, data, opts, depth)
 		sig.Warnings = c.Warnings
+	case formatDicom:
+		c.Meta = map[string][]string{metaKind: {dicomKindFile}}
+		c.Markdown, sig, err = opts.Dicom(data)
 	default:
-		c.Markdown, sig, err = convertContainer(format, data, textOnly)
+		c.Markdown, sig, err = convertContainer(format, data, opts.TextOnly)
 	}
 	if err != nil {
 		return conversion{Format: format}, fmt.Errorf("%s conversion: %w", format, err)
@@ -176,13 +195,16 @@ func convertContainer(format string, data []byte, textOnly bool) (string, conver
 // workbook. A declared container format without its signature is left to its
 // converter, which says what is wrong; text with a NUL byte that no converter
 // recognises is refused rather than indexed as bytes.
-func resolveFormat(declared string, data []byte) (string, error) {
+func resolveFormat(declared string, data []byte, opts convertOptions) (string, error) {
 	declared = normalizeFormat(declared)
+	if opts.Dicom != nil && isDicomFile(data) {
+		return formatDicom, nil
+	}
 	if sniffed := sniffFormat(data); sniffed != "" && sniffed != "zip" {
 		return sniffed, nil
 	}
 	switch {
-	case binaryFormats[declared]:
+	case binaryFormats[declared], declared == formatDicom && opts.Dicom != nil:
 		return declared, nil
 	case !textFormats[declared]:
 		return declared, fmt.Errorf("%w: %s (supported: %s)", errUnsupportedFormat, declared, supportedFormatsHint)

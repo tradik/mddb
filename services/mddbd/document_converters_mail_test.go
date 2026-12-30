@@ -37,7 +37,7 @@ func TestEmailAttachments(t *testing.T) {
 		"Content-Type: text/plain; charset=x-unknown-charset\r\nContent-Disposition: attachment; filename=\"notes.txt\"", "plain notes",
 		"Content-Type: text/plain\r\nContent-Transfer-Encoding: base64", "!!!not base64",
 	)
-	c, err := convertToMarkdown("eml", msg, false)
+	c, err := convertToMarkdown("eml", msg, convertOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,20 +63,20 @@ func TestEmailAttachments(t *testing.T) {
 	}
 
 	// Text-only keeps the words of an HTML body.
-	if c, err := convertToMarkdown("eml", mailWith("Content-Type: text/html", "<h1>Big</h1>"), true); err != nil || !strings.Contains(c.Markdown, "Big") || strings.Contains(c.Markdown, "# Big") {
+	if c, err := convertToMarkdown("eml", mailWith("Content-Type: text/html", "<h1>Big</h1>"), convertOptions{TextOnly: true}); err != nil || !strings.Contains(c.Markdown, "Big") || strings.Contains(c.Markdown, "# Big") {
 		t.Errorf("text-only: %q %v", c.Markdown, err)
 	}
 }
 
 func TestEmailLimitsAndErrors(t *testing.T) {
-	if _, err := convertToMarkdown("eml", []byte("no header line\x01"), false); err == nil || !strings.Contains(err.Error(), "eml conversion: invalid email") {
+	if _, err := convertToMarkdown("eml", []byte("no header line\x01"), convertOptions{}); err == nil || !strings.Contains(err.Error(), "eml conversion: invalid email") {
 		t.Errorf("not a message: %v", err)
 	}
-	if _, err := convertToMarkdown("mbox", []byte("just text\n"), false); err == nil || !strings.Contains(err.Error(), "no message starts") {
+	if _, err := convertToMarkdown("mbox", []byte("just text\n"), convertOptions{}); err == nil || !strings.Contains(err.Error(), "no message starts") {
 		t.Errorf("not a mailbox: %v", err)
 	}
 	// A mailbox whose second message is not one.
-	c, err := convertToMarkdown("mbox", []byte("From a\nSubject: ok\n\nbody\n\nFrom b\n\x01broken header\n\nx\n"), false)
+	c, err := convertToMarkdown("mbox", []byte("From a\nSubject: ok\n\nbody\n\nFrom b\n\x01broken header\n\nx\n"), convertOptions{})
 	if err != nil || len(c.Parts) != 1 || !strings.Contains(strings.Join(c.Warnings, " "), "message 2: invalid email") {
 		t.Errorf("broken message: %+v %v", c, err)
 	}
@@ -85,12 +85,12 @@ func TestEmailLimitsAndErrors(t *testing.T) {
 	for i := 0; i < maxMailDepth+1; i++ {
 		body = "Content-Type: multipart/mixed; boundary=\"n" + string(rune('a'+i)) + "\"\r\n\r\n--n" + string(rune('a'+i)) + "\r\n" + body + "\r\n--n" + string(rune('a'+i)) + "--"
 	}
-	c, err = convertToMarkdown("eml", []byte("From: x@y\r\n"+body), false)
+	c, err = convertToMarkdown("eml", []byte("From: x@y\r\n"+body), convertOptions{})
 	if err != nil || !strings.Contains(strings.Join(c.Warnings, " "), "MIME nesting deeper than") {
 		t.Errorf("deep MIME: %v %v", c.Warnings, err)
 	}
 	// An unparseable Content-Type is read as plain text.
-	c, err = convertToMarkdown("eml", []byte("From: x@y\r\nContent-Type: ;;;\r\n\r\nstill text"), false)
+	c, err = convertToMarkdown("eml", []byte("From: x@y\r\nContent-Type: ;;;\r\n\r\nstill text"), convertOptions{})
 	if err != nil || !strings.Contains(c.Markdown, "still text") {
 		t.Errorf("bad content type: %q %v", c.Markdown, err)
 	}
@@ -101,5 +101,23 @@ func TestEmailLimitsAndErrors(t *testing.T) {
 	}
 	if first(nil) != "" || decodeCharset([]byte("x"), "no-such-charset") != "x" {
 		t.Error("helpers")
+	}
+}
+
+// A mailbox keeps a message's attachments under the message and skips a
+// separator with nothing after it; an HTML-only alternative is the body.
+func TestMailboxAttachmentsAndHTMLAlternative(t *testing.T) {
+	msg := string(mailWith("Content-Type: multipart/alternative; boundary=\"alt\"",
+		"--alt\r\nContent-Type: text/html\r\n\r\n<p>only html</p>\r\n--alt--",
+		"Content-Type: text/plain\r\nContent-Disposition: attachment; filename=\"n.txt\"", "notes"))
+	c, err := convertToMarkdown("mbox", []byte("From x\n\nFrom y\n"+msg), convertOptions{})
+	if err != nil || len(c.Parts) != 2 {
+		t.Fatalf("%+v %v", c, err)
+	}
+	if p := c.Parts[0]; p.Suffix != "/message-1/attachments/n.txt" || p.ParentSuffix != "/message-1" {
+		t.Errorf("attachment: %+v", p)
+	}
+	if !strings.Contains(c.Parts[1].Markdown, "only html") {
+		t.Errorf("message: %q", c.Parts[1].Markdown)
 	}
 }

@@ -221,7 +221,7 @@ func (r *syncRun) sync(ctx context.Context, src syncSource, it syncItem) {
 		r.counted(func(c *automationlog.SyncCounts) { c.Unchanged++ })
 		return
 	}
-	meta, body, err := syncDocument(got, it.ref)
+	meta, body, err := syncDocument(got, it.ref, r.server.convertOptions(false))
 	if err != nil {
 		r.failed(it.ref, err)
 		return
@@ -248,12 +248,12 @@ func (r *syncRun) sync(ctx context.Context, src syncSource, it syncItem) {
 // syncDocument converts a fetched source into a document's meta and body:
 // the frontmatter of a source stored as Markdown (not a converted one, nor a
 // git source's code) under the meta the source names.
-func syncDocument(got syncFetched, ref string) (map[string][]string, string, error) {
+func syncDocument(got syncFetched, ref string, opts convertOptions) (map[string][]string, string, error) {
 	format := got.format
 	if format == "" {
 		format = syncFormat(got.contentType, ref)
 	}
-	conv, err := convertToMarkdown(format, got.body, false)
+	conv, err := convertToMarkdown(format, got.body, opts)
 	if err != nil {
 		return nil, "", err
 	}
@@ -263,6 +263,9 @@ func syncDocument(got syncFetched, ref string) (map[string][]string, string, err
 	}
 	for k, v := range got.meta {
 		meta[k] = v
+	}
+	if conv.Format == formatDicom {
+		meta[metaKind] = conv.Meta[metaKind] // keeps the text from the embedding provider
 	}
 	return meta, body, nil
 }

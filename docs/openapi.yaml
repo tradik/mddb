@@ -735,6 +735,10 @@ paths:
         Advanced bulk ingest endpoint for scraping pipelines and data import workflows.
         Supports URL key derivation, YAML frontmatter extraction, content deduplication,
         auto-metadata injection, and collection auto-configuration.
+
+        With module `dicom` on, a DICOM file in `contentBase64` is not stored:
+        its entry is counted in `failed` and named by its index in `errors`.
+        Send DICOM files to `/v1/upload`.
       operationId: ingestDocuments
       requestBody:
         required: true
@@ -11318,6 +11322,10 @@ paths:
         object; a mailbox or an email with attachments answers a list, the
         file first. Metadata values are strings, `conversionConfidence` a
         number.
+
+        With module `dicom` on, a DICOM file (recognised by content) answers
+        its technical attributes as text. Identifying attributes, free-text
+        descriptions and the file's name are left out: `source` is `dicom`.
       operationId: extractDocument
       parameters:
         - name: X-Filename
@@ -11358,6 +11366,11 @@ paths:
                   }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "403":
+          description: A DICOM file on a server without authentication, unless MDDB_DICOM_ALLOW_NO_AUTH is set
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
         "404": { $ref: "#/components/responses/FeatureDisabled" }
         "405": { $ref: "#/components/responses/OpenWebUIMethodNotAllowed" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }

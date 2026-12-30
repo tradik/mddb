@@ -93,30 +93,46 @@ func (s *Server) deleteDocTx(tx *bolt.Tx, bo *binlog.BinlogOps, ref docRef, expe
 	if err := ttl.SetTx(tx, bo, ref.collection, ref.docID, 0); err != nil {
 		return storage.Doc{}, err
 	}
-	if err := deleteRevisions(tx.Bucket([]byte("rev")), bo, ref.collection, ref.docID); err != nil {
+	if err := deletePrefixedKeys(tx, bo, []byte("rev"), storage.RevPrefix(ref.collection, ref.docID), anySuffix); err != nil {
 		return storage.Doc{}, err
 	}
 	return *doc, deleteMetaIndex(tx.Bucket([]byte("idxmeta")), bo, ref.collection, ref.docID, doc.Meta)
 }
 
-// deleteRevisions removes a document's revision history. The keys are
-// collected first: a cursor skips keys deleted under it when the transaction
-// has already changed the page, as an earlier document of a batch does.
-func deleteRevisions(bRev *bolt.Bucket, bo *binlog.BinlogOps, collection, docID string) error {
-	var revs [][]byte
-	c := bRev.Cursor()
-	rp := storage.RevPrefix(collection, docID)
-	for k, _ := c.Seek(rp); k != nil && bytes.HasPrefix(k, rp); k, _ = c.Next() {
-		revs = append(revs, bytes.Clone(k))
-	}
-	for _, k := range revs {
-		if err := bRev.Delete(k); err != nil {
+// deletePrefixedKeys removes the keys of a bucket that start with prefix and
+// whose rest match accepts, recording each deletion for followers. The keys
+// are collected first: a cursor skips keys deleted under it when the
+// transaction has already changed the page, as an earlier document of a batch
+// does.
+func deletePrefixedKeys(tx *bolt.Tx, bo *binlog.BinlogOps, bucket, prefix []byte, match func(suffix []byte) bool) error {
+	b := tx.Bucket(bucket)
+	for _, k := range prefixedKeys(b, prefix, match) {
+		if err := b.Delete(k); err != nil {
 			return err
 		}
-		bo.Delete("rev", k)
+		bo.Delete(string(bucket), k)
 	}
 	return nil
 }
+
+// prefixedKeys returns copies of the keys of b that start with prefix and
+// whose rest match accepts; none when the file has no such bucket.
+func prefixedKeys(b *bolt.Bucket, prefix []byte, match func(suffix []byte) bool) [][]byte {
+	if b == nil {
+		return nil
+	}
+	var keys [][]byte
+	c := b.Cursor()
+	for k, _ := c.Seek(prefix); k != nil && bytes.HasPrefix(k, prefix); k, _ = c.Next() {
+		if match(k[len(prefix):]) {
+			keys = append(keys, bytes.Clone(k))
+		}
+	}
+	return keys
+}
+
+// anySuffix is the match for every key under a prefix.
+func anySuffix([]byte) bool { return true }
 
 // deleteMetaIndex removes a document's metadata index entries.
 func deleteMetaIndex(bIdx *bolt.Bucket, bo *binlog.BinlogOps, collection, docID string, meta map[string][]string) error {
@@ -133,10 +149,12 @@ func deleteMetaIndex(bIdx *bolt.Bucket, bo *binlog.BinlogOps, collection, docID 
 }
 
 // dropDocumentVectors removes a deleted document's vectors: the legacy key,
-// every chunk key, the summary vector (RAG-009) and the image (RAG-010).
+// every chunk key, the summary vector (RAG-009) and the image (RAG-010); and
+// the stored pixels of an image series.
 func (s *Server) dropDocumentVectors(collection, docID string) {
 	s.dropDocumentSummary(collection, docID)
 	s.dropDocumentImage(collection, docID) // RAG-010: its bytes and image vector
+	s.deleteVolume(collection, docID)
 	if s.VectorStore == nil {
 		return
 	}

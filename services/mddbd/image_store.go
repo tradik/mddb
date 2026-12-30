@@ -34,10 +34,7 @@ func imageBytesKey(collection, docID string) []byte {
 
 // putImageBytes stores an image document's bytes.
 func (s *Server) putImageBytes(collection, docID string, data []byte) error {
-	var err error
-	if globalEncryptor != nil {
-		data, err = globalEncryptor.Encrypt(data, collection)
-	}
+	data, err := sealForCollection(data, collection)
 	key := imageBytesKey(collection, docID)
 	if err == nil {
 		err = s.updateLogged(collection, func(tx *bolt.Tx, bo *binlog.BinlogOps) error {
@@ -89,23 +86,7 @@ func (s *Server) deleteImageBytes(collection, docID string) {
 // deleteCollectionImageBytes removes a collection's image bytes inside the
 // collection delete's transaction, recording each deletion for followers.
 func deleteCollectionImageBytes(tx *bolt.Tx, collection string, bo *binlog.BinlogOps) error {
-	b := tx.Bucket(bucketImages)
-	if b == nil {
-		return nil
-	}
-	prefix := imageBytesKey(collection, "")
-	var keys [][]byte
-	c := b.Cursor()
-	for k, _ := c.Seek(prefix); k != nil && bytes.HasPrefix(k, prefix); k, _ = c.Next() {
-		keys = append(keys, bytes.Clone(k))
-	}
-	for _, k := range keys {
-		if err := b.Delete(k); err != nil {
-			return err
-		}
-		bo.Delete(string(bucketImages), k)
-	}
-	return nil
+	return deletePrefixedKeys(tx, bo, bucketImages, imageBytesKey(collection, ""), anySuffix)
 }
 
 // countImages is how many image documents a collection holds bytes for, or

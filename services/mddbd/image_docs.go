@@ -64,7 +64,13 @@ func isImageFile(format string, data []byte) bool {
 // convertFile is convertToMarkdown for a write to a collection: an image file
 // in a collection of type "images" becomes an image document of its own, and
 // with extraction on a document's images become image documents under it.
+//
+// A DICOM file is refused: its import (POST /v1/upload) does not come through
+// here, and as an ordinary document it would keep its file name.
 func (s *Server) convertFile(ctx context.Context, collection, format string, data []byte, textOnly bool, opts imageOptions) (conversion, error) {
+	if err := s.refuseDicomFile(data); err != nil {
+		return conversion{Format: formatDicom}, err
+	}
 	if s.imagesCollection(collection) && isImageFile(format, data) {
 		im, err := newExtractedImage(data, "", "", "")
 		if err != nil {
@@ -72,7 +78,7 @@ func (s *Server) convertFile(ctx context.Context, collection, format string, dat
 		}
 		return conversion{Format: imageExtensions[im.MimeType], Image: &im}, nil
 	}
-	c, err := convertToMarkdown(format, data, textOnly)
+	c, err := convertToMarkdown(format, data, s.convertOptions(textOnly))
 	if err != nil || !opts.Extract {
 		return c, err
 	}

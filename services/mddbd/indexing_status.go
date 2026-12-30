@@ -298,7 +298,7 @@ type WriteIndexing struct {
 // writeIndexing reports the indexing a saved document is waiting for, or nil
 // when it waits for nothing.
 func (s *Server) writeIndexing(saved storage.Doc) *WriteIndexing {
-	if s.EmbeddingWorker == nil || saved.ContentMD == "" {
+	if s.EmbeddingWorker == nil || saved.ContentMD == "" || !s.mayEmbed(&saved) {
 		return nil
 	}
 	return &WriteIndexing{EmbeddingQueued: true}

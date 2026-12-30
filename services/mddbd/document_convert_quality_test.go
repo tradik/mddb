@@ -97,12 +97,12 @@ func TestResolveFormat(t *testing.T) {
 		{".HTM", []byte("<p>x</p>"), "html", ""},
 	}
 	for _, tc := range cases {
-		got, err := resolveFormat(tc.declared, tc.data)
+		got, err := resolveFormat(tc.declared, tc.data, convertOptions{})
 		if got != tc.want || (tc.err == "") != (err == nil) || (err != nil && !strings.Contains(err.Error(), tc.err)) {
 			t.Errorf("resolveFormat(%q): %q %v, want %q %q", tc.declared, got, err, tc.want, tc.err)
 		}
 	}
-	if _, err := resolveFormat("exe", nil); !errors.Is(err, errUnsupportedFormat) {
+	if _, err := resolveFormat("exe", nil, convertOptions{}); !errors.Is(err, errUnsupportedFormat) {
 		t.Error("unsupported is recognisable")
 	}
 }

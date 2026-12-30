@@ -46,12 +46,12 @@ type mailAttachment struct {
 
 // emlConvert converts one message into c: its Markdown and header meta, and
 // its convertible attachments as parts.
-func emlConvert(c *conversion, data []byte, textOnly bool, depth int) error {
+func emlConvert(c *conversion, data []byte, opts convertOptions, depth int) error {
 	msg, err := mail.ReadMessage(bytes.NewReader(data))
 	if err != nil {
 		return fmt.Errorf("invalid email: %w", err)
 	}
-	md, meta, parts, warnings := readMail(msg, textOnly, depth)
+	md, meta, parts, warnings := readMail(msg, opts, depth)
 	c.Markdown, c.Meta, c.Parts = md, meta, parts
 	c.Warnings = append(c.Warnings, warnings...)
 	return nil
@@ -59,7 +59,7 @@ func emlConvert(c *conversion, data []byte, textOnly bool, depth int) error {
 
 // mboxConvert converts a mailbox: the document is the list of its messages,
 // and each message is a part of its own, with its attachments under it.
-func mboxConvert(c *conversion, data []byte, textOnly bool, depth int) error {
+func mboxConvert(c *conversion, data []byte, opts convertOptions, depth int) error {
 	messages := splitMbox(data)
 	if len(messages) == 0 {
 		return fmt.Errorf("invalid mbox: no message starts with a \"From \" line")
@@ -69,7 +69,7 @@ func mboxConvert(c *conversion, data []byte, textOnly bool, depth int) error {
 	for i, raw := range messages {
 		suffix := "/message-" + strconv.Itoa(i+1)
 		msg := conversion{Format: "eml", Converted: true}
-		if err := emlConvert(&msg, raw, textOnly, depth+1); err != nil {
+		if err := emlConvert(&msg, raw, opts, depth+1); err != nil {
 			c.Warnings = append(c.Warnings, fmt.Sprintf("message %d: %s", i+1, err))
 			continue
 		}
@@ -120,7 +120,7 @@ func splitMbox(data []byte) [][]byte {
 }
 
 // readMail turns a parsed message into Markdown, meta and attachment parts.
-func readMail(msg *mail.Message, textOnly bool, depth int) (string, map[string][]string, []conversionPart, []string) {
+func readMail(msg *mail.Message, opts convertOptions, depth int) (string, map[string][]string, []conversionPart, []string) {
 	dec := mime.WordDecoder{CharsetReader: mailCharsetReader}
 	header := func(name string) string {
 		v := msg.Header.Get(name)
@@ -164,7 +164,7 @@ func readMail(msg *mail.Message, textOnly bool, depth int) (string, map[string][
 		b.WriteString(strings.Join(collected.plain, "\n\n"))
 	case len(collected.html) > 0:
 		for _, h := range collected.html {
-			if textOnly {
+			if opts.TextOnly {
 				b.WriteString(htmlToText([]byte(h)) + "\n\n")
 			} else {
 				b.WriteString(htmlToMarkdown([]byte(h)) + "\n\n")
@@ -172,7 +172,7 @@ func readMail(msg *mail.Message, textOnly bool, depth int) (string, map[string][
 		}
 	}
 
-	parts, names, attWarnings := mailAttachmentParts(collected.attachments, textOnly, depth)
+	parts, names, attWarnings := mailAttachmentParts(collected.attachments, opts, depth)
 	warnings = append(warnings, attWarnings...)
 	if len(names) > 0 {
 		b.WriteString("\n\n**Attachments:** " + strings.Join(names, ", "))
@@ -182,14 +182,18 @@ func readMail(msg *mail.Message, textOnly bool, depth int) (string, map[string][
 }
 
 // mailAttachmentParts converts the attachments the server has a converter
-// for into parts, and lists the names of all of them.
-func mailAttachmentParts(atts []mailAttachment, textOnly bool, depth int) ([]conversionPart, []string, []string) {
+// for into parts, and lists the names of all of them. A DICOM file goes by its
+// number: its name often holds the patient's.
+func mailAttachmentParts(atts []mailAttachment, opts convertOptions, depth int) ([]conversionPart, []string, []string) {
 	var parts []conversionPart
 	var names, warnings []string
 	used := map[string]int{}
-	for _, a := range atts {
+	for i, a := range atts {
+		conv, err := convertDepth(formatFromFilename(a.name), a.data, opts, depth+1)
+		if conv.Format == formatDicom && opts.Dicom != nil {
+			a.name = "dicom-" + strconv.Itoa(i+1)
+		}
 		names = append(names, a.name)
-		conv, err := convertDepth(formatFromFilename(a.name), a.data, textOnly, depth+1)
 		if errors.Is(err, errUnsupportedFormat) {
 			continue // a picture, an archive: listed, not converted
 		}

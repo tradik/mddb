@@ -43,7 +43,7 @@ func TestConvertToMarkdownEveryFormat(t *testing.T) {
 		if data == nil {
 			data = []byte(tc.input)
 		}
-		got, err := convertToMarkdown(tc.format, data, tc.textOnly)
+		got, err := convertToMarkdown(tc.format, data, convertOptions{TextOnly: tc.textOnly})
 		if err != nil {
 			t.Fatalf("%s: %v", tc.format, err)
 		}
@@ -61,12 +61,12 @@ func TestConvertToMarkdownErrors(t *testing.T) {
 		"docx": "docx conversion: ",
 		"odt":  "odt conversion: ",
 	} {
-		if _, err := convertToMarkdown(format, []byte("not this format"), false); err == nil || !strings.HasPrefix(err.Error(), want) {
+		if _, err := convertToMarkdown(format, []byte("not this format"), convertOptions{}); err == nil || !strings.HasPrefix(err.Error(), want) {
 			t.Errorf("%s: %v, want %q", format, err, want)
 		}
 	}
 	for _, format := range []string{"docx", "odt"} {
-		if _, err := convertToMarkdown(format, []byte("not a zip"), true); err == nil {
+		if _, err := convertToMarkdown(format, []byte("not a zip"), convertOptions{TextOnly: true}); err == nil {
 			t.Errorf("%s text-only accepted a non-zip", format)
 		}
 	}

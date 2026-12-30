@@ -284,7 +284,7 @@ func (s *Server) handleMemoryMessageAdd(w http.ResponseWriter, r *http.Request) 
 	// Update session's updatedAt by touching it
 	go s.touchSession(req.SessionID)
 
-	embedded := s.EmbeddingWorker != nil && req.Content != ""
+	embedded := s.writeIndexing(saved) != nil
 	resp := MemoryMessageResponse{
 		MessageID: saved.ID,
 		SessionID: req.SessionID,

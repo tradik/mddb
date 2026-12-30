@@ -51,7 +51,8 @@ var collectionBuckets = [][]byte{
 	[]byte("vectors"), []byte("vector_provenance"),
 	[]byte("geo"), []byte("ttl"), []byte("ttlrev"),
 	[]byte("temporal"), []byte("temporal_hot"),
-	bucketImages, // RAG-010: image bytes, img|collection|docID
+	bucketImages,  // RAG-010: image bytes, img|collection|docID
+	bucketVolumes, // pixels of image series, vol|collection|docID|...
 }
 
 // keyCollection returns the collection a key of a collection bucket belongs

@@ -87,6 +87,9 @@ func (s *Server) classifyDocument(ctx context.Context, collection, key, lang, te
 			if doc.ContentMD == "" {
 				return nil, errors.New("document has no content to classify")
 			}
+			if !s.mayEmbed(doc) {
+				return nil, invalidInput("this document is not sent to the embedding provider: set MDDB_DICOM_EMBED=true to allow it")
+			}
 			// RoleDocument, matching how the stored vector above was
 			// embedded. The two paths of this function have to produce
 			// comparable vectors, or a classification would depend on whether

@@ -96,6 +96,10 @@ func (s *Server) deleteCollection(collection string) (int, error) {
 		if err := deleteCollectionImageBytes(tx, collection, &bo); err != nil {
 			return err
 		}
+		// The stored pixels of its image series.
+		if err := deleteCollectionVolumes(tx, collection, &bo); err != nil {
+			return err
+		}
 		// DOC-016: every key-index entry for this collection, cleared by
 		// prefix, so a document stored under two spellings of its key leaves
 		// neither behind.

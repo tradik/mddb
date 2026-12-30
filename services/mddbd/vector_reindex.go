@@ -89,17 +89,12 @@ func (s *Server) reindexVectors(ctx context.Context, collection string, force bo
 
 // reindexDoc is what a reindex needs of one document.
 type reindexDoc struct {
-	ID        string
-	ContentMD string
+	ID string
+	embeddingInput
 	// Reindexing must segment a document exactly as the embedding
 	// worker did, or stored chunk indices stop pointing at the passages
 	// they named (CODE-003).
 	Mode ChunkMode
-	// Summary is re-embedded with the chunks (RAG-009).
-	Summary string
-	// Image marks an image document, whose picture is re-embedded too
-	// (RAG-010).
-	Image bool
 }
 
 // reindexDocs reads the documents of a collection a reindex goes through.
@@ -107,7 +102,7 @@ func (s *Server) reindexDocs(collection string) ([]reindexDoc, error) {
 	var docs []reindexDoc
 	err := s.DBScanC(collection, s.BucketNames.Docs, []byte("doc|"+collection+"|"), func(_, v []byte) bool {
 		if d, err := loadDoc(v); err == nil {
-			docs = append(docs, reindexDoc{ID: d.ID, ContentMD: d.ContentMD, Mode: s.chunkModeFor(collection, d), Summary: documentSummary(d), Image: isImageDoc(d)})
+			docs = append(docs, reindexDoc{ID: d.ID, embeddingInput: s.embeddingInputOf(d), Mode: s.chunkModeFor(collection, d)})
 		}
 		return true
 	})

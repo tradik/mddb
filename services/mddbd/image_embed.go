@@ -151,14 +151,15 @@ func (s *Server) reindexImage(ctx context.Context, collection, docID string, for
 // (RAG-009) and, for an image document, its picture (RAG-010). One builder for
 // every write path, so they cannot drift.
 func (s *Server) embeddingJob(collection string, doc *storage.Doc) EmbeddingJob {
+	in := s.embeddingInputOf(doc)
 	return EmbeddingJob{
 		Collection: collection,
 		DocID:      doc.ID,
-		ContentMD:  doc.ContentMD,
+		ContentMD:  in.ContentMD,
 		ChunkMode:  s.chunkModeFor(collection, doc),
 		ChunkSize:  s.chunkSizeFor(collection),
-		Summary:    documentSummary(doc),
-		Image:      isImageDoc(doc),
+		Summary:    in.Summary,
+		Image:      in.Image,
 	}
 }
 

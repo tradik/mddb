@@ -59,15 +59,23 @@ func (s *Server) handleExtract(w http.ResponseWriter, r *http.Request) {
 	}
 	contentType := r.Header.Get(headerContentType)
 	name := extractFilename(r.Header.Get("X-Filename"))
-	format, err := resolveFormat(extractFormat(contentType, name), data)
+	opts := s.convertOptions(false)
+	format, err := resolveFormat(extractFormat(contentType, name), data, opts)
 	if err != nil {
 		writeAPIError(w, http.StatusUnsupportedMediaType, unsupportedMessage(err))
 		return
 	}
-	conv, err := convertToMarkdown(format, data, false)
+	conv, err := convertToMarkdown(format, data, opts)
+	if refused := (*dicomError)(nil); errors.As(err, &refused) {
+		writeDicomError(w, refused)
+		return
+	}
 	if err != nil {
 		writeAPIError(w, http.StatusUnprocessableEntity, err.Error())
 		return
+	}
+	if conv.Format == formatDicom {
+		name = "dicom" // the caller stores the source, and the file's name may name the patient
 	}
 	docs := extractDocuments(conv, name, contentType)
 	if len(docs) == 1 {

@@ -312,7 +312,7 @@ func TestImageFixturesGolden(t *testing.T) {
 	for _, name := range []string{"manual.md", "manual.pdf"} {
 		t.Run(name, func(t *testing.T) {
 			data := readImageFixture(t, name)
-			c, err := convertToMarkdown(formatFromFilename(name), data, false)
+			c, err := convertToMarkdown(formatFromFilename(name), data, convertOptions{})
 			if err != nil {
 				t.Fatal(err)
 			}

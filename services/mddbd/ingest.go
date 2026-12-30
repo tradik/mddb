@@ -298,6 +298,11 @@ func (s *Server) preProcessIngest(ctx context.Context, collection string, docs [
 		images := s.imageOptionsFor(collection, opts.ExtractImages, opts.FetchRemoteImages, ingestImageFiles(d.Images))
 		if len(d.Content) > 0 || d.Format != "" {
 			conv, err := s.convertIngestFile(ctx, collection, d, key, opts.TextOnly, images)
+			if isDicomFailure(err) {
+				// Without the key: it is often the file's name.
+				plan.errs = append(plan.errs, fmt.Sprintf("doc[%d]: %s", i, err.Error()))
+				continue
+			}
 			if err != nil {
 				plan.errs = append(plan.errs, fmt.Sprintf("doc[%d] (%s): %s", i, key, err.Error()))
 				continue

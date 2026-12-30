@@ -245,6 +245,11 @@ func TestIssuesSyncRateLimitOnComments(t *testing.T) {
 	if !r.limited {
 		t.Error("the run did not note the limit")
 	}
+	// A document that cannot be deleted is a failure of the run.
+	r.remove("gone", "en", "x")
+	if len(r.out.errors) != 2 || r.out.counts.Deleted != 0 {
+		t.Errorf("deleting a missing document: %+v", r.out)
+	}
 }
 
 // A refresh of one item reads that item alone; one the forge no longer has

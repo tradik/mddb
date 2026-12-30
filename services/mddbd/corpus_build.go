@@ -92,7 +92,11 @@ func (s *Server) fillCorpus(b *corpusBuild, parts []corpusPart) error {
 	m := b.manifest
 	for i := range parts {
 		p, member := &parts[i], corpusMemberName(m.Format, i)
-		if err := s.snapshotCollection(p.Name, b.root, member); err != nil {
+		err := s.snapshotCollection(p.Name, b.root, member)
+		if err == nil {
+			err = dropEmptyVolumes(filepath.Join(b.work, member))
+		}
+		if err != nil {
 			return err
 		}
 		if err := s.describePart(b, p, member); err != nil {
@@ -101,6 +105,27 @@ func (s *Server) fillCorpus(b *corpusBuild, parts []corpusPart) error {
 	}
 	m.setParts(parts)
 	return nil
+}
+
+// dropEmptyVolumes removes the bucket of stored pixels from the snapshot at
+// path when it is empty. Servers before 2.19.16 refuse a pack with a bucket
+// they do not know, so only a pack that holds pixels has it; an install
+// creates every missing bucket.
+func dropEmptyVolumes(path string) error {
+	db, err := openBolt(path, &bolt.Options{Timeout: time.Second})
+	if err != nil {
+		return err
+	}
+	return errors.Join(db.Update(func(tx *bolt.Tx) error {
+		b := tx.Bucket(bucketVolumes)
+		if b == nil {
+			return nil
+		}
+		if k, _ := b.Cursor().First(); k != nil {
+			return nil
+		}
+		return tx.DeleteBucket(bucketVolumes)
+	}), db.Close())
 }
 
 // describePart describes the snapshot of p written to member: its
