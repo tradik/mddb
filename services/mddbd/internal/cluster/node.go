@@ -27,6 +27,7 @@ type Node struct {
 	electionAt time.Time // when this node stands if it has not heard from a leader
 	holdUntil  time.Time // a node that handed over does not stand before
 	leaseUntil time.Time
+	graceUntil time.Time            // a new leader without a lease does not step down before
 	readyTerm  uint64               // the term whose Lead hook has completed
 	acks       map[string]time.Time // leader: when the heartbeat each peer last answered was sent
 	peers      map[string]*PeerStatus

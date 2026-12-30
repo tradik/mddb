@@ -139,8 +139,12 @@ func TestLeaderWithALeaseRefusesVotes(t *testing.T) {
 
 func TestPromotionHandsOverFromTheLeader(t *testing.T) {
 	g := newGroup(t, []string{"a", "b", "c"}, true)
+	// Nothing here waits for a timeout, so it is long: a runner that stalls
+	// for the test cluster's usual lease would otherwise cost the leader its
+	// term. The elections beside a promotion have tests of their own.
+	g.setTimings(100*time.Millisecond, 30*time.Second)
 	nodes := map[string]*Node{}
-	for _, id := range []string{"a", "b", "c"} {
+	for _, id := range []string{"b", "c", "a"} { // a stands at once: its voters come first
 		nodes[id] = g.start(id, id == "a")
 	}
 	l := g.leader(3 * time.Second)

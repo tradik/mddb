@@ -75,8 +75,8 @@ func (n *Node) loop() {
 			return
 		case <-t.C:
 		}
-		now := n.now()
 		if n.isLeader() {
+			now := n.now()
 			if now.After(nextBeat) {
 				nextBeat = now.Add(n.cfg.Heartbeat)
 				n.beat(false)
@@ -84,8 +84,8 @@ func (n *Node) loop() {
 			n.checkLease()
 			continue
 		}
-		if n.dueToStand(now) {
-			go func() { _, _ = n.campaign(context.Background()) }()
+		if n.dueToStand() {
+			go n.standIfDue(context.Background())
 		}
 	}
 }
@@ -98,16 +98,48 @@ func (n *Node) isLeader() bool {
 
 // dueToStand reports whether a follower that has not heard from a leader
 // for its timeout stands now.
-func (n *Node) dueToStand(now time.Time) bool {
+func (n *Node) dueToStand() bool {
 	n.mu.Lock()
 	defer n.mu.Unlock()
+	return n.dueToStandLocked()
+}
+
+// dueToStandLocked is dueToStand for a caller that holds n.mu.
+func (n *Node) dueToStandLocked() bool {
+	now := n.now()
 	return n.cfg.AutoFailover && n.state == Follower && !now.Before(n.electionAt) && !now.Before(n.holdUntil)
 }
 
+// standIfDue is the timer's election. Between the loop finding the timeout
+// over and this election taking its term, a promotion can win here, or this
+// node can vote for another candidate; standing then would unseat that leader
+// with a later term, so whether it is due is asked again under the lock that
+// takes the term.
+func (n *Node) standIfDue(ctx context.Context) {
+	pos := n.hooks.Position()
+	n.mu.Lock()
+	if !n.dueToStandLocked() {
+		n.mu.Unlock()
+		return
+	}
+	n.standLocked(ctx, pos)
+}
+
 // campaign stands in the next term and reports the term and whether it won.
+// A node that leads already has won: its own timer's election came first.
 func (n *Node) campaign(ctx context.Context) (uint64, bool) {
 	pos := n.hooks.Position()
 	n.mu.Lock()
+	if n.state == Leader {
+		defer n.mu.Unlock()
+		return n.term, true
+	}
+	return n.standLocked(ctx, pos)
+}
+
+// standLocked runs an election in the next term with the log at pos. The
+// caller holds n.mu, which standLocked releases.
+func (n *Node) standLocked(ctx context.Context, pos Position) (uint64, bool) {
 	n.term++
 	n.votedFor, n.state, n.leader, n.leaderHTTP = n.cfg.NodeID, Candidate, "", ""
 	n.electionAt = n.now().Add(n.timeout())
@@ -133,6 +165,7 @@ func (n *Node) campaign(ctx context.Context) (uint64, bool) {
 	slog.Info("cluster: elected leader", "term", term)
 	n.leaseUntil = started.Add(n.cfg.Lease())
 	n.leadLocked()
+	n.graceUntil = n.now().Add(n.cfg.Lease())
 	return term, true
 }
 
@@ -236,11 +269,16 @@ func (n *Node) extendLeaseLocked() {
 }
 
 // checkLease steps a leader down once its lease has run out: it has not
-// heard from a majority, and the others may be electing a successor.
+// heard from a majority, and the others may be electing a successor. A leader
+// just elected gets the length of a lease to have its first heartbeats
+// answered: when the votes took longer than the lease — slow disks, a slow
+// network — it starts without one, and stepping down at once would lose every
+// such election. It takes no writes meanwhile (CanWrite asks for the lease).
 func (n *Node) checkLease() {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	if !n.cfg.AutoFailover || n.state != Leader || !n.now().After(n.leaseUntil) {
+	now := n.now()
+	if !n.cfg.AutoFailover || n.state != Leader || !now.After(n.leaseUntil) || !now.After(n.graceUntil) {
 		return
 	}
 	slog.Warn("cluster: the leader's lease ran out without a majority answering; stepping down", "term", n.term)

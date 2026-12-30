@@ -157,18 +157,34 @@ func newGroup(t *testing.T, ids []string, auto bool) *group {
 	return g
 }
 
-// start creates and starts node id.
-func (g *group) start(id string, bootstrap bool) *Node {
+// setTimings changes the timings of the nodes not created yet.
+func (g *group) setTimings(heartbeat, election time.Duration) {
+	for id, cfg := range g.cfgs {
+		cfg.Heartbeat, cfg.ElectionTimeout = heartbeat, election
+		g.cfgs[id] = cfg
+	}
+}
+
+// add creates node id with hooks and transport tr and puts it on the network
+// without starting it: it answers the others and no timer of its own runs.
+func (g *group) add(id string, tr Transport, hooks Hooks) *Node {
 	g.t.Helper()
-	n, err := New(g.cfgs[id], link{w: g.w, from: id}, g.logs[id].hooks(), NewStore(filepath.Join(g.dir, id+".json")))
+	n, err := New(g.cfgs[id], tr, hooks, NewStore(filepath.Join(g.dir, id+".json")))
 	if err != nil {
 		g.t.Fatal(err)
 	}
+	g.t.Cleanup(n.Stop) // a vote still being given must not outlive the directory
 	g.w.mu.Lock()
+	defer g.w.mu.Unlock()
 	g.w.nodes[id] = n
-	g.w.mu.Unlock()
+	return n
+}
+
+// start creates and starts node id.
+func (g *group) start(id string, bootstrap bool) *Node {
+	g.t.Helper()
+	n := g.add(id, link{w: g.w, from: id}, g.logs[id].hooks())
 	n.Start(bootstrap)
-	g.t.Cleanup(n.Stop)
 	return n
 }
 
