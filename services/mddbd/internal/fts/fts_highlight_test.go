@@ -49,7 +49,7 @@ func TestIsWordBoundary(t *testing.T) {
 
 func TestFindTermHits_CaseInsensitiveWordBoundary(t *testing.T) {
 	content := "Rust is a systems language. rustic is different from rust, but RUST matches."
-	hits := findTermHits(content, []string{"rust"})
+	hits := findTermHits(content, []string{"rust"}, nil)
 	// Expected matches: "Rust" (0-4), "rust" (53-57), "RUST" (63-67). NOT "rustic".
 	if len(hits) != 3 {
 		t.Fatalf("expected 3 hits, got %d: %+v", len(hits), hits)
@@ -65,7 +65,7 @@ func TestFindTermHits_SkipsNegatedSentinel(t *testing.T) {
 	// The sentinel carries a null byte. If the extractor tries to search for
 	// it, strings.Index still returns -1, but we explicitly filter it out
 	// as a belt-and-braces check against future refactors.
-	hits := findTermHits("plain text", []string{negatedMarker, "plain"})
+	hits := findTermHits("plain text", []string{negatedMarker, "plain"}, nil)
 	if len(hits) != 1 || hits[0].term != "plain" {
 		t.Errorf("expected only 'plain' hit, got %+v", hits)
 	}

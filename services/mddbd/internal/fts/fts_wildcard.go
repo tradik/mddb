@@ -127,32 +127,37 @@ func (f *FTSIndex) SearchWildcard(collection, pattern string, limit int) ([]FTSR
 		})
 	}
 
-	sortByScore(results)
-	if limit > 0 && len(results) > limit {
-		results = results[:limit]
-	}
-	return results, nil
+	return rankResults(results, limit), nil
 }
 
 // wildcardMatch matches a string against a pattern with * and ? wildcards.
-// * matches zero or more characters, ? matches exactly one character.
+// * matches zero or more characters, ? matches exactly one character — a
+// whole one: "?" matches "ż", which takes two bytes.
 func wildcardMatch(pattern, text string) bool {
+	if isASCII(pattern) && isASCII(text) {
+		return wildcardMatchSeq([]byte(pattern), []byte(text))
+	}
+	return wildcardMatchSeq([]rune(pattern), []rune(text))
+}
+
+func wildcardMatchSeq[T byte | rune](pattern, text []T) bool {
 	pi, ti := 0, 0
 	starPI, starTI := -1, -1
 
 	for ti < len(text) {
-		if pi < len(pattern) && (pattern[pi] == '?' || pattern[pi] == text[ti]) {
+		switch {
+		case pi < len(pattern) && (pattern[pi] == '?' || pattern[pi] == text[ti]):
 			pi++
 			ti++
-		} else if pi < len(pattern) && pattern[pi] == '*' {
+		case pi < len(pattern) && pattern[pi] == '*':
 			starPI = pi
 			starTI = ti
 			pi++
-		} else if starPI >= 0 {
+		case starPI >= 0:
 			pi = starPI + 1
 			starTI++
 			ti = starTI
-		} else {
+		default:
 			return false
 		}
 	}

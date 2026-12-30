@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"errors"
 	"net/http"
-	"sort"
-	"strings"
 	"time"
 
 	json "mddb/internal/jsonx"
@@ -94,45 +92,15 @@ func (s *Server) handleAggregate(w http.ResponseWriter, r *http.Request) {
 	ok(w, resp)
 }
 
-// computeFacet scans the idxmeta bucket and counts distinct values for a metadata key.
-func (s *Server) computeFacet(bIdx *bolt.Bucket, collection, field string, allowedIDs map[string]bool, maxSize int, orderBy string) []FacetBucket {
-	prefix := []byte("meta|" + collection + "|" + field + "|")
-	counts := make(map[string]int)
-
-	c := bIdx.Cursor()
-	for k, _ := c.Seek(prefix); k != nil && bytes.HasPrefix(k, prefix); k, _ = c.Next() {
-		rest := string(k[len(prefix):])
-		parts := strings.SplitN(rest, "|", 2)
-		if len(parts) < 2 {
-			continue
-		}
-		value, docID := parts[0], parts[1]
-		if allowedIDs != nil && !allowedIDs[docID] {
-			continue
-		}
-		counts[value]++
-	}
-
-	buckets := make([]FacetBucket, 0, len(counts))
-	for v, c := range counts {
-		buckets = append(buckets, FacetBucket{Value: v, Count: c})
-	}
-
-	// Sort
-	if orderBy == "value" {
-		sort.Slice(buckets, func(i, j int) bool { return buckets[i].Value < buckets[j].Value })
-	} else {
-		sort.Slice(buckets, func(i, j int) bool { return buckets[i].Count > buckets[j].Count })
-	}
-
-	if len(buckets) > maxSize {
-		buckets = buckets[:maxSize]
-	}
-	return buckets
+// computeFacet counts the distinct values of one metadata key over the live
+// documents, at most maxSize of them.
+func computeFacet(bIdx *bolt.Bucket, collection string, req FacetRequest, live map[string]bool, maxSize int) []FacetBucket {
+	return facetBucketsFrom(countFacetValues(bIdx, collection, req.Field, live), req.OrderBy, maxSize)
 }
 
-// computeHistogram groups documents by time interval on addedAt or updatedAt.
-func (s *Server) computeHistogram(bDocs *bolt.Bucket, collection, field, interval string, allowedIDs map[string]bool) []HistogramBucket {
+// computeHistogram groups the live documents by time interval on addedAt or
+// updatedAt.
+func (s *Server) computeHistogram(bDocs *bolt.Bucket, collection, field, interval string, live map[string]bool) []HistogramBucket {
 	if interval == "" {
 		interval = "month"
 	}
@@ -147,7 +115,7 @@ func (s *Server) computeHistogram(bDocs *bolt.Bucket, collection, field, interva
 	for k, v := c.Seek(prefix); k != nil && bytes.HasPrefix(k, prefix); k, v = c.Next() {
 		// Index the map with the conversion inline: the compiler elides the
 		// string allocation for a map lookup, and docID is not needed elsewhere.
-		if allowedIDs != nil && !allowedIDs[string(k[len(prefix):])] {
+		if !live[string(k[len(prefix):])] {
 			continue
 		}
 		d, err := loadDoc(v)
@@ -322,8 +290,6 @@ func (s *Server) aggregate(req *AggregateRequest) (*AggregateResponse, error) {
 		Histograms: make(map[string][]HistogramBucket),
 	}
 
-	var allowedIDs map[string]bool
-
 	_ = s.DBViewC(req.Collection, func(tx *bolt.Tx) error {
 		bIdx := tx.Bucket([]byte("idxmeta"))
 		bDocs := tx.Bucket([]byte("docs"))
@@ -331,25 +297,21 @@ func (s *Server) aggregate(req *AggregateRequest) (*AggregateResponse, error) {
 			return nil
 		}
 
+		// One set answers the total, the facets and the histograms, so the
+		// three always describe the same documents.
+		live := collectionDocIDs(tx, req.Collection)
 		if f := mergeFilters(req.FilterMeta, req.Filter); len(f) > 0 {
-			allowedIDs = metaFilterIDs(tx, req.Collection, f)
+			live = intersectSets(live, metaFilterIDs(tx, req.Collection, f))
 		}
-
-		docPrefix := []byte("doc|" + req.Collection + "|")
-		c := bDocs.Cursor()
-		for k, _ := c.Seek(docPrefix); k != nil && bytes.HasPrefix(k, docPrefix); k, _ = c.Next() {
-			if allowedIDs == nil || allowedIDs[string(k[len(docPrefix):])] {
-				resp.TotalDocs++
-			}
-		}
+		dropExpired(tx, req.Collection, live, start.Unix())
+		resp.TotalDocs = len(live)
 
 		for _, facetReq := range req.Facets {
-			buckets := s.computeFacet(bIdx, req.Collection, facetReq.Field, allowedIDs, maxFacets, facetReq.OrderBy)
-			resp.Facets[facetReq.Field] = buckets
+			resp.Facets[facetReq.Field] = computeFacet(bIdx, req.Collection, facetReq, live, maxFacets)
 		}
 
 		for _, histReq := range req.Histograms {
-			buckets := s.computeHistogram(bDocs, req.Collection, histReq.Field, histReq.Interval, allowedIDs)
+			buckets := s.computeHistogram(bDocs, req.Collection, histReq.Field, histReq.Interval, live)
 			resp.Histograms[histReq.Field] = buckets
 		}
 

@@ -6,7 +6,6 @@ import (
 	"maps"
 	"math"
 	"mddb/internal/sliceutil"
-	"sort"
 	"strings"
 
 	bolt "go.etcd.io/bbolt"
@@ -40,7 +39,7 @@ func (f *FTSIndex) SearchBM25F(collection string, tokens map[string]int, limit i
 		if !ok {
 			return nil
 		}
-		for term := range tokens {
+		for _, term := range sortedKeys(tokens) {
 			for docID, score := range scorer.termScores(term) {
 				addBM25FScore(scores, docID, score, term)
 			}
@@ -64,10 +63,12 @@ func (f *FTSIndex) SearchBM25FFuzzy(collection string, tokens map[string]int, li
 		if !ok {
 			return nil
 		}
-		for term, origTerm := range expandFuzzyFieldTerms(scorer.sources, tokens, maxDist) {
+		expanded := fuzzyExpand(indexedFieldTerms(scorer.sources), tokens, maxDist)
+		for _, term := range sortedKeys(expanded) {
+			origTerm := expanded[term]
 			label, penalty := origTerm, 1.0
 			if term != origTerm {
-				label, penalty = origTerm+"~"+term, fuzzyPenalty
+				label, penalty = origTerm+fuzzyLabelSeparator+term, fuzzyPenalty
 			}
 			for docID, score := range scorer.termScores(term) {
 				addBM25FScore(scores, docID, score*penalty, label)
@@ -129,12 +130,13 @@ func (s *bm25fScorer) termScores(term string) map[string]float64 {
 	idf := math.Log((s.totalDocs-df+0.5)/(df+0.5) + 1)
 
 	tfTilde := make(map[string]float64)
-	for field, src := range s.sources {
+	// Fields in a fixed order: tf~ is a floating-point sum over them.
+	for _, field := range sortedKeys(s.sources) {
 		fs, ok := s.fstats[field]
 		if !ok {
 			continue
 		}
-		s.addFieldTF(tfTilde, src, fs, s.weights[field], term)
+		s.addFieldTF(tfTilde, s.sources[field], fs, s.weights[field], term)
 	}
 
 	out := make(map[string]float64, len(tfTilde))
@@ -193,13 +195,7 @@ func rankBM25F(scores map[string]*bm25fDocScore, limit int) []FTSResult {
 			MatchedTerms: sliceutil.Unique(ds.matchedTerms),
 		})
 	}
-	sort.Slice(results, func(i, j int) bool {
-		return results[i].Score > results[j].Score
-	})
-	if limit > 0 && len(results) > limit {
-		results = results[:limit]
-	}
-	return results
+	return rankResults(results, limit)
 }
 
 // loadFieldStats reads each field's collection statistics.
@@ -223,27 +219,6 @@ func loadFieldStats(sources map[string]fieldSource) map[string]fieldStats {
 	return result
 }
 
-// expandFuzzyFieldTerms maps every indexed term within maxDist of a query
-// term to that query term; exact matches map to themselves.
-func expandFuzzyFieldTerms(sources map[string]fieldSource, queryTerms map[string]int, maxDist int) map[string]string {
-	indexed := indexedFieldTerms(sources)
-	expanded := make(map[string]string)
-	for qt := range queryTerms {
-		if _, ok := indexed[qt]; ok {
-			expanded[qt] = qt
-		}
-		for it := range indexed {
-			if it == qt || !withinEditDistance(qt, it, maxDist) {
-				continue
-			}
-			if _, exists := expanded[it]; !exists {
-				expanded[it] = qt
-			}
-		}
-	}
-	return expanded
-}
-
 // indexedFieldTerms lists the distinct terms the given fields hold.
 func indexedFieldTerms(sources map[string]fieldSource) map[string]struct{} {
 	terms := make(map[string]struct{})
@@ -258,14 +233,4 @@ func indexedFieldTerms(sources map[string]fieldSource) map[string]struct{} {
 		}
 	}
 	return terms
-}
-
-// withinEditDistance checks the cheap length bound before the Levenshtein
-// distance.
-func withinEditDistance(a, b string, maxDist int) bool {
-	diff := len(a) - len(b)
-	if diff < 0 {
-		diff = -diff
-	}
-	return diff <= maxDist && levenshteinDistance(a, b) <= maxDist
 }

@@ -185,25 +185,22 @@ func (f *FTSIndex) removePositionsInTx(tx *bolt.Tx, collection, docID string) {
 // the index, so it stands for any one word at its place.
 func (f *FTSIndex) SearchPhrase(collection string, phrase string, limit int) ([]FTSResult, error) {
 	prose := f.tokenizeOrdered(phrase)
-	results, err := f.searchPhraseTerms(collection, prose)
-	if err != nil {
-		return nil, err
-	}
+	readings := [][]positionedTerm{prose}
 	// Source stores whole identifiers as positions, so "mem_page_alloc" is
 	// one term there, not three (#326). Both readings are searched; a
 	// document found by both keeps the higher count.
 	if code := tokenizeOrderedCode(phrase); len(code) > 0 && !slices.Equal(code, prose) {
-		more, err := f.searchPhraseTerms(collection, code)
+		readings = append(readings, code)
+	}
+	var results []FTSResult
+	for _, terms := range readings {
+		found, err := f.searchPhraseTerms(collection, terms)
 		if err != nil {
 			return nil, err
 		}
-		results = mergePhraseResults(results, more)
+		results = mergePhraseResults(results, found)
 	}
-	sortByScore(results)
-	if limit > 0 && len(results) > limit {
-		results = results[:limit]
-	}
-	return results, nil
+	return rankResults(results, limit), nil
 }
 
 func mergePhraseResults(a, b []FTSResult) []FTSResult {
@@ -379,11 +376,7 @@ func (f *FTSIndex) SearchProximity(collection string, phrase string, distance in
 		})
 	}
 
-	sortByScore(results)
-	if limit > 0 && len(results) > limit {
-		results = results[:limit]
-	}
-	return results, nil
+	return rankResults(results, limit), nil
 }
 
 // tokenizeOrdered returns a phrase's terms in order, with their positions.

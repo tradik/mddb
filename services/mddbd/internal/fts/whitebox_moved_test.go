@@ -2,7 +2,6 @@ package fts
 
 import (
 	"os"
-	"sort"
 	"testing"
 
 	bolt "go.etcd.io/bbolt"
@@ -838,13 +837,4 @@ func newLangFTS(t *testing.T) (*FTSIndex, func()) {
 	idx.SetStemmer(NewPorterStemmer())
 	idx.SetLangRegistry(langReg)
 	return idx, func() {}
-}
-
-func sortedKeys(m map[string]int) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
 }

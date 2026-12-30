@@ -75,7 +75,7 @@ func (s *Server) newFTSRun(req *FTSSearchRequest) *ftsRun {
 		req:      req,
 		rr:       s.newRerankRun(req.Collection, req.Query, req.Rerank, false),
 		stemming: s.FTSIndex.Stemmer() != nil,
-		idx:      s.FTSIndex.QueryView(req.DisableStem, req.DisableSynonyms),
+		idx:      s.FTSIndex.QueryView(req.DisableStem, req.DisableSynonyms).ForLang(req.Lang),
 		algo:     algo,
 		fuzzy:    min(max(req.Fuzzy, 0), 2),
 		mode:     resolveFTSMode(req.Mode, req.Query),

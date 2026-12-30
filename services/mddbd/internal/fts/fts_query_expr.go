@@ -127,9 +127,6 @@ func tokenize(q string) ([]token, error) {
 				i++
 			}
 			word := string(runes[start:i])
-			if word == "" {
-				continue
-			}
 			if kw := keywordToken(word); kw.typ != tokEOF {
 				out = append(out, kw)
 				continue
@@ -365,9 +362,6 @@ func (p *parser) parseAnd() (QueryExpr, error) {
 		if err != nil {
 			return nil, err
 		}
-		if right == nil {
-			return left, nil
-		}
 		left = &AndExpr{Left: left, Right: right}
 	}
 }
@@ -478,11 +472,7 @@ func (f *FTSIndex) EvaluateExpression(collection string, expr QueryExpr, limit i
 			MatchedTerms: sc.terms,
 		})
 	}
-	sortFTSResultsByScore(out)
-	if limit > 0 && len(out) > limit {
-		out = out[:limit]
-	}
-	return out, nil
+	return rankResults(out, limit), nil
 }
 
 // exprScore accumulates per-doc score and matched-term breadcrumbs as the
@@ -699,19 +689,4 @@ func dedupeAppend(a, b []string) []string {
 		out = append(out, s)
 	}
 	return out
-}
-
-// sortFTSResultsByScore sorts in place, descending by score. Matches the
-// existing behavior of the per-algorithm scorers so clients see consistent
-// ordering across modes.
-func sortFTSResultsByScore(r []FTSResult) {
-	// Insertion sort — the caller applies a topK truncation afterwards, so
-	// we avoid allocating a comparator closure for large N. For N>32 the
-	// cost is fine in practice because AST leaves already cap at index
-	// scan size.
-	for i := 1; i < len(r); i++ {
-		for j := i; j > 0 && r[j].Score > r[j-1].Score; j-- {
-			r[j], r[j-1] = r[j-1], r[j]
-		}
-	}
 }

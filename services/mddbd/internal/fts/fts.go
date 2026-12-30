@@ -66,6 +66,22 @@ func (f *FTSIndex) QueryView(noStem, noSynonyms bool) *FTSIndex {
 	return &v
 }
 
+// ForLang returns the index as a request in the given language should see
+// it: the same storage, with that language's stemmer and stop words as the
+// defaults every search mode tokenizes a query with. Only bm25f used to honour
+// a request's language; a phrase, a boolean or a plain bm25 query was stemmed
+// in the default language and missed documents indexed in another one.
+// An empty language leaves the defaults as they are; an unknown one gets the
+// registry's default language, as bm25f always did.
+func (f *FTSIndex) ForLang(lang string) *FTSIndex {
+	if f == nil || lang == "" {
+		return f
+	}
+	v := *f
+	v.stemmer, v.stopWords = f.resolveLang(lang)
+	return &v
+}
+
 // SetStemmer sets the stemmer for term normalization.
 func (f *FTSIndex) SetStemmer(s Stemmer) { f.stemmer = s }
 
@@ -619,7 +635,7 @@ func (f *FTSIndex) Search(collection, query string, limit int) ([]FTSResult, err
 			return nil
 		}
 
-		for term := range queryTerms {
+		for _, term := range sortedKeys(queryTerms) {
 			prefix := ftsKey(collection, term, "")
 			c := bFTS.Cursor()
 			for k, v := c.Seek(prefix); k != nil && bytes.HasPrefix(k, prefix); k, v = c.Next() {
@@ -666,16 +682,7 @@ func (f *FTSIndex) Search(collection, query string, limit int) ([]FTSResult, err
 		})
 	}
 
-	// Sort by score desc
-	sort.Slice(results, func(i, j int) bool {
-		return results[i].Score > results[j].Score
-	})
-
-	if limit > 0 && len(results) > limit {
-		results = results[:limit]
-	}
-
-	return results, nil
+	return rankResults(results, limit), nil
 }
 
 // ftsKey builds the FTS bucket key.

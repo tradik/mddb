@@ -5,60 +5,87 @@ import (
 	"encoding/binary"
 	"math"
 	"mddb/internal/sliceutil"
-	"sort"
 	"strings"
+	"unicode/utf8"
 
 	bolt "go.etcd.io/bbolt"
 )
 
-// levenshteinDistance computes the edit distance between two strings.
+// levenshteinDistance is the edit distance between two terms, counted in
+// characters: "żółw" and "żółć" are one edit apart, as "abcd" and "abce" are.
+// Counted in bytes, a changed non-ASCII letter cost two or more edits and
+// fell outside the distance the query asked for.
 func levenshteinDistance(a, b string) int {
-	la, lb := len(a), len(b)
-	if la == 0 {
-		return lb
+	if isASCII(a) && isASCII(b) {
+		return editDistance([]byte(a), []byte(b))
 	}
-	if lb == 0 {
-		return la
-	}
-	if la > lb {
-		a, b = b, a
-		la, lb = lb, la
-	}
+	return editDistance([]rune(a), []rune(b))
+}
 
-	prev := make([]int, la+1)
-	curr := make([]int, la+1)
+// isASCII reports whether every character of s takes one byte.
+func isASCII(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= utf8.RuneSelf {
+			return false
+		}
+	}
+	return true
+}
+
+// editDistance is the Levenshtein distance between two sequences, in two
+// rows of the shorter one's length.
+func editDistance[T byte | rune](a, b []T) int {
+	if len(a) > len(b) {
+		a, b = b, a
+	}
+	prev := make([]int, len(a)+1)
+	curr := make([]int, len(a)+1)
 	for i := range prev {
 		prev[i] = i
 	}
-	for j := 1; j <= lb; j++ {
+	for j := 1; j <= len(b); j++ {
 		curr[0] = j
-		for i := 1; i <= la; i++ {
+		for i := 1; i <= len(a); i++ {
 			cost := 1
 			if a[i-1] == b[j-1] {
 				cost = 0
 			}
-			curr[i] = min3(
-				prev[i]+1,
-				curr[i-1]+1,
-				prev[i-1]+cost,
-			)
+			curr[i] = min(prev[i]+1, curr[i-1]+1, prev[i-1]+cost)
 		}
 		prev, curr = curr, prev
 	}
-	return prev[la]
+	return prev[len(a)]
 }
 
-func min3(a, b, c int) int {
-	if a < b {
-		if a < c {
-			return a
+// withinEditDistance checks the cheap length bound before the Levenshtein
+// distance. Lengths are in characters, as the distance is.
+func withinEditDistance(a, b string, maxDist int) bool {
+	diff := utf8.RuneCountInString(a) - utf8.RuneCountInString(b)
+	if diff < 0 {
+		diff = -diff
+	}
+	return diff <= maxDist && levenshteinDistance(a, b) <= maxDist
+}
+
+// fuzzyExpand maps every indexed term within maxDist of a query term to that
+// query term; an indexed query term maps to itself. Query terms are tried in
+// order, so an indexed term near two of them is always credited to the same one.
+func fuzzyExpand(indexed map[string]struct{}, queryTerms map[string]int, maxDist int) map[string]string {
+	expanded := make(map[string]string)
+	for _, qt := range sortedKeys(queryTerms) {
+		if _, ok := indexed[qt]; ok {
+			expanded[qt] = qt
 		}
-		return c
+		for it := range indexed {
+			if it == qt || !withinEditDistance(qt, it, maxDist) {
+				continue
+			}
+			if _, exists := expanded[it]; !exists {
+				expanded[it] = qt
+			}
+		}
 	}
-	if b < c {
-		return b
-	}
-	return c
+	return expanded
 }
 
 // expandFuzzyTerms scans the FTS bucket for indexed terms matching query terms
@@ -84,37 +111,15 @@ func (f *FTSIndex) expandFuzzyTerms(tx *bolt.Tx, collection string, queryTerms m
 		indexedTerms[term] = struct{}{}
 	}
 
-	// For each query term, find indexed terms within edit distance
-	expanded := make(map[string]string)
-	for qt := range queryTerms {
-		// Always include exact match
-		if _, ok := indexedTerms[qt]; ok {
-			expanded[qt] = qt
-		}
-		for it := range indexedTerms {
-			if it == qt {
-				continue
-			}
-			// Length filter: skip if length difference exceeds maxDist
-			diff := len(it) - len(qt)
-			if diff < 0 {
-				diff = -diff
-			}
-			if diff > maxDist {
-				continue
-			}
-			if levenshteinDistance(qt, it) <= maxDist {
-				// Map to original query term for attribution
-				if _, exists := expanded[it]; !exists {
-					expanded[it] = qt
-				}
-			}
-		}
-	}
-	return expanded
+	return fuzzyExpand(indexedTerms, queryTerms, maxDist)
 }
 
 const fuzzyPenalty = 0.8 // Score multiplier for fuzzy (non-exact) matches
+
+// fuzzyLabelSeparator joins the query term and the indexed term it matched in
+// a result's matched terms ("neddle~needle"); alone in front, it marks a term
+// the query was expanded with ("~pin"). No indexed term contains it.
+const fuzzyLabelSeparator = "~"
 
 // SearchFuzzy performs TF-IDF search with fuzzy term matching.
 func (f *FTSIndex) SearchFuzzy(collection, query string, limit, maxDist int) ([]FTSResult, error) {
@@ -141,7 +146,8 @@ func (f *FTSIndex) SearchFuzzy(collection, query string, limit, maxDist int) ([]
 			return nil
 		}
 
-		for term, origTerm := range expanded {
+		for _, term := range sortedKeys(expanded) {
+			origTerm := expanded[term]
 			isExact := term == origTerm
 			prefix := ftsKey(collection, term, "")
 			c := bFTS.Cursor()
@@ -170,7 +176,7 @@ func (f *FTSIndex) SearchFuzzy(collection, query string, limit, maxDist int) ([]
 				if isExact {
 					ds.matchedTerms = append(ds.matchedTerms, origTerm)
 				} else {
-					ds.matchedTerms = append(ds.matchedTerms, origTerm+"~"+term)
+					ds.matchedTerms = append(ds.matchedTerms, origTerm+fuzzyLabelSeparator+term)
 				}
 			}
 		}
@@ -194,13 +200,7 @@ func (f *FTSIndex) SearchFuzzy(collection, query string, limit, maxDist int) ([]
 		})
 	}
 
-	sort.Slice(results, func(i, j int) bool {
-		return results[i].Score > results[j].Score
-	})
-	if limit > 0 && len(results) > limit {
-		results = results[:limit]
-	}
-	return results, nil
+	return rankResults(results, limit), nil
 }
 
 // SearchBM25Fuzzy performs BM25 search with fuzzy term matching.
@@ -247,7 +247,8 @@ func (f *FTSIndex) SearchBM25Fuzzy(collection, query string, limit, maxDist int,
 			return nil
 		}
 
-		for term, origTerm := range expanded {
+		for _, term := range sortedKeys(expanded) {
+			origTerm := expanded[term]
 			isExact := term == origTerm
 
 			// Count document frequency
@@ -294,7 +295,7 @@ func (f *FTSIndex) SearchBM25Fuzzy(collection, query string, limit, maxDist int,
 				if isExact {
 					ds.matchedTerms = append(ds.matchedTerms, origTerm)
 				} else {
-					ds.matchedTerms = append(ds.matchedTerms, origTerm+"~"+term)
+					ds.matchedTerms = append(ds.matchedTerms, origTerm+fuzzyLabelSeparator+term)
 				}
 			}
 		}
@@ -313,11 +314,5 @@ func (f *FTSIndex) SearchBM25Fuzzy(collection, query string, limit, maxDist int,
 		})
 	}
 
-	sort.Slice(results, func(i, j int) bool {
-		return results[i].Score > results[j].Score
-	})
-	if limit > 0 && len(results) > limit {
-		results = results[:limit]
-	}
-	return results, nil
+	return rankResults(results, limit), nil
 }

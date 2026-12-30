@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"math"
 	"mddb/internal/sliceutil"
-	"sort"
 
 	bolt "go.etcd.io/bbolt"
 )
@@ -167,7 +166,7 @@ func (f *FTSIndex) SearchBM25(collection, query string, limit int, p BM25Params)
 			avgdl = 1 // avoid division by zero
 		}
 
-		for term := range queryTerms {
+		for _, term := range sortedKeys(queryTerms) {
 			// Count document frequency for this term
 			var df int
 			prefix := ftsKey(collection, term, "")
@@ -228,13 +227,5 @@ func (f *FTSIndex) SearchBM25(collection, query string, limit int, p BM25Params)
 		})
 	}
 
-	sort.Slice(results, func(i, j int) bool {
-		return results[i].Score > results[j].Score
-	})
-
-	if limit > 0 && len(results) > limit {
-		results = results[:limit]
-	}
-
-	return results, nil
+	return rankResults(results, limit), nil
 }

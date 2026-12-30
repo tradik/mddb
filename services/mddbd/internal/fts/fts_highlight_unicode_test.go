@@ -78,7 +78,7 @@ func TestFindTermHits_NonASCIIWordBoundary(t *testing.T) {
 	}
 	for _, c := range cases {
 		var got []int
-		for _, h := range findTermHits(c.content, []string{c.term}) {
+		for _, h := range findTermHits(c.content, []string{c.term}, nil) {
 			got = append(got, h.start)
 		}
 		if !slices.Equal(got, c.want) {

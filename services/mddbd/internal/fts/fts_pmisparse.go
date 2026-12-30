@@ -104,11 +104,6 @@ func (f *FTSIndex) TrainPMI(collection string) error {
 		prefix := ftsRevKey(collection, "")
 		c := bRev.Cursor()
 		for k, v := c.Seek(prefix); k != nil && bytes.HasPrefix(k, prefix); k, v = c.Next() {
-			// Skip stat keys and meta keys
-			ks := string(k)
-			if strings.HasPrefix(ks, "ftsstat|") || strings.HasPrefix(ks, "ftsmeta|") {
-				continue
-			}
 			if len(v) == 0 {
 				continue
 			}
@@ -171,9 +166,6 @@ func (f *FTSIndex) TrainPMI(collection string) error {
 				continue
 			}
 			pT := float64(termFreq[term]) / float64(totalTokens)
-			if pT == 0 {
-				continue
-			}
 
 			var exps []pmiExpansion
 			for neighbor, count := range coMap {
@@ -193,8 +185,14 @@ func (f *FTSIndex) TrainPMI(collection string) error {
 				}
 			}
 
+			// Equal weights in term order: which neighbours survive the
+			// cut must not depend on map iteration, or the same corpus
+			// would rank differently after each training.
 			sort.Slice(exps, func(i, j int) bool {
-				return exps[i].Weight > exps[j].Weight
+				if exps[i].Weight != exps[j].Weight {
+					return exps[i].Weight > exps[j].Weight
+				}
+				return exps[i].Term < exps[j].Term
 			})
 			if len(exps) > pmiTopK {
 				exps = exps[:pmiTopK]
@@ -322,7 +320,7 @@ func (f *FTSIndex) SearchPMISparse(collection, query string, limit int) ([]FTSRe
 				ds.score += bm25Score
 
 				if isExpansion {
-					ds.matchedTerms = append(ds.matchedTerms, "~"+term)
+					ds.matchedTerms = append(ds.matchedTerms, fuzzyLabelSeparator+term)
 				} else {
 					ds.matchedTerms = append(ds.matchedTerms, term)
 				}
@@ -330,13 +328,13 @@ func (f *FTSIndex) SearchPMISparse(collection, query string, limit int) ([]FTSRe
 		}
 
 		// Phase 1: Direct BM25 scoring
-		for term := range queryTerms {
+		for _, term := range sortedKeys(queryTerms) {
 			scoreTerm(term, 1.0, false)
 		}
 
 		// Phase 2: PMI expansion scoring
 		if pmiAlpha > 0 {
-			for term := range queryTerms {
+			for _, term := range sortedKeys(queryTerms) {
 				for _, exp := range f.pmiExpand(collection, term, pmiExpansionK) {
 					// Skip if expansion term is already a direct query term
 					if _, isQuery := queryTerms[exp.Term]; isQuery {
@@ -363,13 +361,7 @@ func (f *FTSIndex) SearchPMISparse(collection, query string, limit int) ([]FTSRe
 		})
 	}
 
-	sort.Slice(results, func(i, j int) bool {
-		return results[i].Score > results[j].Score
-	})
-	if limit > 0 && len(results) > limit {
-		results = results[:limit]
-	}
-	return results, nil
+	return rankResults(results, limit), nil
 }
 
 // SearchPMISparseFuzzy performs PMISparse search with fuzzy term matching.
@@ -466,20 +458,21 @@ func (f *FTSIndex) SearchPMISparseFuzzy(collection, query string, limit, maxDist
 		}
 
 		// Phase 1: Direct BM25 scoring with fuzzy matches
-		for term, origTerm := range expanded {
+		for _, term := range sortedKeys(expanded) {
+			origTerm := expanded[term]
 			isExact := term == origTerm
 			weight := 1.0
 			label := origTerm
 			if !isExact {
 				weight = fuzzyPenalty
-				label = origTerm + "~" + term
+				label = origTerm + fuzzyLabelSeparator + term
 			}
 			scoreTerm(term, weight, label)
 		}
 
 		// Phase 2: PMI expansion scoring (expand from original query terms, not fuzzy)
 		if pmiAlpha > 0 {
-			for term := range queryTerms {
+			for _, term := range sortedKeys(queryTerms) {
 				for _, exp := range f.pmiExpand(collection, term, pmiExpansionK) {
 					if _, isQuery := queryTerms[exp.Term]; isQuery {
 						continue
@@ -489,7 +482,7 @@ func (f *FTSIndex) SearchPMISparseFuzzy(collection, query string, limit, maxDist
 						continue
 					}
 					normW := math.Min(exp.Weight/5.0, 1.0)
-					scoreTerm(exp.Term, pmiAlpha*normW, "~"+exp.Term)
+					scoreTerm(exp.Term, pmiAlpha*normW, fuzzyLabelSeparator+exp.Term)
 				}
 			}
 		}
@@ -509,11 +502,5 @@ func (f *FTSIndex) SearchPMISparseFuzzy(collection, query string, limit, maxDist
 		})
 	}
 
-	sort.Slice(results, func(i, j int) bool {
-		return results[i].Score > results[j].Score
-	})
-	if limit > 0 && len(results) > limit {
-		results = results[:limit]
-	}
-	return results, nil
+	return rankResults(results, limit), nil
 }

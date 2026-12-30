@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"mddb/internal/storage"
+	"mddb/internal/ttl"
 
 	bolt "go.etcd.io/bbolt"
 )
@@ -62,10 +63,6 @@ func computeFacets(docs []storage.Doc, facetBy []string, maxPerKey int) FacetRes
 // walking the metadata index, not the documents: a match set can be the whole
 // collection, and decoding every document to read its meta is the expensive
 // way to learn what the index already holds.
-//
-// Index keys are "meta|<coll>|<key>|<value>|<docID>", and a document ID itself
-// contains '|', so the boundary between value and ID cannot be found by
-// splitting. It is found by trying each '|' until the rest is a matched ID.
 func (s *Server) computeFacetsOverMatches(collection string, matches map[string]bool, facetBy []string, maxPerKey int) FacetResult {
 	if len(facetBy) == 0 {
 		return nil
@@ -74,29 +71,8 @@ func (s *Server) computeFacetsOverMatches(collection string, matches map[string]
 	_ = s.DBViewC(collection, func(tx *bolt.Tx) error {
 		bIdx := tx.Bucket([]byte("idxmeta"))
 		for _, k := range facetBy {
-			if k == "" {
-				continue
-			}
-			counts := make(map[string]int)
-			raw[k] = counts
-			if bIdx == nil || len(matches) == 0 {
-				continue
-			}
-			prefix := []byte("meta|" + collection + "|" + k + "|")
-			c := bIdx.Cursor()
-			for key, _ := c.Seek(prefix); key != nil && bytes.HasPrefix(key, prefix); key, _ = c.Next() {
-				rest := string(key[len(prefix):])
-				for i := strings.IndexByte(rest, '|'); i >= 0; {
-					if matches[rest[i+1:]] {
-						counts[rest[:i]]++
-						break
-					}
-					next := strings.IndexByte(rest[i+1:], '|')
-					if next < 0 {
-						break
-					}
-					i += next + 1
-				}
+			if k != "" {
+				raw[k] = countFacetValues(bIdx, collection, k, matches)
 			}
 		}
 		return nil
@@ -104,22 +80,75 @@ func (s *Server) computeFacetsOverMatches(collection string, matches map[string]
 	return facetResultFrom(raw, maxPerKey)
 }
 
+// countFacetValues counts, per value of one metadata key, the documents of
+// ids that have it, from the metadata index.
+//
+// Index keys are "meta|<coll>|<key>|<value>|<docID>", and both a value and a
+// document ID may contain '|', so the boundary between them cannot be found
+// by splitting. It is found by trying each '|' until the rest is one of ids.
+func countFacetValues(bIdx *bolt.Bucket, collection, field string, ids map[string]bool) map[string]int {
+	counts := make(map[string]int)
+	if bIdx == nil || len(ids) == 0 {
+		return counts
+	}
+	prefix := []byte("meta|" + collection + "|" + field + "|")
+	c := bIdx.Cursor()
+	for key, _ := c.Seek(prefix); key != nil && bytes.HasPrefix(key, prefix); key, _ = c.Next() {
+		rest := string(key[len(prefix):])
+		for i := range len(rest) {
+			if rest[i] == '|' && ids[rest[i+1:]] {
+				counts[rest[:i]]++
+				break
+			}
+		}
+	}
+	return counts
+}
+
+// dropExpired removes from ids the documents whose time has passed and which
+// the cleanup has not deleted yet, by the rule every read applies. Only the
+// documents due in the expiry index are loaded; the document decides, because
+// an entry can outlive the expiry it was written for.
+func dropExpired(tx *bolt.Tx, collection string, ids map[string]bool, now int64) {
+	bDocs := tx.Bucket([]byte("docs"))
+	ttl.ForEachDue(tx, now, func(coll, docID string) {
+		if coll != collection || !ids[docID] {
+			return
+		}
+		doc, err := loadDoc(bDocs.Get(storage.DocKey(coll, docID)))
+		if err == nil && doc.ExpiresAt > 0 && doc.ExpiresAt < now {
+			delete(ids, docID)
+		}
+	})
+}
+
 // facetResultFrom turns key → value → count tallies into sorted, capped
 // bucket lists.
 func facetResultFrom(raw map[string]map[string]int, maxPerKey int) FacetResult {
 	out := make(FacetResult, len(raw))
 	for k, counts := range raw {
-		buckets := make([]FacetBucket, 0, len(counts))
-		for v, c := range counts {
-			buckets = append(buckets, FacetBucket{Value: v, Count: c})
-		}
-		sortFacetBuckets(buckets)
-		if maxPerKey > 0 && len(buckets) > maxPerKey {
-			buckets = buckets[:maxPerKey]
-		}
-		out[k] = buckets
+		out[k] = facetBucketsFrom(counts, "", maxPerKey)
 	}
 	return out
+}
+
+// facetBucketsFrom turns value → count tallies into a bucket list ordered by
+// value when orderBy is "value", else by count, and cut to maxSize (0 = no
+// cut).
+func facetBucketsFrom(counts map[string]int, orderBy string, maxSize int) []FacetBucket {
+	buckets := make([]FacetBucket, 0, len(counts))
+	for v, c := range counts {
+		buckets = append(buckets, FacetBucket{Value: v, Count: c})
+	}
+	if orderBy == "value" {
+		slices.SortFunc(buckets, func(a, b FacetBucket) int { return strings.Compare(a.Value, b.Value) })
+	} else {
+		sortFacetBuckets(buckets)
+	}
+	if maxSize > 0 && len(buckets) > maxSize {
+		buckets = buckets[:maxSize]
+	}
+	return buckets
 }
 
 // sortFacetBuckets orders buckets by count desc, then value asc. Values are

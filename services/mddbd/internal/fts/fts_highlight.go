@@ -43,6 +43,11 @@ type HighlightOptions struct {
 	FragmentSize int    // approximate char count per fragment (default 150)
 	OpenTag      string // e.g. "<mark>" (default "<mark>")
 	CloseTag     string // derived from OpenTag when empty ("<x>" → "</x>")
+	// Stemmer is the one the query was tokenized with. The matched terms of
+	// a result are stems ("needl"), which occur in no document as written;
+	// with it, a word is marked when its stem is a matched term. Nil marks
+	// only words equal to a term.
+	Stemmer Stemmer
 }
 
 // normalizedOptions fills in defaults and derives the close tag when the
@@ -99,7 +104,7 @@ func ExtractHighlights(content string, terms []string, opts HighlightOptions) []
 	if content == "" || len(terms) == 0 {
 		return nil
 	}
-	hits := findTermHits(content, terms)
+	hits := findTermHits(content, terms, opts.Stemmer)
 	if len(hits) == 0 {
 		return nil
 	}
@@ -144,42 +149,102 @@ type termHit struct {
 	end   int
 }
 
-// findTermHits scans `content` once per unique normalized term and
-// collects every word-boundary match. Matching is case-insensitive; the
-// term and content are both folded to lowercase before comparison but
-// offsets refer to the original byte positions.
-func findTermHits(content string, terms []string) []termHit {
+// findTermHits collects every occurrence of a matched term in content, in
+// document order. A term occurs where it stands as a whole word, and where a
+// word's stem is the term. Matching is case-insensitive; offsets refer to the
+// original byte positions.
+func findTermHits(content string, terms []string, stemmer Stemmer) []termHit {
 	folded := foldContent(content)
-	unique := make(map[string]struct{}, len(terms))
-	for _, t := range terms {
-		t = strings.ToLower(strings.TrimSpace(t))
-		// The FTS evaluator tags NOT-branch contributions with a sentinel
-		// marker (see fts_query_expr.go). Skip it — we'd otherwise scan
-		// for a non-printable character and find no hits.
-		if t == "" || t == negatedMarker {
-			continue
-		}
-		unique[t] = struct{}{}
+	wanted := highlightTerms(terms)
+	// One hit per start offset: a word equal to its own stem is found by
+	// both passes.
+	byStart := make(map[int]termHit)
+	for term := range wanted {
+		addLiteralHits(byStart, folded, term)
 	}
-
-	var hits []termHit
-	for term := range unique {
-		searchFrom := 0
-		for {
-			idx := strings.Index(folded.text[searchFrom:], term)
-			if idx < 0 {
-				break
-			}
-			start := searchFrom + idx
-			end := start + len(term)
-			if isWordBoundary(folded.text, start, end) {
-				hits = append(hits, termHit{term: term, start: folded.origin(start), end: folded.origin(end)})
-			}
-			searchFrom = start + 1
-		}
+	if stemmer != nil {
+		addStemHits(byStart, folded, wanted, stemmer)
+	}
+	hits := make([]termHit, 0, len(byStart))
+	for _, h := range byStart {
+		hits = append(hits, h)
 	}
 	sort.Slice(hits, func(i, j int) bool { return hits[i].start < hits[j].start })
 	return hits
+}
+
+// highlightTerms reduces a result's matched terms to the set of terms to
+// look for. A fuzzy match is labelled "query~indexed" and an expansion
+// "~indexed": the document holds the indexed term, so that is the one to
+// mark; the query's own spelling is kept too, for an exact match elsewhere.
+func highlightTerms(terms []string) map[string]struct{} {
+	wanted := make(map[string]struct{}, len(terms))
+	for _, label := range terms {
+		// The FTS evaluator tags NOT-branch contributions with a sentinel
+		// marker (see fts_query_expr.go); it is not a term.
+		if label == negatedMarker {
+			continue
+		}
+		for t := range strings.SplitSeq(label, fuzzyLabelSeparator) {
+			if t = strings.ToLower(strings.TrimSpace(t)); t != "" {
+				wanted[t] = struct{}{}
+			}
+		}
+	}
+	return wanted
+}
+
+// addLiteralHits adds the places where term stands in the text as written,
+// between word boundaries.
+func addLiteralHits(byStart map[int]termHit, folded foldedContent, term string) {
+	searchFrom := 0
+	for {
+		idx := strings.Index(folded.text[searchFrom:], term)
+		if idx < 0 {
+			return
+		}
+		start := searchFrom + idx
+		end := start + len(term)
+		if isWordBoundary(folded.text, start, end) {
+			byStart[folded.origin(start)] = termHit{term: term, start: folded.origin(start), end: folded.origin(end)}
+		}
+		searchFrom = start + 1
+	}
+}
+
+// addStemHits adds the words whose stem is a wanted term: "needles" for the
+// term "needl". Words are split as the index splits them, on anything that is
+// not a letter or a digit, and each distinct word is stemmed once.
+func addStemHits(byStart map[int]termHit, folded foldedContent, wanted map[string]struct{}, stemmer Stemmer) {
+	stems := make(map[string]string)
+	text := folded.text
+	wordStart := -1
+	flush := func(end int) {
+		if wordStart < 0 {
+			return
+		}
+		word := text[wordStart:end]
+		stem, known := stems[word]
+		if !known {
+			stem = stemmer.Stem(word)
+			stems[word] = stem
+		}
+		if _, ok := wanted[stem]; ok {
+			start := folded.origin(wordStart)
+			byStart[start] = termHit{term: stem, start: start, end: folded.origin(end)}
+		}
+		wordStart = -1
+	}
+	for i, r := range text {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			if wordStart < 0 {
+				wordStart = i
+			}
+			continue
+		}
+		flush(i)
+	}
+	flush(len(text))
 }
 
 // foldedContent is a document body in lowercase, with the way back to the

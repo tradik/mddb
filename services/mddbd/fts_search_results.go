@@ -48,8 +48,8 @@ func (r *ftsRun) postFilter(results []fts.FTSResult) ([]fts.FTSResult, error) {
 }
 
 // facetsOverAll counts facets over every match, before pagination, for
-// facetScope "all" (#311), and how many documents matched. Zero values for
-// any other scope.
+// facetScope "all" (#311), and how many documents matched, leaving out the
+// expired ones as the results do. Zero values for any other scope.
 func (r *ftsRun) facetsOverAll(results []fts.FTSResult) (FacetResult, int) {
 	if r.req.FacetScope != facetScopeAll {
 		return nil, 0
@@ -58,6 +58,10 @@ func (r *ftsRun) facetsOverAll(results []fts.FTSResult) (FacetResult, int) {
 	for _, res := range results {
 		ids[res.DocID] = true
 	}
+	_ = r.s.DBViewC(r.req.Collection, func(tx *bolt.Tx) error {
+		dropExpired(tx, r.req.Collection, ids, currentUnix())
+		return nil
+	})
 	return r.s.computeFacetsOverMatches(r.req.Collection, ids, r.req.FacetBy, r.req.FacetMaxValues), len(ids)
 }
 
@@ -133,6 +137,7 @@ func (r *ftsRun) resultWithDoc(v []byte, res fts.FTSResult) (FTSResultWithDoc, b
 			OpenTag:      r.req.HighlightTag,
 			MaxFragments: r.req.MaxHighlights,
 			FragmentSize: r.req.FragmentSize,
+			Stemmer:      r.idx.Stemmer(),
 		})
 	}
 	return item, true

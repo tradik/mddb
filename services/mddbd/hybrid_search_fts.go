@@ -16,7 +16,7 @@ func (s *Server) runFTSSearch(req HybridSearchRequest) ([]fts.FTSResult, error) 
 
 	// Per-query stemming/synonym control on a view of the index, never on
 	// the shared one (see FTSIndex.QueryView).
-	idx := s.FTSIndex.QueryView(req.DisableStem, req.DisableSynonyms)
+	idx := s.FTSIndex.QueryView(req.DisableStem, req.DisableSynonyms).ForLang(req.Lang)
 
 	allowed, none := s.hybridFTSAllowed(req)
 	if none {

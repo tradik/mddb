@@ -5,7 +5,6 @@ import (
 	"encoding/binary"
 	"math"
 	"mddb/internal/sliceutil"
-	"sort"
 
 	bolt "go.etcd.io/bbolt"
 )
@@ -114,13 +113,7 @@ func (f *FTSIndex) SearchBoolean(collection string, parsed *ParsedQuery, limit i
 		})
 	}
 
-	sort.Slice(results, func(i, j int) bool {
-		return results[i].Score > results[j].Score
-	})
-	if limit > 0 && len(results) > limit {
-		results = results[:limit]
-	}
-	return results, nil
+	return rankResults(results, limit), nil
 }
 
 // combineResults merges clause results using AND/OR logic from the parsed query.
@@ -235,7 +228,7 @@ func (f *FTSIndex) searchSingleTerm(collection, term string) ([]FTSResult, error
 			avgdl = float64(stats.TotalTerms) / totalDocs
 		}
 
-		for t := range queryTerms {
+		for _, t := range sortedKeys(queryTerms) {
 			var df int
 			prefix := ftsKey(collection, t, "")
 			c := bFTS.Cursor()
@@ -291,11 +284,4 @@ func (f *FTSIndex) searchSingleTerm(collection, term string) ([]FTSResult, error
 		})
 	}
 	return results, nil
-}
-
-// sortByScore sorts FTSResult slice by descending score.
-func sortByScore(results []FTSResult) {
-	sort.Slice(results, func(i, j int) bool {
-		return results[i].Score > results[j].Score
-	})
 }
