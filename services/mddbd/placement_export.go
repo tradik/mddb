@@ -11,6 +11,7 @@ import (
 	bolt "go.etcd.io/bbolt"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	pb "google.golang.org/protobuf/proto"
 )
 
 // Exporting a collection or the global settings (GO-052).
@@ -25,6 +26,15 @@ import (
 
 // exportChunkSize is how many entries one message of the copy carries.
 const exportChunkSize = 256
+
+// exportChunkBytes is how large one message of the copy may be, encoded: the
+// size a gRPC client accepts by default, which is what the copying node's
+// connection to this one accepts. A single entry larger than this goes in a
+// message of its own.
+const exportChunkBytes = 4 << 20
+
+// entryFraming is the most a message adds to an entry: a tag and a length.
+const entryFraming = 6
 
 // exportProgressEvery is how often the stream says how far it has read the
 // log while no entry of the collection comes.
@@ -82,18 +92,47 @@ type chunkSender struct {
 	}
 }
 
+// entryBatch gathers entries into messages of at most exportChunkSize entries
+// and exportChunkBytes.
+type entryBatch struct {
+	out     chunkSender
+	entries []*proto.BinlogEntryProto
+	bytes   int
+}
+
+// add puts e in the batch, sending what is gathered when e does not fit and
+// when the batch is full.
+func (b *entryBatch) add(e *proto.BinlogEntryProto) error {
+	size := pb.Size(e) + entryFraming
+	if b.bytes+size > exportChunkBytes {
+		if err := b.flush(); err != nil {
+			return err
+		}
+	}
+	b.entries = append(b.entries, e)
+	b.bytes += size
+	if len(b.entries) < exportChunkSize {
+		return nil
+	}
+	return b.flush()
+}
+
+// flush sends the gathered entries, if there are any.
+func (b *entryBatch) flush() error {
+	if len(b.entries) == 0 {
+		return nil
+	}
+	err := b.out.stream.Send(&proto.ExportKeysChunk{Entries: b.entries})
+	b.entries, b.bytes = nil, 0
+	return err
+}
+
 // copyKeys sends every key of what req names, in chunks.
 func (p *placementRuntime) copyKeys(req *proto.ExportKeysRequest, out chunkSender) error {
-	var batch []*proto.BinlogEntryProto
+	batch := entryBatch{out: out}
 	emit := func(bucket string, k, v []byte) error {
-		batch = append(batch, &proto.BinlogEntryProto{Type: uint32(binlog.BinlogPut), BucketName: bucket,
+		return batch.add(&proto.BinlogEntryProto{Type: uint32(binlog.BinlogPut), BucketName: bucket,
 			Key: append([]byte(nil), k...), Value: append([]byte(nil), v...)})
-		if len(batch) < exportChunkSize {
-			return nil
-		}
-		err := out.stream.Send(&proto.ExportKeysChunk{Entries: batch})
-		batch = nil
-		return err
 	}
 	var err error
 	if req.Global {
@@ -101,10 +140,10 @@ func (p *placementRuntime) copyKeys(req *proto.ExportKeysRequest, out chunkSende
 	} else {
 		err = p.copyCollection(req.Collection, emit)
 	}
-	if err != nil || len(batch) == 0 {
+	if err != nil {
 		return err
 	}
-	return out.stream.Send(&proto.ExportKeysChunk{Entries: batch})
+	return batch.flush()
 }
 
 // copyCollection sends every key of c's file and c's settings.

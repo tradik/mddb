@@ -1,12 +1,16 @@
 package main
 
 import (
+	"cmp"
 	"io"
+	"math"
 	"mddb/internal/storage"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -155,7 +159,22 @@ func httpFlusher(w http.ResponseWriter) (http.Flusher, bool) {
 	}
 }
 
+// metaSortPrefix introduces a sort by a metadata key: "meta.studyDate".
+const metaSortPrefix = "meta."
+
+// metaSortKey is the metadata key a sort field names, false for any other
+// field.
+func metaSortKey(field string) (string, bool) {
+	key, ok := strings.CutPrefix(field, metaSortPrefix)
+	return key, ok && key != ""
+}
+
+// sortDocs orders docs by "addedAt", "updatedAt", "key" or "meta.<key>".
 func sortDocs(docs []storage.Doc, field string, asc bool) {
+	if key, ok := metaSortKey(field); ok {
+		sortDocsByMeta(docs, key, asc)
+		return
+	}
 	sort.Slice(docs, func(i, j int) bool {
 		var less bool
 		switch field {
@@ -173,4 +192,71 @@ func sortDocs(docs []storage.Doc, field string, asc bool) {
 		}
 		return !less
 	})
+}
+
+// metaSortValue is a document's value in a sort by a metadata key.
+type metaSortValue struct {
+	doc      storage.Doc
+	text     string
+	number   float64
+	missing  bool
+	isNumber bool
+}
+
+func newMetaSortValue(doc storage.Doc, key string) metaSortValue {
+	v := metaSortValue{doc: doc}
+	values := doc.Meta[key]
+	if len(values) == 0 {
+		v.missing = true
+		return v
+	}
+	v.text = values[0]
+	n, err := strconv.ParseFloat(v.text, 64)
+	if err == nil && !math.IsNaN(n) && !math.IsInf(n, 0) { // the words "nan" and "inf" are text
+		v.number, v.isNumber = n, true
+	}
+	return v
+}
+
+// compare orders two values: numbers by size, text as strings, and numbers
+// before text. Comparing a number with text as strings instead would have no
+// consistent order: 10 < 1a < 9 as text, and 9 < 10.
+func (v metaSortValue) compare(w metaSortValue) int {
+	switch {
+	case v.isNumber && w.isNumber:
+		return cmp.Compare(v.number, w.number)
+	case v.isNumber:
+		return -1
+	case w.isNumber:
+		return 1
+	}
+	return strings.Compare(v.text, w.text)
+}
+
+// sortDocsByMeta orders docs by the first value of a metadata key. Documents
+// without the key come last in both directions, and equal ones are in the
+// order of their IDs, so pages of one listing do not overlap.
+func sortDocsByMeta(docs []storage.Doc, key string, asc bool) {
+	values := make([]metaSortValue, len(docs))
+	for i, d := range docs {
+		values[i] = newMetaSortValue(d, key)
+	}
+	slices.SortFunc(values, func(a, b metaSortValue) int {
+		c := 0
+		switch {
+		case a.missing != b.missing:
+			if a.missing {
+				return 1
+			}
+			return -1
+		case asc:
+			c = a.compare(b)
+		default:
+			c = b.compare(a)
+		}
+		return cmp.Or(c, strings.Compare(a.doc.ID, b.doc.ID))
+	})
+	for i := range values {
+		docs[i] = values[i].doc
+	}
 }

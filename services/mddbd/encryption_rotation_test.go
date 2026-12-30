@@ -387,6 +387,7 @@ func TestCollectionFromDocKey(t *testing.T) {
 		"doc|blog|post1": "blog",
 		"doc|c|x":        "c",
 		"doc|":           "",
+		"doc|noid":       "",
 		"doc":            "",
 		"rev|blog|x|0":   "",
 		"":               "",
@@ -396,16 +397,6 @@ func TestCollectionFromDocKey(t *testing.T) {
 		if got := collectionFromDocKey([]byte(in)); got != want {
 			t.Errorf("%q: got %q, want %q", in, got, want)
 		}
-	}
-}
-
-// TestCollectionFromRevKey parses rev keys.
-func TestCollectionFromRevKey(t *testing.T) {
-	if got := collectionFromRevKey([]byte("rev|blog|x|0")); got != "blog" {
-		t.Errorf("got %q", got)
-	}
-	if got := collectionFromRevKey([]byte("doc|blog|x")); got != "" {
-		t.Errorf("doc key parsed as rev: %q", got)
 	}
 }
 
@@ -579,22 +570,6 @@ func TestStartReturnsErrWhenManagerNil(t *testing.T) {
 	var rm *RotationManager
 	if _, err := rm.Start(context.Background(), ""); err == nil {
 		t.Fatal("expected error on nil manager")
-	}
-}
-
-// TestKeyBelongsToCollection returns true / false correctly.
-func TestKeyBelongsToCollection(t *testing.T) {
-	if !keyBelongsToCollection([]byte("doc|blog|x"), "blog") {
-		t.Error("doc key should match")
-	}
-	if !keyBelongsToCollection([]byte("rev|blog|x|0"), "blog") {
-		t.Error("rev key should match")
-	}
-	if keyBelongsToCollection([]byte("doc|other|x"), "blog") {
-		t.Error("different collection must not match")
-	}
-	if keyBelongsToCollection([]byte("garbage"), "blog") {
-		t.Error("garbage key must not match")
 	}
 }
 

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -24,6 +25,15 @@ const (
 	RotationFailed    = "failed"
 )
 
+// sealedBuckets are the collection buckets whose values are sealed one by one
+// with the collection's encryption: documents, their revisions and the
+// payloads stored apart from them. A rotation re-seals every one of them; a
+// bucket missing here cannot be read once the old key is removed.
+var sealedBuckets = [][]byte{
+	[]byte("docs"), []byte("rev"),
+	bucketImages, // RAG-010
+}
+
 // RotationJob is a single re-encryption pass. The struct is read by
 // the HTTP status handler under RotationManager.mu, so its scalar
 // fields are updated via atomics where the worker mutates them.
@@ -33,7 +43,7 @@ type RotationJob struct {
 	PrimaryKey  byte   `json:"primaryKeyID"`
 	StartedAt   int64  `json:"startedAt"`            // unix nanos
 	FinishedAt  int64  `json:"finishedAt,omitempty"` // unix nanos
-	Scanned     int64  `json:"scanned"`              // entries inspected (docs + rev)
+	Scanned     int64  `json:"scanned"`              // entries inspected in sealedBuckets
 	Reencrypted int64  `json:"reencrypted"`          // entries rewritten with primary key
 	Skipped     int64  `json:"skipped"`              // already-primary or plaintext
 	Errors      int64  `json:"errors"`
@@ -269,12 +279,12 @@ func (rm *RotationManager) finalize(job *RotationJob, status string, finishedAt 
 	}
 }
 
-// processBuckets walks docs and rev once each. Re-encryption uses
+// processBuckets walks each of sealedBuckets once. Re-encryption uses
 // short-lived bolt.Update transactions — one per entry — so a long
 // rotation does not block writers behind a single giant tx.
 func (rm *RotationManager) processBuckets(ctx context.Context, job *RotationJob, collection string) error {
-	for _, bucket := range []string{"docs", "rev"} {
-		if err := rm.processBucket(ctx, job, bucket, collection); err != nil {
+	for _, bucket := range sealedBuckets {
+		if err := rm.processBucket(ctx, job, string(bucket), collection); err != nil {
 			return err
 		}
 	}
@@ -293,7 +303,7 @@ func (rm *RotationManager) processBucket(ctx context.Context, job *RotationJob, 
 			return nil
 		}
 		return b.ForEach(func(k, _ []byte) error {
-			if only != "" && !keyBelongsToCollection(k, only) {
+			if only != "" && rotationKeyCollection(bucket, k) != only {
 				return nil
 			}
 			keys = append(keys, append([]byte(nil), k...))
@@ -328,8 +338,12 @@ func (rm *RotationManager) processBucket(ctx context.Context, job *RotationJob, 
 // when the entry was rewritten; false when skipped (plaintext, or
 // already sealed with the primary key).
 func (rm *RotationManager) processOne(bucket string, key []byte) (bool, error) {
+	coll := rotationKeyCollection(bucket, key)
+	if coll == "" {
+		return false, nil
+	}
 	var val []byte
-	if err := rm.server.DBViewC(rotationKeyCollection(bucket, key), func(tx *bolt.Tx) error {
+	if err := rm.server.DBViewC(coll, func(tx *bolt.Tx) error {
 		b := tx.Bucket([]byte(bucket))
 		if b == nil {
 			return nil
@@ -347,29 +361,9 @@ func (rm *RotationManager) processOne(bucket string, key []byte) (bool, error) {
 		return false, nil
 	}
 
-	var coll string
-	switch bucket {
-	case "docs":
-		coll = collectionFromDocKey(key)
-	case "rev":
-		coll = collectionFromRevKey(key)
-	}
-	if coll == "" {
-		return false, nil
-	}
-
-	var needs bool
-	switch encryption.CiphertextVersion(val) {
-	case 0:
-		return false, nil // plaintext — leave alone (collection may not be encrypted)
-	case 1:
-		needs = true
-	case 2:
-		needs = !rm.encryptor.IsEncryptedWithPrimary(val)
-	default:
-		return false, nil
-	}
-	if !needs {
+	// Plaintext is left alone (the collection may not be encrypted); V1
+	// always needs migration.
+	if !encryption.IsEncrypted(val) || rm.encryptor.IsEncryptedWithPrimary(val) {
 		return false, nil
 	}
 
@@ -381,44 +375,23 @@ func (rm *RotationManager) processOne(bucket string, key []byte) (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("seal %s/%s: %w", bucket, string(key), err)
 	}
-	if err := rm.server.DBUpdateC(rotationKeyCollection(bucket, key), func(tx *bolt.Tx) error {
+	return rm.replaceSealed(coll, bucket, key, val, sealed)
+}
+
+// replaceSealed stores sealed under key if the value is still the one it was
+// made from. A value written or deleted since is left: a new one is sealed
+// with the primary key already, and the old one must not come back.
+func (rm *RotationManager) replaceSealed(coll, bucket string, key, old, sealed []byte) (bool, error) {
+	replaced := false
+	err := rm.server.DBUpdateC(coll, func(tx *bolt.Tx) error {
 		b := tx.Bucket([]byte(bucket))
-		if b == nil {
-			return errors.New("bucket missing")
+		if b == nil || !bytes.Equal(b.Get(key), old) {
+			return nil
 		}
+		replaced = true
 		return b.Put(key, sealed)
-	}); err != nil {
-		return false, err
-	}
-	return true, nil
-}
-
-// collectionFromRevKey extracts the collection from a revision key.
-// Revision keys are formatted "rev|{collection}|{id}|{ts}".
-func collectionFromRevKey(k []byte) string {
-	s := string(k)
-	if len(s) < 5 || s[:4] != "rev|" {
-		return ""
-	}
-	rest := s[4:]
-	for i := 0; i < len(rest); i++ {
-		if rest[i] == '|' {
-			return rest[:i]
-		}
-	}
-	return ""
-}
-
-// keyBelongsToCollection returns true for keys in the docs or rev
-// bucket whose embedded collection name matches the wanted value.
-func keyBelongsToCollection(k []byte, want string) bool {
-	if c := collectionFromDocKey(k); c != "" {
-		return c == want
-	}
-	if c := collectionFromRevKey(k); c != "" {
-		return c == want
-	}
-	return false
+	})
+	return replaced && err == nil, err
 }
 
 func (rm *RotationManager) audit(action string, job *RotationJob) {
@@ -448,7 +421,7 @@ func newRotationID() string {
 	return "rot-" + hex.EncodeToString(b[:])
 }
 
-// rotationKeyCollection is the collection a docs or rev key belongs to, so a
+// rotationKeyCollection is the collection a sealed key belongs to, so a
 // rewrite lands in that collection's file (#336).
 func rotationKeyCollection(bucket string, key []byte) string {
 	c, _ := keyCollection(bucket, key)

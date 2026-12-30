@@ -18,8 +18,8 @@ import (
 // (#425), so a list view can make a conditional write without reading every
 // document it lists first.
 //
-// sortField is "addedAt", "updatedAt" or "key"; anything else keeps key
-// order. It returns the page and how many documents matched in total.
+// sortField is "addedAt", "updatedAt", "key" or "meta.<key>"; anything else
+// keeps key order. It returns the page and how many documents matched in total.
 func (s *Server) searchDocuments(collection string, filter MetaFilter, sortField string, asc bool, offset, limit int) ([]DocResponse, int, error) {
 	var l *liveDocList
 	err := s.DBViewC(collection, func(tx *bolt.Tx) error {
@@ -31,8 +31,8 @@ func (s *Server) searchDocuments(collection string, filter MetaFilter, sortField
 		return nil, 0, err
 	}
 	docs := l.docs
-	switch sortField {
-	case "addedAt", "updatedAt", "key":
+	_, byMeta := metaSortKey(sortField)
+	if byMeta || sortField == "addedAt" || sortField == "updatedAt" || sortField == "key" {
 		sortDocs(docs, sortField, asc)
 	}
 	total := len(docs)

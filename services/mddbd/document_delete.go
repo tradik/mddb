@@ -20,26 +20,31 @@ func (s *Server) deleteDocumentInternal(collection, key, lang string) error {
 // expectedRevision set, the document goes only if it is still at that
 // revision (#424). "" is unconditional.
 func (s *Server) deleteDocumentIf(collection, key, lang, expectedRevision string) error {
-	docID := genID(collection, key, lang)
+	ref := docRef{collection, key, lang, genID(collection, key, lang)}
 	var bo binlog.BinlogOps
-	var deleted storage.Doc // captured for trigger evaluation
+	var deleted storage.Doc
 	err := s.DBUpdateC(collection, bo.InTx(s.Binlog, func(tx *bolt.Tx) error {
 		var err error
-		deleted, err = s.deleteDocTx(tx, &bo, docRef{collection, key, lang, docID}, expectedRevision)
+		deleted, err = s.deleteDocTx(tx, &bo, ref, expectedRevision)
 		return err
 	}))
 	err = bo.Settle(s.Binlog, err)
 	if err != nil {
 		return err
 	}
-	s.dropDocumentVectors(collection, docID)
-	s.afterDelete(docRef{collection, key, lang, docID}, deleted)
+	s.cleanUpDeleted(collection, []deletedDoc{{ref, deleted}})
 	return nil
 }
 
 // docRef names one stored document.
 type docRef struct {
 	collection, key, lang, docID string
+}
+
+// deletedDoc is a document a committed transaction removed, as it was.
+type deletedDoc struct {
+	docRef
+	doc storage.Doc
 }
 
 // deleteTarget loads the document a delete removes and checks the delete's
@@ -94,11 +99,17 @@ func (s *Server) deleteDocTx(tx *bolt.Tx, bo *binlog.BinlogOps, ref docRef, expe
 	return *doc, deleteMetaIndex(tx.Bucket([]byte("idxmeta")), bo, ref.collection, ref.docID, doc.Meta)
 }
 
-// deleteRevisions removes a document's revision history.
+// deleteRevisions removes a document's revision history. The keys are
+// collected first: a cursor skips keys deleted under it when the transaction
+// has already changed the page, as an earlier document of a batch does.
 func deleteRevisions(bRev *bolt.Bucket, bo *binlog.BinlogOps, collection, docID string) error {
+	var revs [][]byte
 	c := bRev.Cursor()
 	rp := storage.RevPrefix(collection, docID)
 	for k, _ := c.Seek(rp); k != nil && bytes.HasPrefix(k, rp); k, _ = c.Next() {
+		revs = append(revs, bytes.Clone(k))
+	}
+	for _, k := range revs {
 		if err := bRev.Delete(k); err != nil {
 			return err
 		}
@@ -141,25 +152,34 @@ func (s *Server) dropDocumentVectors(collection, docID string) {
 	}
 }
 
-// afterDelete runs what follows a committed delete: the automation triggers,
-// the read caches, full text, geo, webhooks and SSE.
-func (s *Server) afterDelete(ref docRef, deleted storage.Doc) {
-	// Automation triggers (before FTS cleanup so doc is still searchable)
-	if s.AutomationManager != nil && env("MDDB_TRIGGERS", "false") == "true" {
-		go s.AutomationManager.EvaluateTriggers(ref.collection, deleted, "delete")
+// cleanUpDeleted runs what follows a committed delete of documents of one
+// collection, whichever path deleted them: the data kept outside the
+// document's own buckets, the automation triggers, the read caches, full
+// text, geo, webhooks and SSE.
+func (s *Server) cleanUpDeleted(collection string, deleted []deletedDoc) {
+	ids := make([]string, 0, len(deleted))
+	for _, d := range deleted {
+		ids = append(ids, d.docID)
+		s.dropDocumentVectors(collection, d.docID)
+		// Automation triggers (before FTS cleanup so doc is still searchable)
+		if s.AutomationManager != nil && env("MDDB_TRIGGERS", "false") == "true" {
+			go s.AutomationManager.EvaluateTriggers(collection, d.doc, "delete")
+		}
+		// Invalidate the read cache so a gRPC Get can't serve the just-deleted doc
+		// for up to the 5-minute TTL (GO-002). Same cache.BuildCacheKey as the write path.
+		s.invalidateDocReadCaches(collection, d.key, d.lang)
 	}
-	// Invalidate the read cache so a gRPC Get can't serve the just-deleted doc
-	// for up to the 5-minute TTL (GO-002). Same cache.BuildCacheKey as the write path.
-	s.invalidateDocReadCaches(ref.collection, ref.key, ref.lang)
 	if s.FTSIndex != nil {
-		_ = s.FTSIndex.Remove(ref.collection, ref.docID)
+		_ = s.FTSIndex.RemoveDocs(collection, ids) // one transaction for a batch
 	}
-	s.dropDocumentGeo(ref.collection, ref.docID)
-	if s.WebhookManager != nil {
-		s.WebhookManager.Fire("doc.deleted", ref.collection, ref.key, ref.lang, nil)
-	}
-	if s.SSEHub != nil {
-		s.SSEHub.BroadcastWithAuth("doc.deleted", ref.collection, ref.key, ref.lang, s.AuthManager)
+	for _, d := range deleted {
+		s.dropDocumentGeo(collection, d.docID)
+		if s.WebhookManager != nil {
+			s.WebhookManager.Fire("doc.deleted", collection, d.key, d.lang, nil)
+		}
+		if s.SSEHub != nil {
+			s.SSEHub.BroadcastWithAuth("doc.deleted", collection, d.key, d.lang, s.AuthManager)
+		}
 	}
 }
 

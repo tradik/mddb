@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -54,28 +55,42 @@ func TestBatchDeleter_AnySpellingAndUnreadableDocuments(t *testing.T) {
 	}
 }
 
-// A key that names a nested bucket cannot be deleted as a value; the batch
-// reports it and goes on.
+// oneDocDownBackend cannot delete the body of one document.
+type oneDocDownBackend struct {
+	*MemoryBackend
+	docID string
+}
+
+func (b oneDocDownBackend) DeleteDoc(collection, docID string) error {
+	if docID == b.docID {
+		return errors.New("backend down")
+	}
+	return b.MemoryBackend.DeleteDoc(collection, docID)
+}
+
+// A document whose body stays in the collection's backend is kept and
+// reported; the batch goes on.
 func TestBatchDeleter_ReportsADocumentItCannotDelete(t *testing.T) {
 	s, cleanup := newHandlerTestServer(t)
 	defer cleanup()
 	defer s.closeCollectionFiles()
-	if _, _, err := s.addDocument("c", "kept", "en", nil, "x", 0, false); err != nil {
-		t.Fatal(err)
-	}
 	odd := genID("c", "odd", "en")
-	if err := s.DBUpdateC("c", func(tx *bolt.Tx) error {
-		_, err := tx.Bucket([]byte("docs")).CreateBucket(storage.DocKey("c", odd))
-		return err
-	}); err != nil {
+	s.Backends = NewBackendRegistry(oneDocDownBackend{NewMemoryBackend(), odd})
+	for _, k := range []string{"odd", "gone"} {
+		if _, _, err := s.addDocument("c", k, "en", nil, "x", 0, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	resp, err := NewBatchDeleter(s, 1).ProcessBatchDelete(context.Background(), "c", []*proto.DeleteDocument{
+		{Key: "odd", Lang: "en"}, {Key: "gone", Lang: "en"}})
+	if err != nil {
 		t.Fatal(err)
 	}
-	resp := NewBatchDeleter(s, 1).commitDelete("c", []*DeletedDoc{
-		{Key: "odd", Lang: "en", DocID: odd, Found: true},
-		{Key: "kept", Lang: "en", DocID: genID("c", "kept", "en"), Found: true},
-	})
-	if resp.Deleted != 1 || resp.Failed != 1 || !strings.Contains(strings.Join(resp.Errors, ""), "delete error") {
+	if resp.Deleted != 1 || resp.Failed != 1 || !strings.Contains(strings.Join(resp.Errors, ""), "delete error: backend down") {
 		t.Fatalf("deleted %d failed %d (%v), want 1 and 1 with a delete error", resp.Deleted, resp.Failed, resp.Errors)
+	}
+	if s.whereDoc("c", odd) == nil || s.whereDoc("c", genID("c", "gone", "en")) != nil {
+		t.Error("the failed document is kept and the other one is deleted")
 	}
 }
 

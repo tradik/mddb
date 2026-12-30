@@ -343,7 +343,7 @@ func (g *GRPCServer) Search(ctx context.Context, req *proto.SearchRequest) (*pro
 
 	// gRPC's historical defaults: newest first, 50 per page.
 	sortField := req.Sort
-	if sortField != "addedAt" && sortField != "key" {
+	if _, byMeta := metaSortKey(sortField); !byMeta && sortField != "addedAt" && sortField != "key" {
 		sortField = "updatedAt"
 	}
 	limit := int(req.Limit)
