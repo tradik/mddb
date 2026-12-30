@@ -161,6 +161,18 @@ func (vs *VectorStore) PutChunksQuantized(collection, docID string, chunks []Chu
 	})
 }
 
+// StoredForm is the vector a later read returns for one stored with qt:
+// itself at full precision, otherwise what the rounding of int8 or int4
+// leaves of it. An index filled with it holds the store's vectors, which is
+// what its checkpoint is matched against at the next start (SRCH-023).
+func StoredForm(vector []float32, qt QuantizationType) []float32 {
+	qv := QuantizeFloat32(vector, qt)
+	if qv == nil {
+		return vector
+	}
+	return DequantizeToFloat32(qv)
+}
+
 // Put stores a single embedding record for a document (backward-compatible).
 func (vs *VectorStore) Put(collection, docID string, vector []float32, model string, contentHash string) error {
 	key := buildVecKey(collection, docID)

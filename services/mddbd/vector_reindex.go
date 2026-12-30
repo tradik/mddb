@@ -200,9 +200,12 @@ func (s *Server) reindexOne(ctx context.Context, collection, docID, content stri
 
 	// A chunk an index refuses is a failed chunk (#252): stored, but no
 	// search through that index finds it, so it is not counted as embedded.
+	// The indexes get the vector as the store returns it: given the unrounded
+	// one, a quantized collection was searched differently until the restart
+	// that found its checkpoint stale and built the indexes again.
 	var indexErr error
 	for _, ce := range embeddings {
-		if err := s.indexChunk(collection, fmt.Sprintf("%s#%d", docID, ce.ChunkIndex), ce.Vector, diskOnly); err != nil && indexErr == nil {
+		if err := s.indexChunk(collection, fmt.Sprintf("%s#%d", docID, ce.ChunkIndex), vec.StoredForm(ce.Vector, qt), diskOnly); err != nil && indexErr == nil {
 			indexErr = fmt.Errorf("chunk %d: %w", ce.ChunkIndex, err)
 		}
 	}
