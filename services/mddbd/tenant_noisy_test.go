@@ -30,30 +30,31 @@ import (
 
 func TestNoisyNeighbourQueuesAreFair(t *testing.T) {
 	t.Setenv("MDDB_EMBEDDING_QUEUE_WAIT", "0")
+	const backlog, workers = 10, 2
 	w := NewEmbeddingWorker(&mockEmbedding{dims: 3, model: "m"}, covAVectorStore(t, true), vec.NewVectorIndex(), EmbeddingQueueSize())
-	var mu sync.Mutex
-	var order []string
+	// Every worker stops at the first job it takes until the gate opens, so
+	// what the workers took first is known however slow the runner is.
+	taken := make(chan string, backlog+1)
+	gate := make(chan struct{})
 	w.SetObserver(func(tenant string, _ time.Duration) {
-		mu.Lock()
-		order = append(order, tenant)
-		mu.Unlock()
+		taken <- tenant
+		<-gate
 	})
-	const backlog = 300
 	for i := 0; i < backlog; i++ {
 		w.Enqueue(EmbeddingJob{Collection: "t1/bulk", DocID: fmt.Sprintf("d%d", i), ContentMD: "bulk document"})
 	}
 	w.Enqueue(EmbeddingJob{Collection: "t2/docs", DocID: "mine", ContentMD: "my document"})
-	w.Start(2)
-	waitUntil(t, func() bool {
-		mu.Lock()
-		defer mu.Unlock()
-		return len(order) == backlog+1
-	})
-	w.Stop()
-	pos := indexOf(order, "t2")
-	t.Logf("embedding queue: t2's job ran %d of %d (FIFO would have run it last)", pos+1, len(order))
-	if pos < 0 || pos > 3 {
-		t.Fatalf("t2's job ran at position %d behind t1's backlog of %d", pos, backlog)
+	w.Start(workers)
+	first := []string{<-taken, <-taken} // one per worker, in either order
+	waiting := w.TenantDepths()
+	close(gate)
+	w.Stop() // runs what is still queued
+	sort.Strings(first)
+	if first[0] != "t1" || first[1] != "t2" || waiting["t1"] != backlog-1 || waiting["t2"] != 0 {
+		t.Fatalf("%d workers took jobs of %v first, leaving %v; want one of each tenant", workers, first, waiting)
+	}
+	if left := len(taken); left != backlog-1 {
+		t.Fatalf("%d jobs ran after the first %d, want %d", left, workers, backlog-1)
 	}
 }
 
@@ -173,28 +174,6 @@ func TestNoisyNeighbourSearchLatency(t *testing.T) {
 	if batches.Load() == 0 {
 		t.Fatal("the neighbour never ran")
 	}
-}
-
-// waitUntil polls cond for up to ten seconds.
-func waitUntil(t *testing.T, cond func() bool) {
-	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
-	for !cond() {
-		if time.Now().After(deadline) {
-			t.Fatal("condition not met in time")
-		}
-		time.Sleep(time.Millisecond)
-	}
-}
-
-// indexOf is the first position of s in list, -1 when absent.
-func indexOf(list []string, s string) int {
-	for i, v := range list {
-		if v == s {
-			return i
-		}
-	}
-	return -1
 }
 
 // durPercentile is the p-th percentile of the durations.
