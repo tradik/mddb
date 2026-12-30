@@ -110,30 +110,31 @@ func TestCodeEndpointsOtherCollectionForbidden(t *testing.T) {
 }
 
 // The refusals the document's table lists, on POST /v1/symbol and
-// POST /v1/fts. The 401 bodies are JSON text sent as text/plain.
+// POST /v1/fts. Every refusal is JSON and says so.
 func TestCodeEndpointsRefusals(t *testing.T) {
 	h, reader, writer := codeEndpointServer(t)
-	const plain = "text/plain; charset=utf-8"
 	cases := []struct {
 		name, body, header, value string
 		want                      codeEndpointResult
 	}{
 		{"no credentials", `{"collection":"repo"}`, "", "",
-			codeEndpointResult{http.StatusUnauthorized, plain, `{"error":"missing authentication"}`}},
+			codeEndpointResult{http.StatusUnauthorized, jsonType, `{"error":"missing authentication"}`}},
 		{"unknown API key", `{"collection":"repo"}`, "X-API-Key", "mddb_live_0000",
-			codeEndpointResult{http.StatusUnauthorized, plain, `{"error":"invalid api key"}`}},
+			codeEndpointResult{http.StatusUnauthorized, jsonType, `{"error":"invalid api key"}`}},
 		{"unknown API key as Bearer", `{"collection":"repo"}`, "Authorization", "Bearer mddb_live_0000",
-			codeEndpointResult{http.StatusUnauthorized, plain, `{"error":"invalid api key"}`}},
+			codeEndpointResult{http.StatusUnauthorized, jsonType, `{"error":"invalid api key"}`}},
 		{"invalid JWT", `{"collection":"repo"}`, "Authorization", "Bearer not.a.jwt",
-			codeEndpointResult{http.StatusUnauthorized, plain, `{"error":"invalid token"}`}},
+			codeEndpointResult{http.StatusUnauthorized, jsonType, `{"error":"invalid token"}`}},
 		{"MCP API key on the HTTP API", `{"collection":"repo"}`, "X-API-Key", "mcp_0000",
-			codeEndpointResult{http.StatusUnauthorized, plain, `{"error":"invalid api key"}`}},
+			codeEndpointResult{http.StatusUnauthorized, jsonType, `{"error":"invalid api key"}`}},
 		{"MCP API key as Bearer on the HTTP API", `{"collection":"repo"}`, "Authorization", "Bearer mcp_0000",
-			codeEndpointResult{http.StatusUnauthorized, plain, `{"error":"invalid token"}`}},
+			codeEndpointResult{http.StatusUnauthorized, jsonType, `{"error":"invalid token"}`}},
 		{"no collection named", `{"name":"Run","query":"run"}`, "X-API-Key", reader,
 			codeEndpointResult{http.StatusForbidden, "application/json", `{"error":"forbidden"}`}},
 		{"write without read", `{"collection":"repo","name":"Run","query":"run"}`, "X-API-Key", writer,
 			codeEndpointResult{http.StatusForbidden, "application/json", `{"error":"forbidden"}`}},
+		{"a form body", `collection=repo&name=Run&query=run`, "X-API-Key", reader,
+			codeEndpointResult{http.StatusBadRequest, jsonType, `{"error":"the request body is not a JSON object"}`}},
 	}
 	for _, path := range []string{"/v1/symbol", "/v1/fts"} {
 		for _, tc := range cases {

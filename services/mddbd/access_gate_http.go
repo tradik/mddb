@@ -65,11 +65,29 @@ func (s *Server) httpGate(pattern string, next http.Handler) http.Handler {
 			}
 		}
 		if err := s.authorize(r.Context(), rule, names); err != nil {
+			if errors.Is(err, ErrForbidden) && refusedForItsBody(r, rule, names) {
+				writeAPIError(w, http.StatusBadRequest, "the request body is not a JSON object")
+				return
+			}
 			writeAccessDenied(w, err)
 			return
 		}
 		s.serveAdmitted(w, r, rule, next)
 	})
+}
+
+// refusedForItsBody reports whether a denied request names no collection only
+// because its body cannot be decoded (a form, broken JSON): the handler could
+// not have served it either, and "forbidden" would send the caller looking
+// for a missing permission. The request is refused all the same.
+func refusedForItsBody(r *http.Request, rule accessRule, names []string) bool {
+	if rule.class != accessCollection || rule.all || len(rule.fixed) > 0 ||
+		strings.Join(names, "") != "" || !hasDecodableBody(r) {
+		return false
+	}
+	raw, _ := io.ReadAll(r.Body) // requestCollections left it in memory
+	var body map[string]json.RawMessage
+	return len(bytes.TrimSpace(raw)) > 0 && json.Unmarshal(raw, &body) != nil
 }
 
 // serveAdmitted runs an authorized collection request through the tenant's
@@ -91,19 +109,24 @@ func (s *Server) serveAdmitted(w http.ResponseWriter, r *http.Request, rule acce
 	next.ServeHTTP(w, r.WithContext(ctx))
 }
 
+// hasDecodableBody reports whether r has a body a handler may decode as JSON.
+//
+// The Content-Type does not decide it, as it does not for the handlers:
+// `curl -d '{…}'` sends JSON labelled application/x-www-form-urlencoded. Only
+// multipart bodies (file uploads) are left out; their handlers resolve and
+// check the collection themselves.
+func hasDecodableBody(r *http.Request) bool {
+	return r.Body != nil && r.Body != http.NoBody &&
+		!strings.HasPrefix(strings.ToLower(r.Header.Get(headerContentType)), "multipart/")
+}
+
 // requestCollections reads the collections a request names, from the query
 // string and from a JSON body, which it leaves for the handler to read again.
 // The body is already capped by withMaxBody (MDDB_MAX_BODY_BYTES).
-//
-// The body is read whatever its Content-Type says, as the handlers decode it:
-// `curl -d '{…}'` sends JSON labelled application/x-www-form-urlencoded. Only
-// multipart bodies (file uploads) are left alone; their handlers check the
-// collection themselves.
 func requestCollections(r *http.Request) ([]string, error) {
 	q := r.URL.Query()
 	names := append(append([]string(nil), q["collection"]...), q["collections"]...)
-	ct := r.Header.Get(headerContentType)
-	if r.Body == nil || r.Body == http.NoBody || strings.HasPrefix(strings.ToLower(ct), "multipart/") {
+	if !hasDecodableBody(r) {
 		return names, nil
 	}
 	raw, err := io.ReadAll(r.Body)

@@ -109,7 +109,7 @@ func (am *AuthManager) apiKeySession(w http.ResponseWriter, r *http.Request, api
 	username, err := am.ValidateAPIKey(apiKey)
 	if err != nil {
 		am.auditAuth(r, "", "auth.apikey", "fail", err.Error())
-		http.Error(w, `{"error":"invalid api key"}`, http.StatusUnauthorized)
+		writeAPIError(w, http.StatusUnauthorized, "invalid api key")
 		return "", r, false
 	}
 	isAdmin := am.IsAdmin(username)
@@ -129,13 +129,13 @@ func (am *AuthManager) apiKeySession(w http.ResponseWriter, r *http.Request, api
 func (am *AuthManager) sessionClaims(w http.ResponseWriter, r *http.Request, token string) (*JWTClaims, bool) {
 	if token == "" {
 		am.auditAuth(r, "", "auth.missing", "fail", "")
-		http.Error(w, `{"error":"missing authentication"}`, http.StatusUnauthorized)
+		writeAPIError(w, http.StatusUnauthorized, "missing authentication")
 		return nil, false
 	}
 	claims, err := ValidateJWT(token, am.config.JWTSecret)
 	if err != nil {
 		am.auditAuth(r, "", "auth.jwt", "fail", "invalid token")
-		http.Error(w, `{"error":"invalid token"}`, http.StatusUnauthorized)
+		writeAPIError(w, http.StatusUnauthorized, "invalid token")
 		return nil, false
 	}
 	// Check if user still exists and is not disabled.
@@ -144,7 +144,7 @@ func (am *AuthManager) sessionClaims(w http.ResponseWriter, r *http.Request, tok
 	user, err := am.GetUser(claims.Username)
 	if err != nil || user.Disabled {
 		am.auditAuth(r, claims.Username, "auth.jwt", "fail", "user disabled or not found")
-		http.Error(w, `{"error":"invalid token"}`, http.StatusUnauthorized)
+		writeAPIError(w, http.StatusUnauthorized, "invalid token")
 		return nil, false
 	}
 	am.refreshClaims(claims)

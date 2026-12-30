@@ -642,3 +642,16 @@ func TestAuthMiddleware_ApiKeySchemeOnlyOnES(t *testing.T) {
 		}
 	}
 }
+
+// A manager built without a server has nowhere to record the attempt; the
+// answer is the same.
+func TestAuthMiddleware_RefusesWithoutAServer(t *testing.T) {
+	am, cleanup := authMwSetup(t)
+	defer cleanup()
+	am.server = nil
+	rec := httptest.NewRecorder()
+	am.HTTPMiddleware(authMwDummyHandler()).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/stats", nil))
+	if rec.Code != http.StatusUnauthorized || rec.Header().Get("Content-Type") != jsonType {
+		t.Fatalf("%d %s", rec.Code, rec.Header().Get("Content-Type"))
+	}
+}
