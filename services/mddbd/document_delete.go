@@ -6,6 +6,7 @@ import (
 
 	"mddb/internal/binlog"
 	"mddb/internal/storage"
+	"mddb/internal/ttl"
 
 	bolt "go.etcd.io/bbolt"
 )
@@ -84,6 +85,9 @@ func (s *Server) deleteDocTx(tx *bolt.Tx, bo *binlog.BinlogOps, ref docRef, expe
 		return storage.Doc{}, err
 	}
 	bo.Delete("bykey", byKeyK)
+	if err := ttl.SetTx(tx, bo, ref.collection, ref.docID, 0); err != nil {
+		return storage.Doc{}, err
+	}
 	if err := deleteRevisions(tx.Bucket([]byte("rev")), bo, ref.collection, ref.docID); err != nil {
 		return storage.Doc{}, err
 	}
@@ -137,12 +141,9 @@ func (s *Server) dropDocumentVectors(collection, docID string) {
 	}
 }
 
-// afterDelete runs what follows a committed delete: the TTL entry, the
-// automation triggers, the read caches, full text, geo, webhooks and SSE.
+// afterDelete runs what follows a committed delete: the automation triggers,
+// the read caches, full text, geo, webhooks and SSE.
 func (s *Server) afterDelete(ref docRef, deleted storage.Doc) {
-	if s.TTLManager != nil {
-		_ = s.TTLManager.Remove(ref.collection, ref.docID)
-	}
 	// Automation triggers (before FTS cleanup so doc is still searchable)
 	if s.AutomationManager != nil && env("MDDB_TRIGGERS", "false") == "true" {
 		go s.AutomationManager.EvaluateTriggers(ref.collection, deleted, "delete")

@@ -5,6 +5,7 @@ import (
 	"mddb/internal/binlog"
 	"mddb/internal/cache"
 	"mddb/internal/storage"
+	"mddb/internal/ttl"
 	"time"
 
 	bolt "go.etcd.io/bbolt"
@@ -176,6 +177,10 @@ func (s *Server) storeDocTx(tx *bolt.Tx, bo *binlog.BinlogOps, w docWrite, doc *
 	if err := putLogged(bo,
 		boltWrite{tx.Bucket([]byte("docs")), "docs", docKey, buf},
 		boltWrite{tx.Bucket([]byte("bykey")), "bykey", storage.ByKeyKey(w.collection, w.key, w.lang), []byte(doc.ID)}); err != nil {
+		return err
+	}
+	// A document written without a TTL drops the entry of the one before it.
+	if err := ttl.SetTx(tx, bo, w.collection, doc.ID, doc.ExpiresAt); err != nil {
 		return err
 	}
 	if metadataChanged(oldMeta, doc.Meta) {

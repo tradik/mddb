@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"mddb/internal/binlog"
+	"mddb/internal/boltx"
 	"mddb/internal/storage"
 	"os"
 	"testing"
@@ -28,17 +30,15 @@ func (r *dbReaper) LoadDoc(v []byte) (*storage.Doc, error) {
 	return &d, nil
 }
 
-func (r *dbReaper) GenID(collection, key, lang string) string {
-	return collection + "|" + key + "|" + lang
-}
-
-func (r *dbReaper) DeleteDocument(collection, key, lang string) error {
+func (r *dbReaper) DeleteDocument(collection string, doc *storage.Doc) error {
 	if r.delErr != nil {
 		return r.delErr
 	}
-	docID := r.GenID(collection, key, lang)
 	return r.db.Update(func(tx *bolt.Tx) error {
-		return tx.Bucket([]byte("docs")).Delete(storage.DocKey(collection, docID))
+		if err := tx.Bucket([]byte("docs")).Delete(storage.DocKey(collection, doc.ID)); err != nil {
+			return err
+		}
+		return SetTx(tx, &binlog.BinlogOps{}, collection, doc.ID, 0)
 	})
 }
 
@@ -76,21 +76,41 @@ func newReapTTL(t *testing.T) (*TTLManager, *dbReaper, func()) {
 	return mgr, r, cleanup
 }
 
-// putDoc stores a JSON document and returns the docID used as its key.
-func putDoc(t *testing.T, db *bolt.DB, r *dbReaper, collection, key, lang string) string {
+// putDoc stores a JSON document, with an expiry of its own when expiresAt is
+// set, and returns the docID used as its key.
+func putDoc(t *testing.T, db *bolt.DB, collection, key string, expiresAt int64) string {
 	t.Helper()
-	docID := r.GenID(collection, key, lang)
-	doc := storage.Doc{ID: docID, Key: key, Lang: lang, ContentMD: "body"}
+	docID := collection + "|" + key + "|en"
+	putRaw(t, db, "docs", storage.DocKey(collection, docID),
+		storage.Doc{ID: docID, Key: key, Lang: "en", ContentMD: "body", ExpiresAt: expiresAt})
+	return docID
+}
+
+// putRaw stores a document's JSON under key.
+func putRaw(t *testing.T, db *bolt.DB, bucket string, key []byte, doc storage.Doc) {
+	t.Helper()
 	data, err := json.Marshal(doc)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Update(func(tx *bolt.Tx) error {
-		return tx.Bucket([]byte("docs")).Put(storage.DocKey(collection, docID), data)
+		b, err := tx.CreateBucketIfNotExists([]byte(bucket))
+		if err != nil {
+			return err
+		}
+		return b.Put(key, data)
 	}); err != nil {
 		t.Fatal(err)
 	}
-	return docID
+}
+
+// indexed is the time the index holds for a document; 0 for none.
+func indexed(db *bolt.DB, collection, docID string) (at int64) {
+	_ = db.View(func(tx *bolt.Tx) error {
+		at = indexedExpiry(tx.Bucket(bucketTTLRev), ttlRevKey(collection, docID))
+		return nil
+	})
+	return at
 }
 
 func docExists(db *bolt.DB, collection, docID string) bool {
@@ -103,15 +123,15 @@ func docExists(db *bolt.DB, collection, docID string) bool {
 }
 
 func TestCleanup_DeletesExpired(t *testing.T) {
-	mgr, r, done := newReapTTL(t)
+	mgr, _, done := newReapTTL(t)
 	defer done()
 
-	docID := putDoc(t, mgr.db, r, "blog", "expired", "en")
+	docID := putDoc(t, mgr.db, "blog", "expired", 0)
 	if err := mgr.Set("blog", docID, time.Now().Unix()-100); err != nil {
 		t.Fatal(err)
 	}
 
-	mgr.cleanup()
+	mgr.Cleanup(time.Now().Unix())
 
 	if docExists(mgr.db, "blog", docID) {
 		t.Error("expired document should have been deleted by cleanup")
@@ -126,15 +146,15 @@ func TestCleanup_DeletesExpired(t *testing.T) {
 }
 
 func TestCleanup_KeepsNotExpired(t *testing.T) {
-	mgr, r, done := newReapTTL(t)
+	mgr, _, done := newReapTTL(t)
 	defer done()
 
-	docID := putDoc(t, mgr.db, r, "blog", "alive", "en")
+	docID := putDoc(t, mgr.db, "blog", "alive", 0)
 	if err := mgr.Set("blog", docID, time.Now().Unix()+3600); err != nil {
 		t.Fatal(err)
 	}
 
-	mgr.cleanup()
+	mgr.Cleanup(time.Now().Unix())
 
 	if !docExists(mgr.db, "blog", docID) {
 		t.Error("non-expired document must survive cleanup")
@@ -144,7 +164,7 @@ func TestCleanup_KeepsNotExpired(t *testing.T) {
 func TestCleanup_EmptyBucketNoPanic(t *testing.T) {
 	mgr, _, done := newReapTTL(t)
 	defer done()
-	mgr.cleanup() // nothing to reap
+	mgr.Cleanup(time.Now().Unix()) // nothing to reap
 }
 
 func TestCleanup_MalformedKeySkipped(t *testing.T) {
@@ -158,20 +178,20 @@ func TestCleanup_MalformedKeySkipped(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	mgr.cleanup()
+	mgr.Cleanup(time.Now().Unix())
 }
 
 func TestCleanup_DeleteErrorKeepsEntry(t *testing.T) {
 	mgr, r, done := newReapTTL(t)
 	defer done()
 
-	docID := putDoc(t, mgr.db, r, "blog", "stuck", "en")
+	docID := putDoc(t, mgr.db, "blog", "stuck", 0)
 	if err := mgr.Set("blog", docID, time.Now().Unix()-100); err != nil {
 		t.Fatal(err)
 	}
 	r.delErr = errors.New("delete failed")
 
-	mgr.cleanup()
+	mgr.Cleanup(time.Now().Unix())
 
 	// Delete failed, so the doc and its TTL entry are intentionally kept.
 	if !docExists(mgr.db, "blog", docID) {
@@ -184,3 +204,90 @@ func TestCleanup_DeleteErrorKeepsEntry(t *testing.T) {
 		return nil
 	})
 }
+
+// The document decides, not the entry that led to it.
+func TestCleanup_TheDocumentDecides(t *testing.T) {
+	const now, due, later = 1000, 900, 5000
+	for name, c := range map[string]struct {
+		docExpires, revExpires int64
+		wantKept               bool
+		wantIndexed            int64
+	}{
+		"expired by its own time":                       {docExpires: due},
+		"renewed: the entry moves to the document":      {docExpires: later, wantKept: true, wantIndexed: later},
+		"TTL in the index alone, as ingest wrote it":    {},
+		"the same with a history that never had it":     {revExpires: later},
+		"written again without the TTL of its revision": {revExpires: due, wantKept: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			mgr, _, done := newReapTTL(t)
+			defer done()
+			docID := putDoc(t, mgr.db, "blog", "d", c.docExpires)
+			if c.revExpires > 0 {
+				putRaw(t, mgr.db, "rev", append(storage.RevPrefix("blog", docID), '1'), storage.Doc{ExpiresAt: c.revExpires})
+			}
+			if err := mgr.Set("blog", docID, due); err != nil {
+				t.Fatal(err)
+			}
+
+			mgr.Cleanup(now)
+
+			if got := docExists(mgr.db, "blog", docID); got != c.wantKept {
+				t.Errorf("document kept = %v, want %v", got, c.wantKept)
+			}
+			if got := indexed(mgr.db, "blog", docID); got != c.wantIndexed {
+				t.Errorf("index holds %d, want %d", got, c.wantIndexed)
+			}
+		})
+	}
+}
+
+// An entry whose document is gone is removed; one whose document cannot be
+// read is left, and so is the document.
+func TestCleanup_GoneAndUnreadableDocuments(t *testing.T) {
+	mgr, _, done := newReapTTL(t)
+	defer done()
+	if err := mgr.db.Update(func(tx *bolt.Tx) error {
+		return tx.Bucket([]byte("docs")).Put(storage.DocKey("blog", "broken"), []byte("{"))
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"gone", "broken"} {
+		if err := mgr.Set("blog", id, 900); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	mgr.Cleanup(1000)
+
+	if indexed(mgr.db, "blog", "gone") != 0 {
+		t.Error("the entry of a deleted document was kept")
+	}
+	if indexed(mgr.db, "blog", "broken") != 900 || !docExists(mgr.db, "blog", "broken") {
+		t.Error("a document that cannot be read was deleted or forgotten")
+	}
+	if err := mgr.resync("blog", "broken"); err == nil {
+		t.Error("an unreadable document was taken for one without an expiry")
+	}
+}
+
+// A stale entry that cannot be written stays for the next pass.
+func TestCleanup_RefusedCorrectionKeepsTheEntry(t *testing.T) {
+	mgr, _, done := newReapTTL(t)
+	defer done()
+	if err := mgr.Set("blog", "gone", 900); err != nil {
+		t.Fatal(err)
+	}
+	mgr.SetRouter(readOnlyRouter{boltx.Single{DB: mgr.db}})
+
+	mgr.Cleanup(1000)
+
+	if indexed(mgr.db, "blog", "gone") != 900 {
+		t.Error("the entry went without a write")
+	}
+}
+
+// readOnlyRouter refuses every write.
+type readOnlyRouter struct{ boltx.Single }
+
+func (readOnlyRouter) ForWrite(string) (*bolt.DB, error) { return nil, errors.New("read only") }

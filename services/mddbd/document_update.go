@@ -13,6 +13,7 @@ import (
 	"mddb/internal/binlog"
 	json "mddb/internal/jsonx"
 	"mddb/internal/storage"
+	"mddb/internal/ttl"
 )
 
 // Partial updates and optimistic concurrency (INT-021).
@@ -141,6 +142,14 @@ func (s *Server) updateDocument(collection, key, lang string, p DocPatch) (stora
 			return err
 		}
 		bo.Put("docs", docKey, buf)
+		// A patch that says nothing about the TTL leaves the entry of a
+		// document without ExpiresAt alone: before 2.19.16 ingest stored a
+		// TTL in the index only, and that document must still expire.
+		if p.TTL != nil || doc.ExpiresAt > 0 {
+			if err := ttl.SetTx(tx, &bo, collection, doc.ID, doc.ExpiresAt); err != nil {
+				return err
+			}
+		}
 		if metadataChanged(existing.Meta, doc.Meta) {
 			if err := reindexMeta(bIdx, &bo, collection, doc.ID, existing.Meta, doc.Meta); err != nil {
 				return err
@@ -159,11 +168,6 @@ func (s *Server) updateDocument(collection, key, lang string, p DocPatch) (stora
 	// used to be a copy of its own that sent no SSE event and recorded no
 	// temporal event.
 	s.firePostBatchHooks(collection, []*ProcessedDoc{{DocID: saved.ID, Doc: saved, IsUpdate: true}}, postBatchOptions{})
-	// A cleared expiry is the one thing the pipeline cannot see: it sets
-	// the entries of documents that expire and leaves the rest alone.
-	if p.TTL != nil && saved.ExpiresAt == 0 && s.TTLManager != nil {
-		_ = s.TTLManager.Remove(collection, saved.ID)
-	}
 	if s.Metrics != nil {
 		s.Metrics.IncOp("doc_update")
 	}

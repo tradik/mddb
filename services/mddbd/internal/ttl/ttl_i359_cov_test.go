@@ -28,7 +28,10 @@ func TestTTLRouterAndAFileWithoutTheBucket(t *testing.T) {
 	tm := NewTTLManager(db, stubReaper{})
 	tm.SetRouter(boltx.Single{DB: other})
 	// No bucket in the routed file: cleanup finds nothing and does not fail.
-	tm.cleanup()
+	tm.Cleanup(time.Now().Unix())
+	if err := tm.Set("c", "d", 1); err != nil {
+		t.Fatalf("Set in a file without the buckets: %v", err)
+	}
 
 	routed := NewTTLManager(other, stubReaper{})
 	if err := routed.EnsureBuckets(); err != nil {

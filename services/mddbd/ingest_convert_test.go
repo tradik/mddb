@@ -3,10 +3,12 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 	"testing"
 
+	"mddb/internal/storage"
 	"mddb/internal/ttl"
 	proto "mddb/proto"
 
@@ -138,21 +140,26 @@ func TestIngestConversionDetails(t *testing.T) {
 	}
 }
 
-func TestIngestTTLsSkipFailedDocuments(t *testing.T) {
-	_, srv, cleanup := directClientServer(t)
-	defer cleanup()
-	srv.applyIngestTTLs("c", nil, nil) // no TTL manager: nothing to do
-	srv.TTLManager = ttl.NewTTLManager(srv.DB, nil)
-	if err := srv.TTLManager.EnsureBuckets(); err != nil {
-		t.Fatal(err)
+// A TTL goes to the document that asked for it, by ID: documents that failed
+// or asked for none are passed over, and one that cannot be stored fails.
+func TestIngestTTLsGoToTheirDocuments(t *testing.T) {
+	failed := errors.New("failed before")
+	docs := []*ProcessedDoc{
+		{DocID: "a", Error: failed},
+		{DocID: "b"},
+		{DocID: "c", Doc: storage.Doc{ID: "c", Key: "c", Lang: "en"}},
+		{DocID: "d", Doc: storage.Doc{ID: "d", Key: "d", Lang: "en", ContentMD: "\xff\xfe"}},
 	}
-	srv.applyIngestTTLs("c", map[string]int64{"a": 10, "b": 10}, []*ProcessedDoc{nil, {DocID: "a", Error: context.Canceled}, {DocID: "c"}})
-	n := 0
-	_ = srv.DBViewC("c", func(tx *bolt.Tx) error {
-		return tx.Bucket([]byte("ttlrev")).ForEach(func(_, _ []byte) error { n++; return nil })
-	})
-	if n != 0 {
-		t.Fatalf("%d TTLs set for failed or TTL-less documents", n)
+	applyIngestTTLs("c", map[string]int64{"a": 10, "b": 0, "c": 10, "d": 10}, docs, 1000)
+	if docs[0].Doc.ExpiresAt != 0 || !errors.Is(docs[0].Error, failed) || docs[1].Doc.ExpiresAt != 0 {
+		t.Errorf("a TTL reached a failed or TTL-less document: %+v %+v", docs[0], docs[1])
+	}
+	stored, err := loadDoc(docs[2].Buf)
+	if err != nil || stored.ExpiresAt != 1010 {
+		t.Errorf("the bytes to store do not expire: %+v %v", stored, err)
+	}
+	if docs[3].Error == nil {
+		t.Error("a document that cannot be encoded did not fail")
 	}
 }
 

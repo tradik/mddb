@@ -11,10 +11,8 @@ type serverTTLReaper struct {
 
 func (r serverTTLReaper) LoadDoc(v []byte) (*storage.Doc, error) { return loadDoc(v) }
 
-func (r serverTTLReaper) DeleteDocument(collection, key, lang string) error {
-	return r.s.deleteDocumentInternal(collection, key, lang)
-}
-
-func (r serverTTLReaper) GenID(collection, key, lang string) string {
-	return genID(collection, key, lang)
+// DeleteDocument is conditional on the revision that was found expired, so a
+// document written again in the meantime is kept.
+func (r serverTTLReaper) DeleteDocument(collection string, doc *storage.Doc) error {
+	return r.s.deleteDocumentIf(collection, doc.Key, doc.Lang, docRevision(doc))
 }

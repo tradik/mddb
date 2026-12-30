@@ -1,6 +1,7 @@
 package ttl
 
 import (
+	"bytes"
 	"encoding/binary"
 	"fmt"
 	"log/slog"
@@ -16,6 +17,9 @@ import (
 var (
 	bucketTTL    = []byte("ttl")
 	bucketTTLRev = []byte("ttlrev")
+
+	bucketDocs      = []byte("docs")
+	bucketRevisions = []byte("rev")
 )
 
 // Reaper is the document surface the cleanup loop needs (dependency inversion,
@@ -23,12 +27,12 @@ var (
 // *Server, so TTL no longer holds a back-reference to the Server god-object.
 type Reaper interface {
 	// LoadDoc deserializes a stored document value (encryption/compression
-	// aware) so the reaper can read its Key and Lang.
+	// aware).
 	LoadDoc(v []byte) (*storage.Doc, error)
-	// DeleteDocument removes an expired document across all indexes.
-	DeleteDocument(collection, key, lang string) error
-	// GenID derives the deterministic document ID from its identity parts.
-	GenID(collection, key, lang string) string
+	// DeleteDocument removes an expired document across all indexes, its
+	// TTL entry included, unless it has changed from the version given: a
+	// write that landed after the scan may have renewed it.
+	DeleteDocument(collection string, doc *storage.Doc) error
 }
 
 // TTLManager handles document time-to-live expiry.
@@ -61,64 +65,70 @@ func (t *TTLManager) EnsureBuckets() error {
 	return boltx.EnsureBuckets(t.db, bucketTTL, bucketTTLRev)
 }
 
-// Set stores a TTL entry for a document. Removes any previous TTL first.
+// Set stores a TTL entry for a document, replacing any previous one; an
+// expiresAt of 0 or less removes it.
 func (t *TTLManager) Set(collection, docID string, expiresAt int64) error {
 	var bo binlog.BinlogOps
 	err := boltx.Update(t.rt(), collection, bo.InTx(t.binlog, func(tx *bolt.Tx) error {
-		bTTL := tx.Bucket(bucketTTL)
-		bRev := tx.Bucket(bucketTTLRev)
-
-		revKey := ttlRevKey(collection, docID)
-
-		// Remove old TTL entry if exists
-		if old := bRev.Get(revKey); old != nil {
-			oldExpiry := int64(binary.BigEndian.Uint64(old)) // #nosec G115 -- TTL timestamp within int64 range
-			oldKey := ttlKey(oldExpiry, collection, docID)
-			_ = bTTL.Delete(oldKey)
-			bo.Delete("ttl", oldKey)
-		}
-
-		if expiresAt <= 0 {
-			bo.Delete("ttlrev", revKey)
-			return bRev.Delete(revKey)
-		}
-
-		// Store forward key: expiresAt|collection|docID -> empty
-		fwdKey := ttlKey(expiresAt, collection, docID)
-		if err := bTTL.Put(fwdKey, []byte{}); err != nil {
-			return err
-		}
-		bo.Put("ttl", fwdKey, []byte{})
-
-		// Store reverse key: collection|docID -> expiresAt (8 bytes)
-		var buf [8]byte
-		binary.BigEndian.PutUint64(buf[:], uint64(expiresAt))
-		bo.Put("ttlrev", revKey, buf[:])
-		return bRev.Put(revKey, buf[:])
+		return SetTx(tx, &bo, collection, docID, expiresAt)
 	}))
-	err = bo.Settle(t.binlog, err)
-	return err
+	return bo.Settle(t.binlog, err)
 }
 
 // Remove deletes TTL entries for a document.
 func (t *TTLManager) Remove(collection, docID string) error {
-	var bo binlog.BinlogOps
-	err := boltx.Update(t.rt(), collection, bo.InTx(t.binlog, func(tx *bolt.Tx) error {
-		bTTL := tx.Bucket(bucketTTL)
-		bRev := tx.Bucket(bucketTTLRev)
+	return t.Set(collection, docID, 0)
+}
 
-		revKey := ttlRevKey(collection, docID)
-		if old := bRev.Get(revKey); old != nil {
-			oldExpiry := int64(binary.BigEndian.Uint64(old)) // #nosec G115 -- TTL timestamp within int64 range
-			oldKey := ttlKey(oldExpiry, collection, docID)
-			_ = bTTL.Delete(oldKey)
-			bo.Delete("ttl", oldKey)
+// SetTx is Set inside the caller's transaction. A write that stores or
+// deletes a document calls it in the transaction of that write: a separate
+// one could be lost in a crash, or land after a later write's, and leave an
+// entry that names a live document for deletion.
+//
+// It does nothing in a file that has no TTL buckets.
+func SetTx(tx *bolt.Tx, bo *binlog.BinlogOps, collection, docID string, expiresAt int64) error {
+	bTTL, bRev := tx.Bucket(bucketTTL), tx.Bucket(bucketTTLRev)
+	if bTTL == nil || bRev == nil {
+		return nil
+	}
+	revKey := ttlRevKey(collection, docID)
+	old := indexedExpiry(bRev, revKey)
+	if expiresAt = max(expiresAt, 0); old == expiresAt {
+		return nil
+	}
+	if old > 0 {
+		oldKey := ttlKey(old, collection, docID)
+		if err := bTTL.Delete(oldKey); err != nil {
+			return err
 		}
+		bo.Delete("ttl", oldKey)
+	}
+	if expiresAt == 0 {
 		bo.Delete("ttlrev", revKey)
 		return bRev.Delete(revKey)
-	}))
-	err = bo.Settle(t.binlog, err)
-	return err
+	}
+
+	// Forward key: expiresAt|collection|docID -> empty
+	fwdKey := ttlKey(expiresAt, collection, docID)
+	if err := bTTL.Put(fwdKey, []byte{}); err != nil {
+		return err
+	}
+	bo.Put("ttl", fwdKey, []byte{})
+
+	// Reverse key: collection|docID -> expiresAt (8 bytes)
+	var buf [8]byte
+	binary.BigEndian.PutUint64(buf[:], uint64(expiresAt)) // #nosec G115 -- not negative here
+	bo.Put("ttlrev", revKey, buf[:])
+	return bRev.Put(revKey, buf[:])
+}
+
+// indexedExpiry is the time the index holds for a document; 0 for none.
+func indexedExpiry(bRev *bolt.Bucket, revKey []byte) int64 {
+	v := bRev.Get(revKey)
+	if len(v) != 8 {
+		return 0
+	}
+	return int64(binary.BigEndian.Uint64(v)) // #nosec G115 -- TTL timestamp within int64 range
 }
 
 // StartCleanup runs a background goroutine that reaps expired documents.
@@ -132,7 +142,7 @@ func (t *TTLManager) StartCleanup(interval time.Duration) {
 			case <-t.stopCh:
 				return
 			case <-ticker.C:
-				t.cleanup()
+				t.Cleanup(time.Now().Unix())
 			}
 		}
 	}()
@@ -143,56 +153,115 @@ func (t *TTLManager) Stop() {
 	close(t.stopCh)
 }
 
-func (t *TTLManager) cleanup() {
-	now := time.Now().Unix()
-	threshold := ttlKey(now, "\xff", "\xff") // scan everything <= now
-
-	// Collect expired entries
-	type expiredDoc struct {
-		collection, key, lang string
+// Cleanup deletes the documents whose time is now or earlier. The index only
+// says where to look; the stored document decides (see expired). An entry
+// that does not match its document is corrected instead of acted on.
+func (t *TTLManager) Cleanup(now int64) {
+	type dueDoc struct {
+		collection, docID string
+		doc               *storage.Doc // nil when it is gone
 	}
-	var expired []expiredDoc
+	var reap, stale []dueDoc
 
 	_ = boltx.ViewAll(t.rt(), func(tx *bolt.Tx) error {
-		bTTL := tx.Bucket(bucketTTL)
-		if bTTL == nil {
-			return nil
-		}
-		c := bTTL.Cursor()
-		for k, _ := c.First(); k != nil; k, _ = c.Next() {
-			// Key format: %020d|collection|docID
-			if string(k) >= string(threshold) {
-				break
-			}
-			// Parse collection and docID from key
-			parts := strings.SplitN(string(k), "|", 3)
-			if len(parts) < 3 {
-				continue
-			}
-			coll := parts[1]
-			docID := parts[2]
-
-			// Look up key and lang from the document
-			bDocs := tx.Bucket([]byte("docs"))
-			if v := bDocs.Get(storage.DocKey(coll, docID)); v != nil {
-				if doc, err := t.reaper.LoadDoc(v); err == nil {
-					expired = append(expired, expiredDoc{coll, doc.Key, doc.Lang})
+		ForEachDue(tx, now, func(coll, docID string) {
+			d := dueDoc{collection: coll, docID: docID}
+			if v := tx.Bucket(bucketDocs).Get(storage.DocKey(coll, docID)); v != nil {
+				var err error
+				if d.doc, err = t.reaper.LoadDoc(v); err != nil {
+					return // unreadable: neither deleted nor forgotten
 				}
 			}
-		}
+			if d.doc != nil && t.expired(tx, coll, d.doc, docID, now) {
+				reap = append(reap, d)
+			} else {
+				stale = append(stale, d)
+			}
+		})
 		return nil
 	})
 
-	// Delete expired documents
-	for _, ed := range expired {
-		if err := t.reaper.DeleteDocument(ed.collection, ed.key, ed.lang); err != nil {
-			slog.Warn("TTL cleanup failed to delete", "collection", ed.collection, "key", ed.key, "lang", ed.lang, "err", err)
+	for _, d := range stale {
+		if err := t.resync(d.collection, d.docID); err != nil {
+			slog.Warn("TTL cleanup failed to correct a stale entry", "collection", d.collection, "docID", d.docID, "err", err)
+		}
+	}
+	for _, d := range reap {
+		if err := t.reaper.DeleteDocument(d.collection, d.doc); err != nil {
+			slog.Warn("TTL cleanup failed to delete", "collection", d.collection, "key", d.doc.Key, "lang", d.doc.Lang, "err", err)
 			continue
 		}
-		// Also remove TTL entries
-		docID := t.reaper.GenID(ed.collection, ed.key, ed.lang)
-		_ = t.Remove(ed.collection, docID)
-		slog.Info("TTL cleanup expired", "collection", ed.collection, "key", ed.key, "lang", ed.lang)
+		slog.Info("TTL cleanup expired", "collection", d.collection, "key", d.doc.Key, "lang", d.doc.Lang)
+	}
+}
+
+// expired reports whether a document the index calls due is to be deleted.
+//
+// The document's own ExpiresAt decides when it is set. Without one, the entry
+// comes from a release before 2.19.16, in one of two ways: /v1/ingest wrote
+// the TTL to the index alone, and the document must still expire; or the
+// document was written with a TTL and later without, which left the entry
+// behind, and it must stay. In the second case the version that had the TTL
+// is in the revision history with the very time the entry holds, which ingest
+// never stored.
+func (t *TTLManager) expired(tx *bolt.Tx, collection string, doc *storage.Doc, docID string, now int64) bool {
+	if doc.ExpiresAt > 0 {
+		return doc.ExpiresAt <= now
+	}
+	at := indexedExpiry(tx.Bucket(bucketTTLRev), ttlRevKey(collection, docID))
+	return at > 0 && !t.hadExpiry(tx, collection, docID, at)
+}
+
+// hadExpiry reports whether a stored revision of the document expires at at.
+func (t *TTLManager) hadExpiry(tx *bolt.Tx, collection, docID string, at int64) bool {
+	bRev := tx.Bucket(bucketRevisions)
+	if bRev == nil {
+		return false
+	}
+	prefix := storage.RevPrefix(collection, docID)
+	c := bRev.Cursor()
+	for k, v := c.Seek(prefix); k != nil && bytes.HasPrefix(k, prefix); k, v = c.Next() {
+		if rev, err := t.reaper.LoadDoc(v); err == nil && rev.ExpiresAt == at {
+			return true
+		}
+	}
+	return false
+}
+
+// resync makes the entry of a document match the document. It is read again
+// in the write transaction, because a write may have landed since the scan.
+func (t *TTLManager) resync(collection, docID string) error {
+	var bo binlog.BinlogOps
+	err := boltx.Update(t.rt(), collection, bo.InTx(t.binlog, func(tx *bolt.Tx) error {
+		var expiresAt int64
+		if v := tx.Bucket(bucketDocs).Get(storage.DocKey(collection, docID)); v != nil {
+			doc, err := t.reaper.LoadDoc(v)
+			if err != nil {
+				return err
+			}
+			expiresAt = doc.ExpiresAt
+		}
+		return SetTx(tx, &bo, collection, docID, expiresAt)
+	}))
+	return bo.Settle(t.binlog, err)
+}
+
+// ForEachDue calls fn for every entry of the expiry index in tx whose time is
+// now or earlier: the documents the next cleanup looks at. The index is
+// ordered by time, so the walk ends at the first entry still in the future
+// and costs nothing for documents that are not due.
+func ForEachDue(tx *bolt.Tx, now int64, fn func(collection, docID string)) {
+	bTTL := tx.Bucket(bucketTTL)
+	if bTTL == nil {
+		return
+	}
+	threshold := string(ttlKey(now, "\xff", "\xff"))
+	c := bTTL.Cursor()
+	for k, _ := c.First(); k != nil && string(k) < threshold; k, _ = c.Next() {
+		// Key format: %020d|collection|docID
+		if parts := strings.SplitN(string(k), "|", 3); len(parts) == 3 {
+			fn(parts[1], parts[2])
+		}
 	}
 }
 

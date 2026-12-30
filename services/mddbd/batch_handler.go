@@ -116,6 +116,13 @@ type postBatchOptions struct {
 
 // processBatchWithDocs runs the batch processor and returns both the response and processed docs.
 func (s *Server) processBatchWithDocs(ctx context.Context, collection string, protoDocs []*proto.BatchDocument) (*proto.AddBatchResponse, []*ProcessedDoc, error) {
+	return s.processBatchWithTTLs(ctx, collection, protoDocs, nil)
+}
+
+// processBatchWithTTLs is processBatchWithDocs for documents of which some
+// expire: ttls holds seconds from now by document ID, because BatchDocument
+// has no field for it.
+func (s *Server) processBatchWithTTLs(ctx context.Context, collection string, protoDocs []*proto.BatchDocument, ttls map[string]int64) (*proto.AddBatchResponse, []*ProcessedDoc, error) {
 	now := time.Now().Unix()
 
 	var resp *proto.AddBatchResponse
@@ -126,10 +133,12 @@ func (s *Server) processBatchWithDocs(ctx context.Context, collection string, pr
 		// FinalBatchProcessor: single read tx → parallel marshal → single write tx
 		existingMap := s.finalBatchProcessor.batchReadAll(collection, protoDocs)
 		all := s.finalBatchProcessor.parallelMarshal(ctx, collection, protoDocs, existingMap, now)
+		applyIngestTTLs(collection, ttls, all, now)
 		resp, processed, err = s.finalBatchProcessor.commitBatch(collection, all, now)
 	} else {
 		bp := NewBatchProcessor(s, 8)
 		all := bp.parallelProcess(ctx, collection, protoDocs, now)
+		applyIngestTTLs(collection, ttls, all, now)
 		resp, processed, err = bp.commitBatch(collection, all, now)
 	}
 	if err != nil {
@@ -150,13 +159,13 @@ func (s *Server) processBatchWithDocs(ctx context.Context, collection string, pr
 // binlog entries are flushed: REST add, PATCH and batch, ingest, the
 // scheduled sync, gRPC Add, UpdateDocument, AddBatch and UpdateBatch, MCP and
 // GraphQL — a single write as a one-element slice. For each document that
-// landed it runs the embedding job, the TTL entry, geo (R-tree, geohash,
-// GeoStore), temporal tracking, full-text indexing, webhooks, SSE and
+// landed it runs the embedding job, geo (R-tree, geohash, GeoStore), temporal
+// tracking, full-text indexing, webhooks, SSE and
 // automation triggers; then it drops the collection's cached searches.
 //
-// Revision history and the metadata index are not here: they are written
-// inside the write transaction, so a crash cannot separate them from the
-// document. The read cache stays with each write, which knows whether it
+// Revision history, the metadata index and the TTL entry are not here: they
+// are written inside the write transaction, so a crash cannot separate them
+// from the document. The read cache stays with each write, which knows whether it
 // holds the new bytes.
 //
 // A document whose content is empty is still embedded and indexed: the
@@ -188,11 +197,6 @@ func (s *Server) firePostBatchHooks(collection string, processed []*ProcessedDoc
 			if !s.EmbeddingWorker.Enqueue(job) {
 				embeddingDropped++
 			}
-		}
-
-		// TTL
-		if s.TTLManager != nil && p.Doc.ExpiresAt > 0 {
-			_ = s.TTLManager.Set(collection, p.DocID, p.Doc.ExpiresAt)
 		}
 
 		// Geo indexing (R-tree + geohash + GeoStore) — parity with the

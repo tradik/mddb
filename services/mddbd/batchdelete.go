@@ -3,12 +3,14 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 
 	"mddb/internal/binlog"
 	"mddb/internal/cache"
 	"mddb/internal/storage"
+	"mddb/internal/ttl"
 	proto "mddb/proto"
 
 	bolt "go.etcd.io/bbolt"
@@ -152,9 +154,9 @@ func (bd *BatchDeleter) commitDelete(collection string, deleted []*DeletedDoc) *
 				continue
 			}
 
-			// Delete document
+			// Delete document and its TTL entry
 			docKey := storage.DocKey(collection, d.DocID)
-			if err := bDocs.Delete(docKey); err != nil {
+			if err := errors.Join(bDocs.Delete(docKey), ttl.SetTx(tx, &bo, collection, d.DocID, 0)); err != nil {
 				resp.Failed++
 				resp.Errors = append(resp.Errors, fmt.Sprintf("%s/%s: delete error: %v", d.Key, d.Lang, err))
 				continue

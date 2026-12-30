@@ -7,13 +7,10 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"mddb/internal/geo"
 	"mddb/internal/storage"
 	"mddb/internal/temporal"
-
-	bolt "go.etcd.io/bbolt"
 )
 
 // POST /v1/add-batch request handling, and the post-commit hooks every batch
@@ -41,7 +38,7 @@ func TestHandleAddBatchRequestErrors(t *testing.T) {
 	}
 }
 
-func TestFirePostBatchHooksTTLGeoTemporalTriggers(t *testing.T) {
+func TestFirePostBatchHooksGeoTemporalTriggers(t *testing.T) {
 	t.Setenv("MDDB_TRIGGERS", "true")
 	_, s := quotaTestServer(t) // TTL, FTS, webhooks, automation
 	s.GeoStore = geo.NewGeoStore(s.DB)
@@ -51,9 +48,8 @@ func TestFirePostBatchHooksTTLGeoTemporalTriggers(t *testing.T) {
 	s.GeoIndex, s.GeoHashIndex = geo.NewGeoIndex(), geo.NewGeoHashIndex()
 	s.TemporalManager = temporal.NewTemporalManager(s.DB)
 
-	expires := time.Now().Add(time.Hour).Unix()
 	placed := &ProcessedDoc{DocID: "p1", Doc: storage.Doc{ID: "p1", Key: "placed", Lang: "en", ContentMD: "here",
-		ExpiresAt: expires, Meta: map[string][]string{"geo_lat": {"52.5"}, "geo_lng": {"13.4"}}}}
+		Meta: map[string][]string{"geo_lat": {"52.5"}, "geo_lng": {"13.4"}}}}
 	moved := &ProcessedDoc{DocID: "p2", IsUpdate: true, Doc: storage.Doc{ID: "p2", Key: "moved", Lang: "en", ContentMD: "gone"}}
 	failed := &ProcessedDoc{DocID: "p3", Error: errors.New("not written")}
 	if err := s.GeoStore.Put("c", "p2", 1, 1); err != nil {
@@ -68,15 +64,5 @@ func TestFirePostBatchHooksTTLGeoTemporalTriggers(t *testing.T) {
 	}
 	if _, _, ok, _ := s.GeoStore.Get("c", "p2"); ok {
 		t.Error("an update without coordinates kept its old point")
-	}
-	ttlSet := false
-	_ = s.DBViewC("c", func(tx *bolt.Tx) error {
-		return tx.Bucket([]byte("ttlrev")).ForEach(func(k, _ []byte) error {
-			ttlSet = ttlSet || strings.Contains(string(k), "p1")
-			return nil
-		})
-	})
-	if !ttlSet {
-		t.Error("the expiring document was not registered with TTL")
 	}
 }

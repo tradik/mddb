@@ -270,8 +270,9 @@ func TestChatRetentionExpires(t *testing.T) {
 		t.Errorf("expired conversation is listed: %v", list)
 	}
 	// The TTL reaper removes it like any expired document.
-	if err := (serverTTLReaper{s: s}).DeleteDocument(chatConversationsCollection, id, chatLang); err != nil {
-		t.Errorf("reaping: %v", err)
+	s.TTLManager.Cleanup(chatNow())
+	if doc := s.loadDocByID(chatConversationsCollection, genID(chatConversationsCollection, id, chatLang), true); doc != nil {
+		t.Errorf("the expired conversation was not reaped: %+v", doc)
 	}
 }
 

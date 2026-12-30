@@ -221,7 +221,7 @@ func (s *Server) ingestDocuments(ctx context.Context, collection string, docs []
 	defer index.End()
 	index.SetString("mddb.collection", collection)
 	index.SetInt("mddb.documents", len(plan.docs))
-	batchResp, processed, err := s.processBatchWithDocs(ctx, collection, plan.docs)
+	batchResp, processed, err := s.processBatchWithTTLs(ctx, collection, plan.docs, plan.ttls)
 	if err != nil {
 		index.SetError(err)
 		return nil, err
@@ -232,10 +232,8 @@ func (s *Server) ingestDocuments(ctx context.Context, collection string, docs []
 	resp.Failed += int(batchResp.Failed)
 	resp.Errors = append(resp.Errors, batchResp.Errors...)
 
-	// Phase 3: Apply the TTLs the documents asked for, and store the bytes
-	// of the image documents written, before the embedding jobs that read
-	// them are queued (RAG-010).
-	s.applyIngestTTLs(collection, plan.ttls, processed)
+	// Phase 3: Store the bytes of the image documents written, before the
+	// embedding jobs that read them are queued (RAG-010).
 	s.storeIngestImages(collection, plan.images, processed)
 
 	// Phase 4: Post-commit hooks
@@ -352,9 +350,9 @@ func (s *Server) preProcessIngest(ctx context.Context, collection string, docs [
 					Confidence: cd.Confidence, Warnings: cd.Warnings})
 			}
 
-			if d.TTL > 0 {
-				plan.ttls[genID(collection, cd.Key, d.Lang)] = d.TTL
-			}
+			// Of two documents with one key the later is kept, and with it
+			// its TTL or the lack of one.
+			plan.ttls[genID(collection, cd.Key, d.Lang)] = d.TTL
 			if cd.Image != nil {
 				plan.images[genID(collection, cd.Key, d.Lang)] = cd.Image.Data
 			}
@@ -437,21 +435,20 @@ func (s *Server) buildContentHashMap(collection string, docs []*proto.BatchDocum
 	return hashes
 }
 
-// applyIngestTTLs sets the TTL each written document asked for.
+// applyIngestTTLs sets the expiry each document asked for, before the batch
+// is stored: reads and searches hide a document by its own ExpiresAt, and the
+// batch write takes the TTL index entry from it.
 //
 // Keyed by document ID, not by position: a skipped or failed document used
 // to shift every later TTL onto the wrong document.
-func (s *Server) applyIngestTTLs(collection string, ttls map[string]int64, processed []*ProcessedDoc) {
-	if s.TTLManager == nil || len(ttls) == 0 {
-		return
-	}
-	for _, p := range processed {
-		if p == nil || p.Error != nil {
+func applyIngestTTLs(collection string, ttls map[string]int64, prepared []*ProcessedDoc, now int64) {
+	for _, p := range prepared {
+		seconds := ttls[p.DocID]
+		if p.Error != nil || seconds <= 0 {
 			continue
 		}
-		if ttl := ttls[p.DocID]; ttl > 0 {
-			_ = s.TTLManager.Set(collection, p.DocID, time.Now().Unix()+ttl)
-		}
+		p.Doc.ExpiresAt = now + seconds
+		p.Buf, p.Error = marshalAndEncrypt(&p.Doc, collection)
 	}
 }
 

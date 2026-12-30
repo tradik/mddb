@@ -10,6 +10,7 @@ import (
 	"mddb/internal/cache"
 	"mddb/internal/indexqueue"
 	"mddb/internal/storage"
+	"mddb/internal/ttl"
 	proto "mddb/proto"
 
 	bolt "go.etcd.io/bbolt"
@@ -176,6 +177,9 @@ func (bu *BatchUpdater) processDocument(collection string, updateDoc *proto.Upda
 		ContentMD: content,
 		AddedAt:   existing.AddedAt,
 		UpdatedAt: now,
+		// The request has no TTL field, so the expiry is one more thing
+		// nobody asked to change.
+		ExpiresAt: existing.ExpiresAt,
 	}
 
 	// Marshal (+ optional at-rest encryption based on CollectionConfig.Encrypted)
@@ -189,6 +193,17 @@ func (bu *BatchUpdater) processDocument(collection string, updateDoc *proto.Upda
 	result.Buf = buf
 
 	return result
+}
+
+// putUpdatedDoc stores an updated document and, when it expires, its TTL
+// entry. The entry of a document without an expiry is left alone, as
+// updateDocument leaves it.
+func putUpdatedDoc(tx *bolt.Tx, bo *binlog.BinlogOps, collection string, u *UpdatedDoc) error {
+	err := putLogged(bo, boltWrite{tx.Bucket([]byte("docs")), "docs", storage.DocKey(collection, u.DocID), u.Buf})
+	if err == nil && u.Doc.ExpiresAt > 0 {
+		err = ttl.SetTx(tx, bo, collection, u.DocID, u.Doc.ExpiresAt)
+	}
+	return err
 }
 
 // commitUpdate commits all updates in a single transaction. Its error is a
@@ -209,7 +224,6 @@ func (bu *BatchUpdater) commitUpdate(collection string, updated []*UpdatedDoc, n
 		if err := bu.server.checkWriteQuota(tx, collection, updateQuotaWrites(collection, updated)); err != nil {
 			return err
 		}
-		bDocs := tx.Bucket(bu.server.BucketNames.Docs)
 		bRev := tx.Bucket(bu.server.BucketNames.Rev)
 		failed := func(u *UpdatedDoc, err error) {
 			resp.Failed++
@@ -227,8 +241,8 @@ func (bu *BatchUpdater) commitUpdate(collection string, updated []*UpdatedDoc, n
 			}
 
 			// Update document. Its key was read a moment ago, so only a
-			// database-level fault can refuse it.
-			if err := putLogged(&bo, boltWrite{bDocs, "docs", storage.DocKey(collection, u.DocID), u.Buf}); err != nil {
+			// database-level fault can refuse it or its TTL entry.
+			if err := putUpdatedDoc(tx, &bo, collection, u); err != nil {
 				failed(u, fmt.Errorf("update error: %w", err))
 				continue
 			}

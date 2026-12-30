@@ -8,6 +8,7 @@ import (
 
 	"mddb/internal/binlog"
 	"mddb/internal/storage"
+	"mddb/internal/ttl"
 	proto "mddb/proto"
 
 	bolt "go.etcd.io/bbolt"
@@ -255,14 +256,20 @@ func countBatchDoc(resp *proto.AddBatchResponse, p *ProcessedDoc) bool {
 }
 
 // writeBatchDoc stores one prepared document inside the batch transaction: the
-// document, its key index, its metadata index and — when asked — a revision
-// trimmed to the collection's MaxRevisions. The steps are the single-document
-// path's (addDocument), so a batch indexes and keeps history the same way.
+// document, its TTL entry, its key index, its metadata index and — when asked —
+// a revision trimmed to the collection's MaxRevisions. The steps are the
+// single-document path's (addDocument), so a batch indexes and keeps history
+// the same way.
 //
 // A failure is reported for this document only and the batch goes on, so
 // writes made before the failing step stay in the transaction: a document
 // whose revision could not be written is stored but counted as failed.
 func (s *Server) writeBatchDoc(tx *bolt.Tx, bo *binlog.BinlogOps, collection string, p *ProcessedDoc, now int64) error {
+	// The TTL entry goes first: a document must not be stored, without a TTL,
+	// beside the entry of the version that had one.
+	if err := ttl.SetTx(tx, bo, collection, p.DocID, p.Doc.ExpiresAt); err != nil {
+		return fmt.Errorf("ttl error: %w", err)
+	}
 	if err := putLogged(bo,
 		boltWrite{tx.Bucket(s.BucketNames.Docs), "docs", storage.DocKey(collection, p.DocID), p.Buf},
 		boltWrite{tx.Bucket(s.BucketNames.ByKey), "bykey", storage.ByKeyKey(collection, p.Doc.Key, p.Doc.Lang), []byte(p.DocID)}); err != nil {
