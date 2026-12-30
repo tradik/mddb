@@ -29,7 +29,7 @@ FTS supports language-aware stemming and stop word filtering for 17 languages. E
 
 **Supported languages:** English, Polish, German, French, Spanish, Italian, Portuguese, Dutch, Russian, Swedish, Norwegian, Danish, Finnish, Hungarian, Romanian, Turkish, Arabic.
 
-Language codes are normalized: `en_US` → `en`, `pl_PL` → `pl`. Unknown languages fall back to the configured default (English by default).
+Language codes are normalized: `en_US` → `en`, `pl_PL` → `pl`. Unknown languages fall back to the configured default (English by default). A search request's `lang` applies to every mode and scoring algorithm, and to the keyword half of a hybrid search.
 
 ```bash
 # Index a Polish document
@@ -239,7 +239,7 @@ curl -X POST http://localhost:11023/v1/fts \
 
 #### Wildcard Search
 
-Pattern matching against indexed terms. `*` matches any number of characters, `?` matches exactly one.
+Pattern matching against indexed terms. `*` matches any number of characters, `?` matches exactly one, in any script: `ż?łw` matches `żółw`.
 
 ```bash
 # Prefix match
@@ -279,6 +279,8 @@ curl -X POST http://localhost:11023/v1/fts \
 Supports numeric values, date strings, and string lexicographic comparison.
 
 ### Scoring Algorithms
+
+Results come in descending score order. Documents with the same score are ordered by document ID, so a query answers in the same order every time and `limit` keeps the same documents.
 
 All search modes support the `algorithm` parameter to select the scoring function.
 
@@ -406,7 +408,7 @@ See [PMISPARSE.md](PMISPARSE.md) for detailed algorithm description.
 
 ### Typo Tolerance (Fuzzy Search)
 
-All algorithms (TF-IDF, BM25, BM25F) support typo tolerance via the `fuzzy` parameter. When enabled, the search finds indexed terms within Levenshtein edit distance of each query term.
+All algorithms (TF-IDF, BM25, BM25F, PMISparse) support typo tolerance via the `fuzzy` parameter. When enabled, the search finds indexed terms within Levenshtein edit distance of each query term. An edit is one character in any script: `żółć` is one edit from `żółw`.
 
 | `fuzzy` | Tolerance | Example |
 |---------|-----------|---------|
@@ -525,7 +527,7 @@ Tunables on the request:
 - `maxHighlights` — cap fragments per result (default 3).
 - `fragmentSize` — approx chars per fragment (default 150, snapped to word boundaries).
 
-Selection strategy: the extractor clusters nearby matches into one fragment so adjacent hits don't fragment into N tiny snippets, ranks clusters by hit count, trims to `maxHighlights`, then re-sorts the final list by document offset so UIs display them in reading order. Matching is case-insensitive and on whole words in any script: `"rust"` matches `Rust` and `RUST` but not the `rust` inside `rustic`, and `"кот"` does not match inside `скот`.
+Selection strategy: the extractor clusters nearby matches into one fragment so adjacent hits don't fragment into N tiny snippets, ranks clusters by hit count, trims to `maxHighlights`, then re-sorts the final list by document offset so UIs display them in reading order. Matching is case-insensitive and on whole words in any script: `"rust"` matches `Rust` and `RUST` but not the `rust` inside `rustic`, and `"кот"` does not match inside `скот`. A word is marked when it matched the query, in whatever form it stands in the text: a search for `needle` marks `needles`, stemmed in the request's `lang`. With `fuzzy`, the word that was found is marked, so `neddle` marks `needle`; a term PMISparse added to the query is marked too.
 
 ```bash
 curl -X POST http://localhost:11023/v1/fts \

@@ -159,6 +159,7 @@ type Server struct {
 	SSEHub          *SSEHub                   // Server-Sent Events for real-time document change notifications
 	BulkIngest      *BulkIngestManager        // Async bulk ingest job manager
 	Training        *trainingManager          // Model training: datasets and runs of the operator's trainers
+	Dicom           dicomConfig               // Settings of the dicom module
 	MCPInfo         MCPServerInfo             // Customizable MCP server profile
 	MCPInstructions string                    // System prompt for LLM — how to use this server
 	codeProbe       codeProbe                 // whether any collection holds code, for the default MCP instructions
@@ -393,6 +394,8 @@ func runServer(srvCfg ServerConfig) int {
 	// startup error too — it would either lift the cap or break every search.
 	searchMaxLimit, err := parseSearchMaxLimit(os.Getenv(searchMaxLimitEnv))
 	mustStep(searchMaxLimitEnv, err)
+	dicomCfg, err := parseDicomConfig(os.Getenv)
+	mustStep("DICOM settings", err)
 
 	// GO-032: say plainly what durability this data directory can offer before
 	// accepting a single write. bbolt fsyncs every commit, but that promise is
@@ -418,6 +421,7 @@ func runServer(srvCfg ServerConfig) int {
 
 	s := newServer(srvCfg, db, persistence, freelistLoad)
 	s.SearchMaxLimit = searchMaxLimit
+	s.Dicom = dicomCfg
 	s.checkCollectionLayout()
 	defer s.closeCollectionFiles()
 

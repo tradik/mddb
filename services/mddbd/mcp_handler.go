@@ -314,6 +314,7 @@ func (h *MCPHandler) handleToolsCall(ctx context.Context, req map[string]interfa
 	ctx = withProgressSender(ctx, h.progressSender())
 
 	ts := &MCPToolServer{client: h.client, customTools: h.customTools, globalMode: h.globalMode, mode: h.mode}
+	ctx, images := withMCPImages(ctx)
 	start := time.Now()
 	result, err := ts.mcpCallTool(ctx, name, args)
 
@@ -350,13 +351,15 @@ func (h *MCPHandler) handleToolsCall(ctx context.Context, req map[string]interfa
 		// tell a full collection (507) or a spent budget (429) from a fault.
 		if detail := mcpQuotaContent(err); detail != nil {
 			res["structuredContent"] = detail
+		} else if detail := dicomErrorDetail(err); detail != nil {
+			res["structuredContent"] = detail
 		}
 		return res
 	}
 
 	// #461, #368: structuredContent for a tool with an output schema, and for
 	// a capped limit on any other tool.
-	return mcpToolResult(name, result)
+	return images.addTo(mcpToolResult(name, result))
 }
 
 // ---- Prompts ----

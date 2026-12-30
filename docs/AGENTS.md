@@ -15,7 +15,7 @@ measure.
 
 ## 1. Connect over MCP
 
-`mddbd` has a built-in MCP server with 116 tools ([MCP.md](MCP.md)). It serves
+`mddbd` has a built-in MCP server with 120 tools ([MCP.md](MCP.md)). It serves
 the 2026-07-28 and 2025-11-25 revisions side by side
 ([MCP-REVISIONS.md](MCP-REVISIONS.md)).
 
@@ -41,9 +41,10 @@ the same credentials as the HTTP API. claude.ai custom connectors sign in with
 OAuth 2.1 (`MDDB_MCP_OAUTH_ENABLED=true`); each token stands for an MCP API
 key ([MCP.md](MCP.md#oauth-21-for-claudeai-connectors)).
 
-Each built-in tool belongs to one of eleven toolsets: `search` (16 tools),
+Each built-in tool belongs to one of twelve toolsets: `search` (16 tools),
 `code` (7), `documents` (13), `ingest` (8), `memory` (6), `schema` (5),
-`admin` (42), `geo` (6), `automation` (8), `webhooks` (3), `wordpress` (2).
+`admin` (42), `geo` (6), `automation` (8), `webhooks` (3), `wordpress` (2), `imaging`
+(4, listed while the `dicom` module is on).
 Every tool schema is in the model's context on every turn, so give an agent
 only what its work needs:
 

@@ -277,7 +277,7 @@ and shows its API key field as optional.
 | Env Var | Default | Description |
 |---------|---------|-------------|
 | `MDDB_MCP_CONFIG` | — | Path to YAML file with custom tool definitions |
-| `MDDB_MCP_BUILTIN_TOOLS` | `true` | Set to `false` to hide all 116 built-in tools (only custom tools exposed) |
+| `MDDB_MCP_BUILTIN_TOOLS` | `true` | Set to `false` to hide all 120 built-in tools (only custom tools exposed) |
 | `MDDB_MCP_TOOLSETS` | `all` | Comma-separated toolsets to expose, e.g. `search,code`. See [Toolsets](#toolsets) |
 | `MDDB_MCP_CONFIRM_DESTRUCTIVE` | `off` | `off`, `elicit` or `require`: ask the user, through MCP elicitation, before a destructive tool runs. See [Confirming Destructive Tools](#confirming-destructive-tools) |
 
@@ -907,6 +907,7 @@ to one toolset, and a server or a key can expose only the toolsets it needs:
 | `memory` | `memory_*` |
 | `schema` | `set_schema`, `get_schema`, `delete_schema`, `list_schemas`, `validate_document` |
 | `admin` | stats, reindexing, backups, collection deletion and configs, synonyms, stopwords, curation rules, corpus packs (`corpus_list`, `corpus_install`, `corpus_remove`), chat conversations, read-only (`chat_conversation_list`, `chat_conversation_get`), the chat conversation log, read-only, global admin (`chat_log_list`, `chat_gaps`), chat scenarios (`chat_scenario_list`, `chat_scenario_get`, `chat_scenario_put`, `chat_scenario_delete`), chat skills (`chat_skill_list`, `chat_skill_get`, `chat_skill_put`, `chat_skill_delete`), chat MCP secrets (`chat_mcp_secret_list`, `chat_mcp_secret_put`, `chat_mcp_secret_delete`), module switches (`feature_list`, `feature_set`) |
+| `imaging` | `dicom_timeline`, `dicom_image`, `dicom_measure`, `dicom_compare`; listed while the `dicom` module is on |
 | `geo`, `automation`, `webhooks`, `wordpress` | the tools of that area |
 
 - **Server:** `MDDB_MCP_TOOLSETS=search,code` (default `all`).
@@ -968,7 +969,7 @@ stored when a write asks for them: `extract_images` on `upload_file` and
 
 ## Built-in Tool Catalog
 
-All 116 built-in tools, grouped by area. Tool inputs are self-describing via
+All 120 built-in tools, grouped by area. Tool inputs are self-describing via
 MCP schema discovery (`tools/list`); the `semantic_search` tool additionally
 supports `retrieval_mode`/`window_size` (passage-level results) and
 `mmr`/`mmr_lambda` (result diversification).
@@ -1020,6 +1021,18 @@ supports `retrieval_mode`/`window_size` (passage-level results) and
 | `geo_stats` | Report per-collection indexed-point counts plus any loaded postcode datasets. |
 | `geo_encode` | Convert a (lat, lng) pair into a geohash string of the requested precision (1..12, default 12). |
 | `geo_decode` | Convert a geohash string back to the (lat, lng) centroid of its cell. |
+
+### Medical imaging
+
+These tools are listed while the `dicom` module is on; it is off by default
+([API.md](API.md#medical-imaging-v1dicom)). All of them only read.
+
+| Tool | Description |
+|------|-------------|
+| `dicom_timeline` | List one subject's CT and X-ray studies by date with their series, technical data and findings. Start here: the other three tools take the series keys it returns. |
+| `dicom_image` | Show one slice of a series: the result holds a PNG image, up to 1536 pixels on its longest side, and a text with the slice and the window. `MDDB_DICOM_BURNED_IN` decides whether an image that may show a name is refused or sent with a warning ([config.md](config.md#medical-imaging-dicom)). |
+| `dicom_measure` | Measure a series or a part of it: minimum, maximum, mean, percentiles, histogram, and voxel count and volume per range of values. |
+| `dicom_compare` | Compare one subject's series across dates: the change against the previous date and the baseline, what limits the comparison, and values for a person to review. |
 
 ### Vectors
 

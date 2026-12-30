@@ -25,6 +25,7 @@ describe('the map', () => {
       'webhooks', 'schemas', 'aliases', 'crossSearch', 'searchTuning', 'ftsTuning',
       'webSearch', 'rerankApi', 'extractApi', 'vectorStores', 'esCompat', 'qdrantCompat',
       'modelTraining',
+      'dicom',
     ]);
     expect(featureForView('vectorSpace')).toBe('searchTuning');
     expect(featureForView('stopwords')).toBe('ftsTuning');

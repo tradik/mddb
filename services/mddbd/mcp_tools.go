@@ -263,6 +263,15 @@ func (s *MCPToolServer) mcpCallTool(ctx context.Context, name string, args map[s
 		return s.toolIngest(ctx, args)
 	case "upload_file":
 		return s.toolUploadFile(ctx, args)
+	// Medical imaging tools
+	case "dicom_timeline":
+		return s.toolDicomTimeline(ctx, args)
+	case "dicom_image":
+		return s.toolDicomImage(ctx, args)
+	case "dicom_measure":
+		return s.toolDicomMeasure(ctx, args)
+	case "dicom_compare":
+		return s.toolDicomCompare(ctx, args)
 	// WordPress publishing tools
 	case "wordpress_publish":
 		return s.toolWordPressPublish(ctx, args)

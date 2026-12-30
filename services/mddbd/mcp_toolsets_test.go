@@ -131,7 +131,8 @@ func TestToolsets_PerKey(t *testing.T) {
 		tools, _ := result["tools"].([]MCPTool)
 		return toolNames(tools)
 	}
-	if n := len(list("static-full")); n != len(mcpBuiltinTools()) {
+	// The imaging tools belong to a module that starts off.
+	if n := len(list("static-full")); n != len(mcpBuiltinTools())-len(mcpToolsets[ToolsetImaging]) {
 		t.Fatalf("full key lists %d", n)
 	}
 	if got := list("static-code"); len(got) != len(mcpToolsets[ToolsetSearch])+len(mcpToolsets[ToolsetCode]) {

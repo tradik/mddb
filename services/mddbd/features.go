@@ -45,6 +45,7 @@ const (
 	FeatureESCompat        = "esCompat"
 	FeatureQdrantCompat    = "qdrantCompat"
 	FeatureModelTraining   = "modelTraining"
+	FeatureDicom           = "dicom"
 )
 
 // featuresForceOffEnv names the operator's override: a comma-separated list

@@ -37,6 +37,7 @@ const (
 	ToolsetAutomation = "automation"
 	ToolsetWebhooks   = "webhooks"
 	ToolsetWordPress  = "wordpress"
+	ToolsetImaging    = "imaging"
 	toolsetAll        = "all"
 )
 
@@ -67,6 +68,7 @@ var mcpToolsets = map[string][]string{
 	ToolsetAutomation: {"list_automation", "create_automation", "get_automation", "update_automation", "delete_automation", "test_automation", "get_automation_logs", "run_automation"},
 	ToolsetWebhooks:   {"register_webhook", "list_webhooks", "delete_webhook"},
 	ToolsetWordPress:  {"wordpress_publish", "wordpress_set_status"},
+	ToolsetImaging:    {"dicom_timeline", "dicom_image", "dicom_measure", "dicom_compare"},
 }
 
 // mcpToolGroup maps a built-in tool to its toolset.

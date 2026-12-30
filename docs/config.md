@@ -30,6 +30,7 @@ Complete reference for all MDDB configuration parameters.
 - [Replication](#replication)
 - [Automation & Triggers](#automation--triggers)
 - [GraphQL](#graphql)
+- [Medical Imaging (DICOM)](#medical-imaging-dicom)
 - [CLI Flags](#cli-flags)
 - [YAML Config File](#yaml-config-file)
 
@@ -53,14 +54,14 @@ Complete reference for all MDDB configuration parameters.
 | `MDDB_WIKI_MAX_DECOMPRESSED_BYTES` | `4294967296` (4 GiB) | int | Maximum decompressed XML volume for a wiki import (zip-bomb guard) |
 | `MDDB_SHUTDOWN_TIMEOUT_SEC` | `15` | int | Deadline for the ordered shutdown, closing the database files included; a subsystem that does not finish is named in the log and the process exits anyway. A second SIGTERM or Ctrl-C exits at once |
 | `MDDB_HEALTH_STALL_LIMIT` | `300` | int | Seconds a read transaction may wait to begin before `/health` answers `503` `stalled`; shorter waits answer `200` `busy` |
-| `MDDB_SEARCH_MAX_CONCURRENT` | CPU count | int | Maximum heavy queries running at once, counted together on every surface: REST (`/v1/search`, `/v1/fts`, `/v1/vector-search`, `/v1/hybrid-search`, `/v1/cross-search`, `/v1/aggregate`, `/v1/code-graph`, `/v1/symbol`, `/v1/eval`, `/v1/find-duplicates`, `/v1/memory/recall`, and `_search` / `_count` of the Elasticsearch-compatible API), and the same queries over gRPC, GraphQL and MCP (v2.19.8; before, only some REST routes were counted). One request holds one slot however many searches it runs inside (a hybrid search, a cross-collection fan-out, an evaluation run). Further queries queue, then are refused: REST `503` with `Retry-After: 1` and `{"code":"SEARCH_BUSY","status":503,"retryAfterSeconds":1,"error":…}`, gRPC `RESOURCE_EXHAUSTED`, MCP a tool error with that object as `structuredContent`, GraphQL an error with it in `extensions`. Not counted on any surface: geo search and autocomplete, which read a bounded index. `0` disables the limit |
+| `MDDB_SEARCH_MAX_CONCURRENT` | CPU count | int | Maximum heavy queries running at once, counted together on every surface: REST (`/v1/search`, `/v1/fts`, `/v1/vector-search`, `/v1/hybrid-search`, `/v1/cross-search`, `/v1/aggregate`, `/v1/code-graph`, `/v1/symbol`, `/v1/eval`, `/v1/find-duplicates`, `/v1/memory/recall`, `/v1/dicom/*`, and `_search` / `_count` of the Elasticsearch-compatible API), and the same queries over gRPC, GraphQL and MCP (v2.19.8; before, only some REST routes were counted). One request holds one slot however many searches it runs inside (a hybrid search, a cross-collection fan-out, an evaluation run). Further queries queue, then are refused: REST `503` with `Retry-After: 1` and `{"code":"SEARCH_BUSY","status":503,"retryAfterSeconds":1,"error":…}`, gRPC `RESOURCE_EXHAUSTED`, MCP a tool error with that object as `structuredContent`, GraphQL an error with it in `extensions`. Not counted on any surface: geo search and autocomplete, which read a bounded index. `0` disables the limit |
 | `MDDB_SEARCH_QUEUE_TIMEOUT_MS` | `2000` | int | How long a query waits for a slot before it is refused |
 | `MDDB_SEARCH_MAX_LIMIT` | `1000` | int | Most results one search returns, on every surface (REST, MCP, gRPC, GraphQL) and every endpoint that takes `limit`, `topK` or `topN`: FTS, document search, autocomplete, vector, hybrid, cross-collection, code symbol, geo radius, memory recall, eval. A larger request is lowered to the cap and the response says `"limitCapped": true` with the `limit` used. A collection's `retrieval.maxTopK` can lower it further, never raise it. Also bounds FTS `facetMaxValues` (`0` = the cap). `1`–`1000000`; any other value stops startup with the value named. See [SEARCH.md](SEARCH.md#result-limits) |
 | `MDDB_SEARCH_CACHE_SIZE` | `500` | int | Maximum cached search responses; `0` disables the cache regardless of what a request asks for. Caching is opt-in per request via `cacheTtl` — see [SEARCH.md](SEARCH.md#result-caching) |
 | `MDDB_METRICS` | `"true"` | bool | Enable Prometheus-compatible `/metrics` endpoint |
 | `MDDB_METRICS_PUBLIC` | `"false"` | bool | With `MDDB_AUTH_ENABLED=true`, serve `/metrics` without credentials (SEC-009). No effect when auth is off ([TELEMETRY.md](TELEMETRY.md)) |
 | `MDDB_SEARCH_STATS` | `"true"` | bool | Include `searchStats` in search responses |
-| `MDDB_FEATURES_FORCE_OFF` | `""` | list | Optional modules kept off whatever the panel says (v2.19.0, GO-049), comma-separated, e.g. `geo,chat`: `chat`, `chatExternalMcp`, `geo`, `temporal`, `spell`, `curation`, `automation`, `memory`, `codeIntel`, `eval`, `corpus`, `classify`, `duplicates`, `images`, `webhooks`, `schemas`, `aliases`, `crossSearch`, `searchTuning`, `ftsTuning`, `webSearch`, `rerankApi`, `extractApi`, `vectorStores`, `esCompat`, `qdrantCompat`, `modelTraining`. Such a module is shown as locked and `PUT /v1/features/{name}` answers `409`. Unknown names are ignored. See [API.md](API.md#features-v1features) |
+| `MDDB_FEATURES_FORCE_OFF` | `""` | list | Optional modules kept off whatever the panel says (v2.19.0, GO-049), comma-separated, e.g. `geo,chat`: `chat`, `chatExternalMcp`, `geo`, `temporal`, `spell`, `curation`, `automation`, `memory`, `codeIntel`, `eval`, `corpus`, `classify`, `duplicates`, `images`, `webhooks`, `schemas`, `aliases`, `crossSearch`, `searchTuning`, `ftsTuning`, `webSearch`, `rerankApi`, `extractApi`, `vectorStores`, `esCompat`, `qdrantCompat`, `modelTraining`, `dicom`. Such a module is shown as locked and `PUT /v1/features/{name}` answers `409`. Unknown names are ignored. See [API.md](API.md#features-v1features) |
 
 ---
 
@@ -117,7 +118,7 @@ Trace export over OTLP/HTTP JSON (OPS-024). Off unless `MDDB_OTEL_ENDPOINT` is s
 | `MDDB_TRAINERS_CONFIG` | `""` | string | — | Path to the trainer profile file (YAML or JSON) of the `modelTraining` module (v2.19.11): the commands a run may start, their fixed arguments, declared parameters, timeouts and environment allowlist. Read at startup; unset, datasets can still be built and a run answers `409`. See [MODEL-TRAINING.md](MODEL-TRAINING.md) |
 | `MDDB_TRAINING_DIR` | `training` beside the database | string | — | Where training jobs keep their directories: datasets, trial cuts, results, evaluation reports and logs (v2.19.11) |
 | `MDDB_MCP_BUILTIN_TOOLS` | `true` | bool | — | Set to `false` to expose only custom YAML tools |
-| `MDDB_MCP_TOOLSETS` | `all` | list | `search`, `code`, `documents`, `ingest`, `memory`, `schema`, `admin`, `geo`, `automation`, `webhooks`, `wordpress`, `all` | Built-in tool groups to expose; tools outside them are neither listed nor callable |
+| `MDDB_MCP_TOOLSETS` | `all` | list | `search`, `code`, `documents`, `ingest`, `memory`, `schema`, `admin`, `geo`, `automation`, `webhooks`, `wordpress`, `imaging`, `all` | Built-in tool groups to expose; tools outside them are neither listed nor callable |
 | `MDDB_MCP_MODE` | `"wr"` | string | — | MCP access mode: `"read"`, `"write"`, or `"wr"` |
 | `MDDB_MCP_CONFIRM_DESTRUCTIVE` | `"off"` | string | — | Ask the user through MCP elicitation before a destructive tool (`delete_collection`, `delete_documents_batch`, `delete_where`, `truncate_revisions`, `restore_backup`) runs. `"off"`: never ask. `"elicit"`: ask clients that declared elicitation, serve others as before. `"require"`: also refuse clients that cannot be asked (`-32021`). An unknown value is logged and treated as `"off"`. See [MCP.md](MCP.md#confirming-destructive-tools) |
 | `MDDB_MCP_PROTOCOL_VERSION` | `""` | string | — | Pin the MCP spec revision, disabling negotiation. Empty means negotiate and default to the newest revision this build implements. An unknown value stops the server at startup. |
@@ -824,6 +825,24 @@ When enabled, provides endpoints: `POST /v1/spell-suggest`, `POST /v1/spell-clea
 | `MDDB_WEBSEARCH_COLLECTIONS` | `""` | list | Collections `POST /v1/web-search` searches when the URL names none (#449), comma-separated; aliases and `role:<role>` resolve. Empty: every collection the caller may read. Each is still kept only when the caller may read it. The endpoint itself is the `webSearch` module, off by default. See [OPENWEBUI.md](OPENWEBUI.md) |
 
 ---
+
+## Medical Imaging (DICOM)
+
+Settings of the `dicom` module, which is off by default: switch it on at
+`PUT /v1/features/dicom` or on the panel's Features page. The server reads
+them at start, also while the module is off, and refuses to start when one is
+invalid. The routes are described in [API.md](API.md#medical-imaging-v1dicom).
+
+| Env Var | Default | Type | Description |
+|---------|---------|------|-------------|
+| `MDDB_DICOM_PSEUDONYM_KEY` | `""` | string (secret) | Key that turns a patient ID into a subject ID, at least 32 bytes. The same key gives the same subject ID for every study of a patient, so keep it and do not change it. Without a key, each import must name the subject ID |
+| `MDDB_DICOM_KEEP_IDENTIFIERS` | `false` | bool | Store the patient's name, ID and birth date with the study |
+| `MDDB_DICOM_KEEP_DESCRIPTIONS` | `false` | bool | Store the free-text study and series descriptions, which can contain names |
+| `MDDB_DICOM_BURNED_IN` | `flagged` | string | Which images MCP clients get, by what the file says about text burned into the picture. `flagged`: refuse images marked as containing it, send a warning when the file does not say. `strict`: only images declared free of it. `allow`: every image, without a warning. The REST route always returns the image, with the state in its headers |
+| `MDDB_DICOM_ALLOW_NO_AUTH` | `false` | bool | Serve the module on a server without authentication. Otherwise its routes and tools answer `403` until `MDDB_AUTH_ENABLED=true` |
+| `MDDB_DICOM_MAX_UPLOAD_BYTES` | `1073741824` (1 GiB) | int (bytes) | Largest DICOM file or ZIP archive accepted |
+| `MDDB_DICOM_MAX_SERIES_BYTES` | `1073741824` (1 GiB) | int (bytes) | Largest series, counted as decoded pixels |
+| `MDDB_DICOM_EMBED` | `false` | bool | Send imported study and series documents, and findings, to the embedding provider |
 
 ## Chat Conversations (v2.19.0+)
 

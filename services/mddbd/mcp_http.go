@@ -94,17 +94,21 @@ func (m *MCPHTTPServer) handleToolCall(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ts := &MCPToolServer{client: m.client, customTools: m.customTools, globalMode: m.globalMode, mode: m.mode}
-	ctx := withMCPCaller(r.Context(), r)
+	ctx, images := withMCPImages(withMCPCaller(r.Context(), r))
 	start := time.Now()
 	result, err := ts.mcpCallTool(ctx, req.Name, req.Arguments)
 	m.observer.observe(ctx, req.Name, req.Arguments, result, err, time.Since(start))
 	if err != nil {
+		if dicomErrorDetail(err) != nil {
+			writeDicomError(w, err)
+			return
+		}
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(mcpToolResult(req.Name, result)); err != nil {
+	if err := json.NewEncoder(w).Encode(images.addTo(mcpToolResult(req.Name, result))); err != nil {
 		slog.Error("encoding tool call response", "err", err)
 	}
 }

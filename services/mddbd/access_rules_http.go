@@ -89,6 +89,14 @@ var httpAccessRules = map[string]accessRule{
 	"/v1/spell-suggest":      ruleRead,
 	"/v1/spell-cleanup":      ruleRead,
 
+	// Medical imaging (module dicom): the collection is in the query string
+	// of a GET and in the body of a POST.
+	"/v1/dicom/timeline": ruleRead,
+	"/v1/dicom/image":    ruleRead,
+	"/v1/dicom/measure":  ruleRead,
+	"/v1/dicom/compare":  ruleRead,
+	"/v1/dicom/surface":  ruleRead,
+
 	// Collection settings: GET reads, the other methods write.
 	"/v1/synonyms":          ruleReadWrite,
 	"/v1/stopwords":         ruleReadWrite,

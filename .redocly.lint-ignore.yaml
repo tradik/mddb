@@ -9,3 +9,8 @@ docs/openapi.yaml:
   operation-4xx-response:
     - '#/paths/~1health/get/responses'
     - '#/paths/~1v1~1health/get/responses'
+  # The content of asset.extras inside the binary glTF file that
+  # /v1/dicom/surface returns. A binary media type has no place for a schema,
+  # so no operation can refer to it.
+  no-unused-components:
+    - '#/components/schemas/DicomSurfaceExtras'

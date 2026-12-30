@@ -102,4 +102,9 @@ var featureRegistry = []featureDef{
 	{Name: FeatureModelTraining, Title: "Model training",
 		Summary:     "Turns collections into a training dataset and starts the training tool your server operator set up.",
 		Description: "Routes under /v1/training. Trainer commands come only from the file MDDB_TRAINERS_CONFIG names; without one, datasets can still be built."},
+	// Opens a way to image data about people: off until an administrator
+	// turns it on.
+	{Name: FeatureDicom, Title: "Medical imaging",
+		Summary:     "Reads CT and X-ray images in DICOM format, measures them and compares them over time.",
+		Description: "Routes under /v1/dicom and the imaging toolset. Needs authentication, unless MDDB_DICOM_ALLOW_NO_AUTH=true. Results are measurements and candidates for human review."},
 }

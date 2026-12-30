@@ -156,6 +156,12 @@ func (s *Server) registerRoutes(m routeMux, authEnabled bool) {
 	mux.HandleFunc("/v1/training/datasets/", s.training(s.handleTrainingDataset))
 	mux.HandleFunc("/v1/training/jobs", s.training(s.handleTrainingJobs))
 	mux.HandleFunc("/v1/training/jobs/", s.training(s.handleTrainingJob))
+	// Medical imaging (module dicom, off by default).
+	mux.HandleFunc("/v1/dicom/timeline", s.handleDicomTimeline)
+	mux.HandleFunc("/v1/dicom/image", s.handleDicomImage)
+	mux.HandleFunc("/v1/dicom/measure", s.handleDicomMeasure)
+	mux.HandleFunc("/v1/dicom/compare", s.handleDicomCompare)
+	mux.HandleFunc("/v1/dicom/surface", s.handleDicomSurface)
 	mux.HandleFunc("/v1/curation", s.handleCuration)
 	mux.HandleFunc("/v1/events", s.handleSSE)
 	// Memory RAG endpoints

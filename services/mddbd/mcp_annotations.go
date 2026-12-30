@@ -95,6 +95,12 @@ var mcpToolAnnotations = map[string]*MCPToolAnnotations{
 	"geo_encode":  readOnly(),
 	"geo_decode":  readOnly(),
 
+	// --- Medical imaging (module dicom) ---
+	"dicom_timeline": readOnly(),
+	"dicom_image":    readOnly(),
+	"dicom_measure":  readOnly(),
+	"dicom_compare":  readOnly(),
+
 	// --- Write, idempotent (upserts) ---
 	"add_document":          writeIdempotent(),
 	"update_document":       writeIdempotent(),

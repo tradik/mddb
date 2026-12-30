@@ -244,6 +244,12 @@ func (s *Server) handleEndpoints(w http.ResponseWriter, r *http.Request) {
 		{Name: "upload_file", Description: "Upload file (PDF, DOCX, HTML, TXT, MD, ODT, RTF, YAML, TEX, LOG) with auto-conversion"},
 	}
 
+	if s.featureEnabled(FeatureDicom) {
+		for _, tool := range mcpDicomTools() {
+			mcpTools = append(mcpTools, MCPTool{Name: tool.Name, Description: tool.Description})
+		}
+	}
+
 	response := EndpointsResponse{
 		HTTP: httpEndpoints,
 		GRPC: grpcMethods,
@@ -423,6 +429,16 @@ func (s *Server) httpEndpointCatalogue(authEnabled bool) []HTTPEndpoint {
 			HTTPEndpoint{Method: methodsGetPost, Path: "/v1/spell-suggest", Description: "Spelling suggestions for a query", RequiresAuth: authEnabled},
 			HTTPEndpoint{Method: "POST", Path: "/v1/spell-cleanup", Description: "Rebuild the spelling dictionary", RequiresAuth: authEnabled},
 			HTTPEndpoint{Method: methodsGetPost, Path: "/v1/spell-dictionary", Description: "Inspect or extend the spelling dictionary", RequiresAuth: authEnabled},
+		)
+	}
+
+	if s != nil && s.featureEnabled(FeatureDicom) {
+		endpoints = append(endpoints,
+			HTTPEndpoint{Method: "GET", Path: "/v1/dicom/timeline", Description: "One subject's CT and X-ray studies by date, with series and findings", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "GET", Path: "/v1/dicom/image", Description: "One slice of a series as a PNG image", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/measure", Description: "Value statistics and volumes per value range of a series", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/compare", Description: "Measured differences between one subject's series across dates", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "GET", Path: "/v1/dicom/surface", Description: "Surface around a value range of a series (binary glTF)", RequiresAuth: authEnabled},
 		)
 	}
 

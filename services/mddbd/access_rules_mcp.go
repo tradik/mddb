@@ -64,6 +64,10 @@ var mcpToolAccessRules = map[string]accessRule{
 	"run_eval":            ruleRead,
 	"add_eval_query":      ruleWrite,
 	"bulk_ingest_list":    ruleRead, // none named: every job
+	"dicom_timeline":      ruleRead,
+	"dicom_image":         ruleRead,
+	"dicom_measure":       ruleRead,
+	"dicom_compare":       ruleRead,
 
 	// Reference collections, every one of them unless some are named.
 	"reference_search":       referenceRule,

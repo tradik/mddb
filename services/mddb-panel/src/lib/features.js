@@ -40,6 +40,7 @@ export const FEATURE_VIEWS = {
   esCompat: [],
   qdrantCompat: [],
   modelTraining: ['training'],
+  dicom: [],
 };
 
 /**
@@ -75,6 +76,7 @@ export const FEATURE_LABELS = {
   esCompat: 'Search API under /es',
   qdrantCompat: 'Vector query under /qdrant',
   modelTraining: 'Model training',
+  dicom: 'Medical imaging',
 };
 
 /** The plain name of a module: the server's title, ours, or the name itself. */

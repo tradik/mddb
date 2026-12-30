@@ -59,6 +59,7 @@ status: publish
   - [OpenAI-compatible vector stores: /v1/vector_stores](#openai-compatible-vector-stores-v1vector_stores)
   - [POST /v1/cross-search](#post-v1cross-search)
   - [Open WebUI engines: /v1/web-search, /v1/rerank, /v1/extract/process](#open-webui-engines-v1web-search-v1rerank-v1extractprocess)
+  - [Medical imaging: /v1/dicom](#medical-imaging-v1dicom)
   - [POST /v1/find-duplicates](#post-v1find-duplicates)
   - [POST /v1/aggregate](#post-v1aggregate)
   - [GET /v1/collection-config](#get-v1collection-config)
@@ -184,7 +185,7 @@ Add or update a markdown document in a collection.
 ```
 
 **Optional fields**:
-- `ttl`: seconds until the document expires (0 = never)
+- `ttl`: seconds until the document expires (0 = never). Writing the document again without `ttl` removes the expiry
 - `expectedRevision`: write only if the document is still at this revision; otherwise `409 Conflict` — see [conditional writes](#patch-v1update)
 - `ifAbsent` (v2.19.6): create only. When the document already exists the answer is `409 Conflict` with its `currentRevision` and an empty `expectedRevision`, and nothing is written. A document past its TTL counts as absent. Cannot be combined with `expectedRevision` (`400`)
 
@@ -214,7 +215,7 @@ curl -X POST http://localhost:11023/v1/add \
 
 ### POST /v1/add-batch
 
-Add multiple documents to a collection in a single request. Uses the optimized batch processor for high throughput. Fires all post-commit hooks (embedding, FTS indexing, webhooks, TTL, automation triggers).
+Add multiple documents to a collection in a single request. Uses the optimized batch processor for high throughput. Fires all post-commit hooks (embedding, FTS indexing, webhooks, automation triggers). A batch document carries no `ttl`; a document that had one and is written again here loses it.
 
 **Request Body**:
 ```json
@@ -757,7 +758,7 @@ Search for documents in a collection with optional metadata filtering and sortin
 **Parameters**:
 - `collection` (required): Collection name
 - `filterMeta` (optional): Metadata filters (AND between keys, OR between values)
-- `sort` (optional): Sort field - `addedAt`, `updatedAt`, or `key`
+- `sort` (optional): Sort field - `addedAt`, `updatedAt`, `key`, or `meta.<key>` for the first value of a metadata key, for example `meta.studyDate`. Numbers sort by size and come before text; everything else sorts as text, so ISO dates sort by date. Documents without the key come last in both directions, and equal values are ordered by document ID
 - `asc` (optional): Sort order - `true` for ascending, `false` for descending
 - `limit` (optional): Maximum number of results (default: 50), never more than `MDDB_SEARCH_MAX_LIMIT` (default 1000). A larger `limit` is lowered to the cap and the response carries the headers `X-Limit-Capped: true` and `X-Limit: <the limit used>` — the body is a bare array, with no object to hold the fields every other search returns
 - `offset` (optional): Number of results to skip (default: 0)
@@ -1963,7 +1964,8 @@ curl -X DELETE http://localhost:11023/v1/aliases/docs
 - **Where an alias works.** REST, gRPC, MCP and GraphQL all accept it
   wherever they take a collection: in the `collection`, `collections`,
   `sourceCollection` and `targetCollections` fields, in a `?collection=`
-  query parameter, and in the upload form.
+  query parameter, and in the upload form. The `Content-Type` of a JSON body
+  does not matter, so `curl -d '{"collection":"docs"}'` needs no header.
 - **One name per request.** The alias is resolved once, when the request
   arrives, so one request runs entirely against one collection. A search
   running during a move sees the old collection or the new one, never both.
@@ -2019,6 +2021,7 @@ backups are core and cannot be switched off.
 | `esCompat` | **off**, on with `MDDB_ES_COMPAT=true` | `/es`, `/es/…` (the Elasticsearch-compatible subset; module since v2.19.10) |
 | `qdrantCompat` | **off**, on with `MDDB_QDRANT_COMPAT=true` | `/qdrant`, `/qdrant/…` (v2.19.10, #447) |
 | `modelTraining` | **off** | `/v1/training/profiles`, `/v1/training/datasets`, `/v1/training/datasets/{id}`, `/v1/training/jobs`, `/v1/training/jobs/{id}` (v2.19.11; [Model training](MODEL-TRAINING.md)) |
+| `dicom` | **off** | `/v1/dicom/timeline`, `/v1/dicom/image`, `/v1/dicom/measure`, `/v1/dicom/compare`, `/v1/dicom/surface`, the `imaging` toolset ([Medical imaging](#medical-imaging-v1dicom)) |
 
 A server that never touched a switch behaves as before 2.19.0.
 
@@ -3581,6 +3584,77 @@ curl -s -X PUT http://localhost:11023/v1/extract/process \
   -H 'X-Filename: Report%20Q1.pdf' --data-binary @report.pdf
 ```
 <!-- Open WebUI engines (#449-#451): end -->
+
+---
+
+### Medical imaging: /v1/dicom
+
+Off by default: enable the `dicom` module at `PUT /v1/features/dicom` or on the panel's Features page.
+
+Five routes read imported CT and X-ray studies (DICOM). Each needs `read` on
+the collection. On a server without authentication they answer `403`, unless
+`MDDB_DICOM_ALLOW_NO_AUTH=true`; the other settings are in
+[config.md](config.md#medical-imaging-dicom). Every field, limit and error
+status is in [openapi.yaml](openapi.yaml). The first four routes are also MCP
+tools ([MCP.md](MCP.md#medical-imaging)). The results are measurements and
+images for a person to interpret; they are not a diagnosis.
+
+A series is named by its key, `dicom/{studyUid}/{seriesUid}`, which the
+timeline lists. Slices, rows and columns count from 0, and a range includes
+its start and leaves out its end.
+
+**`GET /v1/dicom/timeline`** lists the studies of one subject by date, oldest
+first, with the series of each study, their technical data and the findings
+stored under them. `subjectId` is required, `bodyPart` and `modality` narrow
+the list.
+
+```bash
+curl -s 'http://localhost:11023/v1/dicom/timeline?collection=imaging&subjectId=SUBJ-001&bodyPart=CHEST' \
+  -H 'Authorization: Bearer mddb_live_…'
+```
+
+**`GET /v1/dicom/image`** returns the slice `index` of the series `key` as a
+grey PNG. `center` and `width` set the window, by default the one stored with
+the series; `maxSize` is the longest side in pixels (1024, at most 2048). The
+`X-Dicom-*` headers give the slice, the window, the unit and, in
+`X-Dicom-Warning`, a sentence to show when the picture may contain a name.
+
+```bash
+curl -s 'http://localhost:11023/v1/dicom/image?collection=imaging&key=dicom/2.25.1001/2.25.2001&index=120&center=40&width=400' \
+  -H 'Authorization: Bearer mddb_live_…' -o slice.png
+```
+
+**`POST /v1/dicom/measure`** returns the minimum, maximum, mean, standard
+deviation, percentiles and histogram of a series, or of the part given by
+`slices` and `box`. For each interval it adds how many voxels fall in it and
+their volume in mm³.
+
+```bash
+curl -s -X POST http://localhost:11023/v1/dicom/measure \
+  -H 'Authorization: Bearer mddb_live_…' -H 'Content-Type: application/json' \
+  -d '{"collection":"imaging","key":"dicom/2.25.1001/2.25.2001","slices":{"start":100,"end":140},"intervals":[{"min":-20,"max":100}]}'
+```
+
+**`POST /v1/dicom/compare`** puts the series of one subject in order of date
+and reports how the measured values changed since the previous date and since
+the baseline. Name the subject, body part and modality, or list the `series`.
+The answer says which series cannot be compared, and why, and lists the
+changes a person should review.
+
+```bash
+curl -s -X POST http://localhost:11023/v1/dicom/compare \
+  -H 'Authorization: Bearer mddb_live_…' -H 'Content-Type: application/json' \
+  -d '{"collection":"imaging","subjectId":"SUBJ-001","bodyPart":"CHEST","modality":"CT"}'
+```
+
+**`GET /v1/dicom/surface`** returns a 3D surface around the voxels from
+`huMin` to `huMax` as a binary glTF file (`.glb`), which common 3D viewers
+open. `box` limits it to a part of the volume and `maxTriangles` its size.
+
+```bash
+curl -s 'http://localhost:11023/v1/dicom/surface?collection=imaging&key=dicom/2.25.1001/2.25.2001&huMin=300&huMax=3071' \
+  -H 'Authorization: Bearer mddb_live_…' -o surface.glb
+```
 
 ---
 

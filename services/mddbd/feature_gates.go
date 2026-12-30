@@ -43,6 +43,8 @@ var httpFeatureRoutes = map[string]string{
 	"/es": FeatureESCompat, "/es/": FeatureESCompat, "/qdrant": FeatureQdrantCompat, "/qdrant/": FeatureQdrantCompat,
 	"/v1/training/profiles": FeatureModelTraining, "/v1/training/datasets": FeatureModelTraining, "/v1/training/datasets/": FeatureModelTraining,
 	"/v1/training/jobs": FeatureModelTraining, "/v1/training/jobs/": FeatureModelTraining,
+	"/v1/dicom/timeline": FeatureDicom, "/v1/dicom/image": FeatureDicom, "/v1/dicom/measure": FeatureDicom,
+	"/v1/dicom/compare": FeatureDicom, "/v1/dicom/surface": FeatureDicom,
 }
 
 // routeFeature is the module of a route pattern, "" for core.
@@ -94,7 +96,7 @@ func rpcFeature(fullMethod string) string {
 // mcpToolsetFeatures maps whole MCP toolsets to a module.
 var mcpToolsetFeatures = map[string]string{
 	ToolsetGeo: FeatureGeo, ToolsetAutomation: FeatureAutomation, ToolsetMemory: FeatureMemory, ToolsetCode: FeatureCodeIntel,
-	ToolsetWebhooks: FeatureWebhooks, ToolsetSchema: FeatureSchemas,
+	ToolsetWebhooks: FeatureWebhooks, ToolsetSchema: FeatureSchemas, ToolsetImaging: FeatureDicom,
 }
 
 // mcpToolFeatures maps the module tools of mixed toolsets.

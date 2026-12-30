@@ -410,7 +410,7 @@ a code-specific permission: `read` on the collection is enough.
 | `/v1/chat/scenarios`, `/v1/vector_stores`, `/v1/chat/mcp/call` | `authenticated` | `yes` | The lists are filtered to what the caller may read; `/v1/chat/mcp/call` checks the scenario's collections when it reads it |
 | `/tools`, `/resources` | `authenticated` | `yes` | MCP listener: the lists |
 | `/v1/export`, `/v1/doc-meta`, `/v1/checksum`, `/v1/meta-keys`, `/v1/revisions`, `/v1/image`, `/v1/validate`, `/v1/schema/get` | `read` | `its collections` | |
-| `/v1/classify`, `/v1/find-duplicates`, `/v1/aggregate`, `/v1/vector-projection`, `/v1/geo-search`, `/v1/geo-within`, `/v1/geo-polygon`, `/v1/eval`, `/v1/temporal/query`, `/v1/temporal/hot`, `/v1/temporal/histogram`, `/v1/spell-suggest`, `/v1/spell-cleanup` | `read` | `its collections` | |
+| `/v1/classify`, `/v1/find-duplicates`, `/v1/aggregate`, `/v1/vector-projection`, `/v1/geo-search`, `/v1/geo-within`, `/v1/geo-polygon`, `/v1/eval`, `/v1/temporal/query`, `/v1/temporal/hot`, `/v1/temporal/histogram`, `/v1/spell-suggest`, `/v1/spell-cleanup`, `/v1/dicom/timeline`, `/v1/dicom/image`, `/v1/dicom/measure`, `/v1/dicom/compare`, `/v1/dicom/surface` | `read` | `its collections` | |
 | `/v1/documents:deleteWhere`, `/v1/documents:updateWhere`, `/v1/documents:setTTLWhere` | `read` | `its collections` | `read` for `dryRun`; the handler requires `write` for a real run |
 | `/v1/bulk-ingest-jobs` | `read` | `its collections` | Name `?collection=`; without it the route lists every job and needs `read` on `"*"` |
 | `/v1/add`, `/v1/add-batch`, `/v1/ingest`, `/v1/bulk-ingest-job`, `/v1/update`, `/v1/set-ttl`, `/v1/import-url`, `/v1/delete`, `/v1/delete-batch`, `/v1/delete-collection`, `/v1/truncate`, `/v1/revisions/restore` | `write` | `its collections` | |
@@ -446,16 +446,17 @@ handler, so a `403` says nothing about whether the collection exists.
 
 | Case | Status | Body | Content-Type |
 |---|---|---|---|
-| No credentials | `401` | `{"error":"missing authentication"}` | `text/plain; charset=utf-8` |
-| Unknown or expired API key, in `X-API-Key` or as `Authorization: Bearer mddb_live_…` | `401` | `{"error":"invalid api key"}` | `text/plain; charset=utf-8` |
-| Invalid or expired JWT, or a JWT whose user was deleted or disabled | `401` | `{"error":"invalid token"}` | `text/plain; charset=utf-8` |
-| An MCP API key (`mcp_…`) on the HTTP API, which does not accept them | `401` | `{"error":"invalid api key"}` in `X-API-Key`, `{"error":"invalid token"}` as `Bearer` | `text/plain; charset=utf-8` |
+| No credentials | `401` | `{"error":"missing authentication"}` | `application/json` |
+| Unknown or expired API key, in `X-API-Key` or as `Authorization: Bearer mddb_live_…` | `401` | `{"error":"invalid api key"}` | `application/json` |
+| Invalid or expired JWT, or a JWT whose user was deleted or disabled | `401` | `{"error":"invalid token"}` | `application/json` |
+| An MCP API key (`mcp_…`) on the HTTP API, which does not accept them | `401` | `{"error":"invalid api key"}` in `X-API-Key`, `{"error":"invalid token"}` as `Bearer` | `application/json` |
 | Valid credential without the permission: another collection, `write` without `read`, or no collection named and no grant on `"*"` | `403` | `{"error":"forbidden"}` | `application/json` |
+| Valid credential without a grant on `"*"`, no collection in the query string, and a body that is not a JSON object (form fields, broken JSON) | `400` | `{"error":"the request body is not a JSON object"}` | `application/json` |
 
-The `401` bodies are JSON text, but are sent as `text/plain`. A client can
-tell the cases apart by status alone: `401` means the credential was not
-accepted (log in again or fix the key), `403` means it was accepted and lacks
-a grant. `TestCodeEndpointsRefusals` checks this table on `/v1/symbol` and
+A client can tell the cases apart by status alone: `401` means the credential
+was not accepted (log in again or fix the key), `403` means it was accepted
+and lacks a grant, `400` means the server could not read a collection name
+from the body. `TestCodeEndpointsRefusals` checks this table on `/v1/symbol` and
 `/v1/fts`.
 
 #### A least-privilege client for code search

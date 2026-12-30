@@ -7,6 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+A release of search corrections. Several answers change because they were wrong; the list under Changed says which.
+
+### Fixed
+
+- **A document written again without a TTL was deleted at its old deadline.** A document stored with a TTL and then written again without one, or restored from a revision, kept its entry in the expiry index, and the cleanup deleted the live document when the old TTL ran out. A write now updates the document and its expiry entry in one transaction, and the cleanup deletes a document only when the document's own expiry is due. A batch update no longer removes a document's expiry, and a document whose TTL was extended while the cleanup ran is kept. For a document rewritten without a TTL before the upgrade, the old deadline still applies when no revision of it records that TTL; writing the document once more, or `set_ttl` with `0`, clears it.
+- **Encryption key rotation skipped image bytes.** Images of an encrypted collection could not be read once the previous key was removed. Rotation now covers them. A document written or deleted while a rotation runs is no longer replaced by its earlier version.
+- **Batch delete over gRPC and the MCP `delete_documents_batch` tool left data behind:** full-text entries, vectors, summaries, image bytes, geo points, some revisions and bodies kept in an external backend. They are removed now, and the batch sends the `doc.deleted` webhooks and events that the other deletes send. A document named twice in one batch counts once as deleted and once as not found.
+- **Moving a collection with large values** between node groups failed when a message passed the gRPC size limit. Batches are now cut by size as well as by count. A single value above 4 MiB still cannot be moved.
+- **`/v1/ingest` with `ttl`:** the expiry is stored in the document (`expiresAt`), so reads and searches stop returning it when it passes instead of at the next cleanup. Documents ingested by earlier releases still expire.
+- **Full-text search answers in the same order every time.** Documents with equal scores came in a different order on each call, so `limit` kept different documents for the same query. They are now ordered by document ID. Scores are also summed in a fixed order: a document's score could differ in its last digit between two identical calls and swap two near-equal results. PMISparse keeps the same expansion terms after every training.
+- **`lang` in a search request applies to every mode.** Only `bm25f` tokenized the query in the request's language. `bm25`, `tfidf`, `pmisparse`, phrase, proximity, boolean, wildcard and expression queries, and the keyword half of a hybrid search, used the default language's stemmer and stop words and missed documents indexed in another language.
+- **Highlights mark inflected words.** A search for `needle` found a document with `needles` and highlighted nothing, because the matched term is a stem. The word is now marked in the form it has in the text. With `fuzzy`, the word that was found is marked (`neddle` marks `needle`), and so is a term PMISparse added to the query.
+- **Typo tolerance and `?` count characters.** `fuzzy` measured edit distance in bytes, so one changed non-ASCII letter cost two edits or more: `żółć` did not find `żółw` at `fuzzy: 1`. The wildcard `?` matched one byte and never a non-ASCII letter.
+- **`/v1/aggregate` facets:** a metadata value containing `|` is reported whole; it was cut at the first `|`, merged with other values, and missing when a filter was set. Values with equal counts come in alphabetical order, so `maxFacetSize` keeps the same values on every call.
+- **Expired documents are not counted.** `/v1/aggregate` counted documents past their TTL and not yet removed, in `totalDocs`, facets and histograms. Full-text search with `facetScope: "all"` counted them in `facets` and `matched`.
+- **Vector reindex of a quantized collection:** after `/v1/vector-reindex` on a collection with `quantization` `int8` or `int4` (not disk-only), the next start read nothing from the index checkpoint and built HNSW and the quantized index again. Searches between the reindex and that restart also ran on unrounded vectors and could score differently from the same search after it.
+- **Cluster:** a promoted or newly elected leader no longer loses its term to an election timer that fired just before it won, or because the votes took longer than its lease to arrive.
+- **Collection aliases in a JSON body sent without `Content-Type: application/json`.** `curl -d '{"collection":"alias"}'` with no header got 403 for a user with access to the alias's target; with authentication off, the write went to a collection named like the alias. The alias is now resolved whatever the header says.
+- A chunked request over the body size limit gets 413 also when aliases are in use.
+
+### Added
+
+- **Sort by a metadata key.** Document search accepts `sort: "meta.<key>"`, for example `meta.publishedAt`, over REST, gRPC, GraphQL and MCP. Numbers sort before text, documents without the key come last, and equal values are ordered by document ID.
+
+### Changed
+
+- **401 answers from the authentication layer** are sent as `application/json` instead of `text/plain`. The JSON is the same, without the trailing newline.
+- **A request refused because its body is not a JSON object** (form fields, broken JSON) gets 400 with that reason instead of 403. This applies only to a request that names no collection and that the caller's permissions already refuse.
+- **`/es`, `/qdrant` and `/v1/extract/process`:** a top-level `collection` field in the body is left as sent. It used to be replaced when its value was the name of an alias. Both compatibility APIs take the collection from the path and resolve aliases there.
+- Search scores right after a vector reindex of a quantized collection can differ slightly from 2.19.15: they now equal the scores after a restart.
+- A checkpoint written by an earlier release after such a reindex is still rejected once; those collections build their indexes one last time.
+
 ## [2.19.15] - 2026-12-28
 
 Two full-text search defects are repaired, a quantized collection starts without computing its `int8` or `int4` vectors again, and the dependencies with open advisories are updated across the server, the clients and the integrations. Two answers change because they were wrong: a phrase with a stop word matches by the real distance between its words, and a highlight no longer marks a term inside a longer non-ASCII word.

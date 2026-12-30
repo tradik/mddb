@@ -175,6 +175,9 @@ tags:
     description: Tenant quotas, request limits and usage (v2.19.8+, GO-054)
   - name: Model Training
     description: Training datasets from collections and runs of the operator's trainer commands (module modelTraining, admin)
+  - name: Medical Imaging
+    description: Imported CT and X-ray studies - timeline, slice images, measurements,
+      comparison across dates and 3D surfaces. Feature module `dicom`, off by default.
   - name: Features
     description: Module switches (v2.19.0+, GO-049) — optional modules such as
       chat, geo or temporal an administrator turns on and off; a disabled
@@ -2269,9 +2272,9 @@ paths:
           description: >
             Auth is on and no credential was accepted. The body is
             `{"error":"missing authentication"}`, `{"error":"invalid api key"}`
-            or `{"error":"invalid token"}`, sent as text/plain.
+            or `{"error":"invalid token"}`, sent as application/json.
           content:
-            text/plain:
+            application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "403":
@@ -5317,7 +5320,7 @@ paths:
           description: >
             Auth is on and no credential was accepted. The body is
             `{"error":"missing authentication"}`, `{"error":"invalid api key"}`
-            or `{"error":"invalid token"}`, sent as text/plain.
+            or `{"error":"invalid token"}`, sent as application/json.
         "403":
           description: No read permission on the collection, whether or not it exists
         "422":
@@ -5348,7 +5351,7 @@ paths:
           description: >
             Auth is on and no credential was accepted. The body is
             `{"error":"missing authentication"}`, `{"error":"invalid api key"}`
-            or `{"error":"invalid token"}`, sent as text/plain.
+            or `{"error":"invalid token"}`, sent as application/json.
         "403":
           description: >
             Auth is on and the credential holds no read permission on the
@@ -5435,7 +5438,7 @@ paths:
           description: >
             Auth is on and no credential was accepted. The body is
             `{"error":"missing authentication"}`, `{"error":"invalid api key"}`
-            or `{"error":"invalid token"}`, sent as text/plain.
+            or `{"error":"invalid token"}`, sent as application/json.
         "403":
           description: >
             Auth is on and the credential holds no read permission on the
@@ -5500,7 +5503,7 @@ paths:
           description: >
             Auth is on and no credential was accepted. The body is
             `{"error":"missing authentication"}`, `{"error":"invalid api key"}`
-            or `{"error":"invalid token"}`, sent as text/plain.
+            or `{"error":"invalid token"}`, sent as application/json.
         "403":
           description: >
             Auth is on and the credential holds no read permission on the
@@ -11371,8 +11374,1001 @@ paths:
         "429": { $ref: "#/components/responses/RateLimited" }
   # --- end of Open WebUI engine endpoints -----------------------------------
 
+  # --- medical imaging (module dicom) ---------------------------------------
+  /v1/dicom/timeline:
+    get:
+      tags: [Medical Imaging]
+      summary: One subject's studies by date
+      description: |
+        The CT and X-ray studies of one subject, oldest first, each with its
+        series and the findings stored under them. The series keys in the
+        answer are the `key` of the other four operations. A subject without
+        studies gives an empty list. At most 500 studies are returned; with
+        more, `truncated` is true and the oldest are left out.
+      operationId: getDicomTimeline
+      parameters:
+        - { $ref: "#/components/parameters/DicomCollection" }
+        - name: subjectId
+          in: query
+          required: true
+          description: The subject's ID, as stored with the studies
+          schema: { type: string, minLength: 1, maxLength: 128 }
+          example: SUBJ-001
+        - name: bodyPart
+          in: query
+          description: Only studies of this body part, as stored
+          schema: { type: string, maxLength: 64 }
+          example: CHEST
+        - name: modality
+          in: query
+          description: Only studies of this modality (CT, DX, CR)
+          schema: { type: string, maxLength: 16 }
+          example: CT
+      responses:
+        "200":
+          description: The studies
+          headers:
+            Cache-Control: { $ref: "#/components/headers/DicomNoStore" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DicomTimeline" }
+              example:
+                collection: imaging
+                subjectId: SUBJ-001
+                total: 1
+                truncated: false
+                studies:
+                  - key: dicom/2.25.1001
+                    studyInstanceUid: "2.25.1001"
+                    studyDate: "2025-01-10"
+                    modality: CT
+                    bodyPart: CHEST
+                    series:
+                      - key: dicom/2.25.1001/2.25.2001
+                        seriesInstanceUid: "2.25.2001"
+                        modality: CT
+                        bodyPart: CHEST
+                        frameOfReferenceUid: "2.25.3001"
+                        sliceCount: 300
+                        sliceThickness: 1
+                        pixelSpacing: [0.8, 0.8]
+                        coverageMm: 300
+                        orientation: [1, 0, 0, 0, 1, 0]
+                        kernel: K40
+                        kvp: 120
+                        contrast: "no"
+                        burnedIn: unknown
+                        calibrated: true
+                        geometryIssues: []
+                        hasPixels: true
+                        importState: complete
+                        findings:
+                          - key: dicom/2.25.1001/2.25.2001/findings/slice-120
+                            sliceIndex: 120
+                            source: agent
+                            reviewStatus: candidate
+                            text: Density in slice 120 differs from the slices around it.
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/DicomForbidden" }
+        "404": { $ref: "#/components/responses/FeatureDisabled" }
+        "405": { $ref: "#/components/responses/OpenWebUIMethodNotAllowed" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "503": { $ref: "#/components/responses/SearchBusy" }
+
+  /v1/dicom/image:
+    get:
+      tags: [Medical Imaging]
+      summary: One slice as a PNG
+      description: |
+        Draws one slice of a series as an 8-bit grey PNG. `center` and `width`
+        set the window: values at or below its lower end are black, at or above
+        its upper end white. Without them the image uses the window stored with
+        the series. The image is scaled down to `maxSize` when it is larger and
+        never enlarged.
+
+        The headers say what is shown. A viewer shows `X-Dicom-Warning` with
+        the image: the source marks it as containing burned-in text, or does
+        not say. The header is absent when the source declares the image free
+        of such text, and always with `MDDB_DICOM_BURNED_IN=allow`. This
+        operation returns the image in every case; that setting refuses images
+        to MCP clients only.
+      operationId: getDicomImage
+      parameters:
+        - { $ref: "#/components/parameters/DicomCollection" }
+        - { $ref: "#/components/parameters/DicomSeriesKey" }
+        - name: index
+          in: query
+          description: The slice, counted from 0; one past the last slice is a 400
+          schema: { type: integer, minimum: 0, maximum: 3999, default: 0 }
+        - name: center
+          in: query
+          description: Window centre in the unit of the series; needs `width`
+          schema:
+            { type: number, format: double, minimum: -10000000, maximum: 10000000 }
+          example: 40
+        - name: width
+          in: query
+          description: Window width in the unit of the series; needs `center`
+          schema: { type: number, format: double, minimum: 1, maximum: 10000000 }
+          example: 400
+        - name: maxSize
+          in: query
+          description: Longest side of the PNG in pixels
+          schema: { type: integer, minimum: 16, maximum: 2048, default: 1024 }
+      responses:
+        "200":
+          description: The image. Browsers of another origin may read the headers.
+          headers:
+            Cache-Control: { $ref: "#/components/headers/DicomNoStore" }
+            X-Dicom-Index:
+              description: The slice shown, counted from 0
+              schema: { type: integer, example: 120 }
+            X-Dicom-Slice-Count:
+              description: Slices in the series
+              schema: { type: integer, example: 300 }
+            X-Dicom-Rows:
+              description: Rows of the source image
+              schema: { type: integer, example: 512 }
+            X-Dicom-Columns:
+              description: Columns of the source image
+              schema: { type: integer, example: 512 }
+            X-Dicom-Window-Center:
+              description: Centre of the window the image was drawn with
+              schema: { type: number, example: 40 }
+            X-Dicom-Window-Width:
+              description: Width of the window the image was drawn with
+              schema: { type: number, example: 400 }
+            X-Dicom-Unit:
+              description: Unit of the window; `HU`, or empty for uncalibrated values
+              schema: { type: string, enum: [HU, ""] }
+            X-Dicom-Slice-Position-Mm:
+              description: Place of the slice along the slice normal; absent when the source gives none
+              schema: { type: number, example: -119.5 }
+            X-Dicom-Burned-In:
+              description: What the source says about burned-in text
+              schema: { type: string, enum: ["yes", "no", unknown] }
+            X-Dicom-Warning:
+              description: A sentence to show with the image; absent when there is none
+              schema:
+                type: string
+                example: The source does not say whether this image contains burned-in text, which may identify a person.
+          content:
+            image/png: { schema: { type: string, format: binary } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/DicomForbidden" }
+        "404": { $ref: "#/components/responses/DicomNotFound" }
+        "405": { $ref: "#/components/responses/OpenWebUIMethodNotAllowed" }
+        "409": { $ref: "#/components/responses/DicomSeriesUnusable" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "503": { $ref: "#/components/responses/SearchBusy" }
+
+  /v1/dicom/measure:
+    post:
+      tags: [Medical Imaging]
+      summary: Statistics of a series or a part of it
+      description: |
+        Minimum, maximum, mean, standard deviation, percentiles and histogram
+        of the values of a series, and how many of them fall in each interval,
+        with the volume they take up. `slices` and `box` limit the measurement
+        to a part of the series.
+
+        Intervals count `min <= value < max`. Without `intervals`, a calibrated
+        series is counted in seven HU ranges with the bounds -1024, -900, -500,
+        -150, -20, 100, 300 and 3071, the last range including 3071; an
+        uncalibrated series is counted in none.
+      operationId: measureDicomSeries
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DicomMeasureRequest" }
+            example:
+              collection: imaging
+              key: dicom/2.25.1001/2.25.2001
+              slices: { start: 100, end: 140 }
+              box:
+                rows: { start: 200, end: 260 }
+                columns: { start: 180, end: 240 }
+              intervals:
+                - { min: -20, max: 100 }
+      responses:
+        "200":
+          description: The measurement
+          headers:
+            Cache-Control: { $ref: "#/components/headers/DicomNoStore" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DicomMeasurement" }
+              example:
+                key: dicom/2.25.1001/2.25.2001
+                studyDate: "2025-01-10"
+                modality: CT
+                unit: HU
+                calibrated: true
+                slices: { start: 100, end: 140 }
+                box:
+                  rows: { start: 200, end: 260 }
+                  columns: { start: 180, end: 240 }
+                voxels: 144000
+                padding: 0
+                voxelVolumeMm3: 0.64
+                statistics:
+                  min: -80
+                  max: 120
+                  mean: 32.5
+                  stdDev: 18.2
+                  histogram:
+                    low: -100
+                    high: 150
+                    binWidth: 50
+                    counts: [150, 4200, 118650, 20900, 100]
+                  percentiles:
+                    { p1: -9, p5: 4, p25: 21, p50: 33, p75: 45, p95: 61, p99: 78 }
+                intervals:
+                  - { min: -20, max: 100, voxels: 143280, fraction: 0.995, volumeMm3: 91699.2 }
+                geometryIssues: []
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/DicomForbidden" }
+        "404": { $ref: "#/components/responses/DicomNotFound" }
+        "405": { $ref: "#/components/responses/OpenWebUIMethodNotAllowed" }
+        "409": { $ref: "#/components/responses/DicomSeriesUnusable" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "503": { $ref: "#/components/responses/SearchBusy" }
+
+  /v1/dicom/compare:
+    post:
+      tags: [Medical Imaging]
+      summary: One subject's series across dates
+      description: |
+        Puts series of one subject in order of date, checks whether each can be
+        compared with a baseline, and reports how the measured values changed.
+        Choose the series with `subjectId`, `bodyPart` and `modality`, or list
+        their keys in `series`.
+
+        A value is a candidate for review when it leaves the band expected from
+        the other dates, or, while fewer than four other dates are comparable,
+        when it changed by more than `minChangePercent` since the previous
+        date. Series that differ in kernel, contrast agent, slice thickness or
+        scanned length keep their values and get no candidates. The studies are
+        not aligned to each other, so a region is given per series. X-ray
+        images are listed by date without comparing numbers.
+      operationId: compareDicomSeries
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DicomCompareRequest" }
+            examples:
+              subject:
+                summary: Every matching series of a subject
+                value:
+                  collection: imaging
+                  subjectId: SUBJ-001
+                  bodyPart: CHEST
+                  modality: CT
+                  intervals:
+                    - { min: -20, max: 100 }
+              series:
+                summary: Two series, a region in one of them
+                value:
+                  collection: imaging
+                  series:
+                    - dicom/2.25.1001/2.25.2001
+                    - dicom/2.25.1002/2.25.2002
+                  baseline: "2025-01-10"
+                  regions:
+                    - key: dicom/2.25.1002/2.25.2002
+                      slices: { start: 100, end: 140 }
+                  minChangePercent: 10
+      responses:
+        "200":
+          description: The comparison
+          headers:
+            Cache-Control: { $ref: "#/components/headers/DicomNoStore" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DicomComparison" }
+              example:
+                summary:
+                  statement: 1 candidate for review; 2 of 2 points comparable, 0 shown without flags, 0 left out.
+                  points: 2
+                  comparable: 2
+                  flagSuppressed: 0
+                  leftOut: []
+                  valuesCompared: true
+                  baseline:
+                    studyDate: '2025-01-10'
+                    seriesKey: dicom/2.25.1001/2.25.2001
+                  candidates:
+                  - studyDate: '2025-07-09'
+                    seriesKey: dicom/2.25.1002/2.25.2002
+                    measure: fraction:-20..100
+                    value: 0.27
+                    basis: threshold
+                    threshold:
+                      changePercent: 35
+                      limitPercent: 20
+                    statement: The fraction of voxels in -20..100 HU changed by +35 % since 2025-01-10, more than the limit of 20 %. The history is too short for a statistical band. It is a candidate for review.
+                  rules:
+                    minChangePercent: 20
+                    maxZ: 3.5
+                    minHistory: 4
+                    madFloorPercent: 1
+                  caveats:
+                  - 'The studies are not aligned to each other: whole-series values are compared, not positions.'
+                  - A whole-series value depends on what was scanned, so a different scan range can change it.
+                  - A candidate is a measured difference for a person to review.
+                  - The history is too short for a statistical band where fewer than 4 other points are comparable; a percent threshold is used there.
+                points:
+                - studyDate: '2025-01-10'
+                  seriesKey: dicom/2.25.1001/2.25.2001
+                  baseline: true
+                  status: comparable
+                  statement: This point is the baseline.
+                  comparability: []
+                  checksPassed:
+                  - modality
+                  - bodyPart
+                  - calibration
+                  - sliceGaps
+                  - kernel
+                  - contrast
+                  - sliceThickness
+                  - pixelSpacing
+                  - coverage
+                  - orientation
+                  - geometry
+                  - frameOfReference
+                  measures:
+                  - measure: fraction:-20..100
+                    kind: fraction
+                    interval:
+                      min: -20
+                      max: 100
+                    value: 0.2
+                    reviewCandidate: false
+                    basis: none
+                    statement: There is no earlier comparable point with this value. The history is too short for a statistical band.
+                - studyDate: '2025-07-09'
+                  seriesKey: dicom/2.25.1002/2.25.2002
+                  baseline: false
+                  status: comparable
+                  statement: Comparable with the baseline.
+                  comparability:
+                  - code: frameOfReference
+                    outcome: note
+                    reference: 2.25.91
+                    value: 2.25.92
+                    statement: The series do not share a recorded frame of reference, so positions cannot be matched.
+                  checksPassed:
+                  - modality
+                  - bodyPart
+                  - calibration
+                  - sliceGaps
+                  - kernel
+                  - contrast
+                  - sliceThickness
+                  - pixelSpacing
+                  - coverage
+                  - orientation
+                  - geometry
+                  measures:
+                  - measure: fraction:-20..100
+                    kind: fraction
+                    interval:
+                      min: -20
+                      max: 100
+                    value: 0.27
+                    previous:
+                      studyDate: '2025-01-10'
+                      seriesKey: dicom/2.25.1001/2.25.2001
+                      value: 0.2
+                      difference: 0.07
+                      percent: 35
+                    fromBaseline:
+                      studyDate: '2025-01-10'
+                      seriesKey: dicom/2.25.1001/2.25.2001
+                      value: 0.2
+                      difference: 0.07
+                      percent: 35
+                    reviewCandidate: true
+                    basis: threshold
+                    threshold:
+                      changePercent: 35
+                      limitPercent: 20
+                    statement: The fraction of voxels in -20..100 HU changed by +35 % since 2025-01-10, more than the limit of 20 %. The history is too short for a statistical band. It is a candidate for review.
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/DicomForbidden" }
+        "404": { $ref: "#/components/responses/DicomNotFound" }
+        "405": { $ref: "#/components/responses/OpenWebUIMethodNotAllowed" }
+        "409": { $ref: "#/components/responses/DicomSeriesUnusable" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "503": { $ref: "#/components/responses/SearchBusy" }
+
+  /v1/dicom/surface:
+    get:
+      tags: [Medical Imaging]
+      summary: A 3D surface around a range of HU values
+      description: |
+        A triangle surface around the voxels from `huMin` to `huMax`, both
+        included, as a binary glTF 2.0 file (GLB) in metres. `box` limits it to
+        a part of the volume. When the surface would have more than
+        `maxTriangles` triangles, coarser samples are used. When no voxel lies
+        in the range, the file is valid and holds no mesh.
+
+        `asset.extras` of the file is a DicomSurfaceExtras object: the range,
+        the series, and a report with the volume, the area and whether the
+        surface is cut at the edge of the box.
+      operationId: getDicomSurface
+      parameters:
+        - { $ref: "#/components/parameters/DicomCollection" }
+        - { $ref: "#/components/parameters/DicomSeriesKey" }
+        - name: huMin
+          in: query
+          required: true
+          description: Lowest value enclosed; not above `huMax`
+          schema: { type: integer, minimum: -32768, maximum: 32767 }
+          example: 300
+        - name: huMax
+          in: query
+          required: true
+          description: Highest value enclosed
+          schema: { type: integer, minimum: -32768, maximum: 32767 }
+          example: 3071
+        - name: box
+          in: query
+          description: |
+            Part of the volume as six integers:
+            `sliceStart,sliceEnd,rowStart,rowEnd,columnStart,columnEnd`. Each
+            pair is `start <= i < end`, counted from 0. Default: all of it.
+          schema:
+            type: string
+            pattern: "^[0-9]+(,[0-9]+){5}$"
+          example: 100,140,200,260,180,240
+        - name: maxTriangles
+          in: query
+          description: Most triangles in the file
+          schema:
+            { type: integer, minimum: 1000, maximum: 5000000, default: 300000 }
+      responses:
+        "200":
+          description: The surface
+          headers:
+            Cache-Control: { $ref: "#/components/headers/DicomNoStore" }
+          content:
+            model/gltf-binary: { schema: { type: string, format: binary } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/DicomForbidden" }
+        "404": { $ref: "#/components/responses/DicomNotFound" }
+        "405": { $ref: "#/components/responses/OpenWebUIMethodNotAllowed" }
+        "409": { $ref: "#/components/responses/DicomSeriesUnusable" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "503": { $ref: "#/components/responses/SearchBusy" }
+  # --- end of medical imaging -----------------------------------------------
+
 components:
   schemas:
+    DicomRange:
+      type: object
+      description: "`start <= i < end`, counted from 0."
+      required: [start, end]
+      properties:
+        start: { type: integer, minimum: 0 }
+        end: { type: integer, minimum: 1 }
+    DicomBox:
+      type: object
+      description: A part of every slice, in pixels of the source image. A side left out is taken in full; an answer always gives both.
+      properties:
+        rows: { $ref: "#/components/schemas/DicomRange" }
+        columns: { $ref: "#/components/schemas/DicomRange" }
+    DicomInterval:
+      type: object
+      description: "A range of values, `min <= value < max`."
+      required: [min, max]
+      properties:
+        min: { type: number, format: double, example: -20 }
+        max: { type: number, format: double, example: 100 }
+    DicomTimeline:
+      type: object
+      required: [collection, subjectId, total, truncated, studies]
+      properties:
+        collection: { type: string }
+        subjectId: { type: string }
+        total: { type: integer, description: Studies that match }
+        truncated:
+          type: boolean
+          description: True when `studies` leaves out the oldest of them
+        studies:
+          type: array
+          description: Oldest first
+          maxItems: 500
+          items: { $ref: "#/components/schemas/DicomStudy" }
+    DicomStudy:
+      type: object
+      required: [key, studyInstanceUid, studyDate, modality, bodyPart, series]
+      properties:
+        key: { type: string, description: Document key of the study }
+        studyInstanceUid: { type: string }
+        studyDate: { type: string, format: date }
+        modality: { type: string, example: CT }
+        bodyPart: { type: string, description: Empty when the source gives none }
+        description:
+          type: string
+          description: Study description; stored only with MDDB_DICOM_KEEP_DESCRIPTIONS=true
+        series:
+          type: array
+          items: { $ref: "#/components/schemas/DicomSeries" }
+    DicomSeries:
+      type: object
+      description: One series. A number the source does not give is left out.
+      required:
+        - key
+        - seriesInstanceUid
+        - modality
+        - bodyPart
+        - sliceCount
+        - contrast
+        - burnedIn
+        - calibrated
+        - geometryIssues
+        - hasPixels
+        - importState
+        - findings
+      properties:
+        key: { type: string, description: The `key` of the other operations }
+        seriesInstanceUid: { type: string }
+        modality: { type: string, example: CT }
+        bodyPart: { type: string }
+        description:
+          type: string
+          description: Series description; stored only with MDDB_DICOM_KEEP_DESCRIPTIONS=true
+        frameOfReferenceUid:
+          type: string
+          description: Series with the same value share one coordinate system
+        sliceCount: { type: integer, description: Images in the series }
+        sliceThickness: { type: number, format: double, description: In mm }
+        pixelSpacing:
+          type: array
+          description: Distance between rows, then between columns, in mm
+          minItems: 2
+          maxItems: 2
+          items: { type: number, format: double }
+        coverageMm:
+          { type: number, format: double, description: Length scanned along the slice normal in mm }
+        orientation:
+          type: array
+          description: Direction cosines of a row, then of a column, in the patient frame
+          minItems: 6
+          maxItems: 6
+          items: { type: number, format: double }
+        kernel: { type: string, description: Reconstruction kernel, example: K40 }
+        kvp: { type: number, format: double, description: Tube voltage in kV }
+        contrast:
+          type: string
+          description: Whether the source records a contrast agent
+          enum: ["yes", "no", unknown]
+        burnedIn:
+          type: string
+          description: Whether the source says that text is burned into the images
+          enum: ["yes", "no", unknown]
+        calibrated:
+          type: boolean
+          description: True when the values are Hounsfield units
+        geometryIssues:
+          type: array
+          description: What is irregular in the slice positions, as codes
+          items: { type: string, example: sliceGap }
+        hasPixels:
+          type: boolean
+          description: True when images, measurements and surfaces are available
+        importState:
+          type: string
+          description: "`partial` until an import has stored every slice"
+          enum: [partial, complete]
+        findings:
+          type: array
+          items: { $ref: "#/components/schemas/DicomFinding" }
+    DicomFinding:
+      type: object
+      description: A document stored under a series, such as an observation of an agent or a person.
+      required: [key, reviewStatus, text]
+      properties:
+        key: { type: string }
+        sliceIndex:
+          { type: integer, minimum: 0, description: The slice it is about; absent for the whole series }
+        source: { type: string, description: Who wrote it }
+        reviewStatus: { type: string, example: candidate }
+        text: { type: string, description: Content of the document }
+    DicomMeasureRequest:
+      type: object
+      required: [collection, key]
+      properties:
+        collection: { type: string }
+        key: { type: string, minLength: 1, maxLength: 512, description: Series key }
+        slices: { $ref: "#/components/schemas/DicomRange" }
+        box: { $ref: "#/components/schemas/DicomBox" }
+        intervals:
+          type: array
+          maxItems: 32
+          items: { $ref: "#/components/schemas/DicomInterval" }
+    DicomMeasurement:
+      type: object
+      required: [key, studyDate, modality, unit, calibrated, slices, box, voxels, padding, intervals, geometryIssues]
+      properties:
+        key: { type: string }
+        studyDate: { type: string, format: date }
+        modality: { type: string }
+        unit:
+          type: string
+          description: "`HU`, or empty for uncalibrated values, which cannot be compared with those of another image"
+          enum: [HU, ""]
+        calibrated: { type: boolean }
+        slices: { $ref: "#/components/schemas/DicomRange" }
+        box: { $ref: "#/components/schemas/DicomBox" }
+        voxels: { type: integer, format: int64, description: Values measured }
+        padding:
+          type: integer
+          format: int64
+          description: Pixels the source marks as padding, not part of `voxels`
+        voxelVolumeMm3:
+          type: number
+          format: double
+          description: Volume of one voxel; absent when its size is not known, as for an X-ray image
+        statistics: { $ref: "#/components/schemas/DicomStatistics" }
+        intervals:
+          type: array
+          items: { $ref: "#/components/schemas/DicomIntervalMeasure" }
+        geometryIssues:
+          type: array
+          description: Codes stored with the series. With `sliceGap` the volumes are lower bounds.
+          items: { type: string }
+    DicomStatistics:
+      type: object
+      description: Absent when no value was measured.
+      required: [min, max, mean, stdDev, percentiles]
+      properties:
+        min: { type: number, format: double }
+        max: { type: number, format: double }
+        mean: { type: number, format: double }
+        stdDev: { type: number, format: double }
+        histogram:
+          type: object
+          description: Counts in equal bins from `low` up to `high`
+          required: [low, high, binWidth, counts]
+          properties:
+            low: { type: number, format: double }
+            high: { type: number, format: double }
+            binWidth: { type: number, format: double }
+            counts:
+              type: array
+              items: { type: integer, format: int64 }
+        percentiles:
+          type: object
+          description: Read from the histogram, so exact to one bin
+          required: [p1, p5, p25, p50, p75, p95, p99]
+          properties:
+            p1: { type: number, format: double }
+            p5: { type: number, format: double }
+            p25: { type: number, format: double }
+            p50: { type: number, format: double }
+            p75: { type: number, format: double }
+            p95: { type: number, format: double }
+            p99: { type: number, format: double }
+    DicomIntervalMeasure:
+      type: object
+      required: [min, max, voxels, fraction]
+      properties:
+        min: { type: number, format: double }
+        max: { type: number, format: double }
+        voxels: { type: integer, format: int64 }
+        fraction:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+          description: Share of the values measured
+        volumeMm3:
+          type: number
+          format: double
+          description: Absent when the size of a voxel is not known
+    DicomCompareRequest:
+      type: object
+      description: Either `series`, or `subjectId` with `bodyPart` and `modality`.
+      required: [collection]
+      properties:
+        collection: { type: string }
+        subjectId: { type: string, maxLength: 128 }
+        bodyPart: { type: string, maxLength: 64 }
+        modality: { type: string, maxLength: 16 }
+        series:
+          type: array
+          description: Series keys, each once
+          minItems: 2
+          maxItems: 64
+          uniqueItems: true
+          items: { type: string, minLength: 1, maxLength: 512 }
+        baseline:
+          type: string
+          maxLength: 512
+          description: Series key or study date (YYYY-MM-DD) to compare with; default the first series that can be used. One that is not among the series is a 400.
+        intervals:
+          type: array
+          description: Ranges to compare; default the seven HU ranges of `/v1/dicom/measure`
+          maxItems: 32
+          items: { $ref: "#/components/schemas/DicomInterval" }
+        regions:
+          type: array
+          description: The part to measure in single series, each series once
+          maxItems: 64
+          items:
+            type: object
+            required: [key]
+            properties:
+              key: { type: string, minLength: 1, maxLength: 512 }
+              slices: { $ref: "#/components/schemas/DicomRange" }
+              box: { $ref: "#/components/schemas/DicomBox" }
+        minChangePercent:
+          type: number
+          format: double
+          minimum: 0
+          exclusiveMinimum: true
+          maximum: 10000
+          default: 20
+    DicomComparison:
+      type: object
+      required: [summary, points]
+      properties:
+        summary: { $ref: "#/components/schemas/DicomComparisonSummary" }
+        points:
+          type: array
+          description: In order of date, then series key
+          items: { $ref: "#/components/schemas/DicomComparisonPoint" }
+    DicomPointRef:
+      type: object
+      required: [studyDate, seriesKey]
+      properties:
+        studyDate: { type: string, example: "2025-01-10" }
+        seriesKey: { type: string, example: dicom/2.25.1001/2.25.2001 }
+    DicomComparisonSummary:
+      type: object
+      required:
+        - statement
+        - points
+        - comparable
+        - flagSuppressed
+        - leftOut
+        - valuesCompared
+        - candidates
+        - rules
+        - caveats
+      properties:
+        statement: { type: string, description: The result in one sentence }
+        points: { type: integer, description: Series given }
+        comparable: { type: integer, description: Series compared in full }
+        flagSuppressed:
+          type: integer
+          description: Series whose values are shown without marking candidates
+        leftOut:
+          type: array
+          items:
+            type: object
+            required: [studyDate, seriesKey, reasons]
+            properties:
+              studyDate: { type: string }
+              seriesKey: { type: string }
+              reasons:
+                type: array
+                items:
+                  type: object
+                  required: [code, statement]
+                  properties:
+                    code: { type: string, example: calibration }
+                    statement: { type: string }
+        valuesCompared:
+          type: boolean
+          description: False when only dates and technical differences are listed, as for X-ray images
+        baseline: { $ref: "#/components/schemas/DicomPointRef" }
+        candidates:
+          type: array
+          description: Values for a person to review
+          items: { $ref: "#/components/schemas/DicomCandidate" }
+        notMeasured:
+          type: array
+          description: Measures no series has a value for
+          items: { type: string }
+        rules:
+          type: object
+          description: The numbers the comparison used
+          required: [minChangePercent, maxZ, minHistory, madFloorPercent]
+          properties:
+            minChangePercent: { type: number, format: double }
+            maxZ: { type: number, format: double }
+            minHistory: { type: integer }
+            madFloorPercent: { type: number, format: double }
+        caveats:
+          type: array
+          description: Sentences to show with the result
+          items: { type: string }
+    DicomCandidate:
+      type: object
+      required: [studyDate, seriesKey, measure, value, basis, statement]
+      properties:
+        studyDate: { type: string }
+        seriesKey: { type: string }
+        measure: { type: string, example: "fraction:-20..100" }
+        value: { type: number, format: double }
+        basis: { $ref: "#/components/schemas/DicomBasis" }
+        band: { $ref: "#/components/schemas/DicomBand" }
+        threshold: { $ref: "#/components/schemas/DicomThreshold" }
+        statement: { type: string }
+    DicomBasis:
+      type: string
+      description: "The rule applied: `history` with `band`, `threshold` with `threshold`, or `none`."
+      enum: [history, threshold, none]
+    DicomBand:
+      type: object
+      description: The range expected from the other comparable dates.
+      required: [points, median, mad, floorApplied, low, high, z, maxZ]
+      properties:
+        points: { type: integer, description: Dates the band is built from }
+        median: { type: number, format: double }
+        mad:
+          { type: number, format: double, description: Median absolute deviation used }
+        floorApplied:
+          type: boolean
+          description: True when the deviation was raised to the smallest one allowed
+        low: { type: number, format: double }
+        high: { type: number, format: double }
+        z: { type: number, format: double, description: Distance of the value from the median }
+        maxZ: { type: number, format: double, description: Largest distance inside the band }
+    DicomThreshold:
+      type: object
+      required: [changePercent, limitPercent]
+      properties:
+        changePercent:
+          { type: number, format: double, description: Change since the previous date }
+        limitPercent: { type: number, format: double }
+    DicomChange:
+      type: object
+      description: The difference from another date.
+      required: [studyDate, seriesKey, value, difference]
+      properties:
+        studyDate: { type: string }
+        seriesKey: { type: string }
+        value: { type: number, format: double, description: The value at that date }
+        difference: { type: number, format: double }
+        percent:
+          { type: number, format: double, description: Absent when the value at that date is 0 }
+    DicomComparisonPoint:
+      type: object
+      required: [studyDate, seriesKey, baseline, status, statement, comparability, checksPassed, measures]
+      properties:
+        studyDate: { type: string }
+        seriesKey: { type: string }
+        baseline: { type: boolean }
+        status:
+          type: string
+          description: >
+            `comparable`; `flagSuppressed`, values without candidates;
+            `leftOut`, not compared; `technicalOnly`, listed without numbers.
+          enum: [comparable, flagSuppressed, leftOut, technicalOnly]
+        statement: { type: string }
+        comparability:
+          type: array
+          description: Checks against the baseline that did not pass
+          items: { $ref: "#/components/schemas/DicomCheck" }
+        checksPassed:
+          type: array
+          items: { type: string }
+        measures:
+          type: array
+          items: { $ref: "#/components/schemas/DicomMeasureResult" }
+    DicomCheck:
+      type: object
+      required: [code, outcome, reference, value, statement]
+      properties:
+        code:
+          type: string
+          enum:
+            - modality
+            - bodyPart
+            - calibration
+            - sliceGaps
+            - kernel
+            - contrast
+            - sliceThickness
+            - pixelSpacing
+            - coverage
+            - orientation
+            - geometry
+            - frameOfReference
+        outcome:
+          type: string
+          description: "`note` changes nothing, `suppresses` withholds candidates, `blocks` leaves the series out."
+          enum: [pass, note, suppresses, blocks]
+        reference: { type: string, description: Value of the baseline }
+        value: { type: string, description: Value of this series }
+        difference: { type: number, format: double }
+        limit: { type: number, format: double }
+        unit: { type: string }
+        statement: { type: string }
+    DicomMeasureResult:
+      type: object
+      required: [measure, kind, reviewCandidate, basis, statement]
+      properties:
+        measure: { type: string, example: "fraction:-20..100" }
+        kind: { type: string, enum: [fraction, volume, scalar] }
+        interval: { $ref: "#/components/schemas/DicomInterval" }
+        value:
+          { type: number, format: double, description: Absent when there is none }
+        previous: { $ref: "#/components/schemas/DicomChange" }
+        fromBaseline: { $ref: "#/components/schemas/DicomChange" }
+        reviewCandidate: { type: boolean }
+        basis: { $ref: "#/components/schemas/DicomBasis" }
+        band: { $ref: "#/components/schemas/DicomBand" }
+        threshold: { $ref: "#/components/schemas/DicomThreshold" }
+        suppressedBy:
+          type: array
+          description: Codes of the checks that kept this value from being a candidate
+          items: { type: string }
+        statement: { type: string }
+    DicomSurfaceExtras:
+      type: object
+      description: "`asset.extras` of the file `/v1/dicom/surface` returns."
+      required: [intervalMin, intervalMax]
+      properties:
+        intervalMin: { type: integer }
+        intervalMax: { type: integer }
+        seriesKey: { type: string }
+        studyDate: { type: string }
+        frameOfReferenceUid: { type: string }
+        report: { $ref: "#/components/schemas/DicomSurfaceReport" }
+    DicomSurfaceReport:
+      type: object
+      required:
+        - triangles
+        - vertices
+        - slicesUsed
+        - inPlaneFactor
+        - sliceFactor
+        - triangleLimitActed
+        - meshVolumeMm3
+        - voxels
+        - voxelVolumeMm3
+        - areaMm2
+        - open
+      properties:
+        triangles: { type: integer }
+        vertices: { type: integer }
+        slicesUsed: { type: integer }
+        inPlaneFactor:
+          { type: integer, description: Pixels averaged into one sample per side; 1 is full resolution }
+        sliceFactor: { type: integer, description: Slices averaged into one sample }
+        triangleLimitActed:
+          { type: boolean, description: True when `maxTriangles` forced coarser samples }
+        meshVolumeMm3: { type: number, format: double, description: Volume the triangles enclose }
+        voxels: { type: integer, format: int64, description: Voxels in the range at full resolution }
+        voxelVolumeMm3: { type: number, format: double, description: Volume of those voxels together }
+        areaMm2: { type: number, format: double }
+        open:
+          type: boolean
+          description: True when the surface is cut at the edge of the volume or box, or at a gap; the volumes are then lower bounds
+        gaps:
+          type: array
+          items:
+            type: object
+            required: [afterSlice, distanceMm, cut]
+            properties:
+              afterSlice: { type: integer, description: Last slice before the gap }
+              distanceMm: { type: number, format: double }
+              cut: { type: boolean, description: True when the surface reaches the gap }
     TrainerParameter:
       type: object
       properties:
@@ -13769,8 +14765,11 @@ components:
           $ref: "#/components/schemas/MetaFilter"
         sort:
           type: string
-          enum: [addedAt, updatedAt, key]
-          description: Sort field
+          description: |
+            Sort field: `addedAt`, `updatedAt`, `key`, or `meta.<key>` for the first value of a
+            metadata key, such as `meta.studyDate`. Values that are numbers sort by size and come
+            before text; everything else sorts as text, so ISO dates sort by date. Documents without
+            the key come last in both directions, and equal values are ordered by document ID.
           example: updatedAt
         asc:
           type: boolean
@@ -19571,7 +20570,25 @@ components:
           description: Max similarity to another document in the group
 
   # INT-019: shared parts of the /es paths.
+  headers:
+    DicomNoStore:
+      description: Always `no-store`; the answer holds data about a person
+      schema: { type: string, enum: [no-store] }
   parameters:
+    DicomCollection:
+      name: collection
+      in: query
+      required: true
+      description: Collection that holds the imported studies
+      schema: { type: string, minLength: 1 }
+      example: imaging
+    DicomSeriesKey:
+      name: key
+      in: query
+      required: true
+      description: Series key, as `/v1/dicom/timeline` returns it
+      schema: { type: string, minLength: 1, maxLength: 512 }
+      example: dicom/2.25.1001/2.25.2001
     ChatScenarioName:
       name: name
       in: path
@@ -19611,8 +20628,38 @@ components:
         application/json:
           schema: { type: object }
   responses:
+    DicomForbidden:
+      description: >
+        The caller has no `read` permission on the collection, or the server
+        runs without authentication: the module then answers only with
+        MDDB_DICOM_ALLOW_NO_AUTH=true.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+          example: { error: forbidden }
+    DicomNotFound:
+      description: >
+        The collection has no such series, or the `dicom` module is off; then
+        `error` is `feature disabled` and `feature` is `dicom`.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/FeatureError" }
+          examples:
+            series: { summary: No such series, value: { error: no such series } }
+            moduleOff:
+              summary: The module is off
+              value: { error: feature disabled, feature: dicom }
+    DicomSeriesUnusable:
+      description: >
+        The series exists and cannot answer this: its import is not finished,
+        it has no stored pixels, or a surface needs calibrated values, regular
+        slices or fewer triangles. The message says which.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+          example: { error: the import of this series is not finished }
     OpenWebUIMethodNotAllowed:
-      description: The route answers one method only (issues 449-451); the Allow header names it.
+      description: The route answers one method only; the Allow header names it.
       headers:
         Allow:
           description: The one method the route answers

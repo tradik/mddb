@@ -245,4 +245,8 @@ var mcpToolOutputSchemas = map[string]map[string]interface{}{
 			"count": outType("integer"),
 		}))),
 	}),
+	// Medical imaging: mcp_output_schemas_dicom.go.
+	"dicom_timeline": outDicomTimeline(),
+	"dicom_measure":  outDicomMeasure(),
+	"dicom_compare":  outDicomCompare(),
 }

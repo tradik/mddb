@@ -323,6 +323,12 @@ func outputSchemaCases() map[string][]outputCase {
 	}
 }
 
+// outputSchemaStubs are the tools whose functions are still stubs, so there is
+// no answer to check yet. Delete an entry with its stub and add its calls to
+// outputSchemaCases. Until then TestDicomSchemasMatchTheAnswerTypes holds
+// their schemas to the Go types they answer with.
+var outputSchemaStubs = map[string]bool{"dicom_timeline": true, "dicom_measure": true, "dicom_compare": true}
+
 // structuredGold is the golden collection plus a document with metadata, so
 // facets and group_by have a key to work on.
 func structuredGold(t *testing.T) (*Server, func()) {
@@ -449,6 +455,9 @@ func TestMCPOutputSchemas_StructuredContent(t *testing.T) {
 	}
 	for _, name := range withSchema {
 		calls := cases[name]
+		if outputSchemaStubs[name] {
+			continue
+		}
 		if len(calls) == 0 {
 			t.Errorf("%s declares an outputSchema and has no case in outputSchemaCases", name)
 			continue
