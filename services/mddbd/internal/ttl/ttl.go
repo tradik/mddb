@@ -183,15 +183,15 @@ func (t *TTLManager) Cleanup(now int64) {
 
 	for _, d := range stale {
 		if err := t.resync(d.collection, d.docID); err != nil {
-			slog.Warn("TTL cleanup failed to correct a stale entry", "collection", d.collection, "docID", d.docID, "err", err)
+			slog.Warn("TTL cleanup failed to correct a stale entry", "collection", d.collection, "docRef", storage.KeyRef(d.docID), "err", err)
 		}
 	}
 	for _, d := range reap {
 		if err := t.reaper.DeleteDocument(d.collection, d.doc); err != nil {
-			slog.Warn("TTL cleanup failed to delete", "collection", d.collection, "key", d.doc.Key, "lang", d.doc.Lang, "err", err)
+			slog.Warn("TTL cleanup failed to delete", "collection", d.collection, "keyRef", storage.KeyRef(d.doc.Key), "lang", d.doc.Lang, "err", err)
 			continue
 		}
-		slog.Info("TTL cleanup expired", "collection", d.collection, "key", d.doc.Key, "lang", d.doc.Lang)
+		slog.Info("TTL cleanup expired", "collection", d.collection, "keyRef", storage.KeyRef(d.doc.Key), "lang", d.doc.Lang)
 	}
 }
 

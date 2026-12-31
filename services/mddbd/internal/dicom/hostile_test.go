@@ -13,7 +13,7 @@ func TestTruncatedAnywhere(t *testing.T) {
 	rle := native.with(tagPixelData, "OB", fragments{{}, rleFrame(make([]byte, 24), 2)})
 	files := map[string][]byte{
 		uidRLE:      rle.file(uidRLE),
-		uidJPEG:     rle.file(uidJPEG),
+		uidOther:    rle.file(uidOther),
 		"no header": ctSlice(implicitLE).encode(implicitLE),
 	}
 	for _, syntax := range nativeSyntaxes {
@@ -168,7 +168,7 @@ func FuzzParse(f *testing.F) {
 	}
 	f.Add(ctSlice(implicitLE).encode(implicitLE))
 	f.Add(ctSlice(explicitLE).with(tagPixelData, "OB", fragments{{}, rleFrame(make([]byte, 24), 2)}).file(uidRLE))
-	f.Add(ctSlice(explicitLE).with(tagPixelData, "OB", fragments{{}, {1, 2}}).file(uidJPEG))
+	f.Add(ctSlice(explicitLE).with(tagPixelData, "OB", fragments{{}, {1, 2}}).file(uidOther))
 	limits := Limits{MaxBytes: 1 << 20, MaxPixels: 1 << 16}
 	f.Fuzz(func(t *testing.T, file []byte) {
 		in, err := Parse(bytes.NewReader(file), Options{Pixels: LoadPixels, Limits: limits})

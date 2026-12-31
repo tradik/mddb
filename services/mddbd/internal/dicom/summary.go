@@ -120,11 +120,14 @@ func (s *Summarizer) Add(in *Instance, frame int) error {
 	return nil
 }
 
-// Summary returns the result so far.
+// Summary returns the result so far. Rounding in the running mean can carry it
+// past the extremes, and the sum of squares below zero, when the values are
+// large and almost equal; neither is let out.
 func (s *Summarizer) Summary() Summary {
 	out := s.summary
 	if out.Count > 0 {
-		out.StdDev = math.Sqrt(s.squares / float64(out.Count))
+		out.Mean = min(max(out.Mean, out.Min), out.Max)
+		out.StdDev = math.Sqrt(max(s.squares, 0) / float64(out.Count))
 	}
 	return out
 }

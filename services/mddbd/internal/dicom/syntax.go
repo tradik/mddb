@@ -10,6 +10,8 @@ type pixelCoding int
 const (
 	codingNative pixelCoding = iota
 	codingRLE
+	codingJPEGLossless
+	codingJPEG2000
 	codingUnsupported
 )
 
@@ -26,6 +28,12 @@ var transferSyntaxes = map[string]transferSyntax{
 	"1.2.840.10008.1.2.1.99": {enc: explicitLE, deflated: true},
 	"1.2.840.10008.1.2.2":    {enc: explicitBE},
 	"1.2.840.10008.1.2.5":    {enc: explicitLE, coding: codingRLE},
+	// Lossless JPEG with any predictor, and with the first one only.
+	"1.2.840.10008.1.2.4.57": {enc: explicitLE, coding: codingJPEGLossless},
+	"1.2.840.10008.1.2.4.70": {enc: explicitLE, coding: codingJPEGLossless},
+	// JPEG 2000, lossless only and any; of the latter only lossless streams decode.
+	"1.2.840.10008.1.2.4.90": {enc: explicitLE, coding: codingJPEG2000},
+	"1.2.840.10008.1.2.4.91": {enc: explicitLE, coding: codingJPEG2000},
 	// JPIP Referenced Deflate: the pixels live elsewhere, the data set is deflated.
 	"1.2.840.10008.1.2.4.95":  {enc: explicitLE, deflated: true, coding: codingUnsupported},
 	"1.2.840.10008.1.2.4.205": {enc: explicitLE, deflated: true, coding: codingUnsupported},

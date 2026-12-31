@@ -55,6 +55,15 @@ func (m Manifest) checkFormat() error {
 	if !isText(m.Modality) || !isText(m.PhotometricInterpretation) {
 		return invalid("modality and photometricInterpretation must have 1 to %d characters", maxTextLength)
 	}
+	if m.SeriesDocId == "" {
+		return invalid("seriesDocId is missing")
+	}
+	if m.SubjectId == "" {
+		return invalid("subjectId is missing")
+	}
+	if !isStatement(m.Recognizable) {
+		return invalid("recognizable is neither yes nor no")
+	}
 	return nil
 }
 
@@ -142,6 +151,9 @@ func (s Slice) check(bands int, rawBytes int64) error {
 	}
 	if s.RescaleSlope == 0 {
 		return invalid("rescaleSlope is 0")
+	}
+	if !isStatement(s.BurnedIn) {
+		return invalid("burnedIn is neither yes nor no")
 	}
 	if s.Bands != bands || s.RawBytes != rawBytes {
 		return invalid("bands or rawBytes do not match the slice size")

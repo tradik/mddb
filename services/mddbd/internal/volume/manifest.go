@@ -23,10 +23,16 @@ type Vector [3]float64
 // Manifest describes the stored pixels of one series. Fill in the fields, add
 // the slices in any order, then call Finalize and Validate.
 type Manifest struct {
-	FormatVersion int    `json:"formatVersion"`
-	Modality      string `json:"modality"`
-	Rows          int    `json:"rows"`
-	Cols          int    `json:"cols"`
+	FormatVersion int `json:"formatVersion"`
+	// SeriesDocId is the ID of the series document the pixels belong to, so
+	// that a manifest under the key of another series is noticed.
+	SeriesDocId string `json:"seriesDocId"`
+	// SubjectId says whose images these are: the pseudonym or the ID the import
+	// was given. Slices of another subject are not merged with them.
+	SubjectId string `json:"subjectId"`
+	Modality  string `json:"modality"`
+	Rows      int    `json:"rows"`
+	Cols      int    `json:"cols"`
 	// BandRows is the number of rows per band the chunks were written with.
 	// Readers use it instead of Plan, whose limit may change later.
 	BandRows   int `json:"bandRows"`
@@ -34,6 +40,10 @@ type Manifest struct {
 	// Signed tells whether the stored 16-bit patterns are two's complement.
 	Signed                    bool   `json:"signed"`
 	PhotometricInterpretation string `json:"photometricInterpretation"`
+	// PaddingValue is the stored value that marks pixels outside the image,
+	// before the rescale and with its sign; nil when none is known. A value no
+	// pixel can have marks nothing.
+	PaddingValue *int `json:"paddingValue,omitempty"`
 	// PixelSpacing is nil when the source gives none.
 	PixelSpacing *PixelSpacing `json:"pixelSpacing,omitempty"`
 	// SliceSpacing is the median distance between neighbouring slices in
@@ -44,6 +54,13 @@ type Manifest struct {
 	FrameOfReferenceUid string    `json:"frameOfReferenceUid,omitempty"`
 	// GeometryIssues holds short machine-readable codes, sorted.
 	GeometryIssues []string `json:"geometryIssues,omitempty"`
+	// Recognizable is whether a person could be recognized from the images,
+	// a face from a surface for one: StatedYes, StatedNo, or empty when that is
+	// not known.
+	Recognizable string `json:"recognizable,omitempty"`
+	// RecognizableDeclared: an imported file itself says yes. Without it a yes
+	// was concluded from the part of the body.
+	RecognizableDeclared bool `json:"recognizableDeclared,omitempty"`
 	// Slices is ordered by position, then by hash.
 	Slices     []Slice     `json:"slices"`
 	Totals     Totals      `json:"totals"`
@@ -84,13 +101,26 @@ type Slice struct {
 	// A stored value v means RescaleSlope*v + RescaleIntercept.
 	RescaleSlope     float64 `json:"rescaleSlope"`
 	RescaleIntercept float64 `json:"rescaleIntercept"`
-	Bands            int     `json:"bands"`
-	RawBytes         int64   `json:"rawBytes"`
+	// Hounsfield: the source defines the rescaled values as Hounsfield units.
+	Hounsfield bool `json:"hounsfield,omitempty"`
+	// BurnedIn is what the source says about identifying text in the picture:
+	// StatedYes, StatedNo, or empty when it says nothing.
+	BurnedIn string `json:"burnedIn,omitempty"`
+	Bands    int    `json:"bands"`
+	RawBytes int64  `json:"rawBytes"`
 	// StoredBytes is the size of the encoded bands before encryption.
 	StoredBytes int64 `json:"storedBytes"`
 	// Digest is the SliceDigest of the stored values.
 	Digest string `json:"digest"`
 }
+
+// The values of Slice.BurnedIn and Manifest.Recognizable that say something.
+const (
+	StatedYes = "yes"
+	StatedNo  = "no"
+)
+
+func isStatement(text string) bool { return text == "" || text == StatedYes || text == StatedNo }
 
 // Totals sums up the slices. Finalize computes it.
 type Totals struct {

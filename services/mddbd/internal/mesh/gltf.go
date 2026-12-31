@@ -50,12 +50,14 @@ type gltfDocument struct {
 }
 
 type gltfAsset struct {
-	Version   string     `json:"version"`
-	Generator string     `json:"generator"`
-	Extras    gltfExtras `json:"extras"`
+	Version   string `json:"version"`
+	Generator string `json:"generator"`
+	Extras    Extras `json:"extras"`
 }
 
-type gltfExtras struct {
+// Extras is asset.extras of a file: where the surface comes from, and how its
+// coordinates are to be read.
+type Extras struct {
 	Meta
 	Units     string `json:"units"`
 	Axes      string `json:"axes"`

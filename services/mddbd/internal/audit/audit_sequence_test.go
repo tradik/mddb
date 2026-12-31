@@ -67,3 +67,28 @@ func TestFlushBatchSameTimestampAcrossBatches_NoOverwrites(t *testing.T) {
 		t.Fatalf("audit records = %d, want %d — colliding (ts, seq) keys overwrote events", got, want)
 	}
 }
+
+// An entry the store refuses to write or delete is reported: here a key that
+// belongs to a bucket.
+func TestAuditStoreRefusals(t *testing.T) {
+	db := newAuditTestDB(t)
+	if err := db.Update(func(tx *bolt.Tx) error {
+		b, err := tx.CreateBucketIfNotExists(bucketAudit)
+		if err != nil {
+			return err
+		}
+		if _, err = b.CreateBucket(auditKey(7, 1)); err != nil {
+			return err
+		}
+		if writeAuditBatch(b, []AuditEvent{{Timestamp: 7, Action: "x"}}) == nil {
+			t.Error("the write succeeded")
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	a := &AuditManager{db: db, enabled: true}
+	if a.PurgeOlderThan(8) == nil {
+		t.Error("the purge succeeded")
+	}
+}

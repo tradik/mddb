@@ -21,7 +21,7 @@ func testSlice(number int, z float64) Slice {
 
 func testManifest(list ...Slice) Manifest {
 	m := Manifest{
-		Modality: "CT", Rows: 4, Cols: 4, BandRows: 4, BitsStored: 12,
+		SeriesDocId: "docs|series|en", SubjectId: "S1", Modality: "CT", Rows: 4, Cols: 4, BandRows: 4, BitsStored: 12,
 		PhotometricInterpretation: "MONOCHROME2",
 		PixelSpacing:              &PixelSpacing{Row: 0.7, Col: 0.7, Anatomical: true},
 		Geometry:                  &Geometry{RowDirection: Vector{1, 0, 0}, ColDirection: Vector{0, 1, 0}, SliceNormal: Vector{0, 0, 1}},

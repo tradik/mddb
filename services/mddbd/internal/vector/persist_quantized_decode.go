@@ -1,6 +1,10 @@
 package vector
 
-import "encoding/binary"
+import (
+	"encoding/binary"
+
+	"mddb/internal/storage"
+)
 
 // Reading a quantized section (SRCH-023); its layout is in
 // persist_quantized.go. Nothing is allocated for a count or a size before it
@@ -34,7 +38,7 @@ func decodeQuantizedSection(d *persistDecoder) *quantizedSection {
 	for i := range n {
 		id := d.str()
 		if i > 0 && id <= last {
-			d.fail(corruptf("quantized entry %q after %q", id, last))
+			d.fail(corruptf("the quantized entry of document %s is out of order", storage.KeyRef(BaseDocID(id))))
 		}
 		item := mem.item(n - i)
 		size := decodeQuantizedHead(d, item)

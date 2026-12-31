@@ -1,10 +1,14 @@
 package webhooks
 
 import (
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
+
+	"mddb/internal/storage"
 )
 
 // ---------------------------------------------------------------------------
@@ -82,5 +86,55 @@ func TestHookMatches_CollectionAndEventMismatch(t *testing.T) {
 	// Right event, wrong collection
 	if hookMatches(hook, "doc.added", "pages") {
 		t.Error("expected no match for wrong collection")
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Test: webhooks registered over MCP get their own version of a document
+// ---------------------------------------------------------------------------
+
+func TestFireDocumentByOrigin(t *testing.T) {
+	wm, cleanup := newTestWebhookManager(t)
+	defer cleanup()
+	got := make(chan string, 2)
+	ts := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		got <- r.URL.Path + " " + string(body)
+	}))
+	defer ts.Close()
+	client, err := wm.RegisterFrom(OriginMCP, ts.URL+"/client", []string{"doc.added"}, "")
+	if err != nil || client.Origin != OriginMCP {
+		t.Fatalf("%+v %v", client, err)
+	}
+	operator, err := wm.Register(ts.URL+"/operator", []string{"doc.added"}, "")
+	if err != nil || operator.Origin != "" {
+		t.Fatalf("%+v %v", operator, err)
+	}
+
+	doc := storage.Doc{Key: "k", Lang: "en", ContentMD: "all"}
+	shown := storage.Doc{Key: "k", Lang: "en", ContentMD: "some"}
+	wm.FireDocument("doc.added", "blog", &doc, &shown)
+	for range 2 {
+		select {
+		case sent := <-got:
+			want := `"contentMd":"all"`
+			if strings.HasPrefix(sent, "/client ") {
+				want = `"contentMd":"some"`
+			}
+			if !strings.Contains(sent, want) || !strings.Contains(sent, `"key":"k"`) {
+				t.Errorf("%s, want %s", sent, want)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("a webhook was not called")
+		}
+	}
+	// The origin survives a restart.
+	if err := wm.LoadAll(); err != nil {
+		t.Fatal(err)
+	}
+	for _, hook := range wm.List() {
+		if want := map[bool]string{true: OriginMCP}[strings.HasSuffix(hook.URL, "/client")]; hook.Origin != want {
+			t.Errorf("%s: origin %q", hook.URL, hook.Origin)
+		}
 	}
 }

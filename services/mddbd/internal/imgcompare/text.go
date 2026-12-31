@@ -10,6 +10,7 @@ import (
 const (
 	caveatNotAligned   = "The studies are not aligned to each other: whole-series values are compared, not positions."
 	caveatWhatWasScan  = "A whole-series value depends on what was scanned, so a different scan range can change it."
+	caveatMasks        = "The studies are not aligned to each other, and the masks are made separately for each date: a difference can come from the masks alone."
 	caveatCandidate    = "A candidate is a measured difference for a person to review."
 	caveatShortHistory = "The history is too short for a statistical band where fewer than 4 other points are comparable; a percent threshold is used there."
 	caveatScalar       = "The zero of the HU scale is a convention, so a small change of a value near 0 gives a large percent."
@@ -88,6 +89,7 @@ var checkNames = map[string]string{
 	CheckPixelSpacing:   "in-plane spacing",
 	CheckCoverage:       "scanned length",
 	CheckOrientation:    "slice orientation",
+	CheckMaskMethod:     "way the mask was made",
 }
 
 func suppressedStatement(codes []string) string {

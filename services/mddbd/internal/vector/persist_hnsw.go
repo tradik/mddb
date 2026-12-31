@@ -3,6 +3,8 @@ package vector
 import (
 	"fmt"
 	"strings"
+
+	"mddb/internal/storage"
 )
 
 // The HNSW graph in a checkpoint (SRCH-023).
@@ -156,7 +158,7 @@ func (s *graphSection) readNode(d *persistDecoder) {
 	}
 	levels := int(d.u8())
 	if d.err == nil && (levels < 1 || levels > persistMaxLayers || strings.IndexByte(key, 0) < 0) {
-		d.fail(corruptf("node %q with %d layers", key, levels))
+		d.fail(corruptf("node of document %s with %d layers", storage.KeyRef(BaseDocID(nodeDocID(key))), levels))
 		return
 	}
 	layers := make([][]int32, levels)
@@ -260,10 +262,10 @@ func (s *graphSection) attach(vectors map[string][]float32) (map[string][]float3
 		docID := key[:strings.LastIndexByte(key, 0)]
 		v, ok := vectors[docID]
 		if !ok || len(v) != s.dim || vectorFingerprint(v) != s.hashes[i] {
-			return nil, nil, fmt.Errorf("%w: the vector of %q was removed or replaced after the checkpoint", ErrCheckpointStale, docID)
+			return nil, nil, fmt.Errorf("%w: the vector of document %s was removed or replaced after the checkpoint", ErrCheckpointStale, storage.KeyRef(BaseDocID(docID)))
 		}
 		if _, twice := keys[docID]; twice {
-			return nil, nil, corruptf("two live nodes for %q", docID)
+			return nil, nil, corruptf("two live nodes for document %s", storage.KeyRef(BaseDocID(docID)))
 		}
 		s.vecs[i] = v
 		live[docID] = v

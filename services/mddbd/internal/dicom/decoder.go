@@ -1,12 +1,16 @@
 package dicom
 
-import "slices"
+import (
+	"io"
+	"slices"
+)
 
 // decoder walks the data set, keeps the attributes the package knows and steps
 // over everything else.
 type decoder struct {
 	src     *source
 	limits  Limits
+	wrap    func(io.Reader) io.Reader // see Options.WrapInflated
 	scratch [4]byte
 	values  map[tag][]byte
 	seen    map[string]struct{}

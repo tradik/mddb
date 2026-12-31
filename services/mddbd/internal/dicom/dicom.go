@@ -35,6 +35,11 @@ type Limits struct {
 	MaxDepth int
 	// MaxPixels caps rows x columns x frames of pixel data that is loaded.
 	MaxPixels int64
+	// MaxFramePixels caps rows x columns; by default only MaxPixels does.
+	MaxFramePixels int64
+	// MaxInflatedBytes caps the data set of a deflated file once more, below
+	// MaxBytes; by default only MaxBytes does.
+	MaxInflatedBytes int64
 }
 
 func (l Limits) withDefaults() Limits {
@@ -50,6 +55,12 @@ func (l Limits) withDefaults() Limits {
 	if l.MaxPixels <= 0 {
 		l.MaxPixels = DefaultMaxPixels
 	}
+	if l.MaxFramePixels <= 0 {
+		l.MaxFramePixels = l.MaxPixels
+	}
+	if l.MaxInflatedBytes <= 0 {
+		l.MaxInflatedBytes = l.MaxBytes
+	}
 	return l
 }
 
@@ -57,6 +68,10 @@ func (l Limits) withDefaults() Limits {
 type Options struct {
 	Pixels PixelMode
 	Limits Limits
+	// WrapInflated, when set, is put around the inflated data set of a deflated
+	// file, so that a caller can count over several files what they inflate to.
+	// An error of the reader it returns ends the parse and is its cause.
+	WrapInflated func(io.Reader) io.Reader
 }
 
 // PixelMode says what Parse does with the pixel data.
@@ -110,6 +125,7 @@ func Parse(r io.Reader, opts Options) (*Instance, error) {
 	d := &decoder{
 		src:    newSource(r, limits.MaxBytes),
 		limits: limits,
+		wrap:   opts.WrapInflated,
 		values: make(map[tag][]byte),
 		seen:   make(map[string]struct{}),
 		inst:   &Instance{pixels: pixelStore{err: ErrNoPixelData}},
@@ -177,7 +193,7 @@ func (d *decoder) readMeta() (transferSyntax, error) {
 		return transferSyntax{}, d.fail(tagTransferSyntax, d.src.pos, err)
 	}
 	if syntax.deflated {
-		d.src = d.src.inflated()
+		d.src = d.src.inflated(d.limits.MaxInflatedBytes, d.wrap)
 	}
 	return syntax, nil
 }

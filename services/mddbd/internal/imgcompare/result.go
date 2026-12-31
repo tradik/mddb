@@ -105,7 +105,8 @@ type Point struct {
 
 // MeasureResult is one measure at one point.
 type MeasureResult struct {
-	// Measure is the ID: kind, colon, interval or scalar name.
+	// Measure is the ID: kind, colon, interval or scalar name; the kind alone
+	// for the volume of a mask.
 	Measure  string    `json:"measure"`
 	Kind     string    `json:"kind"`
 	Interval *Interval `json:"interval,omitempty"`

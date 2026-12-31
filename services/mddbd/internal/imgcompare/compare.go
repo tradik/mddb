@@ -47,6 +47,9 @@ func Compare(points []Series, opts Options) Result {
 		},
 		Points: []Point{},
 	}
+	if slices.ContainsFunc(series, func(s Series) bool { return s.MaskMethod != "" }) {
+		result.Summary.Caveats = []string{caveatMasks, caveatCandidate}
+	}
 	if len(series) > 0 {
 		c, found := newComparison(series, opts)
 		c.fill(&result)

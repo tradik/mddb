@@ -35,6 +35,8 @@ const (
 	CheckOrientation      = "orientation"
 	CheckGeometry         = "geometry"
 	CheckFrameOfReference = "frameOfReference"
+	// CheckMaskMethod is only made between two series that both have a mask.
+	CheckMaskMethod = "maskMethod"
 )
 
 // The limits a difference must exceed to withhold the review flag.
@@ -67,7 +69,7 @@ type Check struct {
 // to a. A property recorded for only one of the two series counts as different;
 // one recorded for neither is a note.
 func Comparable(a, b Series) []Check {
-	return []Check{
+	checks := []Check{
 		checkText(textCheck{CheckModality, "modality", "modalities", OutcomeBlocks}, a.Modality, b.Modality),
 		checkText(textCheck{CheckBodyPart, "body part", "body parts", OutcomeBlocks}, a.BodyPart, b.BodyPart),
 		checkCalibration(&a, &b),
@@ -81,6 +83,11 @@ func Comparable(a, b Series) []Check {
 		checkGeometry(&a, &b),
 		checkFrame(a.FrameOfReferenceUID, b.FrameOfReferenceUID),
 	}
+	if a.MaskMethod != "" && b.MaskMethod != "" {
+		checks = append(checks, checkText(textCheck{CheckMaskMethod, "way the mask was made", "ways the masks were made", OutcomeSuppresses},
+			a.MaskMethod, b.MaskMethod))
+	}
+	return checks
 }
 
 // textCheck describes a check of two recorded texts.

@@ -1,11 +1,16 @@
 package indexqueue
 
 import (
+	"bytes"
 	"errors"
-	"mddb/internal/testsync"
+	"log/slog"
+	"strings"
+	"sync"
 	"testing"
 
 	"mddb/internal/binlog"
+	"mddb/internal/storage"
+	"mddb/internal/testsync"
 
 	bolt "go.etcd.io/bbolt"
 )
@@ -48,11 +53,21 @@ func TestSetStoreWiresPersistence(t *testing.T) {
 // TestWorkerCountsFailures covers the worker's error branch: a failing store
 // makes processJob error, which must increment the failed counter.
 func TestWorkerCountsFailures(t *testing.T) {
+	var logged bytes.Buffer
+	before := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+	defer slog.SetDefault(before)
 	iq := NewIndexQueue(failStore{}, 1)
-	defer iq.Shutdown()
+	stop := sync.OnceFunc(func() { iq.Shutdown() })
+	defer stop()
 
-	if err := iq.Enqueue(&IndexJob{Collection: "c", DocID: "d", NewMeta: map[string][]string{"k": {"v"}}}); err != nil {
+	if err := iq.Enqueue(&IndexJob{Collection: "c", DocID: "c|person@example.com|en", NewMeta: map[string][]string{"k": {"v"}}}); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, func() bool { _, f, _, _ := iq.Stats(); return f == 1 }, "worker did not count the failure")
+	// The log names the document by a reference: its key may name a person.
+	stop() // the worker logs after it counts
+	if got := logged.String(); strings.Contains(got, "person@") || !strings.Contains(got, "collection=c docRef="+storage.KeyRef("c|person@example.com|en")) {
+		t.Errorf("log: %s", got)
+	}
 }

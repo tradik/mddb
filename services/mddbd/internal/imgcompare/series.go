@@ -70,6 +70,9 @@ type Measurements struct {
 	Intervals []IntervalMeasurement `json:"intervals,omitempty"`
 	// ReferenceVoxels is the count that fractions are taken against.
 	ReferenceVoxels int64 `json:"referenceVoxels"`
+	// VolumeMm3 is the volume of the measured part itself, for values that were
+	// measured inside a mask; nil when there is none.
+	VolumeMm3 *float64 `json:"volumeMm3,omitempty"`
 	// Scalars are optional named values such as "mean", "sd" or "p95".
 	Scalars map[string]float64 `json:"scalars,omitempty"`
 }
@@ -93,10 +96,14 @@ type Series struct {
 	// CoverageMm is the scanned length perpendicular to the slices.
 	CoverageMm float64 `json:"coverageMm"`
 	// Orientation holds the direction cosines of the row and of the column.
-	Orientation         [6]float64   `json:"orientation"`
-	GeometryIssues      []string     `json:"geometryIssues,omitempty"`
-	FrameOfReferenceUID string       `json:"frameOfReferenceUid"`
-	Measurements        Measurements `json:"measurements"`
+	Orientation         [6]float64 `json:"orientation"`
+	GeometryIssues      []string   `json:"geometryIssues,omitempty"`
+	FrameOfReferenceUID string     `json:"frameOfReferenceUid"`
+	// MaskMethod says how the mask was made that the values were measured
+	// inside, with its parameters. Empty means whole-series values, or a series
+	// without a mask.
+	MaskMethod   string       `json:"maskMethod,omitempty"`
+	Measurements Measurements `json:"measurements"`
 }
 
 // isProjection reports whether the series is a projection X-ray.

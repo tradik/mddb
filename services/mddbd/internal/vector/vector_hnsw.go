@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+
+	"mddb/internal/storage"
 )
 
 // HNSWIndex implements VectorSearcher using Hierarchical Navigable Small World graphs.
@@ -133,7 +135,7 @@ func (h *HNSWIndex) Add(collection, docID string, vector []float32) error {
 
 	if err := CheckVector(vector, h.dims[collection]); err != nil {
 		slog.Warn("vector refused by the HNSW index; this chunk will not be searchable",
-			"collection", collection, "docID", docID, "err", err)
+			"collection", collection, "docRef", storage.KeyRef(BaseDocID(docID)), "err", err)
 		return err
 	}
 

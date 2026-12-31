@@ -3,14 +3,15 @@ package rerank
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
-	"io"
 	"math"
 	"net/http"
 	"sort"
 	"strings"
 	"time"
 
+	"mddb/internal/httpclient"
 	json "mddb/internal/jsonx"
 )
 
@@ -38,10 +39,6 @@ type HTTPProvider struct {
 // maxResponseBytes bounds an answer: a score per document is a few dozen
 // bytes, so a megabyte is far beyond any honest reply.
 const maxResponseBytes = 1 << 20
-
-// maxErrorBytes bounds what a failing upstream can say back (as SEC-013 does
-// for embedding providers): enough for a service's error string, not a page.
-const maxErrorBytes = 512
 
 // NewHTTPProvider builds the transport from a normalized configuration.
 func NewHTTPProvider(c Config) *HTTPProvider {
@@ -81,31 +78,17 @@ func (p *HTTPProvider) Rerank(ctx context.Context, query string, documents []str
 	if len(documents) == 0 {
 		return nil, nil
 	}
-	// Strings and an int always marshal.
-	body, _ := json.Marshal(httpRequest{Model: p.model, Query: query, Documents: documents, TopN: topN})
 	ctx, cancel := context.WithTimeout(ctx, p.timeout)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, p.url, bytes.NewReader(body)) // #nosec G704 -- URL from operator config, validated by httpclient.ValidateServiceURL
-	if err != nil {
-		return nil, fmt.Errorf("create rerank request: %w", err)
-	}
-	req.Header.Set("Content-Type", "application/json")
-	if p.apiKey != "" {
-		req.Header.Set("Authorization", "Bearer "+p.apiKey)
-	}
 	UsageFrom(ctx).addCall(query, documents)
-	resp, err := p.client.Do(req) // #nosec G704 -- URL from operator config, validated by httpclient.ValidateServiceURL
+	raw, err := httpclient.PostServiceJSON(ctx, p.client, p.url, p.apiKey,
+		httpRequest{Model: p.model, Query: query, Documents: documents, TopN: topN}, maxResponseBytes)
+	var failed *httpclient.ServiceStatusError
+	if errors.As(err, &failed) {
+		return nil, fmt.Errorf("rerank API error (status %d): %s", failed.Status, failed.Said)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("rerank request: %w", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusOK {
-		msg, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorBytes))
-		return nil, fmt.Errorf("rerank API error (status %d): %s", resp.StatusCode, msg)
-	}
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
-	if err != nil {
-		return nil, fmt.Errorf("read rerank response: %w", err)
 	}
 	return parseAnswer(raw, len(documents), topN)
 }

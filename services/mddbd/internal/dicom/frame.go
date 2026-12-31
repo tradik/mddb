@@ -1,6 +1,9 @@
 package dicom
 
-import "fmt"
+import (
+	"fmt"
+	"math"
+)
 
 // StoredFrame is one frame as the file stores it, before any rescaling.
 type StoredFrame struct {
@@ -38,7 +41,7 @@ func (in *Instance) Frames() int {
 
 // PixelError returns why the pixel methods cannot work, nil when they can. When
 // Parse was not asked for pixels it is ErrNoPixelData if they could be read, and
-// the actual obstacle if not. A fault inside RLE data only shows on decoding.
+// the actual obstacle if not. A fault inside compressed data only shows on decoding.
 func (in *Instance) PixelError() error { return in.pixels.err }
 
 // Frame decodes the stored values of one frame, counted from zero, into a new
@@ -128,5 +131,6 @@ func NewInstance(t Technical, stored []byte) (*Instance, error) {
 	if l.nativeBytes() != int64(len(stored)) {
 		return nil, errPixelLength
 	}
-	return &Instance{Tech: t, HasPixelData: true, pixels: pixelStore{layout: l, native: stored}}, nil
+	native := nativePixels{[][]byte{stored}, math.MaxInt}
+	return &Instance{Tech: t, HasPixelData: true, pixels: pixelStore{layout: l, native: native}}, nil
 }

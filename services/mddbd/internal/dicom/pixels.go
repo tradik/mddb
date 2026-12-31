@@ -9,11 +9,20 @@ import (
 type pixelStore struct {
 	layout layout
 	// native holds all frames, 16-bit cells in little-endian order.
-	native []byte
-	// fragments holds one RLE fragment per frame.
+	native nativePixels
+	// coding says how fragments are compressed.
+	coding pixelCoding
+	// fragments holds one compressed stream per frame.
 	fragments [][]byte
 	// err is why there are no pixels to give out.
 	err error
+}
+
+// nativePixels is uncompressed pixel data in chunks. Each but the last holds
+// the given number of whole cells.
+type nativePixels struct {
+	chunks [][]byte
+	cells  int
 }
 
 // rowReader yields the rows of one frame from the top, as codes. dst has the
@@ -26,6 +35,7 @@ func (d *decoder) readPixels(el element, syntax transferSyntax, mode PixelMode) 
 	d.inst.HasPixelData = el.length != 0
 	store := &d.inst.pixels
 	if d.inst.HasPixelData {
+		store.coding = syntax.coding
 		store.layout, store.err = d.pixelLayout(el, syntax)
 	}
 	switch {
@@ -34,6 +44,8 @@ func (d *decoder) readPixels(el element, syntax transferSyntax, mode PixelMode) 
 	case store.err != nil:
 	case syntax.coding == codingRLE:
 		return d.loadFragments(syntax.enc)
+	case syntax.coding != codingNative:
+		return d.loadFrames(syntax.enc)
 	default:
 		return d.loadNative(el, syntax.enc)
 	}
@@ -51,8 +63,11 @@ func (d *decoder) pixelLayout(el element, syntax transferSyntax) (layout, error)
 	if err != nil {
 		return layout{}, err
 	}
-	if syntax.coding == codingRLE {
-		if l.allocated == 12 {
+	if int64(l.framePixels()) > d.limits.MaxFramePixels {
+		return layout{}, fmt.Errorf("%w: too many pixels in one image", ErrLimit)
+	}
+	if syntax.coding != codingNative {
+		if syntax.coding == codingRLE && l.allocated == 12 {
 			return layout{}, fmt.Errorf("%w: RLE with 12 bits allocated", ErrUnsupportedPixelFormat)
 		}
 		if !el.open() {
@@ -71,18 +86,20 @@ func (d *decoder) pixelLayout(el element, syntax transferSyntax) (layout, error)
 var errPixelLength = fmt.Errorf("%w: wrong length", ErrPixelData)
 
 func (d *decoder) loadNative(el element, enc encoding) error {
-	data, err := d.src.take(int64(el.length))
+	chunks, err := d.src.takeChunks(int64(el.length))
 	if err != nil {
 		return d.fail(el.tag, el.offset, err)
 	}
 	// Big-endian files swap the bytes of 16-bit words, also when a word holds
 	// two 8-bit pixels; only OB is a plain byte stream (PS3.5 section 8.1.2).
 	if enc.order == binary.BigEndian && (el.vr != vrOB || d.inst.pixels.layout.allocated > 8) {
-		for i := 1; i < len(data); i += 2 {
-			data[i-1], data[i] = data[i], data[i-1]
+		for _, data := range chunks {
+			for i := 1; i < len(data); i += 2 {
+				data[i-1], data[i] = data[i], data[i-1]
+			}
 		}
 	}
-	d.inst.pixels.native = data
+	d.inst.pixels.native = nativePixels{chunks, chunkSize * 8 / d.inst.pixels.layout.allocated}
 	return nil
 }
 
@@ -123,19 +140,30 @@ func (p *pixelStore) rows(frame int) (rowReader, error) {
 	if frame < 0 || frame >= p.layout.frames {
 		return nil, fmt.Errorf("%w: there is no such frame", ErrInvalidOption)
 	}
-	if p.fragments != nil {
+	switch p.coding {
+	case codingRLE:
 		return p.rleRows(p.fragments[frame])
+	case codingJPEGLossless:
+		return p.jpegRows(p.fragments[frame])
+	case codingJPEG2000:
+		return p.j2kRows(p.fragments[frame])
+	default:
+		return p.nativeRows(frame), nil
 	}
-	return p.nativeRows(frame), nil
 }
 
 func (p *pixelStore) nativeRows(frame int) rowReader {
-	l, data := p.layout, p.native
+	l, native := p.layout, p.native
 	next := frame * l.framePixels()
 	return func(dst []uint16) error {
-		for i := range dst {
-			dst[i] = l.code(nativeCell(data, next, l.allocated))
-			next++
+		for len(dst) > 0 {
+			data, at := native.chunks[next/native.cells], next%native.cells
+			n := min(len(dst), native.cells-at)
+			for i := range dst[:n] {
+				dst[i] = l.code(nativeCell(data, at+i, l.allocated))
+			}
+			next += n
+			dst = dst[n:]
 		}
 		return nil
 	}

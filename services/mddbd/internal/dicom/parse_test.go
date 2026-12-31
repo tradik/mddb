@@ -180,7 +180,7 @@ func TestStopBeforePixels(t *testing.T) {
 	check(t, "pixel error", in.PixelError(), ErrNoPixelData)
 	check(t, "frames", in.Frames(), 0)
 
-	compressed := d.with(tagPixelData, "OB", fragments{{}, {1, 2}}).file(uidJPEG)
+	compressed := d.with(tagPixelData, "OB", fragments{{}, {1, 2}}).file(uidOther)
 	for _, mode := range []PixelMode{StopBeforePixels, SkipPixels, LoadPixels} {
 		in := mustParse(t, compressed, Options{Pixels: mode})
 		check(t, "compressed", in.PixelError(), ErrUnsupportedTransferSyntax)

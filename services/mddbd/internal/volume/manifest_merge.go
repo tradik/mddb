@@ -1,6 +1,7 @@
 package volume
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"math"
@@ -11,14 +12,21 @@ import (
 // series.
 var ErrMergeMismatch = errors.New("volume: manifests do not belong together")
 
+// ErrOtherSubject is a mismatch too: images of two subjects.
+var ErrOtherSubject = fmt.Errorf("%w: different subject", ErrMergeMismatch)
+
 // Direction components that differ by less than this, and spacings that differ
 // by less than this fraction, are the same value with different rounding.
 const mergeTolerance = 1e-3
 
 // Merge returns the manifest of a series that was imported in two parts: the
 // slices of both, where a slice of other replaces the one of m with the same
-// hash. Both must have the same size, value format and geometry. Positions,
-// spacing, issues and totals are measured again on the result.
+// hash, with what it says about its values and its picture. Both must have the
+// same size, value format and geometry. Positions, spacing, issues and totals
+// are measured again on the result.
+//
+// A padding value only one of the two has holds for the result. Two different
+// ones are refused: pixels of one part would count as image data.
 //
 // Statistics cannot be combined and are dropped, except when one of the two
 // already describes exactly the resulting slices, as after a repeated import.
@@ -26,12 +34,18 @@ func (m Manifest) Merge(other Manifest) (Manifest, error) {
 	if err := errors.Join(m.Validate(), other.Validate()); err != nil {
 		return Manifest{}, err
 	}
+	if m.SubjectId != other.SubjectId {
+		return Manifest{}, ErrOtherSubject
+	}
 	if field := m.mismatch(other); field != "" {
 		return Manifest{}, fmt.Errorf("%w: different %s", ErrMergeMismatch, field)
 	}
 	merged := m
 	merged.Slices = unionSlices(m.Slices, other.Slices)
 	merged.GeometryIssues = slices.Concat(m.GeometryIssues, other.GeometryIssues)
+	merged.PaddingValue = cmp.Or(m.PaddingValue, other.PaddingValue)
+	merged.Recognizable = mergeRecognizable(m.Recognizable, other.Recognizable)
+	merged.RecognizableDeclared = m.RecognizableDeclared || other.RecognizableDeclared
 	if other.Window != nil {
 		merged.Window = other.Window
 	}
@@ -42,6 +56,18 @@ func (m Manifest) Merge(other Manifest) (Manifest, error) {
 		return Manifest{}, err
 	}
 	return merged, nil
+}
+
+// mergeRecognizable is yes if either part is, no only if both are said not to
+// be. A yes stays when the slices it came from are replaced.
+func mergeRecognizable(a, b string) string {
+	switch {
+	case a == StatedYes || b == StatedYes:
+		return StatedYes
+	case a == b:
+		return a
+	}
+	return ""
 }
 
 // unionSlices returns all of newer and those of older it does not replace.
@@ -73,6 +99,8 @@ func statisticsFor(result []Slice, sources ...Manifest) *Statistics {
 // mismatch names the first property that rules out a common series, or "".
 func (m Manifest) mismatch(other Manifest) string {
 	switch {
+	case m.SeriesDocId != other.SeriesDocId:
+		return "series"
 	case m.Modality != other.Modality:
 		return "modality"
 	case m.Rows != other.Rows || m.Cols != other.Cols:
@@ -82,6 +110,8 @@ func (m Manifest) mismatch(other Manifest) string {
 	case m.BitsStored != other.BitsStored || m.Signed != other.Signed ||
 		m.PhotometricInterpretation != other.PhotometricInterpretation:
 		return "value format"
+	case m.PaddingValue != nil && other.PaddingValue != nil && *m.PaddingValue != *other.PaddingValue:
+		return "padding value"
 	case !samePixelSpacing(m.PixelSpacing, other.PixelSpacing):
 		return "pixel spacing"
 	case m.FrameOfReferenceUid != other.FrameOfReferenceUid:

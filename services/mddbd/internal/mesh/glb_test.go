@@ -13,7 +13,7 @@ import (
 )
 
 func testMeta() Meta {
-	return Meta{IntervalMin: 0, IntervalMax: 2000, SeriesKey: "series/1", StudyDate: "2026-01-02", FrameOfReferenceUID: "1.2.3"}
+	return Meta{IntervalMin: new(0), IntervalMax: new(2000), SeriesKey: "series/1", StudyDate: "2026-01-02", FrameOfReferenceUID: "1.2.3"}
 }
 
 func ballGLB(t *testing.T) (Mesh, Meta, []byte) {
@@ -129,7 +129,7 @@ func TestGLBRoundTrip(t *testing.T) {
 func TestGLBOfEmptyMesh(t *testing.T) {
 	data := encode(t, Mesh{}, testMeta())
 	got, meta, err := ReadGLB(bytes.NewReader(data))
-	if err != nil || len(got.Positions) != 0 || meta != testMeta() {
+	if err != nil || len(got.Positions) != 0 || !reflect.DeepEqual(meta, testMeta()) {
 		t.Errorf("mesh %v, meta %v, err %v", got, meta, err)
 	}
 	if bytes.Contains(data, []byte("accessors")) || bytes.Contains(data, []byte("BIN\x00")) {

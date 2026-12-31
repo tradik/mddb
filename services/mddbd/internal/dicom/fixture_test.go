@@ -18,7 +18,8 @@ const (
 	uidDeflated = "1.2.840.10008.1.2.1.99"
 	uidBig      = "1.2.840.10008.1.2.2"
 	uidRLE      = "1.2.840.10008.1.2.5"
-	uidJPEG     = "1.2.840.10008.1.2.4.70"
+	// uidOther is JPEG-LS, which is not decoded.
+	uidOther = "1.2.840.10008.1.2.4.80"
 
 	phantomName      = "TEST^PHANTOM^Q^Dr^Jr"
 	phantomID        = "SECRET-4711"

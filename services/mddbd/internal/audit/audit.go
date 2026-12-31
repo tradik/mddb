@@ -143,7 +143,7 @@ func (a *AuditManager) Stop() {
 }
 
 // Record queues an event. Never blocks — when the buffer is full
-// the event is counted as dropped and surfaced via /v1/audit/stats.
+// the event is counted as dropped and returned by GET /v1/audit.
 func (a *AuditManager) Record(ev AuditEvent) {
 	if a == nil || !a.enabled {
 		return

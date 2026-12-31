@@ -29,7 +29,14 @@ type Webhook struct {
 	Events     []string `json:"events"`               // "doc.added", "doc.updated", "doc.deleted"
 	Collection string   `json:"collection,omitempty"` // empty = all collections
 	CreatedAt  int64    `json:"createdAt"`
+	// Origin is OriginMCP for a webhook registered over MCP, empty for one an
+	// operator registered or from before 2.19.16, which did not record it.
+	Origin string `json:"origin,omitempty"`
 }
+
+// OriginMCP marks a webhook an MCP client registered: its documents are the
+// ones FireDocument is given for MCP.
+const OriginMCP = "mcp"
 
 // WebhookPayload is the payload sent to webhook endpoints.
 type WebhookPayload struct {
@@ -109,8 +116,13 @@ func (wm *WebhookManager) LoadAll() error {
 	return nil
 }
 
-// Register creates a new webhook subscription.
+// Register creates a new webhook subscription of an operator.
 func (wm *WebhookManager) Register(url string, events []string, collection string) (*Webhook, error) {
+	return wm.RegisterFrom("", url, events, collection)
+}
+
+// RegisterFrom is Register with the origin of the webhook.
+func (wm *WebhookManager) RegisterFrom(origin, url string, events []string, collection string) (*Webhook, error) {
 	if url == "" {
 		return nil, errors.New("url is required")
 	}
@@ -146,6 +158,7 @@ func (wm *WebhookManager) Register(url string, events []string, collection strin
 		Events:     events,
 		Collection: collection,
 		CreatedAt:  time.Now().Unix(),
+		Origin:     origin,
 	}
 
 	data, _ := json.Marshal(wh)
@@ -198,44 +211,48 @@ func (wm *WebhookManager) Delete(id string) error {
 
 // Fire sends webhook notifications for a given event.
 func (wm *WebhookManager) Fire(event, collection, key, lang string, doc *storage.Doc) {
-	wm.fire(event, collection, key, lang, doc, nil)
+	wm.fire(event, WebhookPayload{Collection: collection, Key: key, Lang: lang, Document: doc}, doc)
+}
+
+// FireDocument is Fire for a written document of which webhooks registered over
+// MCP get another version, forMCP.
+func (wm *WebhookManager) FireDocument(event, collection string, doc, forMCP *storage.Doc) {
+	wm.fire(event, WebhookPayload{Collection: collection, Key: doc.Key, Lang: doc.Lang, Document: doc}, forMCP)
 }
 
 // FireEvent dispatches a typed incident event carrying a free-form
 // detail map (sent to subscribers as JSON). Used by the security and
 // ops incident detectors where the event body is not a storage.Doc.
 func (wm *WebhookManager) FireEvent(event string, detail map[string]interface{}) {
-	wm.fire(event, "", "", "", nil, detail)
+	wm.fire(event, WebhookPayload{Detail: detail}, nil)
 }
 
 // FireCollectionEvent is FireEvent for an event about one collection, so a
 // webhook registered for that collection receives it.
 func (wm *WebhookManager) FireCollectionEvent(event, collection string, detail map[string]interface{}) {
-	wm.fire(event, collection, "", "", nil, detail)
+	wm.fire(event, WebhookPayload{Collection: collection, Detail: detail}, nil)
 }
 
-func (wm *WebhookManager) fire(event, collection, key, lang string, doc *storage.Doc, detail map[string]interface{}) {
+// fire sends payload to the webhooks subscribed to the event, with the document
+// forMCP to those registered over MCP.
+func (wm *WebhookManager) fire(event string, payload WebhookPayload, forMCP *storage.Doc) {
 	wm.mu.RLock()
 	defer wm.mu.RUnlock()
 
-	payload := WebhookPayload{
-		Event:      event,
-		Collection: collection,
-		Key:        key,
-		Lang:       lang,
-		Timestamp:  time.Now().Unix(),
-		Document:   doc,
-		Detail:     detail,
-	}
+	payload.Event, payload.Timestamp = event, time.Now().Unix()
 
 	for _, hook := range wm.hooks {
-		if !hookMatches(hook, event, collection) {
+		if !hookMatches(hook, event, payload.Collection) {
 			continue
 		}
 		if wm.metrics != nil {
 			wm.metrics.IncOp("webhook_fire", event)
 		}
-		go fireWebhook(hook, payload)
+		sent := payload
+		if hook.Origin == OriginMCP {
+			sent.Document = forMCP
+		}
+		go fireWebhook(hook, sent)
 	}
 }
 

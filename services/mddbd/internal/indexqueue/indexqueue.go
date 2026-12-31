@@ -167,7 +167,7 @@ func (iq *IndexQueue) worker(id int) {
 		iq.pending.Done(job.Collection, job.DocID, err != nil)
 		iq.count(err)
 		if err != nil {
-			slog.Warn("Worker failed to index doc", "id", id, "docID", job.DocID, "err", err)
+			slog.Warn("Worker failed to index doc", "id", id, "collection", job.Collection, "docRef", storage.KeyRef(job.DocID), "err", err)
 		}
 	}
 }

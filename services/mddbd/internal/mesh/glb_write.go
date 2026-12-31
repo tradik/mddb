@@ -11,12 +11,18 @@ import (
 // Meta describes where a surface comes from. It is stored in asset.extras of
 // the GLB file. Do not put identifying data in it.
 type Meta struct {
-	// IntervalMin and IntervalMax are the enclosed values, both included.
-	IntervalMin         int    `json:"intervalMin"`
-	IntervalMax         int    `json:"intervalMax"`
+	// IntervalMin and IntervalMax are the enclosed values, both included; nil
+	// for the surface of a mask, which MaskKey and MaskLabel name.
+	IntervalMin         *int   `json:"intervalMin,omitempty"`
+	IntervalMax         *int   `json:"intervalMax,omitempty"`
+	MaskKey             string `json:"maskKey,omitempty"`
+	MaskLabel           string `json:"maskLabel,omitempty"`
 	SeriesKey           string `json:"seriesKey,omitempty"`
 	StudyDate           string `json:"studyDate,omitempty"`
 	FrameOfReferenceUID string `json:"frameOfReferenceUid,omitempty"`
+	// Recognizable is yes, no or unknown: whether a person could be recognized
+	// from the source.
+	Recognizable string `json:"recognizable,omitempty"`
 	// Report travels with the surface so that a viewer can show it.
 	Report *Report `json:"report,omitempty"`
 }
@@ -99,7 +105,7 @@ func describe(m Mesh, meta Meta) (gltfDocument, int) {
 		Asset: gltfAsset{
 			Version:   gltfVersion,
 			Generator: gltfGenerator,
-			Extras:    gltfExtras{Meta: meta, Units: unitsStatement, Axes: axesStatement, Alignment: alignmentStatement},
+			Extras:    Extras{Meta: meta, Units: unitsStatement, Axes: axesStatement, Alignment: alignmentStatement},
 		},
 		Scenes: []gltfScene{{Nodes: []int{0}}},
 		Nodes:  []gltfNode{{}},

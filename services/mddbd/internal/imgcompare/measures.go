@@ -40,10 +40,13 @@ func selectMeasures(series []Series, opts Options) (measured []measure, missing 
 	return measured, missing
 }
 
-// requestedMeasures lists intervals in the requested order, then scalars, each
-// once.
+// requestedMeasures lists the volume of the masks when there are any, then
+// intervals in the requested order, then scalars, each once.
 func requestedMeasures(series []Series, opts Options) []measure {
 	var all []measure
+	if slices.ContainsFunc(series, func(s Series) bool { return s.Measurements.VolumeMm3 != nil }) {
+		all = append(all, maskVolumeMeasure(opts.Floors.VolumeMm3))
+	}
 	for _, interval := range opts.Intervals {
 		if opts.Values != ValuesVolume {
 			all = append(all, fractionMeasure(interval, opts.Floors.Fraction))
@@ -101,6 +104,20 @@ func volumeMeasure(interval Interval, floor float64) measure {
 				return 0, false
 			}
 			return usable(found.VolumeMm3)
+		},
+	}
+}
+
+// maskVolumeMeasure is the volume of the mask itself. Its ID is its kind.
+func maskVolumeMeasure(floor float64) measure {
+	return measure{
+		id: KindVolume, kind: KindVolume, floor: floor,
+		label: "The volume of the mask", unit: "mm³",
+		read: func(m *Measurements) (float64, bool) {
+			if m.VolumeMm3 == nil || *m.VolumeMm3 < 0 {
+				return 0, false
+			}
+			return usable(*m.VolumeMm3)
 		},
 	}
 }
