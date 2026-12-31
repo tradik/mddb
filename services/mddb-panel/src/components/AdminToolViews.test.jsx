@@ -2,7 +2,7 @@
 // AdminToolViews: the pages added in 2.19.0 — each view mode shows its page,
 // any other mode nothing. Their menu entries are in nav-groups.js.
 import { describe, test, expect, vi, afterEach } from 'vitest';
-import { render, cleanup } from '@testing-library/react';
+import { render, cleanup, screen } from '@testing-library/react';
 
 vi.mock('./MemoryPanel', () => ({ default: () => 'memory page' }));
 vi.mock('./SchemasPanel', () => ({ default: () => 'schemas page' }));
@@ -14,6 +14,7 @@ vi.mock('./TenantsPanel', () => ({ default: () => 'tenants page' }));
 vi.mock('./BackupsPanel', () => ({ default: () => 'backups page' }));
 vi.mock('./CollectionMaintenancePanel', () => ({ default: () => 'maintenance page' }));
 vi.mock('./TrainingPanel', () => ({ default: () => 'training page' }));
+vi.mock('./ImagingPage', () => ({ default: () => 'imaging page' }));
 
 const { default: AdminToolViews } = await import('./AdminToolViews');
 
@@ -40,6 +41,12 @@ describe('AdminToolViews', () => {
     expect(container.textContent).toBe('duplicates page + viewer');
     rerender(<AdminToolViews viewMode="import" currentDocument={{ key: 'a' }} />);
     expect(container.textContent).toBe('import page');
+  });
+
+  test('the imaging page is loaded on the first visit', async () => {
+    render(<AdminToolViews viewMode="imaging" />);
+    expect(screen.getByRole('status').textContent).toBe('Loading the page…');
+    expect(await screen.findByText('imaging page')).toBeTruthy();
   });
 
   test('another view mode shows nothing', () => {

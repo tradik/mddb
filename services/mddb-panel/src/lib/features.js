@@ -40,7 +40,7 @@ export const FEATURE_VIEWS = {
   esCompat: [],
   qdrantCompat: [],
   modelTraining: ['training'],
-  dicom: [],
+  dicom: ['imaging'],
 };
 
 /**
@@ -121,7 +121,7 @@ export function toFeatureMap(list = []) {
 // One shared copy for every component: the menu, the page router and the
 // Features page see the same answer, and a change made on the Features page
 // reaches the menu at once.
-const initialState = { list: [], features: {}, version: 0, loading: false, loaded: false, error: null };
+const initialState = { list: [], features: {}, dicomDescribe: false, version: 0, loading: false, loaded: false, error: null };
 let state = initialState;
 let inflight = null;
 const listeners = new Set();
@@ -150,10 +150,10 @@ export function loadFeatures() {
     .then(
       (data) => {
         const list = data?.features || [];
-        setState({ list, features: toFeatureMap(list), version: data?.version || 0 });
+        setState({ list, features: toFeatureMap(list), dicomDescribe: data?.dicomDescribe === true, version: data?.version || 0 });
       },
       // On failure every module counts as on (backward compatible).
-      (error) => setState({ list: [], features: {}, error }),
+      (error) => setState({ list: [], features: {}, dicomDescribe: false, error }),
     )
     .finally(() => {
       inflight = null;
@@ -172,7 +172,8 @@ export function resetFeatures() {
 /**
  * The module switches: `{ features, list, version, loading, error, reload }`.
  * `features` maps a module name to whether it is on; the first component to
- * mount starts the load.
+ * mount starts the load. `dicomDescribe` is true when the server can have a
+ * language model describe images, which needs more than the module.
  */
 export function useFeatures() {
   const current = useSyncExternalStore(subscribe, snapshot);

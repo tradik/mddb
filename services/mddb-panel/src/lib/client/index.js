@@ -18,6 +18,9 @@ import { tenantMethods } from './tenants'; // GO-054
 import { replicationMethods } from './replication'; // GO-051
 import { placementMethods } from './placement'; // GO-052
 import { trainingMethods } from './training';
+import { dicomMethods } from './dicom';
+import { dicomMaskMethods } from './dicom-masks';
+import { dicomDescribeMethods } from './dicom-describe';
 
 export const adminMethods = {
   ...memoryMethods,
@@ -34,4 +37,7 @@ export const adminMethods = {
   ...replicationMethods,
   ...placementMethods,
   ...trainingMethods,
+  ...dicomMethods,
+  ...dicomMaskMethods,
+  ...dicomDescribeMethods,
 };

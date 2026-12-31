@@ -155,8 +155,8 @@ The development server is configured to proxy API requests to MDDB server. See `
 
 ### Tech Stack
 
-- **React 19.1** - UI framework
-- **Vite 6** - Build tool and dev server
+- **React 19.3** - UI framework
+- **Vite 8** - Build tool and dev server
 - **TailwindCSS 4** - Styling, configured in `src/index.css` (colour tokens, class-based `dark:` variant)
 - **Zustand 5** - State management
 - **Lucide React** - Icons

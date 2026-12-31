@@ -5,3 +5,5 @@ export const primaryButton = 'inline-flex items-center gap-1.5 px-3 py-1.5 bg-pr
 export const secondaryButton = 'inline-flex items-center gap-1.5 px-3 py-1.5 border border-line-strong text-fg-soft text-sm rounded hover:bg-surface-subtle disabled:opacity-50';
 export const cardClass = 'bg-surface rounded-lg shadow p-4 sm:p-6 mb-6';
 export const hintClass = 'text-xs text-fg-subtle';
+/** Added to secondaryButton for a button that stays pressed (aria-pressed). */
+export const pressedClass = 'aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:font-semibold aria-pressed:text-accent-strong';

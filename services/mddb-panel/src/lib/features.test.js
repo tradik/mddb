@@ -34,6 +34,7 @@ describe('the map', () => {
     expect(featureForView('codeSymbols')).toBe('codeIntel');
     expect(featureForView('memory')).toBe('memory');
     expect(featureForView('duplicates')).toBe('duplicates');
+    expect(featureForView('imaging')).toBe('dicom');
     expect(featureForView('documents')).toBeNull();
   });
 
@@ -92,6 +93,13 @@ describe('useFeatures', () => {
     await act(async () => answer({ features: [geo, chat], version: 3 }));
     expect(result.current).toMatchObject({ loading: false, version: 3, error: null, features: { geo: false, chat: true } });
     expect(result.current.list).toEqual([geo, chat]);
+  });
+
+  test('says whether the server can describe images', async () => {
+    vi.mocked(mddbClient.listFeatures).mockResolvedValue({ features: [chat], dicomDescribe: true });
+    const { result } = renderHook(() => useFeatures());
+    expect(result.current.dicomDescribe).toBe(false);
+    await waitFor(() => expect(result.current.dicomDescribe).toBe(true));
   });
 
   test('a failed load leaves every module on and keeps the error', async () => {

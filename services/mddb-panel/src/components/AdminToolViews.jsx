@@ -1,3 +1,5 @@
+import { Suspense } from 'react';
+import { lazyPart } from '../lib/lazy-part';
 import MemoryPanel from './MemoryPanel';
 import SchemasPanel from './SchemasPanel';
 import ImportPanel from './ImportPanel';
@@ -9,6 +11,9 @@ import CorpusPacksPage from './CorpusPacksPage';
 import BackupsPanel from './BackupsPanel';
 import CollectionMaintenancePanel from './CollectionMaintenancePanel';
 import TrainingPanel from './TrainingPanel';
+
+/** Loaded on the first visit: a page few servers switch on (module dicom). */
+const ImagingPage = lazyPart(() => import('./ImagingPage'));
 
 /** The pages added in 2.19.0 and after, by view mode. */
 const PAGES = {
@@ -22,6 +27,7 @@ const PAGES = {
   backups: BackupsPanel, // FE-023
   maintenance: CollectionMaintenancePanel, // FE-023
   training: TrainingPanel,
+  imaging: ImagingPage,
 };
 
 /** Pages whose documents open in the viewer beside them. */
@@ -38,7 +44,9 @@ export default function AdminToolViews({ viewMode, currentDocument }) {
   return (
     <>
       <div className="flex-1 border-l border-line">
-        <Page />
+        <Suspense fallback={<p role="status" className="p-6 text-sm text-fg-subtle">Loading the page…</p>}>
+          <Page />
+        </Suspense>
       </div>
       {WITH_VIEWER.has(viewMode) && currentDocument && (
         <div className="flex-1 border-l border-line">

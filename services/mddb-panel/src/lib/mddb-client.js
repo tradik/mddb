@@ -48,6 +48,8 @@ export async function apiError(response, prefix = 'API Error') {
   error.status = response.status;
   error.code = body?.code;
   error.body = body;
+  // Seconds to wait, sent with 429 and 503; undefined when there are none.
+  error.retryAfter = Number(response.headers.get('Retry-After')) || undefined;
   return error;
 }
 
@@ -147,8 +149,9 @@ class MDDBClient {
   }
 
   /**
-   * A request answered with a file: `{ blob, filename }`, the name taken from
-   * Content-Disposition. Used for the diagnose bundle and corpus packs.
+   * A request answered with a file: `{ blob, filename, headers }`, the name
+   * taken from Content-Disposition. Used for the diagnose bundle, corpus packs
+   * and medical images, whose headers say what is shown.
    */
   async requestBlob(endpoint, { method = 'GET', body, headers = {}, signal } = {}) {
     const response = await fetch(`${this.baseUrl}${endpoint}`, {
@@ -163,6 +166,7 @@ class MDDBClient {
     return {
       blob: await response.blob(),
       filename: dispositionFilename(response.headers.get('Content-Disposition')),
+      headers: response.headers,
     };
   }
 
@@ -1141,15 +1145,16 @@ class MDDBClient {
    */
   async uploadFile({ files, collection, lang, key, extractImages = false, signal }) {
     const formData = new FormData();
+    // The files last: the server limits how much it reads before it knows the collection.
+    if (collection) formData.append('collection', collection);
+    if (lang) formData.append('lang', lang);
+    if (key) formData.append('key', key);
+    if (extractImages) formData.append('extractImages', 'true');
     if (Array.isArray(files)) {
       files.forEach((f) => formData.append('files[]', f));
     } else {
       formData.append('file', files);
     }
-    if (collection) formData.append('collection', collection);
-    if (lang) formData.append('lang', lang);
-    if (key) formData.append('key', key);
-    if (extractImages) formData.append('extractImages', 'true');
     return this.postForm('/upload', formData, { signal, errorPrefix: 'Upload Error' });
   }
 

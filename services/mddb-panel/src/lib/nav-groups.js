@@ -15,7 +15,7 @@ import {
   Server, Settings, Network, Users, UsersIcon, Sliders, GitBranch, BookOpen, Ban, Zap, Globe, Shuffle,
   Clock, Type, Pin, FileSearch, Webhook, Shield, Lock, ScatterChart, Compass, Link2, Gauge, Code2,
   MessageSquare, ToggleRight, Brain, Database, MessagesSquare, FileCheck, Import, CopyX, UserRound, Building2, Package, GraduationCap,
-  Archive, Wrench,
+  Archive, Wrench, ScanLine,
 } from 'lucide-react';
 import { isViewEnabled } from './features';
 
@@ -33,6 +33,7 @@ export const NAV_GROUPS = [
       { mode: 'embeddings', icon: Brain, label: 'Embedding Models' },
       { mode: 'duplicates', icon: CopyX, label: 'Duplicates' },
       { mode: 'temporal', icon: Clock, label: 'Temporal Analytics' },
+      { mode: 'imaging', icon: ScanLine, label: 'Imaging' },
     ],
   },
   {

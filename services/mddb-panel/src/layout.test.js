@@ -2,7 +2,7 @@
 // scrolling: a shell exactly the visible window high that clips, a <body>
 // that does not grow past it, and page panes that scroll their own page.
 // jsdom computes no Tailwind layout, so this reads the rules where they live;
-// docs/PANEL.md ("One scroll") says how the result was measured in a browser.
+// docs/PANEL.md ("One scroll") describes the layout.
 import { describe, test, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 
