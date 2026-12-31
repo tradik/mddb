@@ -169,4 +169,5 @@ structs. A few response tags are snake_case (`index_ready`,
 back to the deprecated `not_found` of an older server.
 
 Any HTTP status ≥ 400 is returned as an `*APIError{StatusCode, Body}`, except a
-503 warm-up answer to `Status`.
+503 warm-up answer to `Status`. `RetryAfter` holds the wait the server asks for
+in `Retry-After`, or 0.

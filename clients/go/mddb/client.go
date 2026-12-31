@@ -106,6 +106,9 @@ type APIError struct {
 	LeaderID   string // 421: the leader's node ID
 	Term       int64  // 421 and 503 "no leader": the election term
 	NoLeader   bool   // 503: no leader is known yet
+	// RetryAfter is how long the server asks to wait before the request is
+	// sent again (Retry-After), 0 when it does not say.
+	RetryAfter time.Duration
 }
 
 func (e *APIError) Error() string {

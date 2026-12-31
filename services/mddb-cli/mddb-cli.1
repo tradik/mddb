@@ -118,8 +118,8 @@ Corpus packs: read-only collections built once and installed anywhere (v2.18.10)
 .B mddb-cli corpus remove
 \fINAME\fR
 .PP
-\fBbuild\fR saves a consistent snapshot of the collection \(em documents,
-full-text index, vectors, geo points \(em with a manifest naming its sources
+\fBbuild\fR saves a consistent snapshot of the collection (documents,
+full-text index, vectors, geo points) with a manifest naming its sources
 and licences; it refuses without \fB\-\-license\fR. With \fB\-c\fR for each
 collection, one pack holds several (v2.19.11): it needs \fB\-\-name\fR, a
 collection may carry its own licence (\fB\-c\fR \fINAME\fR=\fILICENSE\fR), and each
@@ -130,6 +130,31 @@ restart. A pack whose vectors were made by another embedding model is
 installed with its vectors disabled: hybrid search on it uses full text only.
 \fBremove\fR deletes an installed pack, every collection of it. Writes to an installed pack are
 refused with 403. See docs/CORPUS-PACKS.md.
+.SS dicom
+CT and X-ray studies in DICOM format (v2.19.16).
+.PP
+.B mddb-cli dicom import
+\fIDIRECTORY\fR|\fIFILE\fR \fB\-c\fR \fICOLLECTION\fR [\fB\-\-subject\fR \fIID\fR] [\fB\-\-body\-part\fR \fIPART\fR]
+.PP
+Imports a directory, a ZIP or a single DICOM file. The server needs the dicom
+module switched on, and authentication. \fB\-\-subject\fR names the person all
+files belong to; without it the server derives the subject ID from the patient
+ID, for which it needs MDDB_DICOM_PSEUDONYM_KEY. \fB\-\-body\-part\fR replaces
+the body part the files name. Files without the DICOM marker are skipped,
+symbolic links are not followed, and file names are not sent. The exit code is
+1 when a series failed or is incomplete, when the server refused files, or
+when nothing was stored.
+.PP
+A large directory is sent in several requests. When the server is busy (503),
+the command waits as long as the server asks and sends the request again, at
+most 6 times. When a request fails for another reason, such as a rate limit
+(429), or the server stays busy, the command prints what was stored so far and
+stops.
+Run it again: it sends every file once more, and files that are already stored
+are replaced.
+.PP
+Characters that a terminal cannot print are shown as U+FFFD, and in
+\fB\-\-json\fR output as \eu escapes. See docs/DICOM.md.
 .SS reindex-swap
 .B mddb-cli reindex-swap
 \fIALIAS\fR \fB\-\-into\fR \fICOLLECTION\fR [\fB\-\-timeout\fR \fIDURATION\fR]
@@ -1109,7 +1134,7 @@ The checksum proves the download arrived intact. It does not prove the release
 is genuine: whoever can publish a release can publish a matching checksum.
 Artifact signing would close that and is not configured for this project.
 .PP
-A binary installed through snap or running inside a container is not replaced —
+A binary installed through snap or running inside a container is not replaced:
 the packaging channel owns it, and the command names the right one instead.
 .PP
 On Windows the command, \fB\-\-check\fR included, stops at once with a non-zero
@@ -1235,7 +1260,7 @@ Also available as MCP tool: \fBaggregate\fR.
 .SS Inline Facets on Search (v2.9.15+)
 Both \fB/v1/fts\fR and \fB/v1/hybrid-search\fR accept \fBfacetBy\fR (array of
 metadata keys) and return a \fBfacets\fR map with per-value counts computed
-over the documents that match the query — no separate \fB/v1/aggregate\fR
+over the documents that match the query, without a separate \fB/v1/aggregate\fR
 round-trip. Optional \fBfacetMaxValues\fR caps per-key bucket count.
 .nf
 curl -X POST http://localhost:11023/v1/fts \\
@@ -1674,7 +1699,7 @@ across every collection. Endpoints
 are admin-only.
 .SH AUDIT LOG EXPORT (v2.9.16+)
 Mirror every audit event to an external SIEM webhook or syslog collector.
-Local BoltDB remains the source of truth — exporters are best-effort.
+Local BoltDB remains the source of truth; exporters are best effort.
 .TP
 .B MDDB_AUDIT_EXPORT_WEBHOOK_URL
 Full URL for a SIEM endpoint (Splunk HEC, Datadog Logs, ELK).

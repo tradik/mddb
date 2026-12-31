@@ -84,6 +84,9 @@ type errorBody struct {
 // leader fields a 421 or a 503 "no leader" answer carries.
 func newAPIError(status int, header http.Header, body []byte) *APIError {
 	e := &APIError{StatusCode: status, Body: string(body)}
+	if seconds, err := strconv.ParseUint(header.Get("Retry-After"), 10, 31); err == nil {
+		e.RetryAfter = time.Duration(seconds) * time.Second
+	}
 	if status != http.StatusMisdirectedRequest && status != http.StatusServiceUnavailable {
 		return e
 	}

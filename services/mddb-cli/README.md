@@ -1,8 +1,8 @@
 # mddb-cli - MDDB Command-Line Client
 
-A command-line client for MDDB (Markdown Database), providing an interface similar to `mysql-client` for managing markdown documents.
+A command-line client for MDDB (Markdown Database), with an interface similar to `mysql-client` for managing markdown documents.
 
-> Built on the shared Go SDK [`clients/go/mddb`](../../clients/go/mddb/) (`github.com/tradik/mddb/clients/go/mddb/v2`) — the CLI no longer carries its own HTTP client. Reuse the same SDK in your own Go programs.
+> Built on the shared Go SDK [`clients/go/mddb`](../../clients/go/mddb/) (`github.com/tradik/mddb/clients/go/mddb/v2`), which you can use in your own Go programs.
 
 ## Installation
 
@@ -157,6 +157,32 @@ another server without re-embedding or reindexing. `build` refuses without
 `--name`, a collection may carry its own licence (`-c NAME=LICENSE`), and each
 installs under its own name; `remove` takes the pack's name and removes all of
 them. See [docs/CORPUS-PACKS.md](../../docs/CORPUS-PACKS.md).
+
+#### dicom - Import CT and X-ray studies
+
+```bash
+mddb-cli dicom import ./study -c imaging
+mddb-cli dicom import study.zip -c imaging --subject SUBJ-001 --body-part CHEST
+```
+
+Imports a directory, a ZIP or a single file in DICOM format. The server needs
+the `dicom` module switched on, and authentication. `--subject` names the
+person all files belong to; without it the server derives the subject ID from
+the patient ID, for which it needs `MDDB_DICOM_PSEUDONYM_KEY`. Files without
+the DICOM marker are skipped, symbolic links are not followed, and file names
+are not sent. The exit code is 1 when a series failed or is incomplete, when
+the server refused files, or when nothing was stored.
+
+A large directory is sent in several requests. When the server is busy
+(`503`), the command waits as long as the server asks and sends the request
+again, at most 6 times. When a request fails for another reason, such as a rate
+limit (`429`), or the server stays busy, the command prints what was stored so
+far and stops.
+Run it again: it sends every file once more, and files that are already stored
+are replaced.
+
+Characters that a terminal cannot print are shown as U+FFFD, and in `--json`
+output as `\u` escapes. See [docs/DICOM.md](../../docs/DICOM.md).
 
 #### autoindex - Index a directory or repository
 
@@ -479,8 +505,8 @@ mddb-cli diagnose                         # mddb-diagnose-<host>-<time>.tar.gz
 mddb-cli diagnose --profiles --integrity --out bundle.tar.gz
 ```
 
-A tar.gz describing the server — build, configuration through an allowlist,
-stats, metrics, query-shape counters, recent error classes — without document
+A tar.gz describing the server (build, configuration through an allowlist,
+stats, metrics, query-shape counters, recent error classes) without document
 content, metadata values, document IDs, query text, keys, actors, IP addresses
 or paths. Collection names are hashed unless `--keep-names` is given.
 `MANIFEST.json` lists every file, its size, its SHA-256 and the redaction

@@ -141,6 +141,11 @@ func TestNoLeaderErrorFields(t *testing.T) {
 	if e := newAPIError(http.StatusServiceUnavailable, http.Header{}, []byte(`{"status":"warming_up"}`)); e.NoLeader {
 		t.Error("warming_up 503 reported as NoLeader")
 	}
+	for value, want := range map[string]time.Duration{"10": 10 * time.Second, "": 0, "-1": 0, "soon": 0, "99999999999": 0} {
+		if e := newAPIError(http.StatusTooManyRequests, http.Header{"Retry-After": {value}}, nil); e.RetryAfter != want {
+			t.Errorf("Retry-After %q: %v", value, e.RetryAfter)
+		}
+	}
 	if e := newAPIError(http.StatusBadRequest, http.Header{}, []byte(`x`)); e.LeaderAddr != "" || e.NoLeader {
 		t.Errorf("400 carries leader fields: %+v", e)
 	}

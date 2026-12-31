@@ -64,7 +64,7 @@ It provides an interface similar to mysql-client for managing markdown documents
 		newExportCmd(), newBackupCmd(), newRestoreCmd(), newTruncateCmd(), newStatsCmd(), newReplicationCmd(), newPlacementCmd(),
 		newWebhookCmd(), newSyncCmd(), newSchemaCmd(), newValidateCmd(),
 		newLoginCmd(), newAPIKeyCmd(),
-		newGraphQLCmd(), newPlaygroundCmd(), newCorpusCmd(),
+		newGraphQLCmd(), newPlaygroundCmd(), newCorpusCmd(), newDicomCmd(),
 		newDiagnoseCmd(), newSelfUpdateCmd(), newPlanCmd(),
 	)
 
