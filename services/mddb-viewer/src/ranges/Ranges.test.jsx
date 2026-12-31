@@ -7,7 +7,7 @@ import { reviewOf } from '../../test/review-env';
 import { bodyOf, spineOf, systemAnswers } from '../../test/systems-env';
 import { STATEMENT, applied, assessment, volumeAssessment } from '../../test/ranges-env';
 import { KINDS } from '../../test/facts-env';
-import { barOf } from '../lib/reference-ranges';
+import { barOf, referenceLines } from '../lib/reference-ranges';
 import RangeBar from './RangeBar';
 import { RangeRow, RangeStatement } from './RangeTable';
 import { Assessment } from './ReferenceRanges';
@@ -51,7 +51,7 @@ test('stand in the review with every study, and a missing fact leads to the card
   expect(view.getAllByRole('img')).toHaveLength(2);
   expect(view.getByRole('img', { name: /^Below the range from the 5th to the 95th percentile/ })).toBeTruthy();
   expect(view.getByText(/They place the value on different sides of their ranges\.$/)).toBeTruthy();
-  expect(view.getByText(/^: Not applicable because it is not known|Not applicable because/)).toBeTruthy();
+  expect(view.getByText(/Not applicable: height not known; sex not known\./)).toBeTruthy();
   expect(view.getByRole('link', { name: /^doi:10\.0000\/first/ }).getAttribute('href')).toBe('https://doi.org/10.0000/first');
   expect(screen.getAllByText(STATEMENT).length).toBeGreaterThan(0);
   await press('Enter height', view);
@@ -127,4 +127,15 @@ test('a row about several measurements names each, and one without any has a das
   const [liver, spleen] = screen.getAllByRole('row');
   expect(within(liver).getByText('Mean density, no published values')).toBeTruthy();
   expect(within(spleen).getByText('–')).toBeTruthy();
+});
+
+test('a weight taken too long before the scan is warned of beside the bar, in the row and in the text', () => {
+  const warning = 'The weight was taken 400 days from the study.';
+  const old = { ...volumeAssessment(), outsideWindow: true, warning };
+  render(<table><tbody><RangeRow span={1} references={[old, { ...assessment('meanHu', [applied('b')]), warning }]}><td>Liver</td></RangeRow></tbody></table>);
+  expect(screen.getAllByText(warning)).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: /first A/ }));
+  expect(within(screen.getByRole('region', { name: 'Published values: Volume' })).getByText(warning)).toBeTruthy();
+  expect(screen.getAllByText(warning)).toHaveLength(2);
+  expect(referenceLines([old]).slice(0, 2)).toEqual(['Volume: 160 ± 6 ml', `  ${warning}`]);
 });

@@ -46,10 +46,12 @@ describe('the studies of a measurement', () => {
     const { applied: [one, two], others: [none] } = studiesOf(volumeAssessment());
     expect(one.lines).toEqual(['Within the central 95 % of the cited study group (99 to 250 ml), also with the measurement error.', 'In this group the value lies at the 38th percentile (31st percentile to 46th percentile with the measurement error), z-score -0.3 (-0.5 to -0.1).', 'Expected in this group: 170 ml (165 to 175).']);
     expect([one.short, two.short]).toEqual(['first A et al. 2020: at the 38th percentile', 'second A et al. 2020: below the 5th percentile']);
-    expect(none.reason).toBe('Not applicable because it is not known: the height of the patient; it is not known: the sex of the patient.');
+    expect(none.reason).toBe('Not applicable: height not known; sex not known.');
     expect(agreementText(volumeAssessment())).toBe('2 studies give a percentile, from below the 5th percentile to 38th percentile. They place the value on different sides of their ranges.');
     expect(agreementText({ agreement: { studies: 2, lowest: { percent: 30 }, highest: { percent: 38 } } })).toBe('2 studies give a percentile, from 30th percentile to 38th percentile.');
     expect(agreementText({})).toBe('');
+    const waiting = (missingFacts) => factsToEnter({ results: [{ missingFacts }] });
+    expect([waiting(['ageYears']), waiting(['weightKg', 'heightCm']), waiting(['sex', 'kvp'])]).toEqual([['patientBirthYear'], ['patientWeightKg', 'patientHeightM'], ['patientSex']]);
   });
 
   test('a cut-off, a value divided by the height and notes have their own sentences', () => {

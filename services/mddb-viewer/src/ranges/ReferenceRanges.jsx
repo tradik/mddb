@@ -22,6 +22,7 @@ export function Assessment({ assessment, onEnter }) {
   return (
     <section aria-label={`Published values: ${measurementName(assessment.measurement)}`} className="space-y-2 text-xs">
       <h4 className="font-medium">{measurementName(assessment.measurement)}: <span className="font-mono">{measurementValue(assessment.measurement)}</span></h4>
+      {assessment.warning && <p className="text-warn">{assessment.warning}</p>}
       {applied.map((study) => (
         <div key={study.id} className="break-inside-avoid space-y-1 border-l border-line pl-2">
           <p><span className="font-medium">{study.name}</span>. {study.group}.</p>

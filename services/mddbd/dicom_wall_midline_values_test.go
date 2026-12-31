@@ -32,6 +32,7 @@ func fullMidline(widest float64, named bool) wall.Midline {
 
 func TestBriefOfTheMidline(t *testing.T) {
 	w := fullWall(false)
+	w.Xiphoid = &wall.Xiphoid{Tip: placeAt(190), Confidence: 0.75} // found, and doubtful
 	b := newDicomWallBrief(w)
 	m := b.Midline
 	if m.ReferenceMm != 20 || m.WidestAt.FromUmbilicusMm.Value != 12 || *m.WidestAt.FromXiphoidMm.Low != -102 || !m.WidestAt.NearCostalMargin || m.WidestAt.Level != "L3" {

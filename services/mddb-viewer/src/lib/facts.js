@@ -99,8 +99,8 @@ export function patientRows(header, patient) {
   return [...stored.filter(([name]) => name === 'Age band' && !rows.some(([other]) => other === 'Year of birth')), ...rows];
 }
 
-/** What a calculated value rests on: "height 1.8 m, stated; muscle 120 cm², measured". */
-const inputText = ({ name, kind, value, unit, source, measuredDaysFromStudy }) => `${factName(name).toLowerCase()} ${isYear(name) ? value : amountOf({ value, unit })}, ${kind === 'measured' ? 'measured' : `stated, ${sourceText(source)}${apartText(measuredDaysFromStudy)}`}`;
+/** What a calculated value rests on: "height 1.8 m, stated; muscle 120 ± 4 cm², measured". */
+const inputText = ({ name, kind, value, unit, uncertainty, source, measuredDaysFromStudy }) => `${factName(name).toLowerCase()} ${isYear(name) ? value : amountOf({ value, unit, uncertainty })}, ${kind === 'measured' ? 'measured' : `stated, ${sourceText(source)}${apartText(measuredDaysFromStudy)}`}`;
 
 /** A place in words of the server keeps its level: "at L2". */
 const placeName = (at) => (at.includes(' ') ? `${at.charAt(0).toUpperCase()}${at.slice(1)}` : nameText(at));

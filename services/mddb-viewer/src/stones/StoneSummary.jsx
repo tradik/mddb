@@ -16,6 +16,10 @@ export default function StoneSummary({ station, area }) {
     if (!station.hasRays) station.goTo(area.seriesKey, area.centre);
     station.setRays(!station.hasRays);
   };
+  const enter = () => {
+    setOpen(false);
+    station.ranges.onEnter();
+  };
   return (
     <div className="space-y-2">
       <p className="text-ink-soft">{skinText(facts)}</p>
@@ -27,7 +31,7 @@ export default function StoneSummary({ station, area }) {
         <Dialog title={`Measured as a possible stone, ${area.date}`} className="w-[min(60rem,94vw)]" onClose={() => setOpen(false)}>
           <StoneFacts facts={facts} history={history} />
           <h3 className="mb-2 mt-5 border-t border-line pt-4 font-semibold">Published estimates</h3>
-          <Estimates facts={facts} />
+          <Estimates facts={facts} onEnter={station.ranges.onEnter && enter} />
           <button type="button" className={`${button} mt-4`} onClick={() => setOpen(false)}>Close</button>
         </Dialog>
       )}

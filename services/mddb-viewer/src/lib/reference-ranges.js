@@ -114,7 +114,7 @@ export function studiesOf({ results }) {
     applied: results.filter(({ applicable }) => applicable).map((result) => ({
       id: result.entryId, name: shortName(result.study.citation), group: groupText(result), lines: linesOf(result), short: shortText(result), bar: barOf(result), ...sourceOf(result),
     })),
-    others: results.filter(({ applicable }) => !applicable).map((result) => ({ id: result.entryId, name: shortName(result.study.citation), reason: `Not applicable because ${result.reasons.join('; ')}.`, ...sourceOf(result) })),
+    others: results.filter(({ applicable }) => !applicable).map((result) => ({ id: result.entryId, name: shortName(result.study.citation), reason: `Not applicable: ${result.reasons.join('; ')}.`, ...sourceOf(result) })),
   };
 }
 const sourceOf = (result) => ({ citation: result.study.citation, checkedAgainst: result.study.checkedAgainst, population: populationText(result), definition: `Definition in the study: ${result.definition}` });
@@ -161,7 +161,7 @@ export function referenceLines(references = []) {
   return references.flatMap((assessment) => {
     const { applied, others } = studiesOf(assessment);
     return [
-      `${measurementName(assessment.measurement)}: ${measurementValue(assessment.measurement)}`,
+      `${measurementName(assessment.measurement)}: ${measurementValue(assessment.measurement)}`, ...(assessment.warning ? [`  ${assessment.warning}`] : []),
       ...applied.flatMap(({ name, group, lines }) => [`  ${name}. ${group}.`, ...lines.map((line) => `    ${line}`)]),
       ...others.map(({ name, reason }) => `  ${name}: ${reason}`),
       ...[agreementText(assessment)].filter(Boolean).map((text) => `  ${text}`),

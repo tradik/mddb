@@ -105,6 +105,9 @@ function groupLimits({ minDiameterMm, maxDiameterMm, minAgeYears, maxAgeYears, s
   return [size && `stones ${size}`, age && `ages ${age}`, solitary && 'a single stone'].filter(Boolean).join(', ');
 }
 
+/** A model needs an age that is not known, or known only as a band that a limit of its group lies in. */
+export const needsAge = ({ outcomeEstimates }) => outcomeEstimates.some(({ applicable, reasons = [] }) => !applicable && reasons.some((reason) => reason.startsWith('age not known')));
+
 /** The published models, each on its own: what was seen in a study group, and why one does not apply. */
 export const estimatesOf = ({ outcomeEstimates }) => outcomeEstimates.map((item) => {
   const { model, name, treatment, outcome, applicable, reasons = [], notes = [], inputs, estimate, population, citation, checkedAgainst } = item;
@@ -113,7 +116,7 @@ export const estimatesOf = ({ outcomeEstimates }) => outcomeEstimates.map((item)
   return {
     id: model, name, citation, checkedAgainst, about: `${sentence(treatment)} Counted as success: ${outcome}.`,
     rate: isUsed ? rateText(estimate) : null, score: estimate ? `Score ${estimate.score}` : '',
-    reason: isUsed ? '' : `Not applicable because ${inWords(reasons.join('; ') || 'a measurement is missing')}.`,
+    reason: isUsed ? '' : `Not applicable: ${inWords(reasons.join('; ') || 'a measurement is missing')}.`,
     notes: [...(isUsed ? rangeNote(item) : []), ...notes.map((note) => sentence(inWords(note)))], inputs: inputs.map(inputText),
     group: `Study group of ${formatValue(population.patients)} patients. ${sentence(population.description)}${limits ? ` Limits: ${limits}.` : ''}`,
   };

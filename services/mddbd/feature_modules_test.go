@@ -58,6 +58,9 @@ func TestEveryModuleSwitchesEverySurface(t *testing.T) {
 	if err := s.Features.LoadAll(); err != nil {
 		t.Fatal(err)
 	}
+	// The module switch is what is tested here; the operator's own switch for the
+	// segmentation model over MCP has its tests in mcp_dicom_segmenter_gate_test.go.
+	s.Dicom.McpSegmenter = true
 	reached := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTeapot) })
 	client := NewDirectClient(s)
 	for _, d := range featureRegistry {

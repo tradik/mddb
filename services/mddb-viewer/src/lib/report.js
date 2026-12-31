@@ -79,17 +79,22 @@ export function referenceTexts(sets) {
   });
 }
 
+/** Who decided and on which day, or nothing where the report does not say it. */
+const decidedTexts = ({ decidedAt, decidedBy }) => (decidedAt || decidedBy ? [`${['Decided', decidedBy && `by ${decidedBy}`, decidedAt && `on ${decidedAt.slice(0, 10)}`].filter(Boolean).join(' ')}.`] : []);
+/** What a clinician decided about the places of a whole-series analysis. */
+export const placeDecisions = (decisions = []) => decisions.map(({ place, status, ...decided }) => [`${place.replace(/\.$/, '')}: ${status} by a clinician.`, ...decidedTexts(decided)].join(' '));
+
 /** What the server measured of the spine, the aorta and the trunk: `{ title, measures, notes }`. */
 export const analysisSections = (report) => SYSTEMS.map(({ id, label }) => [label, report[id]])
-  .filter(([, section]) => section).map(([title, { measures, notes = [] }]) => ({ title, measures: measures ?? [], notes }));
+  .filter(([, section]) => section).map(([title, { measures, notes = [], decisions }]) => ({ title, measures: measures ?? [], notes: [...notes, ...placeDecisions(decisions)] }));
 
 const STATUS = { confirmed: 'confirmed by a clinician', unconfirmed: 'not confirmed', rejected: 'rejected by a clinician', seenBeforeOnly: 'seen on an earlier date only' };
 
 /** Every finding in the order of the report: `{ id, title, measures, notes, overTime }`. */
 export function reportedFindings(findings) {
-  return Object.entries(STATUS).flatMap(([list, status]) => findings[list].map(({ id, organ, meaning, place, measures, reasons = [], percentiles = [], overTime }) => ({
+  return Object.entries(STATUS).flatMap(([list, status]) => findings[list].map(({ id, organ, meaning, place, measures, reasons = [], percentiles = [], overTime, decidedAt, decidedBy }) => ({
     id, title: `${id}, ${[meaning, organ, place?.words].filter(Boolean).join(', ')}: ${status}`, measures, overTime,
-    notes: [...reasons, ...percentiles.map(({ set, percentile, of }) => `Score above that of ${formatValue(percentile)} % of ${formatValue(of)} cubes: ${setText(set)}.`)],
+    notes: [...reasons, ...percentiles.map(({ set, percentile, of }) => `Score above that of ${formatValue(percentile)} % of ${formatValue(of)} cubes: ${setText(set)}.`), ...decidedTexts({ decidedAt, decidedBy })],
   })));
 }
 

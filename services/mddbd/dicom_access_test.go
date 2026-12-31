@@ -145,6 +145,7 @@ func TestDicomModuleOffChangesNothing(t *testing.T) {
 	if err := s.Features.Set(FeatureDicom, true, "test"); err != nil {
 		t.Fatal(err)
 	}
+	s.Dicom.McpSegmenter = true // else a tool is missing (mcp_dicom_segmenter_gate.go)
 	var off, on EndpointsResponse
 	if err := errors.Join(json.Unmarshal([]byte(offEndpoints), &off), json.Unmarshal([]byte(endpoints()), &on)); err != nil {
 		t.Fatal(err)

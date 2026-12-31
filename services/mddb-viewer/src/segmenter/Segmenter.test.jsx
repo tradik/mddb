@@ -196,11 +196,21 @@ describe('its outlines', () => {
     await openStation({ timeline: outlined(), answers: segmenterAnswers({ setCurrentDicomMask: async () => { throw refusal('rejected'); } }) });
     await press(MORE);
     await press('Use the outline by model made-up 2', list());
-    expect(list().getByRole('alert')).toBeTruthy();
+    expect(list().getByRole('alert').textContent).toBe('This outline was rejected by a clinician, so it cannot be used.');
     cleanup();
     await openStation({ readOnly: true, timeline: outlined(), answers: segmenterAnswers() });
     await press(MORE);
     expect(list().queryByRole('button', { name: /^Use/ })).toBeNull();
+  });
+
+  test('one that is out of date says so and can be neither drawn nor used', async () => {
+    await openStation({ timeline: outlined(true, { stale: true, current: false }), answers: segmenterAnswers() });
+    await press(MORE);
+    for (const name of ['Show the outline by the server', 'Use the outline by the server']) {
+      const refused = list().getByRole('button', { name });
+      expect(refused.disabled).toBe(true);
+      expect(document.getElementById(refused.getAttribute('aria-describedby')).textContent).toMatch(/^Out of date: the series changed/);
+    }
   });
 
   test('the outline of the server comes back when that of the model is deleted', async () => {

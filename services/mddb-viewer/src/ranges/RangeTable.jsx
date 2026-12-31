@@ -4,6 +4,8 @@ import { idOf, measurementName, measurementValue, shortTexts } from '../lib/refe
 import { Assessment } from './ReferenceRanges';
 
 const cell = 'py-1.5 pr-4 align-top';
+/** What the measurements of a row warn of, each once: they can rest on the same old weight. */
+const warningsOf = (references) => [...new Set(references.map(({ warning }) => warning).filter(Boolean))];
 
 /** A row of a table that ends with what published studies say in short; a press on that opens the whole of it below. `children` are the cells before it, `span` how many. */
 export function RangeRow({ references = [], span, onEnter, children }) {
@@ -20,6 +22,7 @@ export function RangeRow({ references = [], span, onEnter, children }) {
               <span>{references.flatMap((assessment) => shortTexts(assessment).map((text) => ({ id: `${idOf(assessment)} ${text}`, text: references.length > 1 ? `${measurementName({ name: assessment.measurement.name })}, ${text}` : text }))).map(({ id, text }) => <span key={id} className="block">{text}</span>)}</span>
             </button>
           )}
+          {!isOpen && warningsOf(references).map((warning) => <p key={warning} className="mt-1 text-warn">{warning}</p>)}
         </td>
       </tr>
       {isOpen && <tr><td colSpan={span + 1} className="space-y-4 bg-raised p-3">{references.map((assessment) => <Assessment key={idOf(assessment)} assessment={assessment} onEnter={onEnter} />)}</td></tr>}

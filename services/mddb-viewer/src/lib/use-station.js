@@ -8,7 +8,7 @@ import { useViewer } from '@panel/lib/use-viewer';
 import { SURFACE, panesOf } from './layouts';
 import { placeOfMask } from './mask-place';
 import { ORGANS } from './organs';
-import { seriesOfMask } from './outlines';
+import { choiceError, seriesOfMask } from './outlines';
 import { sharedOrgans } from './organ-surface';
 import { SEGMENT_TOOL } from './tools';
 import { isFocus } from './dense-foci';
@@ -196,7 +196,7 @@ export function useStation({ timeline, startKey }) {
     previews, togglePreview: ({ key }) => setPreviews((all) => (all.includes(key) ? all.filter((item) => item !== key) : [...all, key])),
     /** Makes another stored outline of an organ the one that everything uses. */
     chooseOutline: async (series, mask) => {
-      const { outlines } = await mddbClient.setCurrentDicomMask({ collection, mask: mask.key });
+      const { outlines } = await mddbClient.setCurrentDicomMask({ collection, mask: mask.key }).catch((error) => { throw choiceError(error); });
       const now = new Map(outlines.map(({ maskKey, current, currentSince }) => [maskKey, { current, currentSince }]));
       masks.add(series.key, [...series.masks, ...series.spareMasks].filter(({ key }) => now.has(key)).map((item) => ({ ...item, ...now.get(item.key) })));
       setPreviews((all) => all.filter((key) => key !== mask.key));

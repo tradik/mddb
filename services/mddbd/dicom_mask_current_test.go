@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"math"
 	"net/http"
 	"slices"
@@ -212,6 +213,9 @@ func TestChoosingAnOutlineIsRefused(t *testing.T) {
 	smtMeta(t, s, key, map[string]string{dicomMetaImportState: dicomImportComplete})
 	if err := s.markCurrent(smtAlice(t), "docs", &mask, doc); err == nil {
 		t.Error("a change was overwritten")
+	}
+	if err := s.markCurrent(smtAlice(t), "docs", &dicomMaskInfo{Key: key, SeriesKey: "dicom/none"}, doc); !errors.Is(err, errDicomNoSeries) {
+		t.Error(err)
 	}
 	// Its series is gone.
 	smtMeta(t, s, key, map[string]string{metaParent: "dicom/none"})

@@ -18,6 +18,18 @@ const isSameOrgan = (one, other) => (one.organ && other.organ ? one.organ === ot
 /** All outlines of the organ of `mask` in its series, the one in use first. */
 export const outlinesOf = ({ spareMasks }, mask) => [mask, ...spareMasks.filter((spare) => isSameOrgan(mask, spare))];
 
+/** Why an outline that is out of date can be neither drawn nor put to use. */
+export const OUT_OF_DATE = 'Out of date: the series changed after this outline was made. Extract the organ again.';
+const REFUSED = {
+  rejected: 'This outline was rejected by a clinician, so it cannot be used.',
+  noOrgan: 'This outline shows no organ the server knows, so it cannot be used in place of another.',
+};
+/** The refusal to put an outline to use in plain words; any other failure as it is. The server gives no reason for one it cannot use as it is stored. */
+export function choiceError(error) {
+  if (error.status !== 409) return error;
+  return new Error(REFUSED[error.body?.reason] ?? 'This outline cannot be used: it is out of date, or it changed in the meantime. Reload the page to see how it stands.');
+}
+
 /** The key of the series a mask belongs to. */
 export const seriesOfMask = ({ key }) => key.slice(0, key.lastIndexOf('/masks/'));
 

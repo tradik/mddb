@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { madeBy, modelName, outlinesOf, plainTail, seriesOfMask, structureText } from './outlines';
+import { choiceError, madeBy, modelName, outlinesOf, plainTail, seriesOfMask, structureText } from './outlines';
 import { jobText, seriesText } from './segmenter-job';
 import { fileFacts, sizeText } from './attachments';
 
@@ -12,6 +12,13 @@ describe('outlines', () => {
     const spareMasks = [{ label: 'x', organ: 'liver' }, { label: 'DUODENUM' }];
     expect(outlinesOf({ spareMasks }, { label: 'Liver', organ: 'liver' })).toHaveLength(2);
     expect(outlinesOf({ spareMasks }, { label: 'duodenum' })).toHaveLength(2);
+  });
+  test('a refused choice is said in plain words', () => {
+    const failed = Object.assign(new Error('x'), { status: 500 });
+    expect(choiceError(failed)).toBe(failed);
+    const refused = (body) => choiceError({ status: 409, body });
+    expect(refused({ reason: 'noOrgan' }).message).toMatch(/no organ the server knows/);
+    expect([refused({ error: 'the series changed' }), refused()].map(({ message }) => message)).toEqual([expect.stringMatching(/it is out of date/), expect.stringMatching(/it is out of date/)]);
   });
   test('names and keys', () => {
     expect(structureText({ name: 'lung_upper_lobe' })).toBe('lung upper lobe');

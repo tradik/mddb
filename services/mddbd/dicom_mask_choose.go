@@ -75,11 +75,11 @@ func (s *Server) chooseDicomMask(ctx context.Context, req *dicomMaskCurrentReque
 	if err == nil {
 		err = mask.checkSeries(series.manifest) // one that is out of date never counts
 	}
-	if err != nil {
-		return nil, err
+	if err == nil {
+		err = s.markCurrent(ctx, req.Collection, &mask, doc)
 	}
 	var masks []dicomMaskInfo
-	if err = s.markCurrent(ctx, req.Collection, &mask, doc); err == nil {
+	if err == nil {
 		masks, err = s.dicomMasksOf(req.Collection, mask.SeriesKey)
 	}
 	if err != nil {

@@ -544,7 +544,7 @@ paths:
           content:
             application/json:
               schema:
-                oneOf:
+                anyOf:
                   - $ref: "#/components/schemas/RevisionConflict"
                   - $ref: "#/components/schemas/ErrorResponse"
         "421": { $ref: "#/components/responses/NotLeader" }
@@ -5788,7 +5788,7 @@ paths:
           content:
             application/json:
               schema:
-                oneOf:
+                anyOf:
                   - $ref: "#/components/schemas/RevisionConflict"
                   - $ref: "#/components/schemas/ErrorResponse"
         "405":
@@ -11716,6 +11716,7 @@ paths:
                         kvp: 120
                         contrast: "no"
                         burnedIn: unknown
+                        recognizable: unknown
                         calibrated: true
                         geometryIssues: []
                         hasPixels: true
@@ -11726,6 +11727,8 @@ paths:
                             source: agent
                             reviewStatus: candidate
                             text: Density in slice 120 differs from the slices around it.
+                        masks: []
+                        descriptions: []
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/DicomForbidden" }
@@ -13868,7 +13871,7 @@ paths:
                 required: [error]
                 properties:
                   error: { type: string }
-                  providerStatus: { type: integer, description: HTTP status of the model's service, when it answered with an error }
+                  providerStatus: { type: integer, description: "HTTP status of the model's service, when it answered with an error" }
         "503":
           description: Another description is being made; the server makes one at a time
           headers:
@@ -14017,7 +14020,7 @@ paths:
                 required: [error]
                 properties:
                   error: { type: string }
-                  providerStatus: { type: integer, description: HTTP status of the model's service, when it answered with an error }
+                  providerStatus: { type: integer, description: "HTTP status of the model's service, when it answered with an error" }
         "503": { $ref: "#/components/responses/DicomBusy" }
         "507": { $ref: "#/components/responses/InsufficientStorage" }
 
@@ -14572,7 +14575,7 @@ paths:
         the inputs of the clinician. A result that needs more input or does not apply
         is an answer with status 200. The result is a calculation for a clinician to
         assess. It is no diagnosis, and it has not been validated.
-        
+
         Needs `read`, and `write` with `store`.
       operationId: weighDicomHypotheses
       requestBody:
@@ -15109,7 +15112,7 @@ components:
       properties:
         mask: { type: string, description: Mask of the organ }
         centre: { $ref: "#/components/schemas/DicomSeed" }
-        organ: { allOf: [{ $ref: "#/components/schemas/DicomReviewOrgan" }], description: What the mask shows, as in the review }
+        organ: { allOf: [{ $ref: "#/components/schemas/DicomReviewOrgan" }], description: "What the mask shows, as in the review" }
         denseMinHu: { type: number, format: double, minimum: 50, maximum: 3000, default: 130 }
         denseMinVoxels: { type: integer, minimum: 1, maximum: 10000, default: 2 }
     DicomFocusPosition:
@@ -15130,7 +15133,7 @@ components:
         coreHu: { type: number, format: double }
         position: { $ref: "#/components/schemas/DicomFocusPosition" }
         suggestion: { type: string, enum: [possibleStone, possibleBladderStone, vesselCalcification, parenchymalCalcification, undetermined] }
-        confidence: { type: number, format: double, description: Of the suggestion, 0 to 1 }
+        confidence: { type: number, format: double, description: "Of the suggestion, 0 to 1" }
     DicomOrganCheck:
       type: object
       required: [name, passed, statement]
@@ -15145,7 +15148,7 @@ components:
       properties:
         min: { type: integer, description: Lowest value used }
         max: { type: integer, description: Highest value used }
-        voxels: { type: integer, format: int64, description: Size of the region, or the size reached when growing stopped }
+        voxels: { type: integer, format: int64, description: "Size of the region, or the size reached when growing stopped" }
         limitReached: { type: boolean, description: True when growing stopped at `maxVoxels` }
         workLimitReached: { type: boolean, description: True when growing stopped because the region took too much work }
         surfaceVoxels: { type: integer, format: int64, description: Voxels with a neighbour outside the region }
@@ -15758,7 +15761,7 @@ components:
       description: Where the outline of an organ differs from that at the baseline.
       required: [dice, grown, shrunk]
       properties:
-        dice: { type: number, format: double, description: Overlap of the two, 1 for equal ones }
+        dice: { type: number, format: double, description: "Overlap of the two, 1 for equal ones" }
         grown: { $ref: "#/components/schemas/DicomOutlineChange" }
         shrunk: { $ref: "#/components/schemas/DicomOutlineChange" }
     DicomOutlineChange:
@@ -15817,7 +15820,7 @@ components:
               description: What to compare with; default all that there are
               items: { type: string, enum: [self, prior, contralateral, reference] }
             minZ: { type: number, format: double, minimum: 2, maximum: 50, default: 5, description: List regions from this score on }
-            referenceCollection: { type: string, description: Collection with studies of other subjects, for the set `reference` }
+            referenceCollection: { type: string, description: "Collection with studies of other subjects, for the set `reference`" }
             matchDemographics: { type: boolean, default: true, description: "Leave masks of patients of the other sex or of a distant age band out of the set `reference`, where the studies state both" }
             similarTo: { $ref: "#/components/schemas/DicomSeed" }
             space: { type: string, enum: [builtin, segmenter], default: builtin, description: Compare the vectors the server makes or those a segmentation model gave with the mask }
@@ -16306,7 +16309,7 @@ components:
       required: [rate, upper95, trials, basis]
       properties:
         rate: { type: number, format: double, minimum: 0, maximum: 1 }
-        upper95: { type: number, format: double, description: The largest true rate that fits what was counted, with 95 % confidence }
+        upper95: { type: number, format: double, description: "The largest true rate that fits what was counted, with 95 % confidence" }
         trials: { type: integer, description: How many places or parts were tried }
         basis: { type: string }
     DicomNoveltyPercentile:
@@ -16651,9 +16654,9 @@ components:
         placesToReview: { type: array, items: { $ref: "#/components/schemas/DicomWallPlaceToReview" } }
         unclearPlaces: { type: array, items: { $ref: "#/components/schemas/DicomWallUnclearPlace" } }
         stomaLike: { type: array, items: { $ref: "#/components/schemas/DicomSpinePlace" }, description: "`stomaLike` are places where contents of the abdomen with gas reach the skin through the layer" }
-        umbilicus: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomWallUmbilicus" }] }
+        umbilicus: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomWallUmbilicus" }] }
         umbilicusReason: { type: string, description: "Why `umbilicus` is null" }
-        xiphoid: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomWallXiphoid" }] }
+        xiphoid: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomWallXiphoid" }] }
         xiphoidReason: { type: string, description: "Why `xiphoid` is null" }
         midline: { $ref: "#/components/schemas/DicomWallMidline" }
         groin: { $ref: "#/components/schemas/DicomWallGroin" }
@@ -16686,7 +16689,7 @@ components:
         centre: { $ref: "#/components/schemas/DicomSpinePlace" }
         box: { $ref: "#/components/schemas/DicomSpineBox" }
         measurements: { type: object, additionalProperties: { $ref: "#/components/schemas/DicomWallValue" }, description: "`measurements` by name" }
-        contents: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomWallContents" }] }
+        contents: { $ref: "#/components/schemas/DicomWallContents" }
         reasons: { type: array, items: { type: string }, description: "`reasons` says in words why the place is listed" }
         confidence: { type: number, format: double, description: "`confidence`, 0 to 1, is the share of the checks that were passed. It says how clearly the pictures show the place and is no probability" }
         checks: { type: array, items: { $ref: "#/components/schemas/DicomWallCheck" } }
@@ -16697,7 +16700,7 @@ components:
       properties:
         value: { type: number, format: double }
         unit: { type: string }
-        uncertainty: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomUncertainty" }] }
+        uncertainty: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomUncertainty" }] }
     DicomWallContents:
       type: object
       description: "The parts of a protrusion by density. Together they are 1. Densities overlap: soft tissue may be bowel wall, bowel contents or omentum with vessels"
@@ -16752,9 +16755,9 @@ components:
       properties:
         assessable: { type: boolean }
         reason: { type: string }
-        widest: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomWallValue" }], description: "`widest` is the largest distance, as the median over 20 mm of height, at `widestAt`" }
-        widestAt: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomSpinePlace" }] }
-        widestLocation: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomWallMidlineLocation" }] }
+        widest: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomWallValue" }], description: "`widest` is the largest distance, as the median over 20 mm of height, at `widestAt`" }
+        widestAt: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomSpinePlace" }] }
+        widestLocation: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomWallMidlineLocation" }] }
         medianWidthMm: { type: number, format: double, nullable: true }
         aboveReference: { type: array, items: { $ref: "#/components/schemas/DicomWallMidlineSegment" }, description: "The heights over which the distance is larger than `midlineReferenceMm`, from the head to the feet" }
         standardPlaces: { type: array, items: { $ref: "#/components/schemas/DicomWallStandardPlace" }, description: "The distances at the umbilicus and at fixed distances from it, from the head to the feet" }
@@ -16778,7 +16781,7 @@ components:
       required: [value, uncertainty, certain]
       properties:
         value: { type: number, format: double, nullable: true, description: "Null without the landmark" }
-        uncertainty: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomUncertainty" }] }
+        uncertainty: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomUncertainty" }] }
         certain: { type: boolean, description: "False without the landmark, or when it is doubtful" }
         reason: { type: string, description: "Why there is no value" }
     DicomWallMidlineSegment:
@@ -16802,7 +16805,7 @@ components:
         fromUmbilicusMm: { type: number, format: double, description: "30, 0 or -20; positive towards the head" }
         zMm: { type: number, format: double, nullable: true, description: "Null without the umbilicus" }
         level: { type: string }
-        widthMm: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomWallValue" }] }
+        widthMm: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomWallValue" }] }
         certain: { type: boolean, description: "False without `widthMm`, or when the umbilicus is doubtful" }
         reason: { type: string, description: "Why there is no `widthMm`" }
     DicomWallMidlinePoint:
@@ -16821,16 +16824,16 @@ components:
       properties:
         assessable: { type: boolean }
         reason: { type: string }
-        left: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomWallGroinSide" }] }
-        right: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomWallGroinSide" }] }
-        asymmetryMl: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomWallValue" }], description: "`asymmetryMl` is the volume on the left less that on the right" }
+        left: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomWallGroinSide" }] }
+        right: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomWallGroinSide" }] }
+        asymmetryMl: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomWallValue" }], description: "`asymmetryMl` is the volume on the left less that on the right" }
     DicomWallGroinSide:
       type: object
       description: "What lies in front of the pubic bone on one side"
       required: [areaCm2, calibreMm, volumeMl, gasMl]
       properties:
         areaCm2: { type: number, format: double, nullable: true, description: "`areaCm2` and `calibreMm` are those of the largest structure in the fat in front of the bone; the normal cord counts, too. Null when none was found or it could not be measured" }
-        calibreMm: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomWallValue" }] }
+        calibreMm: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomWallValue" }] }
         reason: { type: string, description: "Why `calibreMm` is null" }
         volumeMl: { allOf: [{ $ref: "#/components/schemas/DicomWallValue" }], description: "`volumeMl` is the volume of all such structures over the heights looked at" }
         gasMl: { type: number, format: double }
@@ -16841,9 +16844,9 @@ components:
       properties:
         assessable: { type: boolean }
         reason: { type: string }
-        level: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomSpinePlace" }], description: "`level` is the lowest height with lung on both sides in front of the column" }
-        aboveMm: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomWallValue" }], description: "`aboveMm` is how far gas or fat of more than the normal size reaches above `level`" }
-        widthMm: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomWallValue" }], description: "`widthMm` is the width of that at the level, null when it cannot be traced" }
+        level: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomSpinePlace" }], description: "`level` is the lowest height with lung on both sides in front of the column" }
+        aboveMm: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomWallValue" }], description: "`aboveMm` is how far gas or fat of more than the normal size reaches above `level`" }
+        widthMm: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomWallValue" }], description: "`widthMm` is the width of that at the level, null when it cannot be traced" }
     DicomWallArc:
       type: object
       description: "A part of the ring that was not looked at"
@@ -16892,7 +16895,7 @@ components:
         alignedBy: { type: string, enum: [vertebrae, umbilicus] }
         shiftMm: { type: number, format: double, description: "`shiftMm` is added to the heights of the earlier series" }
         places: { type: array, items: { $ref: "#/components/schemas/DicomWallPlaceChange" } }
-        midline: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomWallChange" }], description: "`midline` is the change of the largest distance between the rectus muscles" }
+        midline: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomWallChange" }], description: "`midline` is the change of the largest distance between the rectus muscles" }
         warnings: { type: array, items: { type: string } }
     DicomWallPlaceChange:
       type: object
@@ -16919,7 +16922,7 @@ components:
         after: { type: number, format: double }
         change: { type: number, format: double }
         changePercent: { type: number, format: double, nullable: true, description: "`changePercent` is null when `before` is 0" }
-        uncertainty: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomUncertainty" }] }
+        uncertainty: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomUncertainty" }] }
         beyondMeasurementError: { type: boolean, nullable: true, description: "`beyondMeasurementError`: the change is larger than its uncertainty" }
     DicomBowelResult:
       type: object
@@ -17023,11 +17026,11 @@ components:
         box: { $ref: "#/components/schemas/DicomSpineBox" }
         lengthMm: { $ref: "#/components/schemas/DicomMeasuredValue" }
         volumeMl: { $ref: "#/components/schemas/DicomMeasuredValue" }
-        medianCalibreMm: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`medianCalibreMm` and `maxCalibreMm` are null when no section shows the whole lumen" }
-        maxCalibreMm: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }] }
-        maxCalibreAt: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomSpinePlace" }] }
+        medianCalibreMm: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`medianCalibreMm` and `maxCalibreMm` are null when no section shows the whole lumen" }
+        maxCalibreMm: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }] }
+        maxCalibreAt: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomSpinePlace" }] }
         wall: { $ref: "#/components/schemas/DicomBowelLining" }
-        fatHu: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`fatHu` is the mean density of the fat around the stretch with the densest fat, null where there is too little fat" }
+        fatHu: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`fatHu` is the mean density of the fat around the stretch with the densest fat, null where there is too little fat" }
         outpouchings: { type: integer }
         centreline: { type: array, items: { $ref: "#/components/schemas/DicomBowelStation" }, description: "`centreline` has a station about every 5 mm" }
     DicomBowelLining:
@@ -17035,7 +17038,7 @@ components:
       description: "The thickness of the wall of a segment"
       required: [thicknessMm, measuredShare]
       properties:
-        thicknessMm: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`thicknessMm` is the median over the sections where it can be measured, null without any" }
+        thicknessMm: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`thicknessMm` is the median over the sections where it can be measured, null without any" }
         reason: { type: string, enum: [notDistended, noFatOutside, stoolBesideTheWall, thinnerThanTheScanResolves], description: "`reason` says why there is no thickness" }
         measuredShare: { type: number, format: double, description: "`measuredShare` is the part of the sections where it was measured" }
     DicomBowelStation:
@@ -17109,7 +17112,7 @@ components:
       description: "The fat of the abdomen far from the bowel that was found"
       required: [referenceHu]
       properties:
-        referenceHu: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`referenceHu` is null when there is too little of it" }
+        referenceHu: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`referenceHu` is null when there is too little of it" }
     DicomBowelCoverage:
       type: object
       description: "Says how much of the bowel was followed"
@@ -17180,7 +17183,7 @@ components:
       properties:
         class: { type: string, enum: [largeBowelLike, smallBowelLike, stomachLike, rectumLike, undetermined] }
         status: { type: string, enum: [both, onlyBefore, onlyAfter] }
-        calibreMm: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredChange" }], description: "`calibreMm` is null when the class was found on one date only" }
+        calibreMm: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredChange" }], description: "`calibreMm` is null when the class was found on one date only" }
     DicomBowelPouchesChange:
       type: object
       description: "The number of outpouchings in a quadrant on both dates"
@@ -17198,7 +17201,7 @@ components:
         before: { type: integer, nullable: true, description: "`before` and `after` are the numbers of the place in `placesToReview`, null on a date without it" }
         after: { type: integer, nullable: true }
         apartMm: { type: number, format: double, nullable: true, description: "`apartMm` is the distance of the two after the shift, null for one date" }
-        calibreRatio: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredChange" }], description: "`calibreRatio` is null for a place of one date. That it is missing on the other may be due to the content of the bowel or to the scan" }
+        calibreRatio: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredChange" }], description: "`calibreRatio` is null for a place of one date. That it is missing on the other may be due to the content of the bowel or to the scan" }
     DicomMeasuredChange:
       type: object
       description: "A value at two dates"
@@ -17263,12 +17266,12 @@ components:
         checks: { type: array, items: { $ref: "#/components/schemas/DicomBowelCheck" } }
         otherCandidates: { type: integer, description: "`otherCandidates` is the number of other tubes that look about as much like it" }
         placesToReview: { type: array, items: { $ref: "#/components/schemas/DicomAppendixPlaceToReview" } }
-        caecum: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomAppendixCaecum" }], description: "`caecum` is null when it was not found" }
-        base: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomSpinePlace" }], description: "What follows is about the structure that was found, for `found` and `uncertain`" }
-        tip: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomSpinePlace" }] }
-        lengthMm: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }] }
-        largestDiameterMm: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`largestDiameterMm` is the largest outer diameter along the tube" }
-        largestAt: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomSpinePlace" }] }
+        caecum: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomAppendixCaecum" }], description: "`caecum` is null when it was not found" }
+        base: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomSpinePlace" }], description: "What follows is about the structure that was found, for `found` and `uncertain`" }
+        tip: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomSpinePlace" }] }
+        lengthMm: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }] }
+        largestDiameterMm: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`largestDiameterMm` is the largest outer diameter along the tube" }
+        largestAt: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomSpinePlace" }] }
         wall: { $ref: "#/components/schemas/DicomAppendixWall" }
         content: { $ref: "#/components/schemas/DicomAppendixContent" }
         denseContent: { type: array, items: { $ref: "#/components/schemas/DicomAppendixDenseContent" }, description: "`denseContent` are dense objects in the lumen" }
@@ -17307,7 +17310,7 @@ components:
       properties:
         place: { $ref: "#/components/schemas/DicomSpinePlace" }
         alongMm: { type: number, format: double }
-        diameterMm: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`diameterMm` is the outer diameter, null where too little of the edge lies against fat" }
+        diameterMm: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`diameterMm` is the outer diameter, null where too little of the edge lies against fat" }
         wallMm: { nullable: true, type: number, format: double, description: "`wallMm` is null where the wall cannot be told from the content" }
         contentHu: { type: number, format: double, description: "`contentHu` is the value in the middle, and `content` its kind" }
         content: { type: string, enum: [gas, fluid, dense, softTissueOrCollapsed] }
@@ -17317,7 +17320,7 @@ components:
       description: "The thickness of the wall"
       required: [thicknessMm, measuredShare]
       properties:
-        thicknessMm: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`thicknessMm` is the median over the stations where it can be measured, null without enough of them, for `reason`" }
+        thicknessMm: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`thicknessMm` is the median over the stations where it can be measured, null without enough of them, for `reason`" }
         reason: { type: string, enum: [noLumenSeen, thinnerThanTheScanResolves, noFatOutside, noAppendix] }
         measuredShare: { type: number, format: double }
     DicomAppendixContent:
@@ -17349,9 +17352,9 @@ components:
       description: "The fat close around the tube, held against the fat of the same scan far from bowel"
       required: [aroundHu, referenceHu, differenceHu, raised]
       properties:
-        aroundHu: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }] }
-        referenceHu: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }] }
-        differenceHu: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }] }
+        aroundHu: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }] }
+        referenceHu: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }] }
+        differenceHu: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }] }
         raised: { nullable: true, type: boolean, description: "`raised`: the difference is larger than its measurement error; null when it was not measured, for `reason`" }
         reason: { type: string }
     DicomAppendixFreeFluid:
@@ -17407,10 +17410,10 @@ components:
         status: { type: string, enum: [both, onlyBefore, onlyAfter, neither] }
         statusBefore: { type: string, enum: [found, uncertain, notFound, notAssessable] }
         statusAfter: { type: string, enum: [found, uncertain, notFound, notAssessable] }
-        largestDiameterMm: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredChange" }] }
-        lengthMm: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredChange" }] }
-        wallMm: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredChange" }] }
-        fatDifferenceHu: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredChange" }], description: "`fatDifferenceHu` compares how much denser the fat around the tube is than that elsewhere, which does not depend on the scanner" }
+        largestDiameterMm: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredChange" }] }
+        lengthMm: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredChange" }] }
+        wallMm: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredChange" }] }
+        fatDifferenceHu: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredChange" }], description: "`fatDifferenceHu` compares how much denser the fat around the tube is than that elsewhere, which does not depend on the scanner" }
         possibleAppendicoliths: { allOf: [{ $ref: "#/components/schemas/DicomAppendixCountChange" }], description: "`possibleAppendicoliths` are the numbers of objects of kind `possibleAppendicolith`" }
         warnings: { type: array, items: { type: string } }
         limits: { type: array, items: { type: string } }
@@ -17500,7 +17503,7 @@ components:
         side: { type: string, enum: [right, left, middle] }
         assessed: { type: boolean, description: "`assessed`: the site lies in the scan. `reason` says why not" }
         reason: { type: string }
-        place: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomSpinePlace" }], description: "`place` is the middle of the site, null when it was not found" }
+        place: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomSpinePlace" }], description: "`place` is the middle of the site, null when it was not found" }
         foci: { type: integer, description: "`foci` counts the foci listed for the site" }
     DicomEnthesesFocus:
       type: object
@@ -17544,16 +17547,16 @@ components:
         aboveFemoralHeadsMm: { type: number, format: double }
         right: { $ref: "#/components/schemas/DicomEnthesesMuscle" }
         left: { $ref: "#/components/schemas/DicomEnthesesMuscle" }
-        areaDifferenceCm2: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomEnthesesDifference" }], description: "`areaDifferenceCm2` and `densityDifferenceHu` are left minus right, null when a side was not measured" }
-        densityDifferenceHu: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomEnthesesDifference" }] }
+        areaDifferenceCm2: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomEnthesesDifference" }], description: "`areaDifferenceCm2` and `densityDifferenceHu` are left minus right, null when a side was not measured" }
+        densityDifferenceHu: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomEnthesesDifference" }] }
     DicomEnthesesMuscle:
       type: object
       description: "The cross-section of one side"
       required: [centre, areaCm2, meanHu]
       properties:
-        centre: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomSpinePlace" }] }
-        areaCm2: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`areaCm2` is null when the muscle cannot be told from what touches it, for `reason`" }
-        meanHu: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`meanHu` is the density without the edge" }
+        centre: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomSpinePlace" }] }
+        areaCm2: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`areaCm2` is null when the muscle cannot be told from what touches it, for `reason`" }
+        meanHu: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`meanHu` is the density without the edge" }
         reason: { type: string }
     DicomEnthesesDifference:
       type: object
@@ -17594,17 +17597,17 @@ components:
         side: { type: string, enum: [right, left, middle] }
         before: { nullable: true, type: integer, description: "`before` and `after` are the numbers in `foci` of the two results, from 0" }
         after: { nullable: true, type: integer }
-        longestMm: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredChange" }] }
-        volumeMm3: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredChange" }] }
+        longestMm: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredChange" }] }
+        volumeMm3: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredChange" }] }
     DicomEnthesesIliopsoasChange:
       type: object
       description: "The changes of both muscles, null where a date lacks them"
       required: [rightAreaCm2, leftAreaCm2, rightMeanHu, leftMeanHu]
       properties:
-        rightAreaCm2: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredChange" }] }
-        leftAreaCm2: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredChange" }] }
-        rightMeanHu: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredChange" }] }
-        leftMeanHu: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredChange" }] }
+        rightAreaCm2: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredChange" }] }
+        leftAreaCm2: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredChange" }] }
+        rightMeanHu: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredChange" }] }
+        leftMeanHu: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredChange" }] }
     DicomVesselsRequest:
       type: object
       required: [collection, key]
@@ -17675,7 +17678,7 @@ components:
         treeStatement: { type: string }
         smallestCalibreMm: { type: number, format: double, description: "`smallestCalibreMm` is the smallest diameter this scan can support: three times the longest side of a voxel. Smaller ones are given with their error and never mark a narrowing" }
         systems: { type: array, items: { $ref: "#/components/schemas/DicomVesselsSystem" }, description: "`systems` are arterial, venous and portal, in this order, also those that do not show" }
-        venaCava: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomVesselsVenaCava" }], description: "`venaCava` is null when it does not show" }
+        venaCava: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomVesselsVenaCava" }], description: "`venaCava` is null when it does not show" }
         calcium: { $ref: "#/components/schemas/DicomVesselsCalcium" }
         variants: { type: array, items: { type: string }, description: "`variants` are facts about the number and origin of branches" }
         pairs: { type: array, items: { $ref: "#/components/schemas/DicomVesselsPair" }, description: "`pairs` compares the vessels of the two sides" }
@@ -17691,8 +17694,8 @@ components:
         state: { type: string, enum: [none, arterial, venous, delayed, mixed] }
         statement: { type: string, description: "`statement` says it in words with the values it comes from" }
         aortaHu: { allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`aortaHu`, `venaCavaHu` and `portalHu` are the density of the blood, null where the vessel does not show. `portalHu` is that of the largest vessel in front of the vena cava" }
-        venaCavaHu: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }] }
-        portalHu: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }] }
+        venaCavaHu: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }] }
+        portalHu: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }] }
         softTissueHu: { type: number, format: double }
         kidneys: { type: array, items: { $ref: "#/components/schemas/DicomVesselsKidneyPhase" } }
         urinaryContrast: { type: boolean, description: "`urinaryContrast`: the collecting system of a kidney holds contrast agent" }
@@ -17771,10 +17774,10 @@ components:
         basis: { type: string }
         segments: { type: array, items: { type: integer } }
         lengthMm: { $ref: "#/components/schemas/DicomMeasuredValue" }
-        originMm: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`originMm` is the usual equivalent diameter from 3 to 12 mm behind the origin, `typicalMm` that of the whole vessel; null when no station there counts" }
-        typicalMm: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }] }
-        narrowest: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomVesselsNarrowing" }], description: "`narrowest` is where the diameter falls most below that of the vessel before and behind, whether it is marked or not; null when nothing could be compared" }
-        widest: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomVesselsWidening" }], description: "`widest` is where it lies most above" }
+        originMm: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`originMm` is the usual equivalent diameter from 3 to 12 mm behind the origin, `typicalMm` that of the whole vessel; null when no station there counts" }
+        typicalMm: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }] }
+        narrowest: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomVesselsNarrowing" }], description: "`narrowest` is where the diameter falls most below that of the vessel before and behind, whether it is marked or not; null when nothing could be compared" }
+        widest: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomVesselsWidening" }], description: "`widest` is where it lies most above" }
         calciumMm3: { $ref: "#/components/schemas/DicomMeasuredValue" }
         originCalciumShare: { type: number, format: double, description: "`originCalciumShare` is the largest part of the circumference with calcium within 10 mm of the origin" }
     DicomVesselsNarrowing:
@@ -17896,7 +17899,7 @@ components:
         measurement: { type: string, enum: [diameterPercent, wideningRatio, calibreMm, volumeMm3, calciumShare], description: "`measurement` names what was measured, in `unit`" }
         value: { $ref: "#/components/schemas/DicomMeasuredValue" }
         unit: { type: string }
-        comparison: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`comparison` is the diameter it was compared with, null without one" }
+        comparison: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`comparison` is the diameter it was compared with, null without one" }
         threshold: { type: number, format: double }
         beyondMeasurementError: { type: boolean, description: "`beyondMeasurementError`: the threshold is reached also at the lower end of the measurement error" }
         reasons: { type: array, items: { type: string } }
@@ -17954,7 +17957,7 @@ components:
         measurement: { type: string, enum: [originMm, typicalMm, equivalentMm, narrowingPercent, calciumMm3] }
         unit: { type: string }
         values: { $ref: "#/components/schemas/DicomMeasuredChange" }
-        perYear: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredRate" }], description: "`perYear` is null when the interval is not known" }
+        perYear: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredRate" }], description: "`perYear` is null when the interval is not known" }
         threshold: { type: number, format: double }
         marked: { type: boolean, description: "`marked`: the change reaches the threshold and is beyond the measurement error" }
     DicomVesselsPosition:
@@ -18756,7 +18759,7 @@ components:
               slopePerYear: { type: number, format: double }
               standardError: { type: number, format: double }
               ci95: { $ref: "#/components/schemas/DicomLowHigh" }
-        trendNote: { type: string, description: Why there is no trend, or what one is of }
+        trendNote: { type: string, description: "Why there is no trend, or what one is of" }
     DicomReportFinding:
       type: object
       required: [id, organ, kind, meaning, measures]
@@ -18816,7 +18819,7 @@ components:
       properties:
         dates: { type: array, items: { $ref: "#/components/schemas/DicomStoneAtDate" } }
         intervals: { type: array, items: { $ref: "#/components/schemas/DicomStoneInterval" }, description: "`intervals` lead from each date with measurements to the next, `overall` from the first to the last; it is null with fewer than three" }
-        overall: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomStoneInterval" }] }
+        overall: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomStoneInterval" }] }
         absent: { type: array, items: { type: string }, description: "The dates without a measurement, by the reason" }
         ambiguous: { type: array, items: { type: string } }
         notAssessed: { type: array, items: { type: string } }
@@ -18847,9 +18850,9 @@ components:
         medianHu: { $ref: "#/components/schemas/DicomMeasuredValue" }
         maxHu: { $ref: "#/components/schemas/DicomMeasuredValue" }
         sdHu: { $ref: "#/components/schemas/DicomMeasuredValue" }
-        coreHu: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`coreHu` is the mean without the outermost voxels, null for a focus too small to have such a part" }
+        coreHu: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`coreHu` is the mean without the outermost voxels, null for a focus too small to have such a part" }
         coreReason: { type: string }
-        coreRimDifferenceHu: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`coreRimDifferenceHu` is the mean of the core less that of the rim" }
+        coreRimDifferenceHu: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`coreRimDifferenceHu` is the mean of the core less that of the rim" }
         meanReliable: { type: boolean, description: "`meanReliable`: the focus is at least `minReliableDiameterMm` in all directions. Bias says which way the mean is off otherwise" }
         minReliableDiameterMm: { type: number, format: double }
         bias: { type: string }
@@ -18865,7 +18868,7 @@ components:
       required: [rays, meanMm, spreadMm]
       properties:
         rays: { type: array, items: { $ref: "#/components/schemas/DicomStoneRay" } }
-        meanMm: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`meanMm` is that of the three rays, null when one is missing" }
+        meanMm: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`meanMm` is that of the three rays, null when one is missing" }
         reason: { type: string }
         spreadMm: { type: number, format: double, nullable: true, description: "`spreadMm` is the difference of the longest and the shortest ray" }
     DicomStonePosition:
@@ -18876,8 +18879,8 @@ components:
         reason: { type: string, description: "`reason` says why there is no position; the fields below are empty then" }
         third: { type: string, enum: [upper, middle, lower], description: "`third` is that along the long axis of the kidney. `thirdsPossible` lists more than one when the focus lies at a border within the error" }
         thirdsPossible: { type: array, items: { type: string } }
-        along: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`along` is the place on the long axis: 0 at the lower end, 1 at the upper" }
-        kidneyLengthMm: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }] }
+        along: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`along` is the place on the long axis: 0 at the lower end, 1 at the upper" }
+        kidneyLengthMm: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }] }
         longAxis: { type: array, minItems: 3, maxItems: 3, items: { type: number, format: double }, nullable: true }
         region: { type: string, description: "`region` is a region of the kidney, as in `position` of the focus" }
         regionReason: { type: string }
@@ -18889,10 +18892,10 @@ components:
       properties:
         reason: { type: string, description: "`reason` says why nothing was measured, `neckReason` why the neck and the angle were not" }
         neckReason: { type: string }
-        toOutletMm: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`toOutletMm` is the way from the focus to where the renal pelvis becomes the ureter" }
-        neckWidthMm: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`neckWidthMm` and `neckLengthMm` are those of the narrow part between the calyx of the focus and the renal pelvis" }
-        neckLengthMm: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }] }
-        angleDegrees: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`angleDegrees` is the angle between the axis of the calyx and that from the renal pelvis down the ureter" }
+        toOutletMm: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`toOutletMm` is the way from the focus to where the renal pelvis becomes the ureter" }
+        neckWidthMm: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`neckWidthMm` and `neckLengthMm` are those of the narrow part between the calyx of the focus and the renal pelvis" }
+        neckLengthMm: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }] }
+        angleDegrees: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`angleDegrees` is the angle between the axis of the calyx and that from the renal pelvis down the ureter" }
         pathMm: { type: array, items: { type: array, minItems: 3, maxItems: 3, items: { type: number, format: double } }, description: "`pathMm` leads from the focus to the outlet, `neckMm`, `calyxAxisMm` and `ureterAxisMm` are the lines the numbers were taken from" }
         neckMm: { type: array, items: { type: array, minItems: 3, maxItems: 3, items: { type: number, format: double } } }
         calyxAxisMm: { type: array, minItems: 2, maxItems: 2, items: { type: array, minItems: 3, maxItems: 3, items: { type: number, format: double } } }
@@ -18903,7 +18906,7 @@ components:
       required: [name, value, relation, withinError]
       properties:
         name: { type: string }
-        value: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }] }
+        value: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }] }
         text: { type: string, description: "`text` is the value of a factor that is no number" }
         unit: { type: string }
         references: { type: array, items: { type: number, format: double } }
@@ -18924,7 +18927,7 @@ components:
         reasons: { type: array, items: { type: string } }
         notes: { type: array, items: { type: string }, description: "`notes` are what to know about the match with that group" }
         inputs: { type: array, items: { $ref: "#/components/schemas/DicomStoneModelInput" } }
-        estimate: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomStoneGroup" }], description: "`estimate` is the group of the measured values. Possible lists all groups the values can belong to within their errors, the measured one included" }
+        estimate: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomStoneGroup" }], description: "`estimate` is the group of the measured values. Possible lists all groups the values can belong to within their errors, the measured one included" }
         possible: { type: array, items: { $ref: "#/components/schemas/DicomStoneGroup" } }
         lowPercent: { type: number, format: double, nullable: true, description: "`lowPercent` and `highPercent` are the smallest and the largest rate of Possible" }
         highPercent: { type: number, format: double, nullable: true }
@@ -18940,7 +18943,7 @@ components:
         densityMarkHu: { type: number, format: double }
         skinDistanceMarkMm: { type: number, format: double }
         positionMark: { type: string, description: "`positionMark` is the third of the kidney that is pointed out" }
-        fatHu: { allOf: [{ $ref: "#/components/schemas/DicomBodyBand" }], nullable: true }
+        fatHu: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomBodyBand" }] }
         boneHu: { type: number, format: double, description: "`boneHu` is the value from which a place on a ray counts as bone" }
         scaleMaxHu: { type: number, format: double, description: "`scaleMaxHu` is the largest value the scan can store" }
         densityAccuracyHu: { type: number, format: double, description: "`densityAccuracyHu` is part of the error of a density" }
@@ -18953,9 +18956,9 @@ components:
       properties:
         date: { type: string }
         state: { type: string, enum: [present, absent, ambiguous, notAssessed] }
-        largestDiameterMm: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "The measurements, null when the focus was not measured" }
-        volumeMm3: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }] }
-        meanHu: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }] }
+        largestDiameterMm: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "The measurements, null when the focus was not measured" }
+        volumeMm3: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }] }
+        meanHu: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }] }
         third: { type: string }
     DicomStoneInterval:
       type: object
@@ -18987,7 +18990,7 @@ components:
       required: [angleDegrees, distanceMm, fromMm, skinMm, focusMm, fatMm, softTissueMm, boneMm, gasMm, crossesBone]
       properties:
         angleDegrees: { type: number, format: double, description: "`angleDegrees` is measured from the left-right axis of the patient towards the back: 0 runs to the side, 90 straight to the back" }
-        distanceMm: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`distanceMm` is null when the skin was not reached, for Reason" }
+        distanceMm: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`distanceMm` is null when the skin was not reached, for Reason" }
         reason: { type: string }
         fromMm: { type: array, minItems: 3, maxItems: 3, items: { type: number, format: double } }
         skinMm: { type: array, minItems: 3, maxItems: 3, items: { type: number, format: double }, description: "`skinMm` is where the ray leaves the body, or the scanned field" }
@@ -19004,7 +19007,7 @@ components:
       required: [measure, value, below, met, withinError]
       properties:
         measure: { type: string }
-        value: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }] }
+        value: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }] }
         below: { type: number, format: double }
         met: { type: boolean }
         withinError: { type: boolean, description: "`withinError`: the limit lies inside the interval of the value, so the criterion can be met or not" }
@@ -19061,7 +19064,7 @@ components:
         beyondMeasurementError: { type: boolean, description: "The change is larger than `factor` times its error" }
         factor: { type: number, format: double }
         notJudged: { type: string, description: "Why the change is not held against its error" }
-        perYear: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredRate" }], description: "`perYear` is null for dates less than 30 days apart" }
+        perYear: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredRate" }], description: "`perYear` is null for dates less than 30 days apart" }
     DicomReferenceAssessment:
       type: object
       description: "A measurement beside the published references for it"
@@ -19311,7 +19314,7 @@ components:
       type: object
       required: [place, status]
       properties:
-        place: { type: string, description: The place in words, as in `notes` }
+        place: { type: string, description: "The place in words, as in `notes`" }
         status: { type: string, enum: [confirmed, rejected] }
         decidedAt: { type: string, format: date-time }
         decidedBy: { type: string, description: User who decided; absent without authentication }
@@ -21555,6 +21558,7 @@ components:
         retryAfterSeconds: { type: integer, example: 1 }
     RevisionConflict:
       type: object
+      required: [error, expectedRevision, currentRevision]
       properties:
         error: { type: string, example: revision conflict }
         expectedRevision: { type: string }

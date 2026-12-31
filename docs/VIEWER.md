@@ -234,6 +234,9 @@ all of them under *Outlines of this organ*:
 - **Use this one** makes it the outline for measurements, reports and comparisons,
   for everyone who can read the collection.
 
+An outline is out of date when the images of its series changed after it was made. It
+stays in the list with that reason and cannot be drawn or used. Extract the organ again.
+
 The outlines of a model are candidates to check, like those of the server.
 
 ## The same place over time
@@ -448,11 +451,11 @@ A dense focus of a kidney has **Measurements for planning** in its entry:
   [published models](DICOM.md#published-rates-of-success). Each has the score, the
   measurements that went into it, a range if the source gives one, the study group
   and the publication. If a model does not apply to the focus, the reason stands
-  there.
+  there. **Enter year of birth** opens the patient card if the age is missing.
 
 The estimates are rates of groups of patients and no forecast for this one. The
 viewer recommends no treatment. A focus that could not be measured has the reason in
-its entry.
+its entry. Of more than 20 foci only the largest are measured this way.
 
 ### Extract a stone or another dense focus
 
@@ -532,7 +535,8 @@ position in a group is no diagnosis.
 
 A study that does not fit the patient or the scan is listed with the reason. If a
 fact is missing, a link such as **Enter height** opens the
-[patient card](#facts-about-the-patient). **Show reference ranges** hides or shows
+[patient card](#facts-about-the-patient). If the weight was taken too long before or
+after the scan, a warning beside the comparison says by how many days. **Show reference ranges** hides or shows
 all of this until the tab is closed.
 
 ### Changes between the dates

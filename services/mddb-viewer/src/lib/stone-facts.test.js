@@ -61,8 +61,8 @@ describe('published estimates', () => {
     expect(plain).toMatchObject({ rate: '41.3 %', notes: ['The checked source gives no interval.'], group: 'Study group of 133 patients. Patients treated at one centre.' });
   });
   test('say why one does not apply', () => {
-    expect(other).toMatchObject({ rate: null, score: '', reason: 'Not applicable because largest diameter lies below 10 mm.', group: expect.stringContaining('ages up to 80') });
-    expect(unmeasured).toMatchObject({ rate: null, reason: 'Not applicable because a measurement is missing.', inputs: ['newMeasure 2 ± 1, not below 1'] });
+    expect(other).toMatchObject({ rate: null, score: '', reason: 'Not applicable: largest diameter lies below 10 mm.', group: expect.stringContaining('ages up to 80') });
+    expect(unmeasured).toMatchObject({ rate: null, reason: 'Not applicable: a measurement is missing.', inputs: ['newMeasure 2 ± 1, not below 1'] });
   });
 });
 
@@ -79,7 +79,7 @@ describe('the dates of a focus', () => {
 
   test('all of it is text, the estimates only when asked for', () => {
     const lines = stoneLines(facts, stoneHistory, true).join('\n');
-    for (const text of ['To the back at 45°: 38 ± 2 mm, through the focus 2 mm, fat 20 mm, soft tissue 18 mm, bone 7 mm. Crosses a rib or another bone.', 'Mean density against the mark used in planning: 480 ± 20 HU, mark 1,000 HU, below. The focus is small', 'Success in the study group: 63.5 % (52.9 to 73 %). Score 1.', 'doi:10.0000/made-up.2020', 'Not applicable because', '2025-01-10: at its place not seen', 'mean density 400 ± 1 HU to 480 ± 1 HU, change +80 ± 30 HU, per year –. Not judged']) expect(lines).toContain(text);
+    for (const text of ['To the back at 45°: 38 ± 2 mm, through the focus 2 mm, fat 20 mm, soft tissue 18 mm, bone 7 mm. Crosses a rib or another bone.', 'Mean density against the mark used in planning: 480 ± 20 HU, mark 1,000 HU, below. The focus is small', 'Success in the study group: 63.5 % (52.9 to 73 %). Score 1.', 'doi:10.0000/made-up.2020', 'Not applicable: ', '2025-01-10: at its place not seen', 'mean density 400 ± 1 HU to 480 ± 1 HU, change +80 ± 30 HU, per year –. Not judged']) expect(lines).toContain(text);
     const short = stoneLines(stoneFactsOf({ skinDistance: { rays: [{ angleDegrees: 0, distanceMm: null }], reason: 'noTrunk' } }), undefined, false);
     expect(short.join('\n')).not.toMatch(/Success|doi:|per year/);
     expect(short).toContain('To the side: not measured.');

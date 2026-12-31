@@ -34,3 +34,8 @@ test('a weight taken too long before the study says so', () => {
   const weight = { fact: 'patientWeightKg', value: 80, unit: 'kg', source: 'clinician', measuredDaysFromStudy: -400, outsideWindow: true, warning: 'It may no longer be right.' };
   expect(reportedFacts({ facts: [weight] })).toEqual([['Weight', '80 kg, entered by a clinician, 400 days before the study. It may no longer be right.']]);
 });
+
+test('a measured input of a calculated value has its error', () => {
+  const [{ from }] = derivedRows({ derived: [{ name: 'muscleIndex', value: 37, unit: 'cm2/m2', formula: 'a / b', inputs: [{ name: 'muscleCm2', kind: 'measured', value: 120, unit: 'cm2', uncertainty: { plusMinus: 4 } }] }] });
+  expect(from).toContain('120 ± 4 cm²');
+});

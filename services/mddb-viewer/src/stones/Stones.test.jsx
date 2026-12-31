@@ -2,8 +2,10 @@
 // A dense focus measured as a possible stone: in the review, on the images, on the page of results and in its texts.
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { openStation, press, settle, stubStation } from '../../test/station-env';
+import { openStation, press, settle, stubStation, withFeatures } from '../../test/station-env';
 import { stoneAnswers, stoneFactsOf } from '../../test/stone-env';
+import { KINDS } from '../../test/facts-env';
+import Estimates from './Estimates';
 import StoneRays from './StoneRays';
 
 vi.mock('@panel/lib/use-mesh-renderer', async () => (await import('../../test/mesh-stub')).meshRendererModule());
@@ -35,7 +37,7 @@ test('the review leads to its measurements and to what was published', async () 
   for (const name of ['Size and density', 'From the skin to the focus', 'Planning factors', 'The focus on every date', '2024-01-10 to 2025-07-09, 180 days']) expect(view.getByRole('table', { name })).toBeTruthy();
   expect(view.getByText('Crosses a rib or another bone')).toBeTruthy();
   expect(view.getByText('63.5 % (52.9 to 73 %)')).toBeTruthy();
-  expect(view.getByText('Not applicable because largest diameter lies below 10 mm.')).toBeTruthy();
+  expect(view.getByText('Not applicable: largest diameter lies below 10 mm.')).toBeTruthy();
   expect(view.getAllByText(/^The rates are those of the study groups/)).toHaveLength(2);
   const link = view.getByRole('link', { name: /^doi:10\.0000\/made-up\.2020/ });
   expect([link.href, link.target, link.rel]).toEqual(['https://doi.org/10.0000/made-up.2020', '_blank', 'noreferrer noopener']);
@@ -99,4 +101,30 @@ test('the page of results has the estimates in print and text only when they are
   await act(async () => fireEvent.click(sheet().getByRole('checkbox', { name: /^Include published estimates/ })));
   expect([estimates().open, estimates().className]).toEqual([true, '']);
   expect(await copied()).toContain('Success in the study group: 63.5 % (52.9 to 73 %). Score 1.');
+});
+
+test.each(['age not known', 'age not known exactly enough: a limit of the study group lies within the age band of the patient'])('an estimate left out for "%s" leads to the year of birth', async (reason) => {
+  const facts = stoneFactsOf();
+  const [first] = facts.outcomeEstimates;
+  const needsAge = { ...facts, outcomeEstimates: [{ ...first, applicable: false, reasons: [reason], estimate: null }] };
+  const onEnter = vi.fn();
+  const { rerender } = render(<Estimates facts={needsAge} onEnter={onEnter} />);
+  expect(screen.getByText(`Not applicable: ${reason}.`)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Enter year of birth' }));
+  expect(onEnter).toHaveBeenCalledOnce();
+  rerender(<Estimates facts={needsAge} />);
+  expect(screen.queryByRole('button')).toBeNull();
+  rerender(<Estimates facts={facts} onEnter={onEnter} />);
+  expect(screen.queryByRole('button')).toBeNull();
+});
+
+test('the year of birth can be entered from the window of a stone', async () => {
+  const outcomeEstimates = stoneFactsOf().outcomeEstimates.map((item) => ({ ...item, applicable: false, reasons: ['age not known'] }));
+  await openStation({ answers: { ...stoneAnswers(stoneFactsOf({ outcomeEstimates })), ...withFeatures({ dicomReview: true, dicomStoneFacts: true, dicomFacts: true }), getDicomFacts: async () => ({ facts: [], kinds: KINDS, needed: [] }) } });
+  await chooseFocus();
+  await press('Measurements for planning');
+  await press('Enter year of birth');
+  await settle(6);
+  expect(screen.queryByRole('dialog', { name: /^Measured as/ })).toBeNull();
+  expect(screen.getByRole('dialog', { name: /patient/i })).toBeTruthy();
 });

@@ -1,8 +1,8 @@
-import { estimatesOf } from '../lib/stone-facts';
+import { estimatesOf, needsAge } from '../lib/stone-facts';
 import Citation from '../ui/Citation';
 
-/** What published models counted in their study groups, one beside the other. The numbers have no colour of good or bad. */
-export default function Estimates({ facts }) {
+/** What published models counted in their study groups, one beside the other. The numbers have no colour of good or bad. `onEnter` opens the form for the facts of the patient. */
+export default function Estimates({ facts, onEnter }) {
   return (
     <div className="space-y-3">
       <ul className="space-y-3 text-xs">
@@ -18,6 +18,7 @@ export default function Estimates({ facts }) {
           </li>
         ))}
       </ul>
+      {onEnter && needsAge(facts) && <button type="button" onClick={onEnter} className="text-xs underline underline-offset-2 hover:text-mark focus-visible:outline-2 focus-visible:outline-mark print:hidden">Enter year of birth</button>}
       <p className="border-l-2 border-line pl-2 text-xs">{facts.statement}</p>
     </div>
   );
