@@ -19,7 +19,7 @@ export const ORGANS = [
 ];
 
 /** Colours of masks with any other label, in turn. */
-const OTHER_COLORS = ['#80cbc4', '#90caf9', '#f48fb1', '#c5e1a5', '#bcaaa4'];
+const OTHER_COLORS = ['#80cbc4', '#90caf9', '#f48fb1', '#c5e1a5', '#bcaaa4', '#ffcc80', '#9fa8da', '#e6ee9c', '#ffab91', '#b0bec5'];
 
 /** Reach of a structure with a label of its own. */
 const OTHER_REACH_MM = 100;

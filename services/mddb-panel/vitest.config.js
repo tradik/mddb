@@ -426,6 +426,8 @@ const coverageFiles = [
   'src/lib/client/dicom-region.js',
   'src/lib/client/dicom-history.js',
   'src/lib/client/dicom-systems.js',
+  'src/lib/client/dicom-segmenter.js',
+  'src/lib/client/dicom-attachments.js',
   'src/lib/describe-request.js',
   'src/lib/dicom-compare.js',
   'src/lib/dicom-description.js',

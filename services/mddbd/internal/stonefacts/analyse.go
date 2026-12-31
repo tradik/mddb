@@ -88,7 +88,7 @@ func Analyse(ctx context.Context, in Input, opts Options) (*Facts, error) {
 	if err != nil {
 		return nil, err
 	}
-	f := &Facts{Centre: spine.Place{Voxel: g.Voxel(n.centre), Mm: n.centre}, Side: in.Side, Size: n.size(), Statement: Statement, Options: o}
+	f := &Facts{Centre: spine.Place{Voxel: g.Voxel(n.centre), Mm: n.centre}, Side: in.Side, Size: n.size(in.Reviewed), Statement: Statement, Options: o}
 	f.Density = n.density(&f.Size, &o)
 	if err := f.skin(ctx, &in, n, &o); err != nil {
 		return nil, err
@@ -103,6 +103,8 @@ func Analyse(ctx context.Context, in Input, opts Options) (*Facts, error) {
 	if contrast == "" && in.ContrastAgent != nil && *in.ContrastAgent {
 		contrast = reasonContrastAgent
 	}
+	// The images tell it only beside an outline of the kidney.
+	f.contrastUnknown = contrast == "" && in.ContrastAgent == nil && (in.Kidney == nil || in.Kidney.Count() == 0 || f.Position.RegionReason == reasonRightAngles)
 	f.Density.ContrastLimits, f.Density.ContrastReason = contrast != "", contrast
 	f.CollectingSystem, err = collecting(ctx, g, n.region, in.Focus, in.CollectingSystem, f.sideways(), f.Position.Third == ThirdLower)
 	if err != nil {

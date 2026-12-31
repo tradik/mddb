@@ -28,14 +28,14 @@ func (s *Server) writeModelVectors(ref maskRef, made *dicomModelled) error {
 		return nil
 	}
 	sealed, err := sealForCollection(made.vectors.EncodeSpace(made.dimension), ref.collection)
-	if err != nil {
-		return err
-	}
 	w := &volumeWriter{s: s, ref: volumeRef{collection: ref.collection}}
-	if err := w.queue(volumeChunk{ref.key(dicomModelVectorSlice), sealed}, len(sealed)); err != nil {
-		return err
+	if err == nil {
+		err = w.queue(volumeChunk{ref.key(dicomModelVectorSlice), sealed}, len(sealed))
 	}
-	return w.flush()
+	if err == nil {
+		err = w.flush()
+	}
+	return err
 }
 
 // modelVectors returns the vectors a model gave with a mask.

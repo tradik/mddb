@@ -67,11 +67,8 @@ func (f *fit) population(p *Population) {
 		l := &p.Covers[i]
 		v, missing := f.subject.covariate(l.Covariate)
 		switch {
-		case missing != nil && l.Covariate == CovariateAge:
-			f.lack(missing...)
-			continue
 		case missing != nil:
-			f.note("It is not known whether the patient lies within the %s of the study (%s).", nameOf(l.Covariate), l.words())
+			f.lack(missing...)
 			continue
 		case !l.hold(v):
 			f.refuse("the study covers %s %s, and the patient has %s", nameOf(l.Covariate), l.words(), f.subject.words(l.Covariate, v))

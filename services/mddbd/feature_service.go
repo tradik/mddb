@@ -28,8 +28,8 @@ func (s *Server) FeaturesList() featureList {
 	_, segmenterErr := s.segmenter()
 	imaging := s.featureEnabled(FeatureDicom)
 	return featureList{Features: s.Features.List(), Version: s.Features.Version(), ProviderExcludedKinds: s.providerExcludedKinds(),
-		DicomDescribe: describeErr == nil, DicomExplain: describeErr == nil, DicomLocate: imaging, DicomReview: imaging, DicomNovelty: imaging, DicomReport: imaging,
-		DicomSpine: imaging, DicomAorta: imaging, DicomBody: imaging, DicomWall: imaging, DicomBowel: imaging, DicomVessels: imaging,
+		DicomDescribe: describeErr == nil, DicomExplain: describeErr == nil, DicomLocate: imaging, DicomOrgans: imaging, DicomReview: imaging, DicomNovelty: imaging, DicomReport: imaging,
+		DicomSpine: imaging, DicomAorta: imaging, DicomBody: imaging, DicomWall: imaging, DicomBowel: imaging, DicomVessels: imaging, DicomAppendix: imaging, DicomEntheses: imaging,
 		DicomEvents: imaging, DicomFacts: imaging, DicomCard: imaging, DicomAttachments: imaging, DicomHypotheses: imaging,
 		DicomSegmenter: segmenterErr == nil, DicomStoneFacts: imaging, DicomReferences: imaging}
 }

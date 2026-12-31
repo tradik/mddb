@@ -120,7 +120,7 @@ func TestReportWithoutThePatient(t *testing.T) {
 	secrets := append(slices.Clone(expSecrets), "2026", "Kowalska", "dicom/")
 	noneOf(t, "the report", rec.Body.String(), secrets...)
 	r := mskDecode[*dicomReport](t, rec, http.StatusOK)
-	if !r.Deidentified || r.GeneratedAt != "" || r.Study.SubjectID != "" || r.Study.PatientSex != "F" || *r.Study.PatientWeightKg != 64 || r.Organs[0].OverTime.Dates[0].When == "" {
+	if !r.Deidentified || r.GeneratedAt != "" || r.Study.SubjectID != "" || r.Study.PatientSex != "F" || *r.Study.PatientWeightKg != 65 || r.Organs[0].OverTime.Dates[0].When == "" {
 		t.Errorf("%+v", r)
 	}
 	noneOf(t, "the text", repCall(s, "&deidentify=true&format=text").Body.String(), secrets...)

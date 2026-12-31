@@ -4,6 +4,7 @@ import (
 	"mddb/internal/aorta"
 	"mddb/internal/bodycomp"
 	"mddb/internal/spine"
+	"slices"
 )
 
 // The descriptions of the tools that measure the spine, the aorta and the body.
@@ -69,5 +70,5 @@ func mcpDicomAnalysisTools() []MCPTool {
 			Name: "dicom_body_compare", InputSchema: pair(bodyOptions, nil),
 			Description: "Compare size, fat and muscles of the trunk of one subject at two dates. changesToReview has the changes larger than their error." + dicomToolCompareEnd,
 		},
-	}, append(mcpDicomWallTools(one, pair), mcpDicomVesselsTools(one, pair)...)...)
+	}, slices.Concat(mcpDicomWallTools(one, pair), mcpDicomVesselsTools(one, pair), mcpDicomTissueTools(one, pair))...)
 }

@@ -40,10 +40,13 @@ func (s *scene) spurs(sites []Site) []Focus {
 			}
 		}
 		_, mm := nearest(sites, s.Place(int(tip)))
-		if edge || reach < leastReachMm || math.IsInf(reach, 1) || mm > nearSiteMm {
+		if edge || reach < leastReachMm || math.IsInf(reach, 1) || mm > nearSiteMm || s.isOutline(part) {
 			continue
 		}
 		f := Focus{Focus: s.Measure(part, s.soft, s.noise), Kind: KindAtBone, DistanceToBoneMm: measured.New(0, 0), Confidence: spurConfidence}
+		if runsAlong(part, f.DiametersMm[0].Value, away) {
+			continue
+		}
 		s.locate(&f, sites)
 		f.Reasons = []string{fmt.Sprintf("it stands out from the bone by %.0f mm and is connected with it", reach)}
 		out = append(out, f)

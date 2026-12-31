@@ -1,12 +1,14 @@
 /** The outlines the server stored with a measured spine, aorta, trunk, abdominal wall, bowel or vessels. They are no organs, so a series keeps them apart. */
 import { bowelClass } from './bowel';
+import { isSpare } from './outlines';
 
 const METHODS = { spineAnalysis: 'spine', aortaAnalysis: 'aorta', bodyAnalysis: 'body', wallAnalysis: 'wall', bowelAnalysis: 'bowel', vesselsAnalysis: 'vessels' };
 export const systemOfMask = ({ method }) => METHODS[method];
 
-/** A series whose `masks` are those of organs and foci, with the others in `systemMasks`. */
+/** A series whose `masks` are those of organs and foci in use, with the outlines stored beside them in `spareMasks` and those of the systems in `systemMasks`. */
 export function withSystemMasks(series) {
-  return { ...series, masks: series.masks.filter((mask) => !systemOfMask(mask)), systemMasks: series.masks.filter((mask) => systemOfMask(mask) && !mask.stale) };
+  const own = series.masks.filter((mask) => !systemOfMask(mask));
+  return { ...series, masks: own.filter((mask) => !isSpare(mask)), spareMasks: own.filter((mask) => isSpare(mask) && !mask.stale), systemMasks: series.masks.filter((mask) => systemOfMask(mask) && !mask.stale) };
 }
 
 export const masksOfSystem = ({ systemMasks }, id) => systemMasks.filter((mask) => systemOfMask(mask) === id);

@@ -51,7 +51,8 @@ func (s *Server) toolFeatureError(name string) error {
 }
 
 // featureVisibleTools leaves out of tools/list the built-in tools of disabled
-// modules, and the custom tools whose action is one. Without an in-process
+// modules, those a setting keeps from MCP clients, and the custom tools whose
+// action is one. Without an in-process
 // server there is nothing to ask, and the list is returned as it is.
 func featureVisibleTools(client MCPClient, custom []MCPCustomToolConfig, tools []MCPTool) []MCPTool {
 	dc, isDirect := client.(*DirectClient)
@@ -68,7 +69,10 @@ func featureVisibleTools(client MCPClient, custom []MCPCustomToolConfig, tools [
 		if a, isCustom := action[name]; isCustom {
 			name = a
 		}
-		if dc.server.toolFeatureError(name) == nil {
+		if dc.server.toolFeatureError(name) != nil {
+			continue
+		}
+		if t, shown := dc.server.withoutSegmenter(name, t); shown {
 			out = append(out, t)
 		}
 	}

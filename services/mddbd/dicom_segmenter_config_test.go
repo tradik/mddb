@@ -29,7 +29,7 @@ func TestSegmenterSettings(t *testing.T) {
 	c, err = readDicomSegmenter(smtSettings(map[string]string{
 		dicomSegmenterURLEnv: "http://model.internal:8000/x", dicomSegmenterTokenEnv: "word", dicomSegmenterAllowHTTPEnv: "true",
 		dicomSegmenterTimeoutEnv: "60000", dicomSegmenterMaxJobsEnv: "2",
-		dicomSegmenterNamesEnv: smtNames(t, `{"Hepar":"liver","body-trunk":""}`),
+		dicomSegmenterNamesEnv: smtNames(t, `{"Hepar":"liver","body-trunk":"","pancreas body":"pancreas"}`),
 	}))
 	if err != nil || c.URL != "http://model.internal:8000/x" || c.Token != "word" || !c.AllowHTTP || c.Timeout != time.Minute || c.MaxJobs != 2 {
 		t.Errorf("%v %+v", err, c)
@@ -40,6 +40,8 @@ func TestSegmenterSettings(t *testing.T) {
 	}{
 		"hepar": {"liver", true}, "body_trunk": {"", false}, "Kidney Left": {"leftKidney", true}, "leftKidney": {"leftKidney", true}, "liver": {"liver", true},
 		"vertebra_L3": {"", true},
+		// The server outlines a part of it only.
+		"pancreas": {"", true}, "Pancreas_Body": {"pancreas", true},
 	} {
 		if organ, store := c.organ(name); organ != want.organ || store != want.store {
 			t.Errorf("%s: %q %v", name, organ, store)

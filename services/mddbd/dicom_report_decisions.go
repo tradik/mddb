@@ -34,11 +34,16 @@ type dicomDecision struct {
 type dicomDecisions struct{ list []*dicomDecision }
 
 func newDicomDecisions(findings []storage.Doc) *dicomDecisions {
+	return decisionsOf(findings, []string{decisionFocus, decisionArea, decisionUnusual, decisionLiver})
+}
+
+// decisionsOf takes the findings whose key begins with one of the kinds.
+func decisionsOf(findings []storage.Doc, kinds []string) *dicomDecisions {
 	d := &dicomDecisions{}
 	for i := range findings {
 		f := &findings[i]
 		_, name, _ := strings.Cut(f.Key, "/findings/")
-		if !slices.ContainsFunc([]string{decisionFocus, decisionArea, decisionUnusual, decisionLiver}, func(kind string) bool {
+		if !slices.ContainsFunc(kinds, func(kind string) bool {
 			return name == kind || strings.HasPrefix(name, kind+"-")
 		}) {
 			continue

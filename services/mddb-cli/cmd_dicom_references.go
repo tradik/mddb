@@ -92,7 +92,7 @@ func printDicomReference(r map[string]any) {
 	people := asMap(study["population"])
 	fmt.Printf("  %s\t%s\tn = %s, %s\n", printable(asString(r["entryId"])), dicomCitation(study["citation"]), dicomNumber(people["n"]), printable(asString(people["description"])))
 	if r["applicable"] != true {
-		fmt.Println("    not applicable because", dicomTexts(r["reasons"], "; "))
+		fmt.Println("    not applicable:", dicomTexts(r["reasons"], "; "))
 		return
 	}
 	if p := asMap(r["percentile"]); p != nil {

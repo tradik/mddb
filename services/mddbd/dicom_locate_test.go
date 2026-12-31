@@ -15,6 +15,9 @@ import (
 	"mddb/internal/volume"
 )
 
+// phaOrgans are the organs phantom.Plain draws.
+var phaOrgans = []locate.Organ{locate.Liver, locate.Spleen, locate.LeftKidney, locate.RightKidney, locate.Gallbladder}
+
 // phaOrgan asks the server to find an organ and returns the mask.
 func phaOrgan(t *testing.T, s *Server, key string, organ locate.Organ) *dicomMaskAnswer {
 	t.Helper()
@@ -25,7 +28,7 @@ func phaOrgan(t *testing.T, s *Server, key string, organ locate.Organ) *dicomMas
 func TestDicomSegmentFindsEveryOrgan(t *testing.T) {
 	s := dicomTestServer(t)
 	phaStore(t, s, serKey, "2025-01-10", phantom.Plain())
-	for _, organ := range locate.Organs() {
+	for _, organ := range phaOrgans {
 		a := phaOrgan(t, s, serKey, organ)
 		if want := phantom.Organs[string(organ)].VolumeMl() * 1000; a.VolumeMm3 == nil || math.Abs(*a.VolumeMm3/want-1) > 0.2 {
 			t.Errorf("%s: %v mm³, drawn %.0f", organ, a.VolumeMm3, want)
@@ -41,7 +44,7 @@ func TestDicomSegmentFindsEveryOrgan(t *testing.T) {
 			t.Errorf("in the timeline: %+v", m)
 		}
 	}
-	if len(timeline) != len(locate.Organs()) {
+	if len(timeline) != len(phaOrgans) {
 		t.Errorf("%d masks in the timeline", len(timeline))
 	}
 	doc, err := s.loadDocByRef("docs", dicomMaskKey(serKey, "left-kidney"), dicomDocumentLang)

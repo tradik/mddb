@@ -164,6 +164,8 @@ them. See [docs/CORPUS-PACKS.md](../../docs/CORPUS-PACKS.md).
 mddb-cli dicom import ./study -c imaging
 mddb-cli dicom import study.zip -c imaging --subject SUBJ-001 --body-part CHEST
 mddb-cli dicom segment dicom/2.25.1001/2.25.2001 -c imaging --organ leftKidney
+mddb-cli dicom segmenter run dicom/2.25.1001/2.25.2001 -c imaging
+mddb-cli dicom current dicom/2.25.1001/2.25.2001/masks/left-kidney -c imaging
 mddb-cli dicom review dicom/2.25.1001/2.25.2001/masks/left-kidney -c imaging
 mddb-cli dicom report dicom/2.25.1001 -c imaging --deidentify
 mddb-cli dicom events add -c imaging --subject SUBJ-001 --date 2023-05-12 --kind shockWave --side left
@@ -178,6 +180,8 @@ mddb-cli dicom body-compare dicom/2.25.1001/2.25.2001 dicom/2.25.1002/2.25.2002 
 mddb-cli dicom wall dicom/2.25.1001/2.25.2001 -c imaging
 mddb-cli dicom bowel dicom/2.25.1001/2.25.2001 -c imaging
 mddb-cli dicom vessels dicom/2.25.1001/2.25.2001 -c imaging
+mddb-cli dicom appendix dicom/2.25.1001/2.25.2001 -c imaging
+mddb-cli dicom entheses dicom/2.25.1001/2.25.2001 -c imaging
 mddb-cli dicom references list
 ```
 
@@ -197,15 +201,32 @@ far and stops.
 Run it again: it sends every file once more, and files that are already stored
 are replaced.
 
-`dicom segment` has the server find an organ in a CT of the abdomen (`liver`,
-`spleen`, `leftKidney`, `rightKidney` or `gallbladder`) and store it as a mask.
+`dicom organs` has the server look for every organ it can find in a CT of the
+abdomen, store a mask of each, and print for every organ whether it was found and,
+if not, why. `--organs pancreas,spleen` looks for some of them only. Organs that have a
+mask keep it unless you add `--replace`.
+
+`dicom segment --organ` does it for one organ. The names are `liver`, `spleen`,
+`leftKidney`, `rightKidney`, `gallbladder`, `stomach`, `pancreas` (its body and tail),
+`urinaryBladder`, `leftPsoas`, `rightPsoas`, `leftLung`, `rightLung`, `leftRibs`,
+`rightRibs`, `leftHipBone`, `rightHipBone`, `sacrum`, `leftFemoralHead` and
+`rightFemoralHead`.
 With `--focus MASK --at SLICE,ROW,COLUMN` it stores a dense focus that a review
 listed. `--name` sets the last part of the key of the mask. The first argument
-is the key of the series, which the timeline lists.
+is the key of the series, which the timeline lists. `--prefer segmenter` takes the
+outline of the organ that a segmentation model made, when there is one.
+
+`dicom segmenter run` sends a series, or with the key of a study each CT series of
+it, to the segmentation model the operator connected to the server, waits, and
+prints the masks it stored. `--no-wait` prints the id of the job and returns;
+`dicom segmenter status ID` and `dicom segmenter cancel ID` take it. A scan of the
+head is sent only with `--allow-recognizable`. `dicom segmenter info` shows the
+model, the structures it knows and the jobs. `dicom current MASK` chooses which
+outline of an organ reports use when there are several.
 
 `dicom review` takes the key of a mask and prints the volume on each date, the
-parts of another density, dense foci with a suggestion, and the density of a
-liver. For the dense foci of a kidney it adds stone measurements with published
+parts of another density, dense foci with a suggestion, the density of a liver, and
+the thickness and density of a pancreas. For the dense foci of a kidney it adds stone measurements with published
 success rates; `--stone-options` takes other marks and models as a JSON object, such as
 `'{"sizeMarksMm": [5, 15], "models": []}'`. `--reference MASK` names the mask of another date, in whose axes `--json`
 output then gives the places too, and `--novelty` adds regions unlike the rest of
@@ -232,14 +253,19 @@ value, as `NAME=VALUE UNIT,LOW..HIGH,FLAG`, or the `--conclusion` of a report. T
 and the flag are those printed on the result and can be left out. `dicom results list`
 and `dicom results remove KEY` work as for events.
 
+`dicom attachments add EVENT FILE` adds a PDF, a PNG, a JPEG or a text file to an event or
+a result, `dicom attachments get KEY -o FILE` downloads one to a new file, and `dicom
+attachments remove KEY` deletes it. `dicom events list` prints the keys of the files.
+
 `dicom card` prints everything known about a subject sorted by what it is about: facts,
 studies with their measurements and notes, events, and results with their values over
 time. `--deidentify` leaves out keys, the subject, dates, typed text and user names.
 
 `dicom facts set` states facts about a patient that a report uses, as `FACT=VALUE`, with
 `@YYYY-MM-DD` after a height, a weight or a waist and `@YYYY` after an operation or a
-diagnosis; `--help` lists the facts. `dicom facts show` prints them with their source,
-and with `--needed` the missing ones and the values of a report that need them.
+diagnosis; `--help` lists the facts. `dicom facts show` prints them with their source
+and key, and with `--needed` the missing ones and the values of a report that need them.
+`dicom facts delete KEY` deletes an entered one.
 
 `dicom history` prints the studies, events, decisions and stored calculations of a
 subject by date, then each organ and each finding over the studies. `notAnalysed`
@@ -269,6 +295,12 @@ rectus muscles are farthest apart. `dicom bowel` begins with how much of the bow
 followed, and `dicom vessels` with the phase of the contrast agent, without which there
 are no branches. `dicom wall-compare`, `bowel-compare` and `vessels-compare` take two
 series of one subject. An empty list does not mean that nothing is there.
+
+`dicom appendix` looks for the appendix and begins with how sure the answer is; without
+contrast agent it stays uncertain. `dicom entheses` looks for calcium at the attachments
+of tendons around the pelvis and prints which of them the scan does not show. It says
+nothing about tears or inflammation, which CT does not show. `dicom appendix-compare` and
+`entheses-compare` take two series of one subject. None of them stores masks.
 
 `dicom review`, `report`, `spine`, `aorta` and `body` print published reference values
 beside the measurements. `--references none` leaves them out, and `--references ID,ID`

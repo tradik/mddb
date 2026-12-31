@@ -42,11 +42,11 @@ func fullWall(later bool) *wall.Wall {
 			}),
 			place(wall.KindGroin, wall.LocationGroin, wall.SideLeft, "", 0, 0, map[string]wall.Value{wall.MeasureCalibre: wallValue(28, "mm", 3)}),
 		},
-		UnclearPlaces: []wall.UnclearPlace{{Reason: "unclear"}}, StomaLike: []wall.Place{placeAt(80)}, Umbilicus: &wall.Umbilicus{Centre: placeAt(88), Certain: true, Confidence: 1, Checks: []wall.Check{{Name: "a", Passed: true}}},
+		UnclearPlaces: []wall.UnclearPlace{{Reason: "unclear"}}, StomaLike: []wall.Place{placeAt(80)}, ContourSliceReason: "partly", Umbilicus: &wall.Umbilicus{Centre: placeAt(88), Certain: true, Reason: "partly", Confidence: 1, Checks: []wall.Check{{Name: "a", Passed: true}}},
 		UmbilicusReason: "partly", XiphoidReason: "partly", Xiphoid: &wall.Xiphoid{Tip: placeAt(190), Confidence: 0.75, Checks: []wall.Check{{Name: "a"}}},
 		Midline: fullMidline(20+more, !later), Options: wall.Options{MidlineReferenceMm: wall.DefaultMidlineReferenceMm},
 		Groin: wall.Groin{
-			Assessable: true, Reason: "partly", Left: &wall.GroinSide{CalibreMm: wallValue(28, "mm", 3)}, Right: &wall.GroinSide{CalibreMm: wallValue(9, "mm", 3)},
+			Assessable: true, Reason: "partly", Left: &wall.GroinSide{CalibreMm: new(wallValue(28, "mm", 3)), Reason: "partly"}, Right: rightGroin(later),
 			AsymmetryMl: new(wallValue(11, "ml", 3)),
 		},
 		Hiatus:        wall.Hiatus{Assessable: true, Reason: "partly", AboveMm: new(wallValue(5, "mm", 4)), WidthMm: new(wallValue(18, "mm", 4))},
@@ -56,6 +56,8 @@ func fullWall(later bool) *wall.Wall {
 	if later {
 		w.PlacesToReview[1] = place(wall.KindHiatus, wall.LocationHiatus, "", "T11", 0, 300, map[string]wall.Value{wall.MeasureAboveDiaphragm: wallValue(30, "mm", 4)})
 		w.SliceMm = 3
+	} else {
+		w.Xiphoid = nil // and the reason instead
 	}
 	return w
 }
@@ -119,5 +121,17 @@ func fullResults(t *testing.T, columns int) (undo func()) {
 		}
 		return fullVessels(in.Series.Dims.Columns > columns), nil
 	}
-	return func() { analyseWall, analyseBowel, analyseVessels = wallBefore, bowelBefore, vesselsBefore }
+	undoTissue := fullTissue(columns)
+	return func() {
+		undoTissue()
+		analyseWall, analyseBowel, analyseVessels = wallBefore, bowelBefore, vesselsBefore
+	}
+}
+
+// rightGroin holds nothing at the earlier date.
+func rightGroin(later bool) *wall.GroinSide {
+	if later {
+		return &wall.GroinSide{CalibreMm: new(wallValue(9, "mm", 3)), AreaCm2: new(0.6)}
+	}
+	return &wall.GroinSide{Reason: "no structure was found"}
 }

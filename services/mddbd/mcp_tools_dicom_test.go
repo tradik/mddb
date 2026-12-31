@@ -98,6 +98,7 @@ func TestDicomToolSchemasMatchTheRequests(t *testing.T) {
 	requests := map[string]any{
 		"dicom_timeline": dicomTimelineRequest{}, "dicom_image": dicomImageRequest{},
 		"dicom_measure": dicomMeasureRequest{}, "dicom_compare": dicomCompareRequest{},
+		"dicom_organs":  dicomOrgansRequest{},
 		"dicom_segment": dicomSegmentRequest{}, "dicom_segmenter": dicomSegmenterRequest{}, "dicom_segmenter_run": dicomSegmenterRunTool{},
 		"dicom_segmenter_job": dicomSegmenterJobRequest{}, "dicom_segmenter_cancel": dicomSegmenterCancelRequest{}, "dicom_review": dicomReviewRequest{},
 		"dicom_report": dicomReportRequest{},
@@ -107,9 +108,11 @@ func TestDicomToolSchemasMatchTheRequests(t *testing.T) {
 		"dicom_wall": dicomWallToolRequest{}, "dicom_wall_compare": dicomWallCompareToolRequest{},
 		"dicom_bowel": dicomBowelToolRequest{}, "dicom_bowel_compare": dicomBowelCompareToolRequest{},
 		"dicom_vessels": dicomVesselsToolRequest{}, "dicom_vessels_compare": dicomVesselsCompareToolRequest{},
+		"dicom_appendix": dicomAppendixToolRequest{}, "dicom_appendix_compare": dicomAppendixCompareToolRequest{},
+		"dicom_entheses": dicomEnthesesToolRequest{}, "dicom_entheses_compare": dicomEnthesesCompareToolRequest{},
 		"dicom_history": dicomHistoryRequest{}, "dicom_hypotheses": dicomHypothesesAsk{},
 	}
-	for _, tool := range append(append(mcpDicomTools(), mcpDicomReviewTool(), mcpDicomReportTool(), mcpDicomSegmentTool()), append(append(mcpDicomAnalysisTools(), mcpDicomSegmenterTools()...), mcpDicomHistoryTools()...)...) {
+	for _, tool := range append(append(mcpDicomTools(), mcpDicomReviewTool(), mcpDicomReportTool(), mcpDicomSegmentTool(), mcpDicomOrgansTool()), append(append(mcpDicomAnalysisTools(), mcpDicomSegmenterTools()...), mcpDicomHistoryTools()...)...) {
 		var names []string
 		for name := range tool.InputSchema["properties"].(map[string]any) {
 			names = append(names, name)
@@ -191,8 +194,14 @@ var dicomNeverSent = []string{
 	"dicom_report.wall.references: not in the schema",
 	"dicom_report.bowel.references: not in the schema",
 	"dicom_report.vessels.references: not in the schema",
+	"dicom_report.appendix.references: not in the schema",
+	"dicom_report.entheses.references: not in the schema",
 	"dicom_history.entries[].event.note: not in the schema",
 	"dicom_history.entries[].event.conclusion: not in the schema",
+	"dicom_history.entries[].event.attachments: not in the schema",
+	"dicom_body.stated.facts[].answer: not in the schema",
+	"dicom_body.stated.facts[].year: not in the schema",
+	"dicom_body.stated.facts[].statedInFiles.answer: not in the schema",
 	"dicom_history.entries[].event.items[].text: not in the schema",
 	"dicom_history.entries[].event.items[].rangeText: not in the schema",
 	"dicom_report.entered[].note: not in the schema",
@@ -210,6 +219,7 @@ var dicomNeverSent = []string{
 func TestDicomSchemasMatchTheAnswerTypes(t *testing.T) {
 	for tool, answer := range map[string]any{
 		"dicom_timeline": dicomTimelineResponse{}, "dicom_measure": dicomMeasureResponse{}, "dicom_compare": imgcompare.Result{},
+		"dicom_organs":  dicomOrgansAnswer{},
 		"dicom_segment": dicomMaskAnswer{}, "dicom_segmenter": dicomSegmenterStatus{}, "dicom_segmenter_run": dicomSegmenterJobState{},
 		"dicom_segmenter_job": dicomSegmenterJobState{}, "dicom_segmenter_cancel": dicomSegmenterJobState{}, "dicom_review": dicomReviewAnswer{},
 		"dicom_report": dicomReport{}, "dicom_spine": dicomSpineToolAnswer{}, "dicom_aorta": dicomAortaToolAnswer{},
@@ -218,6 +228,8 @@ func TestDicomSchemasMatchTheAnswerTypes(t *testing.T) {
 		"dicom_wall": dicomWallToolAnswer{}, "dicom_wall_compare": dicomWallToolComparison{},
 		"dicom_bowel": dicomBowelToolAnswer{}, "dicom_bowel_compare": dicomBowelToolComparison{},
 		"dicom_vessels": dicomVesselsToolAnswer{}, "dicom_vessels_compare": dicomVesselsToolComparison{},
+		"dicom_appendix": dicomAppendixToolAnswer{}, "dicom_appendix_compare": dicomAppendixToolComparison{},
+		"dicom_entheses": dicomEnthesesToolAnswer{}, "dicom_entheses_compare": dicomEnthesesToolComparison{},
 		"dicom_history": dicomPatientHistory{}, "dicom_hypotheses": dicomHypothesesAnswer{},
 	} {
 		bad := typeMismatches(tool, mcpToolOutputSchemas[tool], reflect.TypeOf(answer))
@@ -288,7 +300,9 @@ func TestDicomOpenAPIMatchesTheGoTypes(t *testing.T) {
 		"DicomBowelCompareRequest": dicomBowelCompareRequest{}, "DicomBowelComparisonAnswer": dicomBowelComparison{},
 		"DicomVesselsRequest": dicomVesselsRequest{}, "DicomVesselsAnswer": dicomVesselsAnswer{}, "DicomVesselsCompareRequest": dicomVesselsCompareRequest{},
 		"DicomVesselsComparisonAnswer": dicomVesselsComparison{},
-		"DicomBodyComparisonAnswer":    dicomBodyComparison{}, "DicomEventList": dicomEventList{}, "DicomFactList": dicomFactList{}, "DicomFactsNeeded": dicomFactsNeeded{}, "DicomFactsSetRequest": dicomFactsSetRequest{}, "DicomEventAddRequest": dicomEventAddRequest{},
+		"DicomAppendixRequest":         dicomAppendixRequest{}, "DicomAppendixAnswer": dicomAppendixAnswer{}, "DicomAppendixCompareRequest": dicomAppendixCompareRequest{}, "DicomAppendixComparisonAnswer": dicomAppendixComparison{},
+		"DicomEnthesesRequest": dicomEnthesesRequest{}, "DicomEnthesesAnswer": dicomEnthesesAnswer{}, "DicomEnthesesCompareRequest": dicomEnthesesCompareRequest{}, "DicomEnthesesComparisonAnswer": dicomEnthesesComparison{},
+		"DicomBodyComparisonAnswer": dicomBodyComparison{}, "DicomEventList": dicomEventList{}, "DicomFactList": dicomFactList{}, "DicomFactsNeeded": dicomFactsNeeded{}, "DicomFactsSetRequest": dicomFactsSetRequest{}, "DicomEventAddRequest": dicomEventAddRequest{},
 		"DicomEventUpdateRequest": dicomEventUpdateRequest{}, "DicomHistory": dicomPatientHistory{}, "DicomCard": dicomPatientCard{}, "DicomHypothesesRequest": dicomHypothesesRequest{},
 		"DicomHypotheses": dicomHypothesesResponse{}, "DicomStoredHypotheses": dicomStoredHypotheses{}, "DicomScenarios": dicomScenarios{},
 		"DicomReferenceList": dicomReferenceList{},

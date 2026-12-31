@@ -1,5 +1,5 @@
 /**
- * The places the spine, the aorta, the abdominal wall, the bowel and the blood vessels are marked at, as suggestions like those
+ * The places the spine, the aorta, the abdominal wall, the bowel, the blood vessels, the appendix and the attachments of tendons are marked at, as suggestions like those
  * of the organs: each has a place in the images, says what was compared with
  * what, and keeps the decision of the clinician.
  */
@@ -7,7 +7,9 @@ import { formatValue } from '@panel/lib/dicom-format';
 import { amountWithError } from './measurement-error';
 import { slug } from './slug';
 import { measurementText } from './systems';
+import { appendixReview } from './appendix';
 import { bowelReview } from './bowel';
+import { enthesisReview } from './entheses';
 import { vesselReview } from './vessels';
 import { wallReview } from './wall';
 
@@ -54,9 +56,13 @@ const limitReview = (id) => (review) => {
     ],
   };
 };
-const REVIEWS = { spine: limitReview('spine'), aorta: limitReview('aorta'), wall: wallReview, bowel: bowelReview, vessels: vesselReview };
+const REVIEWS = { spine: limitReview('spine'), aorta: limitReview('aorta'), wall: wallReview, bowel: bowelReview, vessels: vesselReview, appendix: appendixReview, entheses: enthesisReview };
 
 export const isSystemReview = ({ kind }) => Object.hasOwn(REVIEWS, kind);
+
+/** Cells on each side of a place for which the server gives no box. */
+const HALF = 8;
+const boxAround = (centre) => Object.fromEntries(Object.entries(centre).map(([axis, at]) => [`${axis}s`, { start: at - HALF, end: at + HALF + 1 }]));
 
 /** The marked places of an answer: areas with a `name`, `facts` and `isWithinError`. */
 export function reviewsOf(id, series, answer) {
@@ -66,7 +72,7 @@ export function reviewsOf(id, series, answer) {
     const centre = Object.fromEntries(Object.entries(review.centre.voxel).map(([axis, value]) => [axis, Math.round(value)]));
     return {
       ...described, kind: id, id: `${series.key} ${id} ${at}`, seriesKey: series.key, date: series.studyDate,
-      centre, exact: review.centre.voxel, centreMm: review.centre.mm, bounds: review.box,
+      centre, exact: review.centre.voxel, centreMm: review.centre.mm, bounds: review.box ?? boxAround(centre),
       findingKey: `${series.key}/findings/${id}-${slug(name)}-${[centre.slice, centre.row, centre.column].join('-')}`,
     };
   });

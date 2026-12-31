@@ -15,10 +15,15 @@ import (
 var dicomReportOrgans = map[string]string{
 	string(locate.Liver): "liver", string(locate.Spleen): "spleen", string(locate.LeftKidney): "left kidney",
 	string(locate.RightKidney): "right kidney", string(locate.Gallbladder): "gallbladder",
+	string(locate.Stomach): "stomach", string(locate.Pancreas): "pancreas, body and tail", string(locate.UrinaryBladder): "urinary bladder",
+	string(locate.LeftPsoas): "left psoas muscle", string(locate.RightPsoas): "right psoas muscle",
+	string(locate.LeftLung): "left lung", string(locate.RightLung): "right lung", string(locate.LeftRibs): "left ribs", string(locate.RightRibs): "right ribs",
+	string(locate.LeftHipBone): "left hip bone", string(locate.RightHipBone): "right hip bone", string(locate.Sacrum): "sacrum",
+	string(locate.LeftFemoralHead): "left femoral head", string(locate.RightFemoralHead): "right femoral head",
 }
 
 var dicomReportKinds = map[string]string{
-	"possibleStone": "possible stone", "vesselCalcification": "calcium in the wall of a blood vessel",
+	"possibleStone": "possible stone", "possibleBladderStone": "possible stone in the urinary bladder", "vesselCalcification": "calcium in the wall of a blood vessel",
 	"parenchymalCalcification": "calcium in the tissue of the organ", "undetermined": "small dense spot of undetermined kind",
 	"lowLiverDensity": "low density of the liver, which can be a sign of fat in the liver",
 	"lower":           "part of the organ that is less dense than the rest", "higher": "part of the organ that is denser than the rest",

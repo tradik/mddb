@@ -40,9 +40,9 @@ func (s *Structure) focusErrors(f *DenseFocus, group []int32, top, border float6
 		return stats.Term{Source: stats.SourceThreshold, PlusMinus: (b - a) / 2}
 	}
 	voxel := func(mm float64) stats.Term { return stats.Term{Source: stats.SourceVoxel, PlusMinus: mm} }
-	shortest, _ := longest(&grid, small)
-	most, _ := longest(&grid, large)
-	_, along := longest(&grid, f.core)
+	shortest, _ := s.longest(small)
+	most, _ := s.longest(large)
+	_, along := s.longest(f.core)
 	e := FocusErrors{
 		MaxDiameterMm: stats.Combine(1, voxel(along), half(shortest, most)),
 		VolumeMm3:     stats.Combine(1, voxel(float64(surfaceOf(&grid, f.core))/2*grid.CellVolume()), half(volume(small), volume(large))),

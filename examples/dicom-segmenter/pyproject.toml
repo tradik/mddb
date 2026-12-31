@@ -4,6 +4,7 @@
 name = "mddb-dicom-segmenter-example"
 version = "0.0.0"  # never published; not swept by bump-version.sh
 description = "Skeleton of a segmentation service for MDDB's DICOM module."
+license = { text = "BUSL-1.1" }
 requires-python = ">=3.10"
 dependencies = []
 

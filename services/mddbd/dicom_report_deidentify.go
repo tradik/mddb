@@ -32,6 +32,10 @@ func (r *dicomReport) deidentified(meta map[string][]string) *dicomReport {
 		out.Organs[i].OverTime.dropDates()
 	}
 	for _, section := range out.analyses() {
+		for i := range section.Decisions {
+			d := &section.Decisions[i]
+			d.DecidedAt, d.DecidedBy, d.DecisionKey = "", "", ""
+		}
 		if section.OverTime != nil {
 			section.OverTime.dropDates()
 		}
@@ -76,6 +80,11 @@ func (r *dicomReport) withoutPerson() {
 	for _, list := range r.Findings.lists() {
 		for i := range *list {
 			(*list)[i].DecidedBy = ""
+		}
+	}
+	for _, section := range r.analyses() {
+		for i := range section.Decisions {
+			section.Decisions[i].DecidedBy = ""
 		}
 	}
 }

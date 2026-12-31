@@ -8,8 +8,10 @@ import (
 	"time"
 
 	"mddb/internal/aorta"
+	"mddb/internal/appendix"
 	"mddb/internal/bodycomp"
 	"mddb/internal/bowel"
+	"mddb/internal/entheses"
 	"mddb/internal/spine"
 	"mddb/internal/storage"
 	"mddb/internal/vessels"
@@ -71,6 +73,10 @@ func (s *Server) measureKind(ctx context.Context, collection, key, kind string) 
 		_, _, err = s.measureBowel(ctx, collection, key, bowel.Options{}, false)
 	case dicomAnalysisVessels:
 		_, _, err = s.measureVessels(ctx, collection, key, vessels.Options{}, false)
+	case dicomAnalysisAppendix:
+		_, _, err = s.measureAppendix(ctx, collection, key, appendix.Options{})
+	case dicomAnalysisEntheses:
+		_, _, err = s.measureEntheses(ctx, collection, key, entheses.Options{})
 	default:
 		_, err = analyseDicom(ctx, s, collection, key, dicomBodyAnalyser(bodycomp.Options{}), false)
 	}

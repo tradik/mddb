@@ -1,4 +1,4 @@
-/** Words for the measures of the spine, the aorta, the trunk, the abdominal wall, the bowel, the blood vessels and a possible stone and for what is calculated from them, whose names in the report do not read well by themselves. */
+/** Words for the measures of the spine, the aorta, the trunk, the abdominal wall, the bowel, the blood vessels, the appendix, the attachments of tendons and a possible stone and for what is calculated from them, whose names in the report do not read well by themselves. */
 export const MEASURE_NAMES = {
   vertebraeMeasured: 'Vertebral bodies measured', levelsToReview: 'Measurements to review',
   vertebraHeightFrontMm: 'Height in front', vertebraHeightMiddleMm: 'Height in the middle', vertebraHeightBackMm: 'Height at the back',
@@ -26,6 +26,10 @@ export const MEASURE_NAMES = {
   bowelLargestMm: 'Largest extent', bowelWallMm: 'Thickness of the wall', bowelFatHu: 'Density of the fat around it', bowelFatElsewhereHu: 'Density of the fat elsewhere', bowelFatRiseHu: 'Difference of the two densities',
   vesselPlacesToReview: 'Places to review', vesselSmallestMm: 'Smallest diameter the scan can measure', vesselDensityHu: 'Density of the blood', vesselCalciumMm3: 'Volume of calcium', vesselFollowedMm: 'Length that was followed',
   vesselOriginMm: 'Diameter at the beginning', vesselTypicalMm: 'Usual diameter', vesselNarrowestPercent: 'Narrowing at the narrowest place', vesselCalibreMm: 'Diameter', vesselCalcification: 'Part of the wall with calcium',
+  appendixDiameterMm: 'Largest outer diameter', appendixLengthMm: 'Length that was followed', appendixWallMm: 'Thickness of the wall', appendixFatHu: 'Density of the fat around it', appendixFatDifferenceHu: 'Fat around it less fat elsewhere',
+  appendixDenseLongestMm: 'Longest extent', appendixDenseHu: 'Mean density',
+  enthesisPlacesToReview: 'Places to review', enthesisLongestMm: 'Longest extent', enthesisVolumeMm3: 'Volume', enthesisMeanHu: 'Mean density', enthesisToBoneMm: 'Distance to the bone',
+  iliopsoasAreaCm2: 'Cross-section of the iliopsoas muscle', iliopsoasMeanHu: 'Density of the iliopsoas muscle', iliopsoasAreaDifferenceCm2: 'Cross-section of the iliopsoas muscle, left less right', iliopsoasDensityDifferenceHu: 'Density of the iliopsoas muscle, left less right',
   stoneLargestDiameterMm: 'Largest diameter', stoneVolumeMm3: 'Volume', stoneEllipsoidVolumeMm3: 'Volume from the three diameters', stoneMeanHu: 'Mean density', stoneCoreHu: 'Density of the core', stoneMaxHu: 'Highest density',
   skinDistanceMm: 'Mean distance to the skin', skinDistanceSpreadMm: 'Difference between the ways to the skin',
 };

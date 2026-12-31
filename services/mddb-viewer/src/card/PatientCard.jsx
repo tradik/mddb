@@ -46,7 +46,7 @@ export default function PatientCard({ patient, facts, can, seriesKeys, onOpen, o
   const { collection, subjectId, readOnly } = patient;
   const id = useId();
   const ref = useRef(null);
-  const { data, error, busy, load, save, remove, analyse, at, analysisError } = useHistory({ collection, subjectId, can });
+  const { data, error, busy, load, save, remove, attach, detach, analyse, at, analysisError } = useHistory({ collection, subjectId, can });
   /** The entry in the form: `{ start }` for a new one, `{ key }` for a change. */
   const [edited, setEdited] = useState(null);
   const [calculation, setCalculation] = useState(null);
@@ -76,7 +76,7 @@ export default function PatientCard({ patient, facts, can, seriesKeys, onOpen, o
   const canAdd = !readOnly && can.events;
   const links = history && linksOf(history.entries.filter(({ study }) => study?.key).map(({ study: { key }, date }) => ({ key, date })), events);
   const form = history && (edited?.start || event) && <EventForm key={JSON.stringify(edited)} event={event} start={edited.start} findings={findingChoices(history)} links={can.card ? links : undefined} onSave={save} onClose={() => setEdited(null)} />;
-  const shared = history && { history, events, readOnly, mayOpen, onOpen: open, onOpenCalculation: can.weigh && setCalculation, onNote: canAdd && can.card && ((belongs) => edit({ start: { kind: 'note', date: today(), ...belongs } })), onEdit: ({ key }) => edit({ key }), onRemove: remove };
+  const shared = history && { collection, history, events, readOnly, mayOpen, onOpen: open, onOpenCalculation: can.weigh && setCalculation, onNote: canAdd && can.card && ((belongs) => edit({ start: { kind: 'note', date: today(), ...belongs } })), onEdit: ({ key }) => edit({ key }), onRemove: remove, onAttach: can.attach && attach, onDetach: can.attach && detach };
   const sections = [facts.isOn && 'Patient', ...(history ? ['Timeline', 'Imaging over time', can.card && 'Other results', 'Decisions and texts'] : [])].filter(Boolean);
   const goTo = (title) => ref.current.querySelector(`[data-section="${title}"]`).scrollIntoView();
   return createPortal(

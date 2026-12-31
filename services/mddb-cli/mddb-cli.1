@@ -154,12 +154,44 @@ Run it again: it sends every file once more, and files that are already stored
 are replaced.
 .PP
 .B mddb-cli dicom segment
-\fISERIES\fR \fB\-c\fR \fICOLLECTION\fR \fB\-\-organ\fR \fIORGAN\fR | \fB\-\-focus\fR \fIMASK\fR \fB\-\-at\fR \fISLICE\fR,\fIROW\fR,\fICOLUMN\fR [\fB\-\-name\fR \fINAME\fR]
+\fISERIES\fR \fB\-c\fR \fICOLLECTION\fR \fB\-\-organ\fR \fIORGAN\fR | \fB\-\-focus\fR \fIMASK\fR \fB\-\-at\fR \fISLICE\fR,\fIROW\fR,\fICOLUMN\fR [\fB\-\-name\fR \fINAME\fR] [\fB\-\-prefer\fR \fIbuiltin|segmenter\fR]
 .PP
 Finds an organ in a CT of the abdomen and stores it as a mask. \fIORGAN\fR is
-liver, spleen, leftKidney, rightKidney or gallbladder. The server refuses when it
+liver, spleen, leftKidney, rightKidney, gallbladder, stomach, pancreas (its body
+and tail), urinaryBladder, leftPsoas, rightPsoas, leftLung, rightLung, leftRibs,
+rightRibs, leftHipBone, rightHipBone, sacrum, leftFemoralHead or
+rightFemoralHead. The server refuses when it
 is not sure of the organ. With \fB\-\-focus\fR it stores a dense focus that a
 review listed. \fB\-\-name\fR sets the last part of the key of the mask.
+\fB\-\-prefer segmenter\fR takes the outline of the organ that a segmentation
+model made; without one the server finds the organ and says why.
+.PP
+.B mddb-cli dicom organs
+\fISERIES\fR \fB\-c\fR \fICOLLECTION\fR [\fB\-\-organs\fR \fIORGAN\fR,...] [\fB\-\-prefer\fR \fIbuiltin|segmenter\fR] [\fB\-\-replace\fR]
+.PP
+Looks for all of these organs, or for those of \fB\-\-organs\fR, stores a mask of
+each it finds, and prints why the others were not found. Organs that have a mask
+keep it unless \fB\-\-replace\fR is given.
+.PP
+.B mddb-cli dicom segmenter run
+\fISERIES\fR|\fISTUDY\fR \fB\-c\fR \fICOLLECTION\fR [\fB\-\-no\-wait\fR] [\fB\-\-allow\-recognizable\fR]
+.br
+.B mddb-cli dicom segmenter status\fR|\fBcancel
+\fIJOB\fR \fB\-c\fR \fICOLLECTION\fR
+.br
+.B mddb-cli dicom segmenter info
+\fB\-c\fR \fICOLLECTION\fR
+.PP
+Sends a series, or each CT series of a study, to the segmentation model the
+operator connected to the server, and prints the masks that were stored.
+\fB\-\-no\-wait\fR prints the id of the job and returns. A scan of the head is
+sent only with \fB\-\-allow\-recognizable\fR. \fBinfo\fR shows the model, its
+structures and the jobs.
+.PP
+.B mddb-cli dicom current
+\fIMASK\fR \fB\-c\fR \fICOLLECTION\fR
+.PP
+Chooses which outline of an organ reports use when a series has several.
 .PP
 .B mddb-cli dicom review
 \fIMASK\fR \fB\-c\fR \fICOLLECTION\fR [\fB\-\-reference\fR \fIMASK\fR] [\fB\-\-novelty\fR] [\fB\-\-stone\-options\fR \fIJSON\fR] [\fB\-\-references\fR \fIall|none|IDS\fR]
@@ -213,6 +245,19 @@ Lists, adds and removes the results of other examinations, such as a blood test.
 The range and the flag (low, normal, high or unknown) are those stated on the
 result.
 .PP
+.B mddb-cli dicom attachments add
+\fIEVENT\fR \fIFILE\fR \fB\-c\fR \fICOLLECTION\fR [\fB\-\-name\fR \fINAME\fR]
+.br
+.B mddb-cli dicom attachments get
+\fIKEY\fR \fB\-c\fR \fICOLLECTION\fR \fB\-o\fR \fIFILE\fR
+.br
+.B mddb-cli dicom attachments remove
+\fIKEY\fR \fB\-c\fR \fICOLLECTION\fR
+.PP
+Adds a PDF, a PNG, a JPEG or a plain text file to an event or a result, downloads
+it to a new file, and removes it.
+\fBdicom events list\fR prints the keys.
+.PP
 .B mddb-cli dicom card
 \fB\-c\fR \fICOLLECTION\fR \fB\-\-subject\fR \fIID\fR [\fB\-\-deidentify\fR]
 .PP
@@ -224,8 +269,11 @@ with their measurements and notes, events, and results with their values over ti
 .br
 .B mddb-cli dicom facts set
 \fB\-c\fR \fICOLLECTION\fR \fB\-\-subject\fR \fIID\fR \fIFACT\fR=\fIVALUE\fR[@\fIDATE\fR|@\fIYEAR\fR]...
+.br
+.B mddb-cli dicom facts delete
+\fIKEY\fR \fB\-c\fR \fICOLLECTION\fR
 .PP
-Shows and sets facts about a patient, such as
+Shows, sets and deletes facts about a patient, such as
 .BR patientHeightM=1.65@2024\-05\-01 ,
 which a report uses beside the measurements. A height, a weight and a waist need
 the date, YYYY-MM-DD; an operation or a diagnosis can have the year.
@@ -272,6 +320,19 @@ nothing is there.
 .PP
 Measures two series of one subject and prints what changed.
 \fB\-\-compare\-options\fR is for the vessels only.
+.PP
+.B mddb-cli dicom appendix\fR|\fBentheses
+\fISERIES\fR \fB\-c\fR \fICOLLECTION\fR [\fB\-\-options\fR \fIJSON\fR]
+.PP
+Looks for the appendix, or for calcium at the attachments of tendons around the
+pelvis, in a CT series. The first line says how much the answer is worth, and the
+lines after it why. The bowel is measured first for the appendix when that was not
+done. CT does not show tears or inflammation of tendons.
+.PP
+.B mddb-cli dicom appendix\-compare\fR|\fBentheses\-compare
+\fIEARLIER\fR \fILATER\fR \fB\-c\fR \fICOLLECTION\fR [\fB\-\-options\fR \fIJSON\fR]
+.PP
+Measures two series of one subject and prints what changed.
 .PP
 .B mddb-cli dicom references list
 .PP

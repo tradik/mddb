@@ -16,7 +16,7 @@ func TestDicomConfigDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.PseudonymKey != nil || c.KeepIdentifiers || c.McpIdentifiers || c.KeepDescriptions || c.AllowNoAuth || c.Embed || c.Describe || c.KeepDemographics ||
+	if c.PseudonymKey != nil || c.KeepIdentifiers || c.McpIdentifiers || c.McpSegmenter || c.KeepDescriptions || c.AllowNoAuth || c.Embed || c.Describe || c.KeepDemographics ||
 		c.BurnedIn != dicomBurnedInFlagged || c.MaxUploadBytes != 1<<30 || c.MaxSeriesBytes != 1<<30 || c.MaxAnalysisBytes != 1<<30 {
 		t.Errorf("defaults: %#v, %+v", c, c)
 	}
@@ -25,14 +25,14 @@ func TestDicomConfigDefaults(t *testing.T) {
 func TestDicomConfigReadsEverySetting(t *testing.T) {
 	key := strings.Repeat("k", 32)
 	c, err := parseDicomConfig(dicomEnv(map[string]string{
-		dicomPseudonymKeyEnv: key, dicomKeepIdentifiersEnv: "true", dicomMcpIdentifiersEnv: "true", dicomKeepDescriptionsEnv: "TRUE", dicomBurnedInEnv: "Strict",
-		dicomAllowNoAuthEnv: "true", dicomMaxUploadBytesEnv: "10", dicomMaxSeriesBytesEnv: "20", dicomMaxAnalysisBytesEnv: "30", dicomEmbedEnv: "true", dicomDescribeEnv: "true", dicomKeepDemographicsEnv: "true",
+		dicomPseudonymKeyEnv: key, dicomKeepIdentifiersEnv: "true", dicomMcpIdentifiersEnv: "true", dicomMcpSegmenterEnv: "true", dicomKeepDescriptionsEnv: "TRUE", dicomBurnedInEnv: "Strict",
+		dicomAllowNoAuthEnv: "true", dicomMaxUploadBytesEnv: "10", dicomMaxSeriesBytesEnv: "20", dicomMaxAnalysisBytesEnv: "30", dicomMaxAttachmentBytesEnv: "40", dicomEmbedEnv: "true", dicomDescribeEnv: "true", dicomKeepDemographicsEnv: "true",
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(c.PseudonymKey) != key || !c.KeepIdentifiers || !c.McpIdentifiers || !c.KeepDescriptions || !c.AllowNoAuth || !c.Embed || !c.Describe || !c.KeepDemographics ||
-		c.BurnedIn != dicomBurnedInStrict || c.MaxUploadBytes != 10 || c.MaxSeriesBytes != 20 || c.MaxAnalysisBytes != 30 {
+	if string(c.PseudonymKey) != key || !c.KeepIdentifiers || !c.McpIdentifiers || !c.McpSegmenter || !c.KeepDescriptions || !c.AllowNoAuth || !c.Embed || !c.Describe || !c.KeepDemographics ||
+		c.BurnedIn != dicomBurnedInStrict || c.MaxUploadBytes != 10 || c.MaxSeriesBytes != 20 || c.MaxAnalysisBytes != 30 || c.MaxAttachmentBytes != 40 {
 		t.Error("a setting was not read")
 	}
 	for _, format := range []string{"%v", "%+v", "%#v", "%s"} {

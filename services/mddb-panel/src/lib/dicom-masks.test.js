@@ -14,6 +14,7 @@ describe('maskFacts', () => {
     expect(maskFacts(maskOf(1, 'left', { method: 'imported', volumeMm3: undefined, meanHu: 0, sdHu: 12, minHu: -5, maxHu: 60 }))).toEqual([
       'An imported mask', '151,000 voxels', 'Mean 0 HU', 'Standard deviation 12 HU', 'Values -5 to 60 HU', 'Review status: candidate',
     ]);
+    expect(['builtin', 'seeds'].map((source) => maskFacts(maskOf(1, 'left', { source }))[0])).toEqual(['Outlined by the server', 'A region grown from your point']);
     expect(maskFacts(maskOf(1, 'left', { method: 'other', meanHu: null, volumeMm3: null, minHu: 1 }))).toEqual(['other', '151,000 voxels', 'Review status: candidate']);
   });
 });

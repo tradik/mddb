@@ -1,5 +1,5 @@
 /**
- * Dense foci: small parts of a kidney or the gallbladder that are much denser
+ * Dense foci: small parts of a kidney, the gallbladder, the urinary bladder or the pancreas that are much denser
  * than what lies around them. The server says of each what it could be and
  * why. A possible stone is named as one, any other stays a dense focus, and
  * the clinician confirms or rejects it.
@@ -12,7 +12,8 @@ export const FOCUS_COLOR = '#76ff03';
 /** Everything up to 1600 HU stays apart, as in a window for bone. */
 export const FOCUS_WINDOW = { name: 'Dense foci', center: 600, width: 2000 };
 
-const HOLDERS = ['left kidney', 'right kidney', 'gallbladder'];
+const HOLDERS = ['left kidney', 'right kidney', 'gallbladder', 'urinary bladder', 'pancreas, body and tail'];
+const STONES = { possibleStone: 'Possible stone', possibleBladderStone: 'Possible bladder stone' };
 const REGIONS = { collectingSystem: 'in the collecting system', parenchyma: 'in the tissue of the organ', hilum: 'at the hilum', lumen: 'inside the organ' };
 const THIRDS = { upper: 'upper third', middle: 'middle third', lower: 'lower third' };
 const STATES = { present: 'present', absent: 'not seen', ambiguous: 'ambiguous', notAssessed: 'not assessed' };
@@ -22,8 +23,8 @@ const SAME_PLACE_MM = 1;
 /** Whether the server looks for dense foci in an organ. */
 export const canHoldFoci = (label) => HOLDERS.includes(label.toLowerCase());
 export const isFocus = ({ kind }) => kind === 'focus';
-export const isPossibleStone = ({ suggestion }) => suggestion === 'possibleStone';
-export const focusName = (focus) => (isPossibleStone(focus) ? 'Possible stone' : 'Dense focus');
+export const isPossibleStone = ({ suggestion }) => suggestion in STONES;
+export const focusName = (focus) => STONES[focus.suggestion] ?? 'Dense focus';
 
 /** Where in its organ a focus lies. */
 export const placeText = ({ region, third } = {}) => [REGIONS[region], THIRDS[third]].filter(Boolean).join(', ');

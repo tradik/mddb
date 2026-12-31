@@ -31,7 +31,10 @@ const (
 // dicomOrganLabels are the labels of masks without one from the caller.
 var dicomOrganLabels = map[locate.Organ]string{
 	locate.Liver: "Liver", locate.Spleen: "Spleen", locate.LeftKidney: "Left kidney", locate.RightKidney: "Right kidney",
-	locate.Gallbladder: "Gallbladder",
+	locate.Gallbladder: "Gallbladder", locate.Stomach: "Stomach", locate.Pancreas: "Pancreas, body and tail", locate.UrinaryBladder: "Urinary bladder",
+	locate.LeftPsoas: "Left psoas muscle", locate.RightPsoas: "Right psoas muscle", locate.LeftLung: "Left lung", locate.RightLung: "Right lung",
+	locate.LeftRibs: "Left ribs", locate.RightRibs: "Right ribs", locate.LeftHipBone: "Left hip bone", locate.RightHipBone: "Right hip bone",
+	locate.Sacrum: "Sacrum", locate.LeftFemoralHead: "Left femoral head", locate.RightFemoralHead: "Right femoral head",
 }
 
 // dicomLocated says how the server found an organ; part of the metadata of the
@@ -78,19 +81,23 @@ func (d *dicomSeries) locate(ctx context.Context, req *dicomSegmentRequest, memo
 	if err := memory.reserve(ctx, d.locateBytes(series.Spacing), errDicomSegmentTooLarge); err != nil {
 		return nil, err
 	}
-	found, err := locate.Find(ctx, series, locate.Organ(req.Organ))
+	series.Sacrum = req.sacrum
+	if req.search == nil {
+		req.search = &dicomOrganSearch{}
+	}
+	found, err := req.search.find(ctx, series, dicomSeriesDigest(d.manifest), locate.Organ(req.Organ))
 	if err != nil {
 		return nil, dicomLocateError(req.Organ, err)
 	}
 	mask, report, err := segment.Grow(ctx, series.Dims, found.Reader, segment.Options{
-		Seeds: []segment.Voxel{found.Seed}, Min: found.Min, Max: found.Max, Within: found.Within,
+		Seeds: found.Seeds, Min: found.Min, Max: found.Max, Within: found.Within,
 		MaxBorderFraction: 1, // the package has judged how much of it lies on the end of the scan
 	})
 	if err != nil {
 		return nil, dicomGrowError(err, report)
 	}
 	n := &dicomNewMask{
-		label: req.Label, slug: req.slug, method: dicomMaskGrown, mask: mask, report: &report, seeds: []dicomSeed{dicomSeed(found.Seed)},
+		label: req.Label, slug: req.slug, method: dicomMaskGrown, mask: mask, report: &report, seeds: dicomSeeds(found.Seeds),
 		located: &dicomLocated{organ: req.Organ, confidence: found.Confidence, incomplete: found.CutOff, checks: found.Checks},
 	}
 	return n, d.measureMask(ctx, n)
@@ -122,6 +129,14 @@ func (d *dicomSeries) locateBytes(spacing segment.Spacing) int64 {
 	dims := dicomDims(d.manifest)
 	return d.growBytes(dicomRange{End: dims.Slices}, 0) + segment.MaskBytes(dims) + 2*dicomAveragedSlices*d.sliceValues() +
 		locate.GridBytes(dims, spacing)
+}
+
+func dicomSeeds(voxels []segment.Voxel) []dicomSeed {
+	seeds := make([]dicomSeed, len(voxels))
+	for i, v := range voxels {
+		seeds[i] = dicomSeed(v)
+	}
+	return seeds
 }
 
 // organRefusal says why an organ cannot be searched in the series.
@@ -157,6 +172,9 @@ func (l *dicomLocated) meta(m dicomMeta) {
 func (l *dicomLocated) answer(a *dicomMaskAnswer, seeds []dicomSeed) {
 	a.Organ, a.Located, a.Confidence, a.Incomplete = l.organ, dicomLocatedAutomatically, &l.confidence, l.incomplete
 	a.Checks, a.Seeds = l.checks, slices.Clone(seeds)
+	if caveat := dicomOrganCaveats[locate.Organ(l.organ)]; caveat != "" {
+		a.Caveats = append(a.Caveats, caveat)
+	}
 	if l.incomplete {
 		a.Caveats = append(a.Caveats, dicomCaveatIncomplete)
 	}

@@ -31,7 +31,7 @@ func (s *scene) foci(sites []Site) (out []Focus, beside int) {
 		}
 		centre := s.middle(part)
 		site, mm := nearest(sites, centre)
-		if i, _ := s.Cell(centre); s.filled[i] || mm > s.opts.MaxDistanceMm { // dense places in the marrow are bone
+		if i, _ := s.Cell(centre); mm > s.opts.MaxDistanceMm || s.filled[i] || s.inMarrow(centre) { // dense places in the marrow are bone
 			continue
 		}
 		shell, gas := s.around(part)
@@ -40,7 +40,7 @@ func (s *scene) foci(sites []Site) (out []Focus, beside int) {
 			continue
 		}
 		f := Focus{Focus: s.Measure(s.grow(part, shell), shell, s.noise), Site: site.Name, Side: site.Side}
-		if f.VolumeMm3.Value < s.opts.LeastVolumeMm3 {
+		if f.VolumeMm3.Value < s.opts.LeastVolumeMm3 || runsAlong(part, f.DiametersMm[0].Value, s.awayBone) {
 			continue
 		}
 		s.locate(&f, sites)
@@ -131,15 +131,15 @@ func (s *scene) grow(part []int32, shell float64) []int32 {
 // gap measures how clearly a focus is separate from bone: by how far it is, and by
 // how far the values fall in between.
 func (s *scene) gap(f *Focus, shell float64) {
+	if !slices.Contains(s.bone, true) {
+		f.DistanceToBoneMm, f.SeparateConfidence = measured.New(0, 0), 1
+		return
+	}
 	from, least := f.Cells[0], float32(math.Inf(1))
 	for _, i := range f.Cells {
 		if s.awayBone[i] < least {
 			from, least = i, s.awayBone[i]
 		}
-	}
-	if math.IsInf(float64(least), 1) { // no bone in the view
-		f.DistanceToBoneMm, f.SeparateConfidence = measured.New(0, 0), 1
-		return
 	}
 	mm := math.Sqrt(float64(least))
 	a := s.Place(int(from))

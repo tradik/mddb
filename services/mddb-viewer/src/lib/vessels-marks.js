@@ -14,7 +14,8 @@ function cutOf(before, after, axis, index) {
   return { voxel: Object.fromEntries(AXES.map((name) => [name, a[name] + share * (b[name] - a[name])])), radiusMm: before.radiusMm + share * (after.radiusMm - before.radiusMm) };
 }
 
-function ringAt({ voxel, radiusMm }, axis, spacing) {
+/** A circle of voxels around a place, across an axis of the series. */
+export function ringAt({ voxel, radiusMm }, axis, spacing) {
   const [across, down] = AXES.filter((name) => name !== axis);
   return Array.from({ length: CORNERS + 1 }, (_, i) => {
     const angle = (i / CORNERS) * 2 * Math.PI;

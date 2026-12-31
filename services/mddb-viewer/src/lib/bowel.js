@@ -1,7 +1,7 @@
 /** What the bowel holds and the parts of it that could be followed, as numbers with their errors, sentences and the points of a chart. */
 import { formatValue } from '@panel/lib/dicom-format';
 import { bodyChanges } from './body';
-import { amountText } from './measured-value';
+import { amountText, unitOf } from './measured-value';
 import { clarityTexts } from './places';
 import { measurementText } from './systems';
 
@@ -22,8 +22,6 @@ const QUADRANTS = { upperLeft: 'upper left', upperRight: 'upper right', lowerLef
 const LOCATIONS = { nonDependentWall: 'under the upper wall of the abdomen', underDiaphragm: 'under the diaphragm', aroundLiver: 'around the liver', retroperitoneum: 'behind the abdominal cavity', bowelWall: 'in the wall of bowel', betweenLoops: 'between loops' };
 const quadrantText = (id) => QUADRANTS[id] ?? id;
 
-const UNITS = { Mm: 'mm', Ml: 'ml', Hu: 'HU', Cm2: 'cm²' };
-const unitOf = (name) => UNITS[/(Mm|Ml|Hu|Cm2)$/.exec(name)?.[1]] ?? '';
 const share = (value) => `${formatValue(Math.round(value * PERCENT))} %`;
 
 /** A place to look at, for the list and for the decision about it. */

@@ -29,10 +29,11 @@ func newDicomCmd() *cobra.Command {
 		Use:   "dicom",
 		Short: "Import and examine CT and X-ray studies (DICOM)",
 	}
-	cmd.AddCommand(newDicomImportCmd(), newDicomSegmentCmd(), newDicomReviewCmd(), newDicomReportCmd())
+	cmd.AddCommand(newDicomImportCmd(), newDicomSegmentCmd(), newDicomOrgansCmd(), newDicomReviewCmd(), newDicomReportCmd())
 	cmd.AddCommand(newDicomAnalysisCmds()...)
 	cmd.AddCommand(newDicomEventsCmd(), newDicomFactsCmd(), newDicomHistoryCmd(), newDicomHypothesesCmd())
-	cmd.AddCommand(newDicomResultsCmd(), newDicomCardCmd(), newDicomReferencesCmd())
+	cmd.AddCommand(newDicomResultsCmd(), newDicomCardCmd(), newDicomReferencesCmd(), newDicomAttachmentsCmd())
+	cmd.AddCommand(newDicomSegmenterCmd(), newDicomCurrentCmd())
 	return cmd
 }
 

@@ -9,8 +9,10 @@ import (
 	"strings"
 
 	"mddb/internal/aorta"
+	"mddb/internal/appendix"
 	"mddb/internal/bodycomp"
 	"mddb/internal/bowel"
+	"mddb/internal/entheses"
 	"mddb/internal/spine"
 	"mddb/internal/storage"
 	"mddb/internal/vessels"
@@ -26,6 +28,7 @@ type dicomHistoryBuilder struct {
 	masks      []dicomMaskInfo
 	stale      map[string]bool // by key of a mask
 	decisions  *dicomDecisions
+	places     *dicomHistoryPlaces
 	findings   []storage.Doc
 	explained  []storage.Doc
 	events     []dicomEvent
@@ -61,9 +64,9 @@ func (s *Server) newHistoryBuilder(ctx context.Context, q *dicomHistoryRequest, 
 		err = errors.Join(err, childErr)
 		return docs
 	}
-	b.masks = finishedDicomMasks(children(dicomKindMask, series))
+	b.masks = s.finishedMasks(q.Collection, children(dicomKindMask, series))
 	b.findings, b.explained = children(dicomKindFinding, series), children(dicomKindExplanation, studies)
-	b.decisions = newDicomDecisions(b.findings)
+	b.decisions, b.places = newDicomDecisions(b.findings), newHistoryPlaces(b.findings)
 	if err != nil {
 		return nil, errDicomDocumentRead
 	}
@@ -121,7 +124,7 @@ func (b *dicomHistoryBuilder) addStudies(ctx context.Context) {
 
 // analyses are the results that are kept of a series.
 func (b *dicomHistoryBuilder) analyses(ctx context.Context, seriesKey string) []dicomHistoryAnalysis {
-	out := []dicomHistoryAnalysis{{Analysis: dicomAnalysisSpine}, {Analysis: dicomAnalysisAorta}, {Analysis: dicomAnalysisBody}, {Analysis: dicomAnalysisWall}, {Analysis: dicomAnalysisBowel}, {Analysis: dicomAnalysisVessels}}
+	out := []dicomHistoryAnalysis{{Analysis: dicomAnalysisSpine}, {Analysis: dicomAnalysisAorta}, {Analysis: dicomAnalysisBody}, {Analysis: dicomAnalysisWall}, {Analysis: dicomAnalysisBowel}, {Analysis: dicomAnalysisVessels}, {Analysis: dicomAnalysisAppendix}, {Analysis: dicomAnalysisEntheses}}
 	d, err := b.s.openDicomSeries(ctx, b.collection, seriesKey)
 	for i := range out {
 		out[i].State = dicomStateNotAnalysed
@@ -143,10 +146,15 @@ func (b *dicomHistoryBuilder) analyses(ctx context.Context, seriesKey string) []
 			section = reportBowel(v)
 		case *vessels.Vessels:
 			section = reportVessels(v)
+		case *appendix.Appendix:
+			section = reportAppendix(v)
+		case *entheses.Entheses:
+			section = reportEntheses(v)
 		default:
 			continue
 		}
 		out[i].State = dicomStateMeasured
+		b.places.find(out[i].Analysis, seriesKey, kept)
 		b.measure(seriesKey, section)
 		for _, m := range section.Measures {
 			out[i].Measures = append(out[i].Measures, dicomHistoryMeasure{m.Name, m.Value, m.Unit, m.Uncertainty})

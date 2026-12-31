@@ -124,6 +124,44 @@ func TestCurrentOutline(t *testing.T) {
 	}
 }
 
+// An outline made before the series changed counts for nothing while there is
+// another one, whoever chose it.
+func TestCurrentOutlineIsNotOutOfDate(t *testing.T) {
+	s, m := smtPhantom(t)
+	own := smtOrgans(t, s, m, serKey, locate.Liver)[locate.Liver]
+	model := smtModelMask(t, s, serKey)
+	smtChoose(t, s, own)
+	old := map[string]string{dicomMetaSeriesDigest: "before"}
+	smtMeta(t, s, own, old)
+	if got := smtCurrent(t, s); got != model {
+		t.Errorf("%s is out of date", got)
+	}
+	timeline, err := s.dicomTimeline(t.Context(), &dicomTimelineRequest{Collection: "docs", SubjectID: "S1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, mask := range timeline.Studies[0].Series[0].Masks {
+		if mask.Current != (mask.Key == model) || mask.Stale != (mask.Key == own) {
+			t.Errorf("%+v", mask)
+		}
+	}
+	report := mskDecode[dicomReport](t, owuiCall(s, &JWTClaims{Username: "alice"}, http.MethodGet, "/v1/dicom/report?collection=docs&study="+timeline.Studies[0].Key, nil, nil), http.StatusOK)
+	if len(report.Organs) != 1 || report.Organs[0].MaskKey != model || len(report.NotReviewed) != 0 {
+		t.Errorf("%+v %+v", report.Organs, report.NotReviewed)
+	}
+	// Not even when it is the only one that nobody rejected: it cannot be used.
+	smtMeta(t, s, model, map[string]string{dicomMetaReviewStatus: dicomReviewRejected})
+	if got := smtCurrent(t, s); got != model {
+		t.Errorf("%s is out of date", got)
+	}
+	smtRefused(t, s, "/v1/dicom/mask/current", `{"collection":"docs","mask":"`+own+`"}`, http.StatusConflict)
+	// With all of them out of date the other rules decide.
+	smtMeta(t, s, model, old)
+	if got := smtCurrent(t, s); got != own {
+		t.Errorf("%s", got)
+	}
+}
+
 func TestCompareOutlines(t *testing.T) {
 	made := func(at string) *dicomMadeByModel { return &dicomMadeByModel{At: at} }
 	order := []*dicomMaskInfo{
@@ -156,7 +194,9 @@ func TestChoosingAnOutlineIsRefused(t *testing.T) {
 	ask(http.StatusConflict, "noOrgan", key)
 	ask(http.StatusNotFound, "", serKey+"/masks/none")
 	ask(http.StatusBadRequest, "", "")
-	smtRefused(t, s, "/v1/dicom/mask/current", `{"mask":"x"}`, http.StatusBadRequest)
+	if (&dicomMaskCurrentRequest{Mask: "x"}).validate() == nil {
+		t.Error("no collection")
+	}
 	smtMeta(t, s, key, map[string]string{dicomMetaOrgan: "liver", dicomMetaReviewStatus: dicomReviewRejected})
 	ask(http.StatusConflict, "rejected", key)
 	smtMeta(t, s, key, map[string]string{dicomMetaReviewStatus: dicomReviewCandidate, dicomMetaImportState: dicomImportPartial})
@@ -171,10 +211,9 @@ func TestChoosingAnOutlineIsRefused(t *testing.T) {
 	if err := s.markCurrent(smtAlice(t), "docs", &mask, doc); err == nil {
 		t.Error("a change was overwritten")
 	}
-	mask.SeriesKey = "dicom/none"
-	if err := s.markCurrent(smtAlice(t), "docs", &mask, doc); err == nil {
-		t.Error("there is no such series")
-	}
+	// Its series is gone.
+	smtMeta(t, s, key, map[string]string{metaParent: "dicom/none"})
+	ask(http.StatusNotFound, "", key)
 }
 
 // An organ is asked for by name, and the outline of the model is preferred.

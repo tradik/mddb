@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"slices"
 
 	"mddb/internal/bodycomp/trunk"
 	"mddb/internal/segment"
@@ -193,6 +194,9 @@ func (a *analysis) measure(ctx context.Context) error {
 	a.groinPlaces(&w.Groin, sides)
 	a.hiatus()
 	w.Contour = s.contour()
+	if slices.ContainsFunc(w.Contour, func(r Ring) bool { return r.Slice == nil }) {
+		w.ContourSliceReason = reasonRingCut
+	}
 	a.warn()
 	return ctx.Err()
 }

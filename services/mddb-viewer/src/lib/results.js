@@ -18,6 +18,7 @@ import { cautionsOf, volumeText } from './mask-size';
 import { changeText, errorBetween, measured } from './measurement-error';
 import { isUnusual, unusualFacts } from './novelty';
 import { noteKey } from './organ-note';
+import { modelName } from './outlines';
 import { isOversized } from './organs';
 
 const huText = (value, uncertainty) => measured(value === undefined ? undefined : Math.round(value), 'HU', uncertainty);
@@ -28,7 +29,8 @@ const REFUSED = ['rejected', 'notRelevant'];
 export const conclusionKey = (seriesKey) => `${seriesKey}/findings/conclusion`;
 
 /** How the outline of an organ was made. */
-export function outlinedBy({ method, located }) {
+export function outlinedBy({ method, located, model }) {
+  if (model) return `model ${modelName(model)}`;
   if (method === 'imported') return 'imported';
   return located ? 'automatic' : 'by click';
 }

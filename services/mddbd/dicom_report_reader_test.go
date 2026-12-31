@@ -256,9 +256,10 @@ func TestReportHasThePatient(t *testing.T) {
 	for _, kind := range []string{"spine", "aorta", "body"} {
 		anaCall(t, s, kind, `"key":"`+trunkAfter+`"`)
 	}
-	for _, more := range []string{"", "&deidentify=true"} {
+	// Without identification the weight is rounded, and what was worked out stays.
+	for more, weight := range map[string]string{"": "Weight: 92.5 kg", "&deidentify=true": "Weight: 95 kg"} {
 		r := mskDecode[*dicomReport](t, owuiCall(s, &JWTClaims{Username: "alice"}, http.MethodGet, "/v1/dicom/report?collection=docs&study=dicom/72"+more, nil, nil), http.StatusOK)
-		allOf(t, "with facts"+more, r.text(), "\nPatient\n", "Height: 1.8 m", "Weight: 92.5 kg", "body mass index: 28.5 kg/m2", "body surface area: 2.15 m2",
+		allOf(t, "with facts"+more, r.text(), "\nPatient\n", "Height: 1.8 m", weight, "body mass index: 28.5 kg/m2", "body surface area: 2.15 m2",
 			"area of the muscles over the square of the height: ", "diameter of the aorta over body surface area: ")
 	}
 	w := &reportText{}

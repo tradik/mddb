@@ -35,7 +35,7 @@ var pinnedKeyScopeTable = map[string][]string{
 	// brings a sync rule's mirror up to date for whoever may read it,
 	// read-only keys included.
 	"1101111111": {"aggregate", "autocomplete", "bulk_ingest_list", "classify_document", "code_graph", "code_search", "code_symbol",
-		"cross_search", "dicom_aorta", "dicom_aorta_compare", "dicom_body", "dicom_body_compare", "dicom_bowel", "dicom_bowel_compare", "dicom_compare", "dicom_history", "dicom_hypotheses", "dicom_image", "dicom_measure", "dicom_report", "dicom_review",
+		"cross_search", "dicom_aorta", "dicom_aorta_compare", "dicom_appendix", "dicom_appendix_compare", "dicom_body", "dicom_body_compare", "dicom_bowel", "dicom_bowel_compare", "dicom_compare", "dicom_entheses", "dicom_entheses_compare", "dicom_history", "dicom_hypotheses", "dicom_image", "dicom_measure", "dicom_report", "dicom_review", "dicom_segmenter", "dicom_segmenter_job",
 		"dicom_spine", "dicom_spine_compare", "dicom_timeline", "dicom_vessels", "dicom_vessels_compare", "dicom_wall", "dicom_wall_compare", "export_documents", "find_duplicates", "full_text_search", "geo_polygon", "geo_search",
 		"geo_within", "get_checksum", "get_collection_config", "get_document_meta", "get_indexing_status",
 		"get_meta_keys", "get_schema", "hybrid_search", "list_curation_rules", "list_revisions", "list_stopwords",
@@ -44,7 +44,7 @@ var pinnedKeyScopeTable = map[string][]string{
 	// Writes of the collections named.
 	"0100001011": {"add_document", "add_documents_batch", "add_eval_query", "add_stopwords", "add_synonym",
 		"bulk_ingest_submit", "create_curation_rule", "delete_collection", "delete_document", "delete_documents_batch",
-		"delete_schema", "delete_stopwords", "delete_synonym", "delete_where", "dicom_segment", "fts_reindex", "import_url",
+		"delete_schema", "delete_stopwords", "delete_synonym", "delete_where", "dicom_organs", "dicom_segment", "dicom_segmenter_cancel", "dicom_segmenter_run", "fts_reindex", "import_url",
 		"ingest_documents", "register_webhook", "restore_revision", "set_collection_config", "set_schema", "set_ttl",
 		"set_ttl_where", "truncate_revisions", "update_document", "update_where", "upload_file", "vector_reindex",
 		"wordpress_publish"},

@@ -57,7 +57,7 @@ func TestLimitWithinError(t *testing.T) {
 		t.Errorf("no limit within an error: %+v", e.Possible)
 	}
 	// Two limits within their errors give four combinations.
-	e = estimatesOf(t, factsWith(890, 30, 89, 4, 15, 500), &Input{})["attenuationAndDistance2008"]
+	e = estimatesOf(t, factsWith(890, 30, 89, 4, 15, 500), &Input{FociInKidney: new(1)})["attenuationAndDistance2008"]
 	if len(e.Possible) != 4 || e.Estimate.Percent != 91 || *e.LowPercent != 41 || *e.HighPercent != 91 {
 		t.Errorf("two limits: %+v", e.Possible)
 	}
@@ -76,22 +76,28 @@ func TestPopulation(t *testing.T) {
 	}
 	small := estimatesOf(t, factsWith(500, 30, 90, 4, 6, 100), &Input{})
 	why(small["tripleD2019"], false, "below the 10 mm")
-	why(small["attenuationAndDistance2008"], true, "number of foci was not given")
+	why(small["attenuationAndDistance2008"], false, "number of stones not known")
 	why(small["tripleD2015"], true, "states no limits of stone size")
 	why(estimatesOf(t, factsWith(500, 30, 90, 4, 25, 4000), &Input{})["tripleD2019"], false, "above the 20 mm")
 	why(estimatesOf(t, factsWith(500, 30, 90, 4, 10.2, 300), &Input{})["tripleD2019"], true, "lower limit")
 	why(estimatesOf(t, factsWith(500, 30, 90, 4, 19.8, 3000), &Input{})["tripleD2019"], true, "upper limit")
 	f := factsWith(500, 30, 90, 4, 15, 1000)
 	f.Position = Position{Third: ThirdMiddle, ThirdsPossible: []string{ThirdMiddle}, Along: &measured.Value{}}
-	why(estimatesOf(t, f, &Input{})["quadrupleD2022"], true, "age of the patient is not known")
-	why(estimatesOf(t, f, &Input{AgeYears: number(12)})["quadrupleD2022"], false, "younger than")
+	why(estimatesOf(t, f, &Input{})["quadrupleD2022"], false, "age not known")
+	why(estimatesOf(t, f, &Input{Age: &AgeRange{From: 18}})["quadrupleD2022"], true, "")
+	why(estimatesOf(t, f, &Input{Age: &AgeRange{From: 15, To: number(19)}})["quadrupleD2022"], false, "age not known exactly enough")
+	why(estimatesOf(t, f, &Input{Age: &AgeRange{From: 12, To: number(13)}})["quadrupleD2022"], false, "younger than")
 	why(estimatesOf(t, f, &Input{FociInKidney: count(2)})["attenuationAndDistance2008"], false, "2 foci")
 	old := Population{MaxAgeYears: number(60)}
 	e := OutcomeEstimate{}
-	old.match(&e, f, &Input{AgeYears: number(70)})
-	if len(e.Reasons) != 1 {
+	for _, age := range []AgeRange{{From: 70}, {From: 55}, {From: 55, To: number(65)}} {
+		old.match(&e, f, &Input{Age: &age})
+	}
+	if len(e.Reasons) != 3 || !strings.Contains(e.Reasons[0], "older than") || !strings.Contains(e.Reasons[2], "exactly enough") {
 		t.Errorf("%+v", e.Reasons)
 	}
+	f.contrastUnknown = true
+	why(estimatesOf(t, f, &Input{})["tripleD2015"], false, "contrast agent not known")
 	f.SkinDistance.MeanMm = nil
 	why(estimatesOf(t, f, &Input{})["tripleD2015"], false, "skinToStoneMm was not measured")
 }
@@ -100,7 +106,7 @@ func TestPopulation(t *testing.T) {
 func TestLowerThird(t *testing.T) {
 	f := factsWith(500, 30, 90, 4, 15, 1000)
 	f.Position = Position{Third: ThirdLower, ThirdsPossible: []string{ThirdLower, ThirdMiddle}, Along: &measured.Value{}}
-	e := estimatesOf(t, f, &Input{})["quadrupleD2022"]
+	e := estimatesOf(t, f, &Input{Age: &AgeRange{From: 40, To: new(41.0)}})["quadrupleD2022"]
 	if len(e.Possible) != 2 || e.Estimate.IntervalBasis != intervalCalculated || e.Estimate.Patients == 0 {
 		t.Errorf("%+v", e)
 	}

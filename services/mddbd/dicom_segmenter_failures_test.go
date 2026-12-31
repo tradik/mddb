@@ -142,10 +142,14 @@ func TestSegmenterChangesDuringAJob(t *testing.T) {
 	t.Run("series", func(t *testing.T) {
 		s, m := smtServer(t)
 		id, hold := smtHeld(t, s, m, smtSeries)
-		dscSeries(func(c *serSeries) { c.slices = c.slices[:serSlices-1] }).store(t, s, "docs", serKey)
+		dscSeries(func(c *serSeries) {
+			for i := range c.slices {
+				c.slices[i].RescaleIntercept += 7
+			}
+		}).store(t, s, "docs", serKey)
 		close(hold)
 		job := smtWait(t, s, id, func(j *dicomSegmenterJobState) bool { return j.State != dicomJobRunning })
-		if got := m.Received(); job.State != dicomJobDone || len(got) != 2 || got[1].Grid.Slices != serSlices-1 {
+		if got := m.Received(); job.State != dicomJobDone || len(got) != 2 || slices.Equal(got[0].Values, got[1].Values) {
 			t.Errorf("%d volumes: %+v", len(got), job)
 		}
 	})
@@ -221,7 +225,7 @@ func TestSegmenterStoreErrors(t *testing.T) {
 // Two structures that mean the same organ are both kept under their own names,
 // and names that come out equal do not overwrite each other.
 func TestSegmenterNamesOfStructures(t *testing.T) {
-	c := &dicomSegmenterConfig{Names: map[string]string{"part a": "liver"}}
+	c := &dicomSegmenterConfig{Names: map[string]string{"a part": "liver"}}
 	named, problems := c.nameStructures(&segmenter.Result{Model: segmenter.Model{ID: "m"}, Structures: []segmenter.Structure{
 		{Label: 1, Name: "Liver", Voxels: 5}, {Label: 2, Name: "part_a", Voxels: 5}, {Label: 3, Name: "x-1", Voxels: 5}, {Label: 4, Name: "x 1", Voxels: 5}, {Label: 5, Name: "骨", Voxels: 5},
 	}})

@@ -1,7 +1,9 @@
 import { Ruler } from 'lucide-react';
 import { Change } from '../systems/SystemChange';
+import { AppendixTables } from '../systems/AppendixView';
 import { BodyTables } from '../systems/BodyView';
 import { BowelTables } from '../systems/BowelView';
+import { EnthesesTables } from '../systems/EnthesesView';
 import { SpineTables } from '../systems/SpineView';
 import ReducedNote from '../systems/ReducedNote';
 import { VesselTables } from '../systems/VesselsView';
@@ -22,9 +24,11 @@ const TABLES = {
   wall: ({ data }) => <WallTables data={data} />,
   bowel: ({ data }) => <BowelTables data={data} />,
   vessels: ({ data }) => <VesselTables data={data} />,
+  appendix: ({ data }) => <AppendixTables data={data} />,
+  entheses: ({ data }) => <EnthesesTables data={data} />,
 };
 
-/** What was measured of the spine, the aorta, the trunk, the abdominal wall, the bowel and the blood vessels. What was not measured can be asked for here. */
+/** What was measured of the spine, the aorta, the trunk, the abdominal wall, the bowel, the blood vessels, the appendix and the attachments of tendons. What was not measured can be asked for here. */
 export function SystemResults({ station, measured }) {
   const { systems, main: { series } } = station;
   const { at } = systems;

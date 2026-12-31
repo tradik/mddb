@@ -33,14 +33,16 @@ type dicomReport struct {
 	// Patient has the stated facts and what is calculated from them.
 	Patient *dicomReportPatient `json:"patient,omitempty"`
 
-	// Spine, Aorta, Body, Wall, Bowel and Vessels are there when they were measured at one of
-	// the dates. StoneFacts has the dense foci of the kidneys that nobody rejected.
+	// Spine, Aorta, Body, Wall, Bowel, Vessels, Appendix and Entheses (the
+	// attachments of tendons) are there when they were measured at one of the dates. StoneFacts has the dense foci of the kidneys that nobody rejected.
 	Spine      *dicomReportSection     `json:"spine,omitempty"`
 	Aorta      *dicomReportSection     `json:"aorta,omitempty"`
 	Body       *dicomReportSection     `json:"body,omitempty"`
 	Wall       *dicomReportSection     `json:"wall,omitempty"`
 	Bowel      *dicomReportSection     `json:"bowel,omitempty"`
 	Vessels    *dicomReportSection     `json:"vessels,omitempty"`
+	Appendix   *dicomReportSection     `json:"appendix,omitempty"`
+	Entheses   *dicomReportSection     `json:"entheses,omitempty"`
 	StoneFacts []dicomReportStoneFacts `json:"stoneFacts,omitempty"`
 	// Hypotheses are calculations a clinician stored.
 	Hypotheses []dicomReportCalculation `json:"hypotheses,omitempty"`
@@ -275,6 +277,8 @@ type dicomReportSection struct {
 	Notes    []string         `json:"notes,omitempty"`
 	// References set measures beside published values.
 	References []reference.Assessment `json:"references,omitempty"`
+	// Decisions are those of a clinician about the places to review in the notes.
+	Decisions []dicomMarkDecision `json:"decisions,omitempty"`
 
 	bounds []string // names of the measures that are lower bounds
 }

@@ -1,5 +1,7 @@
 package main
 
+import "reflect"
+
 // The output schema of dicom_review, and the parts it shares.
 
 func outDicomIndices() map[string]interface{} { return outObject(outIntegers("start", "end")) }
@@ -76,8 +78,10 @@ func outDicomNovelty(placed outProps) map[string]interface{} {
 	match := outArray(outObject(outAll(outTexts("set", "collection", "seriesKey", "maskKey", "studyDate"), outNumbers("distance"),
 		outProps{"centre": outObject(outIntegers("slice", "row", "column")), "centreMm": numbers})))
 	return outObject(outAll(outIntegers("descriptorVersion", "cubes", "regionsTotal"), outNumbers("cubeMm", "stepMm", "minZ"), outProps{
+		"space": outObject(outAll(outTexts("source", "model", "modelVersion"), outIntegers("dimension"))),
 		"sets": outArray(outObject(outAll(outTexts("name", "reason"), outIntegers("referenceSize"),
 			outProps{"insufficientReference": outType("boolean"), "masks": texts,
+				"structureDistances":    outArray(outObject(outAll(outTexts("maskKey"), outNumbers("distance")))),
 				"demographics":          outObject(outAll(outTexts("filter", "reason"), outIntegers("leftOut", "unknown"))),
 				"expectedFalseMarkRate": outFalseMarks()}))),
 		"regions": outArray(outObject(outAll(placed, outNumbers("volumeMl", "score"), outProps{"flaggedBy": texts, "evidence": match,
@@ -129,9 +133,10 @@ func outDicomReview() map[string]interface{} {
 			"changes": outArray(outObject(outAll(outTexts("fromDate", "toDate", "fromMaskKey", "toMaskKey"),
 				outNumbers(difference...), outErrors(difference...), outBeyond(difference...),
 				outProps{"flagged": texts, "limits": texts, "withinMeasurementError": texts}))),
-			"liverDensity": outLiverDensity(),
-			"references":   outReferences(),
-			"novelty":      outDicomNovelty(placed),
+			"liverDensity":    outLiverDensity(),
+			"pancreasDensity": mcpSchemaOf(reflect.TypeFor[dicomPancreasDensity]()),
+			"references":      outReferences(),
+			"novelty":         outDicomNovelty(placed),
 			"rules": outObject(outAll(outNumbers("minZ", "minVolumeMl", "minVolumeChangePercent", "minMeanChangeHu", "denseMinHu",
 				"raisedMinZ", "raisedMinDifferenceHu", "measurementErrorFactor"),
 				outIntegers("denseMinVoxels"))),

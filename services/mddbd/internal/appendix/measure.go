@@ -48,22 +48,23 @@ func (s *scene) largest(stations []Station, out *Appendix) {
 			at = append(at, i)
 		}
 	}
-	best, most := -1, 0.0
+	var best *Station
+	most := 0.0
 	for k := range at {
 		var near []float64
 		for j := max(0, k-1); j <= min(len(at)-1, k+1); j++ {
 			near = append(near, stations[at[j]].DiameterMm.Value)
 		}
 		if mm := median(near); mm > most {
-			best, most = at[k], mm
+			best, most = &stations[at[k]], mm
 		}
 	}
-	if best < 0 {
+	if best == nil {
 		return
 	}
-	v := stations[best].DiameterMm
+	v := best.DiameterMm
 	out.LargestDiameterMm = new(measured.New(most, 1, append(v.Uncertainty.Sources, measured.Even(basisSpread, v.Value-most))...).NotBelow(0))
-	out.LargestAt = &stations[best].Place
+	out.LargestAt = &best.Place
 }
 
 // wall is the thickness over the stations that show one.

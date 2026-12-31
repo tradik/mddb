@@ -74,7 +74,7 @@ func (l *dicomMeasures) addWall(w *wall.Wall) {
 		side *wall.GroinSide
 	}{{"groinLeftCalibreMm", w.Groin.Left}, {"groinRightCalibreMm", w.Groin.Right}} {
 		if side.side != nil {
-			add(side.name, &side.side.CalibreMm)
+			add(side.name, side.side.CalibreMm)
 		}
 	}
 	add("groinAsymmetryMl", w.Groin.AsymmetryMl)
@@ -100,6 +100,14 @@ func wallNotAssessed(w *wall.Wall) []string {
 	} {
 		if !part.assessable {
 			out = append(out, "Not assessed, "+part.name+": "+sentence(part.reason))
+		}
+	}
+	for _, side := range []struct {
+		name string
+		side *wall.GroinSide
+	}{{"left", w.Groin.Left}, {"right", w.Groin.Right}} {
+		if side.side != nil && side.side.CalibreMm == nil {
+			out = append(out, "Not measured, thickest structure in the "+side.name+" groin: "+sentence(side.side.Reason))
 		}
 	}
 	for i := range w.NotAssessed {

@@ -13,7 +13,8 @@ field is in [openapi.yaml](openapi.yaml).
 
 ## Common rules
 
-- `POST /v1/dicom/segment`, `POST /v1/dicom/mask`, `POST /v1/dicom/describe`,
+- `POST /v1/dicom/segment`, `POST /v1/dicom/organs`, `POST /v1/dicom/mask`, `POST /v1/dicom/mask/current`,
+  `POST /v1/dicom/segmenter/run` and `/cancel`, `POST /v1/dicom/describe`,
   `POST /v1/dicom/explain`, `POST /v1/dicom/explain/approve` and the changes of
   [clinical events](#clinical-events) need `write` on the collection, and the other routes
   need `read`. The [analyses of a whole series](#post-v1dicomspine) need `write` only to store masks,
@@ -25,7 +26,7 @@ field is in [openapi.yaml](openapi.yaml).
 - Answers carry `Cache-Control: no-store`.
 - Requests count towards the limit on heavy queries,
   `MDDB_SEARCH_MAX_CONCURRENT`, until their answer is ready to be sent.
-  `/v1/dicom/segment`, `/v1/dicom/review` and the [analyses of a whole series](#post-v1dicomspine)
+  `/v1/dicom/segment`, `/v1/dicom/organs`, `/v1/dicom/review` and the [analyses of a whole series](#post-v1dicomspine)
   have [limits of their own](DICOM.md#large-series) instead,
   and so have [`/v1/dicom/describe`](#post-v1dicomdescribe),
   [`/v1/dicom/explain`](#post-v1dicomexplain), [`/v1/dicom/report`](#get-v1dicomreport)
@@ -156,7 +157,11 @@ made again. `organ`, `located: "automatic"` and `confidence` are
 set for an organ [the server found](DICOM.md#finding-an-organ), with
 `incomplete: true` when the scan ends inside it. `sizeMm` is the extent of the
 mask along the columns, rows and slices. `focus` describes a
-[dense focus](DICOM.md#extracting-a-dense-focus) stored as a mask. A study has
+[dense focus](DICOM.md#extracting-a-dense-focus) stored as a mask. `source` says where a mask
+comes from: `builtin` for the rules of the server, `seeds`, `imported`, or `segmenter` for a
+[segmentation model](DICOM.md#using-a-segmentation-model), which adds `model` and `structure`.
+`current: false` marks an outline that [another one stands in for](DICOM.md#which-outline-counts),
+and `currentSince` is the time a person chose one. A study has
 `patientSex`, `patientAgeBand`, `patientWeightKg` and `patientHeightM` when they are
 [stored](DICOM.md#facts-about-the-patient). `uncertainty` of a mask holds the
 [errors](DICOM.md#measurement-error) of `volumeMm3`, `meanHu` and, for a dense
@@ -596,8 +601,9 @@ and answer. The answer has the status `201`.
 | Field | Default | Meaning |
 |---|---|---|
 | `collection`, `key` | | Required. `key` is the key of the series |
-| `organ` | | `liver`, `spleen`, `leftKidney`, `rightKidney` or `gallbladder`: [the server finds it](DICOM.md#finding-an-organ). Only `label` and `name` go with it |
+| `organ` | | Name of a structure, such as `leftKidney`: [the server finds it](DICOM.md#finding-an-organ). Only `label` and `name` go with it |
 | `focus` | | [A dense focus](DICOM.md#extracting-a-dense-focus): `mask`, the key of the mask of the organ, and `centre`; optionally `organ`, `denseMinHu` and `denseMinVoxels` as in the [review](#post-v1dicomreview). Only `label` and `name` go with it |
+| `prefer` | `builtin` | With `organ`: `segmenter` takes the stored outline of the [segmentation model](DICOM.md#which-outline-counts) and looks for the organ only when there is none |
 | `label` | | Name of the structure, cut to 64 bytes. Required with `seeds` |
 | `name` | the label | Last part of the key of the mask, at most 64 bytes |
 | `seeds` | | 1 to 16 points `{"slice", "row", "column"}` inside the structure |
@@ -621,6 +627,8 @@ outside the image never belong to a region.
 | `uncertainty` | [Errors](DICOM.md#measurement-error) of `volumeMm3`, `meanHu` and, for a dense focus, `maxDiameterMm` |
 | `organ`, `located`, `confidence`, `incomplete`, `checks`, `seeds` | For an organ the server found: how well it fits, whether the scan ends inside it, the tests it passed, and the point the region was grown from |
 | `focus` | For a dense focus: `parentMask`, `centreMm`, `maxDiameterMm`, `maxHu`, `coreHu`, `position`, `suggestion` and `confidence` |
+| `source`, `model`, `structure` | Where the outline comes from, as in the [timeline](#get-v1dicomtimeline) |
+| `fallback` | With `prefer: segmenter`, why the server looked itself: `reason` is `notConfigured`, `notRun`, `notInResult` or `unusable`, with a `message`. It is also in the `409` when the server did not find the organ either |
 | `report` | How the region grew, see below. Absent for an imported mask and a dense focus |
 | `reviewStatus`, `caveats` | Always `candidate`, and statements to show with the result |
 
@@ -647,6 +655,67 @@ another request changed the same mask meanwhile.
 
 `503` means that two regions or reviews are being worked on already, or that no memory is
 left for another. `Retry-After` gives the seconds to wait.
+
+## POST /v1/dicom/organs
+
+Looks for all organs the server can find in a CT series and stores a mask of each,
+as `/v1/dicom/segment` does for one. What each answer means is in
+[Finding all organs](DICOM.md#finding-all-organs). The answer has the status `200`,
+also when no organ was found.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `collection`, `key` | | Required. `key` is the key of the series |
+| `organs` | all | The [organs](DICOM.md#finding-an-organ) to look for |
+| `prefer` | `builtin` | As in `/v1/dicom/segment` |
+| `replace` | `false` | Makes masks that are there already again |
+
+```json
+{
+  "collection": "imaging",
+  "key": "dicom/2.25.1003/2.25.2003",
+  "organs": [
+    {
+      "organ": "spleen",
+      "label": "Spleen",
+      "status": "found",
+      "confidence": 0.86,
+      "maskKey": "dicom/2.25.1003/2.25.2003/masks/spleen",
+      "source": "builtin",
+      "volumeMl": 210.4,
+      "meanHu": 48.2,
+      "uncertainty": {"volumeMl": {"plusMinus": 9.1, "low": 201.3, "high": 219.5, "sources": []}}
+    },
+    {
+      "organ": "gallbladder",
+      "label": "Gallbladder",
+      "status": "notFound",
+      "reason": "notFound",
+      "message": "nothing in the usual place looks like the organ"
+    }
+  ],
+  "notLocated": [{"structure": "duodenum", "reason": "without contrast agent it cannot be told from the head of the pancreas and other loops of bowel"}],
+  "caveats": ["An organ that was not found can still be there. Nothing here says that an organ is healthy."],
+  "disclaimer": "Measurements for review by a clinician, not a diagnosis."
+}
+```
+
+| Field of `organs` | Meaning |
+|---|---|
+| `status` | `found`, `notFound` or `notAssessable` |
+| `reason`, `message` | Why there is no mask |
+| `confidence`, `checks` | How well the organ passed the checks of the algorithm. Not a probability |
+| `maskKey`, `source`, `incomplete` | The mask, where its outline comes from, and whether the scan ends inside the organ |
+| `kept` | `true` when the mask was there before the request |
+| `volumeMl`, `meanHu`, `uncertainty` | Size and density with their errors |
+| `fallback` | Why the server found the organ although `prefer` asked for a model |
+| `caveats` | What the mask of this organ leaves out |
+
+The work ends after five minutes, and that on one organ after 60 seconds. Organs that
+were not searched in that time have the reason `tooLong`. One that could not be searched
+or stored for another cause has the reason `failed`, and the others are searched all the
+same. The answer therefore lists every mask that was stored. Send the request again to
+search the missing ones. It takes one of the two places of `segment`, and `503` means the same.
 
 ## POST /v1/dicom/review
 
@@ -687,6 +756,7 @@ document.
 | `referenceCollection` | | Collection with studies of other subjects, on which you need `read`. Required for `reference` |
 | `matchDemographics` | `true` | Use only subjects of the same sex and a near age band, where the studies state both |
 | `similarTo` | | Voxel `{"slice", "row", "column"}`. The answer lists the 10 most similar places |
+| `space` | `builtin` | `segmenter` compares the [vectors of the segmentation model](DICOM.md#vectors-of-the-model). A mask without them gives `409` with `reason: noModelVectors` |
 
 Shortened to one dense focus:
 
@@ -731,11 +801,12 @@ Shortened to one dense focus:
 | `uncertainty` | Errors of `volumeMm3` of the mask and of the mean. Every part of the answer that holds measurements has its own, with one entry for each value of the same name ([Measurement error](DICOM.md#measurement-error)) |
 | `registration` | How the mask was [laid on](#laying-an-organ-on-another-date) `reference` |
 | `candidates`, `candidatesTotal` | Parts with another density: `direction` (`lower`, `higher`), `volumeMl`, `meanHu`, `differenceHu`, `z`, `density`, `deviation`, and the place. The largest 100 are listed |
-| `denseFoci` | Dense foci of a kidney or the gallbladder. `coreHu` is the mean of the densest part. `region` is `collectingSystem`, `hilum`, `parenchyma`, `lumen` (gallbladder) or `undetermined`. `deviation` has `zRobust`, `zClassic`, `surroundMeanHu` and `cnr`. `maskKey` is set when the focus was stored as a mask |
+| `denseFoci` | Dense foci of a kidney, the gallbladder, the urinary bladder or the pancreas. `coreHu` is the mean of the densest part. `region` is `collectingSystem`, `hilum`, `parenchyma`, `lumen` (gallbladder and urinary bladder) or `undetermined`. `deviation` has `zRobust`, `zClassic`, `surroundMeanHu` and `cnr`. `maskKey` is set when the focus was stored as a mask |
 | `contrastLimitsDenseFoci`, `contrastReason` | `true` when contrast agent makes dense foci unreadable. `denseFoci` is empty then |
 | `focusHistory` | For each dense focus its `state` on every date: `present`, `absent`, `ambiguous` or `notAssessed`, with `displacementMm` and the `change` since it was last seen. `classification`, `reason` and `place` say [what lies at its place](DICOM.md#the-place-of-a-focus-on-other-dates) |
 | `dates`, `changes` | The masks with the same label, and the differences from one to the next with `flagged`, `limits`, `beyondMeasurementError` by name, and `withinMeasurementError`, the names of the values that did not change by more than their error |
 | `liverDensity` | For a liver of sufficient size, see below |
+| `pancreasDensity` | For a mask of the [pancreas](DICOM.md#the-pancreas): `bodyThicknessMm`, `tailThicknessMm`, `meanHu`, and with a mask of the spleen `spleenMaskKey`, `spleenMeanHu` and `pancreasMinusSpleenHu`, with `uncertainty`, `beyondMeasurementError` and `caveats` |
 | `novelty` | When asked for, see below |
 | `rules`, `caveats`, `disclaimer` | The numbers used, and the sentences to show with the result |
 | `references` | [Reference values](#reference-values) for the volume of the organ and the density of a liver. Absent when there are none |
@@ -786,6 +857,8 @@ dates, and `overall` from the first to the last date.
 | `similar` | The places most like `similarTo`, by `distance` |
 | `grid` | Scores of every cube for drawing a map: `originMm`, `stepMm`, `dimensions`, and in `scores` one base64 string per set with a byte for each place along x, then y, then z. 0 means no score, and any other byte is 1 plus the score times `scoreSteps` |
 | `cubes`, `cubeMm`, `stepMm`, `minZ`, `descriptorVersion` | How the structure was divided and compared |
+| `space` | The vectors that were compared: `source` (`builtin` or `segmenter`), `dimension`, and for a model `model` and `modelVersion` |
+| `sets[].structureDistances` | For vectors of a model: how far the structure as a whole is from that of each mask, 0 for equal ones |
 
 `403` is also the answer without `read` on `referenceCollection`. The work ends
 after 60 seconds with `409`. Reviews share their two places with
@@ -937,7 +1010,7 @@ are those of [`spine`](#post-v1dicomspine), with the [options of the body](DICOM
 | `body.totals` | `bodyMl`, `subcutaneousFatMl` and `visceralFatMl` of the abdomen between `upperZMm` and `lowerZMm`, without the chest and the legs |
 | `body.profile` | The areas from step to step of `stepMm`, from the top, without errors. `counted` tells which steps are in the totals |
 | `body.position`, `armsBeside`, `contrastAgent`, `outlineCut` | How the patient lay, whether the arms lie beside the trunk, whether the scan has contrast agent, and whether the trunk reaches beyond the scanned field |
-| `stated` | `weightKg` and `heightM` from the files, when the server stores them |
+| `stated` | `weightKg` and `heightM` [at the study](DICOM.md#which-value-is-used), and in `facts` for each its `source`, `date`, `measuredDaysFromStudy` and, when it was taken too long before or after, `outsideWindow` and `warning` |
 | `masks` | The keys of the stored masks by tissue |
 
 `atLevel` and `slab` have `bodyAreaCm2`, `circumferenceMm`, `anteroposteriorMm`,
@@ -961,12 +1034,12 @@ the wall. `spineUsed` is `true` when the vertebrae name the heights.
 |---|---|
 | `placesToReview` | `kind` (`possibleWallDefect`, `possibleGroinProtrusion`, `possibleHiatusProtrusion`), `location`, `side`, `level`, `clock`, `centre`, `box`, `measurements` by name, `contents` by density, `reasons`, `confidence` and its `checks` |
 | `unclearPlaces`, `stomaLike` | Places that are no suggestions |
-| `umbilicus`, `xiphoid` | The landmarks: `centre` or `tip`, `certain`, `confidence` and `checks`. `null` when not found, with the reason in `umbilicusReason` or `xiphoidReason` |
+| `umbilicus`, `xiphoid` | The landmarks: `centre` or `tip`, `certain`, `confidence` and `checks`. `null` when not found, with the reason in `umbilicusReason` or `xiphoidReason`. A doubtful umbilicus of a patient who lies on the front has a `reason` |
 | `midline` | [Distance between the rectus muscles](DICOM.md#distance-between-the-rectus-muscles): `widest`, `widestAt`, `widestLocation`, `medianWidthMm`, `aboveReference`, `standardPlaces` and `profile` |
-| `groin` | `calibreMm`, `volumeMl` and `gasMl` of `left` and `right`, and `asymmetryMl`, left less right |
+| `groin` | `calibreMm`, `areaCm2`, `volumeMl` and `gasMl` of `left` and `right`, and `asymmetryMl`, left less right. `calibreMm` is `null` with a `reason` when no structure was found or it is too small to measure |
 | `hiatus` | `level`, `aboveMm` and `widthMm` |
 | `assessedShare`, `notAssessed` | The part of the front and side wall between `fromZMm` and `toZMm` that was looked at, and the rest as arcs with a `reason` |
-| `contour` | The outer side of the muscles at each height, for drawing. `seen` is `false` for points drawn between their neighbours |
+| `contour` | The outer side of the muscles at each height, for drawing. `seen` is `false` for points drawn between their neighbours. `slice` is `null` when the slices cut through the contour, as in a coronal series; `contourSliceReason` says so, and the points have their own slice |
 | `warnings`, `limits` | What makes this result less certain, and what the method cannot see |
 
 ```json
@@ -1033,11 +1106,54 @@ request are those of [`spine`](#post-v1dicomspine), with the options of the vess
 `places`. A series too large to be measured in all voxels is refused with `413` and
 `tooLarge`.
 
+## POST /v1/dicom/appendix
+
+Looks for the [appendix](DICOM.md#the-appendix). The fields of the request are those of
+[`spine`](#post-v1dicomspine) without `storeMasks`, with the options of the appendix.
+`bowelUsed` and `spineUsed` say what the analysis could build on.
+
+| Field of `appendix` | Meaning |
+|---|---|
+| `status`, `statement`, `reasons` | `found`, `uncertain`, `notFound` or `notAssessable`, in words, and what kept the answer from being better. `code` is `caecumNotFound`, `scanTooCoarse`, `noContrastAgent`, `contrastAgentNotStated`, `littleFatAroundCaecum` or `scanEndsAtCaecum` |
+| `confidence`, `checks`, `otherCandidates` | The part of the checks that passed, the checks, and how many other tubes look about as much like an appendix |
+| `caecum` | The `lowest` place of the caecum, with `contentMl` and `fatShare`, the part of its surroundings that is fat. `null` when it was not found |
+| `base`, `tip`, `centreline` | Beginning and end of the tube, and a cross-section about every 2 mm with `diameterMm`, `wallMm` and `content` |
+| `lengthMm`, `largestDiameterMm`, `largestAt` | Length and largest outer diameter |
+| `wall` | `thicknessMm`, or `null` with a `reason`: `noLumenSeen`, `thinnerThanTheScanResolves`, `noFatOutside` or `noAppendix` |
+| `content` | The parts of the length with gas, fluid, dense content, and soft tissue or a collapsed lumen |
+| `denseContent` | Dense objects: `kind` (`possibleAppendicolith` or `denseContent`), `diametersMm`, `volumeMm3`, `meanHu`, `maxHu` and `alongMm`, the way from the caecum |
+| `fat` | `aroundHu`, `referenceHu`, `differenceHu`, and `raised` when the difference is larger than its error |
+| `freeFluid` | `pockets` of fluid without a wall near the tube, and `fluidInAWall`, the number of those in bowel or the bladder |
+| `position` | `name`: `retrocaecal`, `subcaecal` or `pelvic`, or `null` with a `reason` |
+| `placesToReview` | Suggestions: `kind` (`possibleAppendicolith`, `largeDiameter`, `fatDensityRaised`, `possibleFreeFluid`), `centre`, `measurements`, `reasons` and `confidence` |
+| `notAssessed`, `warnings`, `limits` | What was not looked at, what makes this result less certain, and what the method cannot see |
+
+## POST /v1/dicom/entheses
+
+Looks for calcium at the [attachments of tendons](DICOM.md#attachments-of-tendons). The
+fields of the request are those of [`spine`](#post-v1dicomspine) without `storeMasks`,
+with the options of the attachments. `vesselsUsed` is `true` when the vessels of the
+series were followed before, which tells their calcium apart.
+
+| Field of `entheses` | Meaning |
+|---|---|
+| `status`, `statement`, `reasons` | `assessed`, `partlyAssessed` or `notAssessable`, in words, and why. `code` is `pelvisNotFound` or `scanTooCoarse` |
+| `sites` | Every site with `name`, `side`, `assessed` and, when it was not, the `reason` |
+| `foci` | Dense foci near the sites: `kind`, `site`, `side`, `diametersMm`, `volumeMm3`, `meanHu`, `maxHu`, `siteDistanceMm`, `distanceToBoneMm`, `separateFromBoneConfidence`, `confidence` and `reasons` |
+| `placesToReview` | The foci of the kinds `possibleTendonCalcification` and `continuousWithBone` |
+| `denseObjectsBesideGas` | Dense objects left out as content of the bowel |
+| `iliopsoas` | `areaCm2` and `meanHu` of `right` and `left` at the height in `level`, with `areaDifferenceCm2` and `densityDifferenceHu`, left less right |
+| `thresholdHu`, `softTissueHu`, `noiseHu` | The density from which something counted as dense, and what it was taken from |
+| `notAssessed`, `warnings`, `limits` | What was not looked at, what makes this result less certain, and what the method cannot see |
+
+Both routes give values with an `uncertainty` like those of the [body](#post-v1dicombody),
+and refuse a series too large to be measured in all voxels with `413` and `tooLarge`.
+
 ## POST /v1/dicom/{analysis}/compare
 
 `/v1/dicom/spine/compare`, `/aorta/compare`, `/body/compare`, `/wall/compare`,
-`/bowel/compare` and `/vessels/compare` measure two series of one subject and compare
-them. Results the server keeps are used.
+`/bowel/compare`, `/vessels/compare`, `/appendix/compare` and `/entheses/compare`
+measure two series of one subject and compare them. Results the server keeps are used.
 
 | Field | Meaning |
 |---|---|
@@ -1085,10 +1201,14 @@ them. Results the server keeps are used.
 | `outpouchings`, `calibreChanges` | bowel | The kinds that are matched between the dates |
 | `phase` | vessels | The phase of both scans |
 | `vessels`, `calcium` | vessels | The `changes` of every vessel both scans show, and of the calcium. `onlyBefore` and `onlyAfter` name the others |
+| `status`, `statusBefore`, `statusAfter` | appendix | On which dates a tube was measured, and the status of each date |
+| `largestDiameterMm`, `lengthMm`, `wallMm`, `fatDifferenceHu`, `possibleAppendicoliths` | appendix | The changes of the tube. They have `notJudged` instead of a verdict unless the appendix was `found` on both dates |
+| `foci` | entheses | The foci of both dates with the changes of `longestMm` and `volumeMm3`. `status` is `both`, `onlyBefore`, `onlyAfter`, or `notComparable` when the site was not assessed on the other date |
+| `iliopsoas` | entheses | The changes of area and density of both muscles |
 
 `body/compare` also gives `sideBySide`: the values of both dates in rows, with the
-stated weight and height first, and the `days` between them. The statuses are those
-of [`spine`](#post-v1dicomspine).
+stated weight and height first, and the `days` between them. `statedBefore` and
+`statedAfter` are the `stated` of each date. The statuses are those of [`spine`](#post-v1dicomspine).
 
 ## GET /v1/dicom/report
 
@@ -1143,7 +1263,7 @@ Shortened to one organ with one measure:
   "findings": {"confirmed": [], "unconfirmed": [], "rejected": [], "seenBeforeOnly": []},
   "referenceSets": [],
   "glossary": [{"term": "volumeMl", "meaning": "Volume of the voxels inside the outline."}],
-  "limits": ["Only organs with a mask are measured, and the spine, the aorta, the body, the abdominal wall, the bowel and the vessels when they have a section. Everything outside them, and every organ that is not listed, was not looked at."],
+  "limits": ["Only organs with a mask are measured, and the spine, the aorta, the body, the abdominal wall, the bowel, the vessels, the appendix and the attachments of tendons when they have a section. Everything outside them, and every organ that is not listed, was not looked at."],
   "disclaimer": "Decision support for a clinician. The report contains measurements and suggestions and is no diagnosis."
 }
 ```
@@ -1155,16 +1275,17 @@ when a name has several places, such as `L3` or `left common iliac artery`.
 
 | Field | Meaning |
 |---|---|
+| `source`, `model`, `otherOutlines` of an organ | Where its outline comes from, and the outlines of the same organ that were [not used](DICOM.md#which-outline-counts) |
 | `notReviewed` | Organs whose mask could not be used, with the `reason` |
-| Entry of `findings` | `id`, `organ`, `kind` (`denseFocus`, `densityArea`, `unusualRegion`, `liverDensity`), `suggestion`, `meaning` in words, `reasons`, `confidence`, `place`, `measures` and `overTime`. A decided one has `decidedAt` and `decisionKey`, an unusual region `unlikeSets` and `percentiles` |
+| Entry of `findings` | `id`, `organ`, `kind` (`denseFocus`, `densityArea`, `unusualRegion`, `liverDensity`), `suggestion`, `meaning` in words, `reasons`, `confidence`, `place`, `measures` and `overTime`. A decided one has `decidedAt`, `decidedBy` and `decisionKey`, an unusual region `unlikeSets` and `percentiles` |
 | `overTime.dates` | `studyDate`, `daysBefore` the study, `when` in words, `measures`, and for a dense focus `classification`, `reason`, `place` and `expectedFalseMarkRate` |
 | `overTime.changes` | `days` between two dates and `differences`: `difference`, `percent` and `perYear`, each with `value` and `uncertainty`, and `beyondMeasurementError` |
 | `overTime.trends` | `slopePerYear` with `standardError`, `ci95` and the number of `points` |
-| `spine`, `aorta`, `body`, `wall`, `bowel`, `vessels` | `measures`, `notes` and `overTime` of an [analysis](#post-v1dicomspine). Absent when no date was measured. `measures` is empty when only earlier dates were |
+| `spine`, `aorta`, `body`, `wall`, `bowel`, `vessels`, `appendix`, `entheses` | `measures`, `notes`, `overTime` and, for all but `body`, the `decisions` of a clinician about the places to review, of an [analysis](#post-v1dicomspine). Absent when no date was measured. `measures` is empty when only earlier dates were |
 | `stoneFacts` | The dense foci of the kidneys [measured as possible stones](DICOM.md#measurements-of-a-stone): the ID of the `finding`, `organ`, `measures`, `third`, `planningFactors`, `outcomeEstimates`, `history` and `statement`. Absent when there are none |
 | `references` of an organ, `spine`, `aorta` and `body` | [Reference values](#reference-values). Absent when there are none |
-| `patient` | `facts`, the [facts](DICOM.md#patient-facts) that hold at the study with `source`, `daysFromStudy` and, when the files say otherwise, `statedInFiles`. `derived`, the [calculated values](DICOM.md#calculated-values) with `formula`, `inputs`, `uncertainty` and `lowerBound`, which is `true` when a part of what was measured lay outside the scan. `missing`, the facts that are not known with the `values` each would give. The `study` has the same sex, age band, weight and height |
-| `entered` | Notes, results and laboratory values a clinician entered for the study, or for an `organ` or a `finding` of the report: `kind`, `date`, `daysFromStudy`, `examination`, `items`, `conclusion`, `note`, `enteredBy` |
+| `patient` | `facts`, the [facts](DICOM.md#patient-facts) that hold at the study with `source`, `measuredDaysFromStudy`, `outsideWindow` and `warning` for one taken [too long before or after](DICOM.md#which-value-is-used) and, when the files say otherwise, `statedInFiles`. `derived`, the [calculated values](DICOM.md#calculated-values) with `formula`, `inputs`, `uncertainty` and `lowerBound`, which is `true` when a part of what was measured lay outside the scan. `missing`, the facts that are not known with the `values` each would give. The `study` has the same sex, age band, weight and height |
+| `entered` | Notes, results and laboratory values a clinician entered for the study, or for an `organ` or a `finding` of the report: `kind`, `date`, `daysFromStudy`, `examination`, `items`, `conclusion`, `note`, `enteredBy`, `attachmentCount` |
 | `referenceSets` | What each organ was compared with: `set`, `referenceSize`, `insufficientReference`, `demographics` and `expectedFalseMarkRate` |
 
 In the sections of the analyses `overTime` has more:
@@ -1224,6 +1345,187 @@ The server looks for a free place among the imports when it has received the
 volume, so this `503` can come after the whole transfer.
 
 There is no MCP tool for this route.
+
+## Segmentation model
+
+These routes use the [segmentation model](DICOM.md#using-a-segmentation-model) the operator
+connected. Without one they answer `409` with `reason: notConfigured`. On a server without
+authentication the answer is `403` with `reason: noAuth`.
+
+| Route | Needs | Parameters |
+|---|---|---|
+| `GET /v1/dicom/segmenter` | `read` | `collection`. Describes the model and lists the jobs of the collection, the latest first |
+| `POST /v1/dicom/segmenter/run` | `write` | `collection`, and `key` of a series or `study`. `allowRecognizable: true` also sends a series that shows a head or face |
+| `GET /v1/dicom/segmenter/job` | `read` | `collection`, `id` |
+| `POST /v1/dicom/segmenter/cancel` | `write` | `collection`, `id`. Masks that were stored stay |
+
+`GET /v1/dicom/segmenter` answers also when the service cannot be reached; `problem` then says so:
+
+```json
+{
+  "contractVersion": 1,
+  "model": {"id": "threshold-example", "version": "1"},
+  "ready": true,
+  "structures": [{"name": "kidney_left", "organ": "leftKidney", "stored": true}, {"name": "dense", "stored": true}],
+  "embeddingDimension": 0,
+  "maxJobs": 1,
+  "jobs": []
+}
+```
+
+`run` answers `202` with a job, and `job` and `cancel` with its present state:
+
+```json
+{
+  "id": "0f8e5c1b7a9d4e6f8a0b2c3d4e5f6071",
+  "collection": "imaging",
+  "state": "done",
+  "startedAt": "2025-03-05T09:30:00Z",
+  "finishedAt": "2025-03-05T09:34:10Z",
+  "series": [
+    {
+      "key": "dicom/2.25.1003/2.25.2003",
+      "state": "done",
+      "model": {"id": "threshold-example", "version": "1"},
+      "masks": [
+        {
+          "key": "dicom/2.25.1003/2.25.2003/masks/threshold-example-1-leftkidney",
+          "label": "Left kidney",
+          "structure": "leftKidney",
+          "organ": "leftKidney",
+          "voxelCount": 91234,
+          "volumeMm3": 160200,
+          "confidence": 0.93
+        }
+      ],
+      "notStored": [{"name": "spleen", "reason": "empty", "message": "the model found no voxel of it"}]
+    }
+  ]
+}
+```
+
+| Field | Values |
+|---|---|
+| `state` of the job | `running`, `done` when at least one series was, `failed`, `cancelled` |
+| `state` of a series | `waiting`, `sending`, `queued`, `running`, `storing`, `done`, `failed`, `cancelled`, `skipped`. `progress` from 0 to 1 is there when the model gives it |
+| `reason` of a series | Skipped: a reason of the table below. Failed: `busy`, `failed` or `lost` by the service, `invalidAnswer`, `refused` by the service, `timeout`, `unreachable`, `internal` |
+| `reason` in `notStored` | `empty`, `leftOut` by the operator, `decided`: a person confirmed, rejected or chose the stored mask of this model |
+
+The server keeps the last 100 finished jobs until it restarts.
+
+| Status of `run` | `reason` |
+|---|---|
+| `409` | `notCT`, `geometry`, `burnedIn` or `recognizable`: [the series must not be sent](DICOM.md#sending-a-series). `noSeries`: no series of the study can be, with the causes in `messages`. `running`: a job has the series already, `job` is its ID |
+| `503` | `busy`: as many jobs run as the server allows. `Retry-After` is 60 seconds |
+
+### POST /v1/dicom/mask/current
+
+Chooses which of several outlines of an organ [counts](DICOM.md#which-outline-counts). Needs
+`write` and takes `collection` and `mask`, the key of the mask.
+
+```json
+{
+  "collection": "imaging",
+  "seriesKey": "dicom/2.25.1003/2.25.2003",
+  "organ": "leftKidney",
+  "outlines": [
+    {"maskKey": "dicom/2.25.1003/2.25.2003/masks/threshold-example-1-leftkidney", "label": "Left kidney", "source": "segmenter", "model": {"id": "threshold-example", "version": "1"}, "reviewStatus": "candidate", "current": true, "currentSince": "2025-03-05T10:00:00Z"},
+    {"maskKey": "dicom/2.25.1003/2.25.2003/masks/left-kidney", "label": "Left kidney", "source": "builtin", "reviewStatus": "candidate", "current": false}
+  ]
+}
+```
+
+`409` has the reason `noOrgan` for a mask that shows no organ of the server, and `rejected`
+for one a person rejected. A mask that is out of date gets `409` without a reason. There is no MCP tool for this route.
+
+### The segmentation service
+
+This section is for people who write the service that `MDDB_DICOM_SEGMENTER_URL` points to.
+[`examples/dicom-segmenter`](https://github.com/tradik/mddb/tree/main/examples/dicom-segmenter)
+is one in Python, with an `openapi.yaml` of the interface. It describes version 1 of the
+contract.
+
+Every request has `Authorization: Bearer` with the configured token. MDDB follows no redirects.
+
+| Request | Answer |
+|---|---|
+| `GET /v1/info` | `200` with JSON, within 5 seconds |
+| `POST /v1/jobs` | `202` when the job is taken, `429` or `503` when it cannot be now |
+| `GET /v1/jobs/{jobId}` | `200` with `{"state": "running", "progress": 0.4}`. States: `queued`, `running`, `done`, `failed`. `progress` is optional |
+| `GET /v1/jobs/{jobId}/result` | `200` with the result once the state is `done` |
+| `DELETE /v1/jobs/{jobId}` | `204`. Sent after every job, also one that failed or was cancelled: stop the work and delete the volume and the result |
+
+If the server stops, no `DELETE` comes. Drop a job that nobody has asked about for about 10 minutes.
+
+`/v1/info`:
+
+```json
+{
+  "contractVersion": 1,
+  "model": {"id": "threshold-example", "version": "1"},
+  "ready": true,
+  "structures": ["liver", "kidney_left"],
+  "embeddingDimension": 0
+}
+```
+
+Change `version` whenever the results change. MDDB keeps the masks of each version apart and
+compares vectors only within one.
+
+#### The volume
+
+The body of `POST /v1/jobs` is `application/gzip`, sent in chunks. Unpacked, it is one line of
+JSON, a line feed, and one signed 16-bit little-endian number per voxel. The columns of a row come
+first, then the rows, then the slices.
+
+```json
+{"contractVersion":1,"jobId":"5b1f0c9e7d3a4f62b8e0a1c4d7f92e36","unit":"HU","dataType":"int16","grid":{"slices":300,"rows":512,"columns":512,"originMm":[-200,-180,-900],"columnStepMm":[0.8,0,0],"rowStepMm":[0,0.8,0],"sliceStepMm":[0,0,1]}}
+```
+
+`originMm` is the centre of the first voxel; the three steps lead to the
+next column, row and slice. All are in mm on the axes of the patient: x grows to the left, y to the
+back and z to the head. The steps need not lie along the axes, and the slices can run either way.
+Pixels outside the image are −1024. `jobId` is random and says nothing about the series.
+
+#### The result
+
+The body is `application/gzip` of the same form: a line of JSON, a line feed, then the numbers.
+
+```json
+{"contractVersion":1,"jobId":"5b1f0c9e7d3a4f62b8e0a1c4d7f92e36","model":{"id":"threshold-example","version":"1"},"grid":{"slices":300,"rows":512,"columns":512,"originMm":[-200,-180,-900],"columnStepMm":[0.8,0,0],"rowStepMm":[0,0.8,0],"sliceStepMm":[0,0,1]},"structures":[{"label":1,"name":"liver","confidence":0.97}],"embeddings":{"dimension":128,"structures":[1],"patches":{"originMm":[-190,-170,-890],"stepMm":8,"sizeMm":16,"dimensions":[48,48,36],"count":5120}}}
+```
+
+After the line follow, without gaps:
+
+1. The labels: one byte per voxel, in the order of the volume. 0 is the background.
+2. For each label in `embeddings.structures`, a vector of `dimension` little-endian 32-bit floats
+   for the structure as a whole.
+3. For each of the `count` patches, three unsigned 16-bit little-endian numbers, its position along x, y and z
+   in the grid of the patches, and its vector.
+
+`embeddings` can be left out, and so can `structures` or `patches` in it. The patches lie on a grid
+along the axes of the patient: `originMm` is the centre of the first place, `stepMm` the distance
+between two and `sizeMm` the side of the cube that a vector describes. Send only places that matter,
+such as those inside a structure.
+
+MDDB refuses the whole result as `invalidAnswer` when:
+
+- the contract version, `jobId` or `grid` is not that of the request;
+- the labels hold a value that `structures` does not list, or a label is listed twice;
+- a name is empty, longer than 128 bytes, or more than one line of printable text;
+- a confidence is not between 0 and 1, or a vector holds a number that is not finite;
+- there are fewer or more bytes than the first line announces;
+- it exceeds a limit:
+
+| Limit | Value |
+|---|---|
+| Result as sent | 128 MiB |
+| First line | 1 MiB |
+| Structures | 255 |
+| Length of a vector | 2048 |
+| All vectors | 64 MiB |
+| Patches | 65,536, on at most 1024 places along an axis |
+| `stepMm`, `sizeMm` | 1 to 200 |
 
 ## POST /v1/dicom/describe
 
@@ -1416,6 +1718,38 @@ An entry of `items`, of which there can be 100:
 the collection has no study of the subject, and `409` with `reason: changed` that the
 `revision` is no longer the current one.
 
+### Attached files
+
+[Files](DICOM.md#attached-files) of an event or a result.
+
+| Route | Fields |
+|---|---|
+| `POST /v1/dicom/attachments/add` | A `multipart/form-data` form with `collection`, `event`, the key of the event, `name`, optional, and last `file`. Needs `write`. Answers `201` with the attachment |
+| `GET /v1/dicom/attachments` | `collection`, `key`. Needs `read`. Answers with the file |
+| `POST /v1/dicom/attachments/delete` | `collection`, `key`. Needs `write`. Answers `{"deleted": "<key>"}` |
+
+Events list their files under `attachments`:
+
+```json
+{
+  "key": "dicom/events/5f1c0a9be2d74c33/attachments/9b2e6c1d40aa7f58",
+  "name": "blood.pdf",
+  "type": "application/pdf",
+  "sizeBytes": 48213,
+  "sha256": "…",
+  "createdBy": "dr.kim",
+  "createdAt": 1767000000
+}
+```
+
+`type` is `application/pdf`, `image/png`, `image/jpeg` or `text/plain; charset=utf-8`. A
+download has it as `Content-Type`, with `Content-Disposition: attachment`,
+`X-Content-Type-Options: nosniff` and a `Content-Security-Policy` that allows nothing.
+
+`413` means that the file is larger than `MDDB_DICOM_MAX_ATTACHMENT_BYTES`, `415` that it
+is of another type, and `409` that the event has 20 files already. `503` means that the
+server is receiving as many large uploads as it allows; send the file again later.
+
 ## Patient facts
 
 What clinicians enter about a patient ([Patient facts](DICOM.md#patient-facts)). `set`
@@ -1453,7 +1787,7 @@ The answer of `GET /v1/dicom/facts`, shortened to one entry in each list:
 `source` is `clinician`, or `dicom` for a value the files state, which has the
 `studyKey` in place of a `key`. `kinds` has every fact that can be entered, with a
 question to ask, its unit, the allowed numbers or `answers`, and in `maxDays` how far
-from a study a value may lie to be used for it.
+from a study a value may lie to be used for it without a warning.
 
 `needed` lists the missing facts in the form of `kinds`, with `unlocks`, the names of the
 [values](DICOM.md#calculated-values) that need the fact, and for a dated one `studies`,
@@ -1473,6 +1807,7 @@ The [history of a subject](DICOM.md#history-of-a-subject). The parameters are
 | Field | Meaning |
 |---|---|
 | `entries` | What happened, oldest first. `type` is `study`, `event`, `decision`, `conclusion`, `explanation` or `calculation`, and the field of that name has the details. `ref` names the entry within the answer |
+| `decision` | `status`, `decidedBy`, and `findingRef` with the `ref` of a finding, or `place` with the `analysis` that listed it, its `state` (`listed`, `notListed` or `notAnalysed`) and the `name` of a listed one |
 | `daysFromFirst`, `daysSincePrevious` | Days from the first entry and from the one before. An event known by month or year counts from its first day |
 | `organs` | For each organ its `volumeMl`, `meanHu` and their errors at every study. `state` is `measured`, `stale` or `notAnalysed` |
 | `findings` | For each finding what every study shows at its place. `state` is a [classification](DICOM.md#the-place-of-a-focus-on-other-dates) or `notAnalysed` |
@@ -1579,13 +1914,17 @@ on and take the parameters of the routes.
 | `dicom_measure` | `POST /v1/dicom/measure` | |
 | `dicom_compare` | `POST /v1/dicom/compare` | |
 | `dicom_segment` | `POST /v1/dicom/segment` | Stores a mask, so it needs `write` |
+| `dicom_organs` | `POST /v1/dicom/organs` | Stores masks, so it needs `write` |
 | `dicom_review` | `POST /v1/dicom/review` | Leaves out `novelty.grid.scores`, and of `stoneFacts` the lines, places and sources of error unless `stoneFacts.full` is `true` |
+| `dicom_segmenter`, `dicom_segmenter_job` | `GET /v1/dicom/segmenter`, `/segmenter/job` | |
+| `dicom_segmenter_run`, `dicom_segmenter_cancel` | `POST /v1/dicom/segmenter/run`, `/segmenter/cancel` | Need `write`. `dicom_segmenter_run` is there only with `MDDB_DICOM_MCP_SEGMENTER=true`, and so is `prefer` of `dicom_segment` and `dicom_organs`. It has no `allowRecognizable`: only a person can send a head or face |
 | `dicom_report` | `GET /v1/dicom/report` | JSON only. `deidentify` is `true` unless the call says `false` |
 | `dicom_history` | `GET /v1/dicom/history` | `deidentify` is `true` unless the call says `false`. Notes, results, laboratory values, facts and user names are left out in both cases. With `MDDB_DICOM_MCP_IDENTIFIERS=true` only typed text is |
 | `dicom_hypotheses` | `POST /v1/dicom/hypotheses` | Stores nothing. `deidentify` is `true` unless the call says `false` |
 | `dicom_spine`, `dicom_aorta`, `dicom_body` | `POST /v1/dicom/spine`, `/aorta`, `/body` | Give the values and the marks. `full: true` adds everything, with outlines and cross-sections. They store no masks |
 | `dicom_wall`, `dicom_bowel`, `dicom_vessels` | `POST /v1/dicom/wall`, `/bowel`, `/vessels` | The same. The vessels leave out their cross-sections without `full: true` |
-| `dicom_wall_compare`, `dicom_bowel_compare`, `dicom_vessels_compare` | `POST /v1/dicom/wall/compare`, `/bowel/compare`, `/vessels/compare` | Give the changes. `full: true` adds everything |
+| `dicom_appendix`, `dicom_entheses` | `POST /v1/dicom/appendix`, `/entheses` | The same. The appendix leaves out its cross-sections, and the attachments the foci that are no suggestion, without `full: true` |
+| `dicom_wall_compare`, `dicom_bowel_compare`, `dicom_vessels_compare`, `dicom_appendix_compare`, `dicom_entheses_compare` | `POST /v1/dicom/wall/compare`, `/bowel/compare`, `/vessels/compare`, `/appendix/compare`, `/entheses/compare` | Give the changes. `full: true` adds everything |
 | `dicom_spine_compare`, `dicom_aorta_compare`, `dicom_body_compare` | `POST /v1/dicom/spine/compare`, `/aorta/compare`, `/body/compare` | Give the changes of the whole and those to review. `full: true` adds every single one. `sideBySide` is left out |
 
 `references` has a shorter form in the tools: `studies` with each citation once,

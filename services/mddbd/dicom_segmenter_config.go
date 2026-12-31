@@ -132,14 +132,16 @@ func structureWords(name string) string {
 }
 
 // organ is the organ of package locate a name of the model means, empty for
-// none. store is false for a structure the operator does not want.
+// none. store is false for a structure the operator does not want. The pancreas of
+// the server is its body and tail only, so the operator has to say that the model
+// means the same.
 func (c *dicomSegmenterConfig) organ(name string) (organ string, store bool) {
 	words := structureWords(name)
 	if organ, named := c.Names[words]; named {
 		return organ, organ != ""
 	}
 	for _, organ := range locate.Organs() {
-		if structureWords(string(organ)) == words {
+		if organ != locate.Pancreas && structureWords(string(organ)) == words {
 			return string(organ), true
 		}
 	}

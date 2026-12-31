@@ -34,7 +34,7 @@ func mcpDicomSegmenterTools() []MCPTool {
 			InputSchema: mcpObjectSchema(map[string]interface{}{"collection": collection}, "collection"),
 		},
 		{
-			Name: "dicom_segmenter_run",
+			Name: dicomSegmenterRunToolName,
 			Description: "Send a CT series, or with study every suitable series of a study, to the connected segmentation model and store what it outlines as masks. " +
 				"The values and the geometry of the series leave the server, so ask the user first. The answer is a job: follow it with dicom_segmenter_job. " +
 				"The masks are candidates for a person to review, kept beside those the server finds; a clinician chooses which of the two reports use.",
@@ -65,6 +65,9 @@ func (s *MCPToolServer) toolDicomSegmenter(ctx context.Context, args map[string]
 func (s *MCPToolServer) toolDicomSegmenterRun(ctx context.Context, args map[string]interface{}) (string, error) {
 	return dicomToolJSON[*dicomSegmenterJobState](callDicomTool(ctx, s, args, &dicomSegmenterRunTool{},
 		func(s *Server, ctx context.Context, q *dicomSegmenterRunTool) (*dicomSegmenterJobState, error) {
+			if err := s.mayUseSegmenter(true); err != nil {
+				return nil, err
+			}
 			return s.runSegmenter(ctx, q.request())
 		}))
 }

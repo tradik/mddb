@@ -174,6 +174,9 @@ type dicomMaskInfo struct {
 	docID, digest, subject string
 	// bits names the stored bits, see maskRef.
 	bits string
+	// stale: the series changed after the mask was made. Known only where outlines
+	// are chosen between (finishedMasks).
+	stale bool
 }
 
 // dicomMaskGrowth are the parameters of a grown mask. Sizes of two masks can

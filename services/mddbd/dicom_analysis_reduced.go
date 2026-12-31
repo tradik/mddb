@@ -209,6 +209,10 @@ func (w *dicomRestorer) fields(v reflect.Value) {
 		case !field.IsExported() || field.Tag.Get("json") == "-":
 		case field.Name == "Slice" && field.Type.Kind() == reflect.Int:
 			v.Field(i).SetInt(int64(math.Round(w.by.Point(segment.Point{Slice: float64(v.Field(i).Int())}).Slice)))
+		case field.Name == "Slice" && field.Type == reflect.TypeFor[*int](): // nil where no slice holds all of it
+			if at, _ := v.Field(i).Interface().(*int); at != nil {
+				v.Field(i).Set(reflect.ValueOf(new(int(math.Round(w.by.Point(segment.Point{Slice: float64(*at)}).Slice)))))
+			}
 		default:
 			w.walk(v.Field(i))
 		}

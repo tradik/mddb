@@ -2075,7 +2075,7 @@ A provider can never fail a search.
 ### Documents that are not sent
 
 Documents of the medical imaging module (`kind` `dicomStudy`, `dicomSeries`,
-`dicomFinding`, `dicomMask`, `dicomDescription`, `dicomExplanation`, `dicomAnalysis`, `dicomEvent`, `dicomFact`, `dicomHypothesis` or `dicomFile`) are not sent to
+`dicomFinding`, `dicomMask`, `dicomDescription`, `dicomExplanation`, `dicomAnalysis`, `dicomEvent`, `dicomAttachment`, `dicomFact`, `dicomHypothesis` or `dicomFile`) are not sent to
 the reranking provider. They keep their place in the results, and the model orders the
 others around them. When all candidates are of these kinds, no call is made
 and the answer has neither `rerank` nor `rerankSkipped`.

@@ -109,14 +109,26 @@ type dicomHistoryEvent struct {
 	Attachments     []dicomAttachment `json:"attachments,omitempty"`
 }
 
-// dicomHistoryDecision is what a clinician decided about a finding, on that day.
+// dicomHistoryDecision is what a clinician decided on that day, about the finding
+// FindingRef names or about Place.
 type dicomHistoryDecision struct {
 	Key string `json:"key,omitempty"`
 	// Status is confirmed or rejected.
-	Status     string `json:"status"`
-	StudyRef   string `json:"studyRef,omitempty"`
-	FindingRef string `json:"findingRef"`
-	DecidedBy  string `json:"decidedBy,omitempty"`
+	Status     string             `json:"status"`
+	StudyRef   string             `json:"studyRef,omitempty"`
+	FindingRef string             `json:"findingRef,omitempty"`
+	Place      *dicomHistoryPlace `json:"place,omitempty"`
+	DecidedBy  string             `json:"decidedBy,omitempty"`
+}
+
+// dicomHistoryPlace is a place an analysis of a whole series listed for review.
+type dicomHistoryPlace struct {
+	Analysis string `json:"analysis"`
+	// State is listed, notListed when the kept result has no such place any more, or
+	// notAnalysed without a kept result.
+	State string `json:"state"`
+	// Name is the kind of a listed place, and what tells it from others there.
+	Name string `json:"name,omitempty"`
 }
 
 // dicomHistoryConclusion refers to a conclusion, whose text is in its document.

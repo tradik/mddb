@@ -101,7 +101,7 @@ func TestDicomReferenceIsNarrowedByDemographics(t *testing.T) {
 	} {
 		subject := "S" + string(rune('1'+i))
 		scan := phaCT(phantom.Plain(), phantom.Supine)
-		scan.meta[dicomMetaSubjectID] = subject
+		scan.meta[dicomMetaSubjectID], scan.meta[metaParent] = subject, path.Dir(c.series)
 		scan.store(t, s, "docs", c.series)
 		if c.sex != "" {
 			demStudy(t, s, c.series, subject, c.sex, c.band)
@@ -122,5 +122,12 @@ func TestDicomReferenceIsNarrowedByDemographics(t *testing.T) {
 	set = ask("dicom/73/1", masks[3], "")
 	if len(set.Masks) != 3 || *set.Demographics != (dicomNoveltyDemographics{Filter: noveltyFilterNone, Reason: noveltyFilterUnknown}) {
 		t.Errorf("%+v %+v", set, set.Demographics)
+	}
+}
+
+func TestDicomDemographicsUnknownWithoutTheSeries(t *testing.T) {
+	s := dicomTestServer(t)
+	if got := s.demographicsOf(t.Context(), "docs", &dicomMaskInfo{SeriesKey: "dicom/none/1"}); got.known() {
+		t.Errorf("%+v", got)
 	}
 }

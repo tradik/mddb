@@ -8,6 +8,7 @@ import { formatValue } from '@panel/lib/dicom-format';
 import { PLANES } from '@panel/lib/plane-geometry';
 import { deviationFacts } from './dense-foci';
 import { rounded as tenths } from './measurement-error';
+import { modelName } from './outlines';
 import { slug } from './slug';
 
 /** What an organ is compared with, by the name of the set. */
@@ -31,6 +32,14 @@ export function unusualFacts({ flaggedBy, score, volumeMl, percentiles = [], dev
 
 /** The comparisons that could not be made: `{ name, reason }`. */
 export const notCompared = ({ sets }) => sets.filter(({ insufficientReference }) => insufficientReference);
+
+/** Whose vectors were compared. */
+export const spaceText = ({ source, model, modelVersion }) => (source === 'segmenter' ? `the vectors of the model ${modelName({ id: model, version: modelVersion })}` : 'the vectors of the server');
+
+const THREE_DECIMALS = 1000;
+/** How far the organ as a whole lies from those it was compared with, where the model gives a vector for it. `dateOf(maskKey)` is the date of an outline of this patient. */
+export const wholeDistances = ({ sets }, dateOf) => sets.flatMap(({ name, structureDistances = [] }) => structureDistances.map(({ maskKey, distance }) => (
+  `The organ as a whole and ${setText(name)}${dateOf(maskKey) ? `, ${dateOf(maskKey)}` : ''}: distance ${formatValue(Math.round(distance * THREE_DECIMALS) / THREE_DECIMALS)}, where 0 is the same.`)));
 
 /** How the other patients were chosen by sex and age band, or null where the server does not say. */
 export function demographicsText({ demographics }) {

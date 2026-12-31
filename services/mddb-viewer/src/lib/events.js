@@ -3,6 +3,7 @@
  * clinician enters it. The lists hold what the server takes, with its words.
  */
 import { examinationText, itemName, itemText, itemsOf } from './laboratory';
+import { labelOfOrgan } from './organ-groups';
 import { ORGANS } from './organs';
 import { itemOf, rowOf } from './result-lines';
 
@@ -54,7 +55,7 @@ export function fieldsOf({ value, unit, test, clearedConfirmedByImaging, examina
   return Object.fromEntries(Object.entries(fields).filter(([, item]) => item.length !== 0));
 }
 
-export const organText = (organ) => EVENT_ORGANS[organ] ?? organ;
+export const organText = (organ) => EVENT_ORGANS[organ] ?? labelOfOrgan(organ) ?? organ;
 export const kindText = (kind) => KINDS[kind] ?? TEXTS[kind] ?? kind;
 
 /** What an event was, in one line: "Shock wave treatment, left kidney" or "Result, composition of a stone". */

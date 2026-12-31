@@ -3,8 +3,9 @@ import { liveMasks } from '@panel/lib/dicom-masks';
 import { changeText, falseMarkText } from '../lib/measurement-error';
 import { contrastLimits, isFocus, isPossibleStone } from '../lib/dense-foci';
 import { densitiesOf } from '../lib/liver-density';
-import { demographicsText, isUnusual, notCompared, setText } from '../lib/novelty';
+import { demographicsText, isUnusual, notCompared, setText, spaceText, wholeDistances } from '../lib/novelty';
 import { isFocusMask } from '../lib/focus-masks';
+import { isSearchedInside } from '../lib/organ-groups';
 import { SUGGESTIONS } from '../lib/statements';
 import ErrorNote from '../ui/ErrorNote';
 import IconButton from '../ui/IconButton';
@@ -13,16 +14,20 @@ import RangesSwitch from '../ranges/RangesSwitch';
 import ReferenceRanges from '../ranges/ReferenceRanges';
 import AreaItem from './AreaItem';
 import LiverDensity from './LiverDensity';
+import PancreasDensity from './PancreasDensity';
 import ReferenceChoice from './ReferenceChoice';
+import VectorChoice from './VectorChoice';
 import ScoreControls from './ScoreControls';
 
 /** What the comparison by vectors found in an organ, and which comparisons could not be made. */
-function Comparison({ novelty }) {
-  const { regions, regionsTotal, sets } = novelty;
+function Comparison({ novelty, dateOf }) {
+  const { regions, regionsTotal, sets, cubes, space } = novelty;
   return (
     <>
-      <p className="text-ink-soft">{regionsTotal === 0 ? 'No unusual region was found.' : `${regions.length} of ${regionsTotal} unusual regions listed.`}</p>
+      {space && <p className="text-ink-soft">Compared by {spaceText(space)}.</p>}
+      <p className="text-ink-soft">{cubes === 0 ? 'Single places were not compared, because there are no vectors of them.' : regionsTotal === 0 ? 'No unusual region was found.' : `${regions.length} of ${regionsTotal} unusual regions listed.`}</p>
       {notCompared(novelty).map(({ name, reason }) => <p key={name} className="text-ink-soft">Not compared with {setText(name)}: {reason}.</p>)}
+      {wholeDistances(novelty, dateOf).map((text) => <p key={text} className="text-ink-soft">{text}</p>)}
       {sets.map(demographicsText).filter(Boolean).map((text) => <p key={text} className="text-ink-soft">{text}</p>)}
       {sets.filter(({ expectedFalseMarkRate }) => expectedFalseMarkRate).map(({ name, expectedFalseMarkRate }) => <p key={name} className="text-ink-soft">Compared with {setText(name)}: {falseMarkText(expectedFalseMarkRate)}.</p>)}
     </>
@@ -30,14 +35,14 @@ function Comparison({ novelty }) {
 }
 
 /** What the server said about one organ besides its areas: the changes it flags, and what limits its answer. */
-function Answer({ result: { series, mask, answer, error, noveltyError }, ranges }) {
+function Answer({ result: { series, mask, answer, error, noveltyError }, ranges, dateOf }) {
   const flagged = answer?.changes.filter((change) => change.flagged.length > 0) ?? [];
   return (
     <li className="space-y-1 py-2">
       <p className="flex justify-between gap-2"><span className="font-medium">{mask.label}</span><span className="font-mono text-ink-soft">{series.studyDate}</span></p>
       <ErrorNote error={error} />
       {answer && <p className="text-ink-soft">{answer.candidatesTotal === 0 ? 'No area stands out from the rest of the organ.' : `${answer.candidates.length} of ${answer.candidatesTotal} areas listed.`}{answer.denseFoci?.length === 0 && ' No dense focus was found.'}</p>}
-      {answer?.novelty && <Comparison novelty={answer.novelty} />}
+      {answer?.novelty && <Comparison novelty={answer.novelty} dateOf={dateOf} />}
       {noveltyError && <><p className="text-warn">The organ was not compared by vectors.</p><ErrorNote error={noveltyError} /></>}
       {flagged.map(({ fromDate, toDate, volumePercent, meanDifferenceHu, uncertainty = {}, flagged: by, limits }) => (
         <p key={`${fromDate} ${toDate}`} className="text-warn">
@@ -66,10 +71,12 @@ function AreaList({ title, areas, station }) {
 export default function AreasSection({ station }) {
   const { review, main, seriesList, canReview } = station;
   const { areas, at, results, hasMarks } = review;
-  const organsOf = (series) => liveMasks(series).filter((mask) => !isFocusMask(mask)).map((mask) => ({ series, mask }));
+  const organsOf = (series) => liveMasks(series).filter((mask) => !isFocusMask(mask) && isSearchedInside(mask.label)).map((mask) => ({ series, mask }));
+  const isLeftOut = seriesList.flatMap((series) => liveMasks(series)).some(({ label }) => !isSearchedInside(label));
   const own = organsOf(main.series);
   const all = seriesList.flatMap(organsOf);
   const limits = contrastLimits(results);
+  const dateOf = (maskKey) => seriesList.find(({ key }) => maskKey.startsWith(`${key}/`))?.studyDate;
   const disclaimer = results.find(({ answer }) => answer)?.answer.disclaimer;
   return (
     <section aria-labelledby="areas-title">
@@ -88,6 +95,8 @@ export default function AreasSection({ station }) {
       )}
       {canReview && all.length > 0 && <div className="mt-2"><RangesSwitch ranges={station.ranges} /></div>}
       {station.canFindSimilar && all.length > 0 && <ReferenceChoice reference={station.reference} />}
+      {station.canFindSimilar && all.length > 0 && <VectorChoice station={station} />}
+      {isLeftOut && <p className="mt-2 text-xs text-ink-soft">The stomach, the lungs and the bones are not searched, because they are uneven by nature. That says nothing about what is in them.</p>}
       {at && (
         <div role="status" className="mt-2 flex items-center gap-2">
           <LoaderCircle {...icon} className="h-4 w-4 animate-spin text-mark motion-reduce:animate-none" />
@@ -101,11 +110,12 @@ export default function AreasSection({ station }) {
       <AreaList title="Other areas" areas={areas.filter((area) => !isFocus(area) && !isUnusual(area))} station={station} />
       <AreaList title="Unusual regions" areas={areas.filter(isUnusual)} station={station} />
       {densitiesOf(results).map((density) => <LiverDensity key={density.series.key} station={station} density={density} />)}
+      {results.filter(({ answer }) => answer?.pancreasDensity).map(({ series, answer }) => <PancreasDensity key={series.key} series={series} density={answer.pancreasDensity} />)}
       <ScoreControls review={review} />
       {results.length > 0 && (
         <details className="mt-2" open={areas.length === 0}>
           <summary className="cursor-pointer text-ink-soft focus-visible:outline-2 focus-visible:outline-mark">Answers by organ</summary>
-          <ul className="divide-y divide-line text-xs">{results.map((result) => <Answer key={result.mask.key} result={result} ranges={station.ranges} />)}</ul>
+          <ul className="divide-y divide-line text-xs">{results.map((result) => <Answer key={result.mask.key} result={result} ranges={station.ranges} dateOf={dateOf} />)}</ul>
         </details>
       )}
     </section>

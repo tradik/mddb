@@ -1,6 +1,9 @@
 package main
 
-import "mddb/internal/stats"
+import (
+	"mddb/internal/locate"
+	"mddb/internal/stats"
+)
 
 // The part of a report about organs.
 
@@ -25,6 +28,13 @@ func (l *dicomMeasures) addLiver(v *dicomLiverValues) {
 	}
 	l.add("liverMinusSpleenHu", v.LiverMinusSpleenHu, v.Uncertainty["liverMinusSpleenHu"])
 	l.add("liverToSpleenRatio", v.LiverToSpleenRatio, v.Uncertainty["liverToSpleenRatio"])
+}
+
+func (l *dicomMeasures) addPancreas(p *dicomPancreasDensity) {
+	l.add("pancreasBodyThicknessMm", &p.BodyThicknessMm, p.Uncertainty["bodyThicknessMm"])
+	l.add("pancreasTailThicknessMm", &p.TailThicknessMm, p.Uncertainty["tailThicknessMm"])
+	l.add("spleenMeanHu", p.SpleenMeanHu, p.Uncertainty["spleenMeanHu"])
+	l.add("pancreasMinusSpleenHu", p.PancreasMinusSpleenHu, p.Uncertainty["pancreasMinusSpleenHu"])
 }
 
 // addOrgan adds what a review says about an organ, without its findings.
@@ -66,6 +76,13 @@ func (r *dicomReport) addOrgan(a *dicomReviewAnswer, mask *dicomMaskInfo, series
 		if d.ContrastReason != "" {
 			organ.Notes = append(organ.Notes, "Nothing is suggested from the density of the liver: "+d.ContrastReason+".")
 		}
+	}
+	if caveat := dicomOrganCaveats[locate.Organ(a.Organ)]; caveat != "" && organ.Located {
+		organ.Notes = append(organ.Notes, caveat)
+	}
+	if p := a.PancreasDensity; p != nil {
+		l.addPancreas(p)
+		organ.Notes = append(organ.Notes, p.Caveats...)
 	}
 	for _, caveat := range a.Caveats {
 		if isoDate.MatchString(caveat) { // about one organ and date

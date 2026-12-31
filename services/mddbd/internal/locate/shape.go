@@ -14,6 +14,8 @@ type shape struct {
 	// mm; fill is the volume over that of the ellipsoid.
 	axes [3]float64
 	fill float64
+	// united: the region has parts of different density.
+	united bool
 	// leak is the part of the surface that borders on cells of the same values
 	// outside the region, cut the part that lies on the end of the scan, liver
 	// the part next to the liver.
@@ -49,7 +51,7 @@ func (w *window) measure(c *candidate) shape {
 				leak++
 			}
 		})
-		if z+w.z0 == 0 || z+w.z0 == len(w.marks.spineX)-1 {
+		if z+w.z0 == 0 || z+w.z0 == len(w.frame.x)-1 {
 			surface++
 			cut++
 		}
@@ -101,7 +103,9 @@ func eigenvalues(m [3][3]float64) [3]float64 {
 // beside it that it could be taken for. The confidence of a candidate is 0 when
 // one of the checks has the score 0.
 func (w *window) judge(c *candidate) {
-	c.shape = w.measure(c)
+	if c.shape = w.measure(c); c.leak != nil {
+		c.shape.leak, c.shape.united = *c.leak, true
+	}
 	s, spec := &c.shape, &w.spec
 	c.confidence = 1
 	for i, score := range spec.scores(s, c.middle) {
@@ -109,10 +113,14 @@ func (w *window) judge(c *candidate) {
 		c.checks = append(c.checks, Check{Name: checkNames[i], Passed: score >= passScore})
 	}
 	c.confidence = math.Cbrt(c.confidence)
+	from, height := "the spine", "the lowest part of the lungs"
+	if spec.pelvic {
+		from, height = "the middle between the hips", "the hips"
+	}
 	for i, statement := range []string{
 		fmt.Sprintf("The region has %.0f ml; %.0f to %.0f ml are usual.", s.volumeMl, spec.volumeMl.b, spec.volumeMl.c),
-		fmt.Sprintf("Its centre lies %.0f mm beside and %.0f mm in front of the spine, at %+.0f mm from the lowest part of the lungs.",
-			s.side, s.front, s.height),
+		fmt.Sprintf("Its centre lies %.0f mm beside and %.0f mm in front of %s, at %+.0f mm from %s.",
+			s.side, s.front, from, s.height, height),
 		fmt.Sprintf("It measures about %.0f × %.0f × %.0f mm.", s.axes[0], s.axes[1], s.axes[2]),
 		fmt.Sprintf("It fills %.0f %% of an ellipsoid of this size.", 100*s.fill),
 		fmt.Sprintf("%.0f %% of its surface borders on tissue of the same density.", 100*s.leak),
@@ -139,12 +147,16 @@ var checkNames = [6]string{"volume", "position", "size", "shape", "boundary", "d
 
 // scores says how well a region fits the organ.
 func (o *spec) scores(s *shape, middle float64) [6]float64 {
+	boundary := boundaryLimits
+	if s.united {
+		boundary = unitedLimits
+	}
 	return [6]float64{
 		o.volumeMl.score(s.volumeMl),
 		o.centreSide.score(s.side) * o.centreFront.score(s.front) * o.centreHeight.score(s.height),
 		o.length.score(s.axes[0]) * o.width.score(s.axes[1]) * o.depth.score(s.axes[2]),
 		o.fill.score(s.fill),
-		boundaryLimits.score(s.leak),
+		boundary.score(s.leak),
 		o.values.score(middle),
 	}
 }
@@ -155,6 +167,9 @@ const passScore = 0.5
 // boundaryLimits: a surface that mostly borders on tissue of the same density
 // is a cut through something larger.
 var boundaryLimits = limits{-1, 0, 0.05, 0.6}
+
+// unitedLimits are those of a region of several parts, which border on each other.
+var unitedLimits = limits{-1, 0, 0.15, 0.8}
 
 // fits reports whether all checks passed, with enough margin all together.
 func (c *candidate) fits() bool {

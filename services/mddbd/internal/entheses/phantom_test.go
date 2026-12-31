@@ -23,7 +23,15 @@ type capsule struct {
 	hu   float64
 }
 
+// far is how far outside a place lies that is not near.
+const far = -9.0
+
 func (c *capsule) edge(p Vec) float64 {
+	for axis := range p { // most of the drawing is far from any one rod
+		if beyond := c.mm + 2; p[axis] < min(c.a[axis], c.b[axis])-beyond || p[axis] > max(c.a[axis], c.b[axis])+beyond {
+			return far
+		}
+	}
 	way, off := trunk.Minus(c.b, c.a), trunk.Minus(p, c.a)
 	k := 0.0
 	if long := trunk.Dot(way, way); long > 0 {
@@ -40,19 +48,19 @@ const (
 	crestTop            = 160.0
 )
 
-// pelvicBones are those of the left side.
+// pelvicBones are those of the left side, over two muscles.
 var pelvicBones = []capsule{
-	ball(Vec{headX, 0, 0}, 24, boneHu),
-	{Vec{headX, 0, 0}, Vec{135, 15, -12}, 12, boneHu},             // neck
-	ball(Vec{140, 15, -15}, 16, boneHu),                           // greater trochanter
-	{Vec{126, 12, -20}, Vec{122, 10, -95}, 13, boneHu},            // shaft
-	ball(Vec{109, 24, -52}, 8, boneHu),                            // lesser trochanter
-	ball(Vec{92, 0, 32}, 13, boneHu),                              // roof of the joint
-	ball(Vec{95, -30, 38}, 7, boneHu),                             // lower spine
-	{Vec{72, 22, 20}, Vec{62, 45, -45}, 12, boneHu},               // ischium
-	{Vec{68, -12, 5}, Vec{0, -45, -10}, 8, boneHu},                // pubis
 	{Vec{62, -45, 25}, Vec{62, -40, 130}, muscleRadius, muscleHu}, // iliopsoas
 	{Vec{150, 40, -60}, Vec{150, 40, 60}, 22, muscleHu},           // gluteal muscles
+	ball(Vec{headX, 0, 0}, 24, boneHu),
+	{Vec{headX, 0, 0}, Vec{135, 15, -12}, 12, boneHu},  // neck
+	ball(Vec{140, 15, -15}, 16, boneHu),                // greater trochanter
+	{Vec{126, 12, -20}, Vec{122, 10, -95}, 13, boneHu}, // shaft
+	ball(Vec{109, 24, -52}, 8, boneHu),                 // lesser trochanter
+	ball(Vec{92, 0, 32}, 13, boneHu),                   // roof of the joint
+	ball(Vec{95, -30, 38}, 7, boneHu),                  // lower spine
+	{Vec{72, 22, 20}, Vec{62, 45, -45}, 12, boneHu},    // ischium
+	{Vec{68, -12, 5}, Vec{0, -45, -10}, 8, boneHu},     // pubis
 }
 
 // phantom is a pelvis with what the tests add.
@@ -64,7 +72,6 @@ type phantom struct {
 	// more is drawn over the bones, muscles under them.
 	more, muscles []capsule
 	noWing        bool
-	metal         bool
 	contrast      *bool
 	vessels       []Vessel
 }
@@ -76,7 +83,7 @@ func normal() *phantom {
 // wing is how far a place lies inside the iliac wing, a leaning plate.
 func wing(x, y, z float64) float64 {
 	if z < 28 || z > crestTop+3 {
-		return -9
+		return far
 	}
 	front := -60 + 0.6*math.Abs(z-80)
 	// From the front end at the side to the back near the middle.

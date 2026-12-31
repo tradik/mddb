@@ -1,6 +1,7 @@
 /** A value of the server that comes with both ends of its error: `{ value, uncertainty: { low, high, sources }, lowerBound }`. */
 import { formatValue } from '@panel/lib/dicom-format';
 import { amountWithError } from './measurement-error';
+import { measurementText } from './systems';
 
 /** Sides that differ by less than this share are given as one. */
 const EVEN = 0.1;
@@ -21,3 +22,10 @@ export function amountText(amount, unit = '') {
 
 /** What the error comes from. */
 export const sourcesOf = (amount) => (amount?.uncertainty.sources ?? []).map(({ basis }) => basis).join(', ');
+
+const UNITS = { Mm: 'mm', Mm3: 'mm³', Cm2: 'cm²', Ml: 'ml', Hu: 'HU' };
+/** The unit at the end of the name of a measurement, "openingWidthMm" is in mm. */
+export const unitOf = (name) => UNITS[/(Mm3|Mm|Cm2|Ml|Hu)$/.exec(name)?.[1]] ?? '';
+
+/** Every measurement of a place with its error, in words. */
+export const measureTexts = (measurements) => Object.entries(measurements).map(([name, value]) => `${measurementText(name)} ${amountText(value, unitOf(name))}`);

@@ -16,7 +16,7 @@ const tableLines = ({ title, dates, rows }) => [line(title), ...rows.map((row) =
 export function cardText(history) {
   const { subjectId, deidentified, patient = { facts: [], studies: [] }, entries, disclaimer } = history;
   const dayOf = (studyRef) => whenText(entries.find(({ ref }) => ref === studyRef));
-  const calculated = patient.studies.flatMap((study) => ['patient', 'organs', 'aorta', 'body'].flatMap((place) => derivedRows(study, place)).map(({ name, value }) => line(`${name}: ${value}, study of ${dayOf(study.studyRef).toLowerCase()}`)));
+  const calculated = patient.studies.flatMap((study) => derivedRows(study).map(({ name, value }) => line(`${name}: ${value}, study of ${dayOf(study.studyRef).toLowerCase()}`)));
   return [
     HEAD, deidentified ? DAYS : `Patient ID: ${subjectId}`,
     section('ABOUT THE PATIENT', patient.facts.map(factLine)), section('CALCULATED FROM THESE FACTS AND THE SCANS', calculated),

@@ -6,7 +6,8 @@
  */
 import mddbClient from '@panel/lib/mddb-client';
 import { boxAround } from './grow-organ';
-import { ORGANS } from './organs';
+import { labelOfSlug } from './organ-groups';
+import { plainTail } from './outlines';
 import { slug } from './slug';
 import { whenFree } from './when-free';
 
@@ -26,7 +27,7 @@ const nameOf = (parent, { slice, row, column }) => `focus-${slug(parent)}-${slic
 
 /** The last part of the key of a mask. */
 const tailOf = (key) => key.slice(key.lastIndexOf('/') + 1);
-const parentOf = ({ key, focus }) => (focus ? slug(tailOf(focus.parentMask)) : KEY.exec(key)?.[1]);
+const parentOf = ({ key, focus }) => (focus ? slug(plainTail(tailOf(focus.parentMask))) : KEY.exec(key)?.[1]);
 
 /** The voxel a person clicked for a focus, or null for one the server placed. */
 export function clickedAt({ key }) {
@@ -38,7 +39,7 @@ export function clickedAt({ key }) {
 /** The organ a stored focus lies in, in words, whatever the focus itself is called. */
 export function organOfFocus(mask) {
   const parent = parentOf(mask);
-  return ORGANS.find(({ label }) => slug(label) === parent)?.label ?? parent.replaceAll('-', ' ');
+  return labelOfSlug(parent) ?? parent.replaceAll('-', ' ');
 }
 
 export const isFocusMask = (mask) => parentOf(mask) !== undefined;

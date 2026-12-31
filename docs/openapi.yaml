@@ -7398,6 +7398,17 @@ paths:
                     description: |
                       (v2.19.16+) True when `POST /v1/dicom/segment` takes
                       `organ`. Absent when the `dicom` module is off.
+                  dicomOrgans:
+                    type: boolean
+                    description: |
+                      (v2.19.16+) True when `POST /v1/dicom/organs` can be used.
+                  dicomSegmenter:
+                    type: boolean
+                    description: |
+                      (v2.19.16+) True when `POST /v1/dicom/segmenter/run` can be
+                      used: the `dicom` module is on, a segmentation model is
+                      configured and the server has authentication. Absent
+                      otherwise.
                   dicomReview:
                     type: boolean
                     description: |
@@ -7434,6 +7445,14 @@ paths:
                     type: boolean
                     description: |
                       (v2.19.16+) True when `POST /v1/dicom/vessels` can be used.
+                  dicomAppendix:
+                    type: boolean
+                    description: |
+                      (v2.19.16+) True when `POST /v1/dicom/appendix` can be used.
+                  dicomEntheses:
+                    type: boolean
+                    description: |
+                      (v2.19.16+) True when `POST /v1/dicom/entheses` can be used.
                   dicomEvents:
                     type: boolean
                     description: |
@@ -7443,6 +7462,10 @@ paths:
                     description: |
                       (v2.19.16+) True when `GET /v1/dicom/card` can be used and an event can
                       be a `note` or a `result`.
+                  dicomAttachments:
+                    type: boolean
+                    description: |
+                      (v2.19.16+) True when a clinical event can have files, under `/v1/dicom/attachments`.
                   dicomStoneFacts:
                     type: boolean
                     description: |
@@ -11092,7 +11115,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ESWriteResult" }
         "400": { $ref: "#/components/responses/ESBadRequest" }
-        "409": { description: "(v2.19.16+) Only the imaging module writes documents of the kinds dicomStudy, dicomSeries, dicomMask, dicomDescription, dicomExplanation, dicomAnalysis, dicomEvent, dicomFact and dicomHypothesis" }
+        "409": { description: "(v2.19.16+) Only the imaging module writes documents of the kinds dicomStudy, dicomSeries, dicomMask, dicomDescription, dicomExplanation, dicomAnalysis, dicomEvent, dicomAttachment, dicomFact and dicomHypothesis" }
   /es/{index}/_doc/{id}:
     parameters:
       - { $ref: "#/components/parameters/ESIndex" }
@@ -12329,12 +12352,12 @@ paths:
         Finds a structure in a series, measures it and stores it as a mask of
         the series. Say what to extract in one of three ways:
 
-        - `organ`: the server finds the liver, the spleen, a kidney or the
-          gallbladder in a CT of the abdomen by its place, size, shape and
-          density. It refuses with `409`, a `reason` and the `checks` that
+        - `organ`: the server finds an organ, a muscle or a bone in a CT of
+          the abdomen by its place, size, shape and density. It refuses with `409`, a `reason` and the `checks` that
           failed when it does not find the organ or is not sure of it.
         - `focus`: a dense focus that `/v1/dicom/review` listed for a mask of
-          a kidney or the gallbladder becomes a mask of its own.
+          a kidney, the gallbladder, the urinary bladder or the pancreas becomes
+          a mask of its own.
         - `seeds`: a region grows from them over connected voxels whose value
           lies in a range. Give the range as `huMin` and `huMax`, both
           included, or as a `tolerance` around the mean of the values at the
@@ -12423,6 +12446,47 @@ paths:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
         "507": { $ref: "#/components/responses/InsufficientStorage" }
 
+  /v1/dicom/organs:
+    post:
+      tags: [Medical Imaging]
+      summary: Find all organs the server can find in a series
+      description: |
+        Looks for each organ the way `/v1/dicom/segment` does with `organ`, and
+        stores a mask of each it finds. The answer has an entry for every organ:
+        `found`, `notFound`, or `notAssessable` with a reason. An organ that was
+        not found can still be there, and a mask says nothing about health.
+
+        Organs with a usable mask keep it unless `replace` is true. The work
+        ends after five minutes, and that on one organ after 60 seconds. An
+        organ that failed or was not searched in time has the reason `failed`
+        or `tooLong`, and the others are in the answer all the same. Needs `write` on the collection.
+      operationId: findDicomOrgans
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DicomOrgansRequest" }
+            example: { collection: imaging, key: dicom/2.25.1001/2.25.2001 }
+      responses:
+        "200":
+          description: What became of each organ
+          headers:
+            Cache-Control: { $ref: "#/components/headers/DicomNoStore" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DicomOrgans" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/DicomForbidden" }
+        "404": { $ref: "#/components/responses/DicomNotFound" }
+        "405": { $ref: "#/components/responses/OpenWebUIMethodNotAllowed" }
+        "409": { $ref: "#/components/responses/DicomSeriesUnusable" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/DicomSeriesDamaged" }
+        "503": { $ref: "#/components/responses/DicomBusy" }
+        "507": { $ref: "#/components/responses/InsufficientStorage" }
+
   /v1/dicom/review:
     post:
       tags: [Medical Imaging]
@@ -12435,10 +12499,12 @@ paths:
 
         - `candidates`: parts whose density differs from the rest of the
           structure.
-        - `denseFoci`: dense foci in a kidney or the gallbladder, with size,
-          density, place, and a suggestion with its reasons and a confidence.
+        - `denseFoci`: dense foci in a kidney, the gallbladder, the urinary
+          bladder or the pancreas, with size, density, place, and a suggestion with its reasons and a confidence.
         - `liverDensity`: for a liver, the density of its tissue next to that
           of the spleen.
+        - `pancreasDensity`: for the body and the tail of a pancreas, their
+          thickness and their density next to that of the spleen.
         - `dates` and `changes`: the masks with the same label of the same
           subject, one per study date and nine at most, and what changed from
           one to the next. `focusHistory` follows each dense focus over them.
@@ -13201,6 +13267,241 @@ paths:
         "500": { $ref: "#/components/responses/DicomSeriesDamaged" }
         "503": { $ref: "#/components/responses/DicomBusy" }
 
+  /v1/dicom/appendix:
+    post:
+      tags: [Medical Imaging]
+      summary: Look for the appendix in a CT series
+      description: |
+        Starts at the caecum and follows a thin tube from it: its course, outer diameter,
+        wall, content, dense objects inside, the fat around it against fat elsewhere in the
+        same scan, and fluid near it.
+
+        `status` is `found`, `uncertain`, `notFound` or `notAssessable`. Without contrast
+        agent, with little fat around the caecum or with thick slices a missing tube says
+        nothing, so the answer is `uncertain` or `notAssessable`, and `reasons` says why. No
+        status says that the appendix is healthy or inflamed.
+
+        The bowel is measured first when that was not done. A series that needs more memory
+        than allowed is refused, because averaged voxels would hide the tube.
+
+        Needs `read` on the collection.
+
+        What is listed is for a clinician to assess and is no diagnosis. Results are stored
+        with the series, so later requests, comparisons and the report of the study use them.
+      operationId: measureDicomAppendix
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DicomAppendixRequest" }
+            example:
+              collection: imaging
+              key: dicom/2.25.1001/2.25.2001
+      responses:
+        "200":
+          description: What was measured
+          headers:
+            Cache-Control: { $ref: "#/components/headers/DicomNoStore" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DicomAppendixAnswer" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/DicomForbidden" }
+        "404": { $ref: "#/components/responses/DicomNotFound" }
+        "405": { $ref: "#/components/responses/OpenWebUIMethodNotAllowed" }
+        "409":
+          description: "The values of the series are not calibrated in HU, the series is incomplete, or measuring took longer than a minute. These answers have no `reason`"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DicomAnalysisRefusal" }
+        "413":
+          description: "The series is too large to be measured (`reason: tooLarge`), or the request body is"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DicomAnalysisRefusal" }
+        "422":
+          description: The series does not allow the measurement; `reason` says why
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DicomAnalysisRefusal" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/DicomSeriesDamaged" }
+        "503": { $ref: "#/components/responses/DicomBusy" }
+
+  /v1/dicom/appendix/compare:
+    post:
+      tags: [Medical Imaging]
+      summary: Compare the appendix of a subject at two dates
+      description: |
+        Compares diameter, length, wall and the density of the fat around the tube, and the
+        number of dense objects. The differences are held against their error only when the
+        appendix was `found` on both dates.
+
+        Both series must be of one subject, the earlier one first. Needs `read` on the
+        collection.
+
+        What is listed is for a clinician to assess and is no diagnosis. Results are stored
+        with the series, so later requests, comparisons and the report of the study use them.
+      operationId: compareDicomAppendix
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DicomAppendixCompareRequest" }
+            example:
+              collection: imaging
+              beforeKey: dicom/2.25.1001/2.25.2001
+              afterKey: dicom/2.25.1002/2.25.2002
+      responses:
+        "200":
+          description: What was measured
+          headers:
+            Cache-Control: { $ref: "#/components/headers/DicomNoStore" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DicomAppendixComparisonAnswer" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/DicomForbidden" }
+        "404": { $ref: "#/components/responses/DicomNotFound" }
+        "405": { $ref: "#/components/responses/OpenWebUIMethodNotAllowed" }
+        "409":
+          description: "A series is not calibrated in HU or incomplete, or measuring took longer than a minute"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DicomAnalysisRefusal" }
+        "413":
+          description: "The series is too large to be measured (`reason: tooLarge`), or the request body is"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DicomAnalysisRefusal" }
+        "422":
+          description: The series does not allow the measurement; `reason` says why
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DicomAnalysisRefusal" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/DicomSeriesDamaged" }
+        "503": { $ref: "#/components/responses/DicomBusy" }
+
+  /v1/dicom/entheses:
+    post:
+      tags: [Medical Imaging]
+      summary: Look for calcium at the attachments of tendons in a CT series
+      description: |
+        Finds the attachment sites of the pelvis and the upper thigh on both sides and lists
+        dense foci near them with size, density, distance to the bone and what else they may
+        be: an outgrowth of the bone, calcium of a vessel or a vein stone. It also measures
+        area and density of both iliopsoas muscles at one level.
+
+        CT does not show tears or inflammation of tendons, and the answer says nothing about
+        them. `sites` says which places were in the scan. Vessels that were followed with
+        `/v1/dicom/vessels` before are told apart; they are not followed for this request.
+
+        A series that needs more memory than allowed is refused, because averaged voxels
+        would hide small foci.
+
+        Needs `read` on the collection.
+
+        What is listed is for a clinician to assess and is no diagnosis. Results are stored
+        with the series, so later requests, comparisons and the report of the study use them.
+      operationId: measureDicomEntheses
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DicomEnthesesRequest" }
+            example:
+              collection: imaging
+              key: dicom/2.25.1001/2.25.2001
+      responses:
+        "200":
+          description: What was measured
+          headers:
+            Cache-Control: { $ref: "#/components/headers/DicomNoStore" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DicomEnthesesAnswer" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/DicomForbidden" }
+        "404": { $ref: "#/components/responses/DicomNotFound" }
+        "405": { $ref: "#/components/responses/OpenWebUIMethodNotAllowed" }
+        "409":
+          description: "The values of the series are not calibrated in HU, the series is incomplete, or measuring took longer than a minute. These answers have no `reason`"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DicomAnalysisRefusal" }
+        "413":
+          description: "The series is too large to be measured (`reason: tooLarge`), or the request body is"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DicomAnalysisRefusal" }
+        "422":
+          description: The series does not allow the measurement; `reason` says why
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DicomAnalysisRefusal" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/DicomSeriesDamaged" }
+        "503": { $ref: "#/components/responses/DicomBusy" }
+
+  /v1/dicom/entheses/compare:
+    post:
+      tags: [Medical Imaging]
+      summary: Compare the attachments of tendons of a subject at two dates
+      description: |
+        Matches the foci by their place against the femoral head and gives the changes of
+        their size, and those of area and density of both iliopsoas muscles.
+
+        Both series must be of one subject, the earlier one first. Needs `read` on the
+        collection.
+
+        What is listed is for a clinician to assess and is no diagnosis. Results are stored
+        with the series, so later requests, comparisons and the report of the study use them.
+      operationId: compareDicomEntheses
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DicomEnthesesCompareRequest" }
+            example:
+              collection: imaging
+              beforeKey: dicom/2.25.1001/2.25.2001
+              afterKey: dicom/2.25.1002/2.25.2002
+      responses:
+        "200":
+          description: What was measured
+          headers:
+            Cache-Control: { $ref: "#/components/headers/DicomNoStore" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DicomEnthesesComparisonAnswer" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/DicomForbidden" }
+        "404": { $ref: "#/components/responses/DicomNotFound" }
+        "405": { $ref: "#/components/responses/OpenWebUIMethodNotAllowed" }
+        "409":
+          description: "A series is not calibrated in HU or incomplete, or measuring took longer than a minute"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DicomAnalysisRefusal" }
+        "413":
+          description: "The series is too large to be measured (`reason: tooLarge`), or the request body is"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DicomAnalysisRefusal" }
+        "422":
+          description: The series does not allow the measurement; `reason` says why
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DicomAnalysisRefusal" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/DicomSeriesDamaged" }
+        "503": { $ref: "#/components/responses/DicomBusy" }
+
   /v1/dicom/mask:
     post:
       tags: [Medical Imaging]
@@ -13282,6 +13583,200 @@ paths:
                 anyOf:
                   - $ref: "#/components/schemas/ErrorResponse"
                   - $ref: "#/components/schemas/SearchBusy"
+        "507": { $ref: "#/components/responses/InsufficientStorage" }
+
+  /v1/dicom/segmenter:
+    get:
+      tags: [Medical Imaging]
+      summary: Describe the connected segmentation model
+      description: |
+        The segmentation model the operator connected to the server with
+        MDDB_DICOM_SEGMENTER_URL, the structures it knows with the organ each
+        one is stored as, and the jobs of the collection, the latest first.
+        `problem` is set when the service gave no usable answer.
+      operationId: getDicomSegmenter
+      parameters:
+        - name: collection
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: The model and the jobs
+          headers:
+            Cache-Control: { $ref: "#/components/headers/DicomNoStore" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DicomSegmenterStatus" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/DicomForbidden" }
+        "404": { $ref: "#/components/responses/DicomNotFound" }
+        "405": { $ref: "#/components/responses/OpenWebUIMethodNotAllowed" }
+        "409":
+          description: >
+            No model is configured (`notConfigured`)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DicomSegmenterRefusal" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /v1/dicom/segmenter/run:
+    post:
+      tags: [Medical Imaging]
+      summary: Send a series or a study to the segmentation model
+      description: |
+        Starts a job that sends a CT series, or every suitable series of a
+        study one after the other, to the connected segmentation model and
+        stores each structure it returns as a mask. The masks are candidates
+        for a person to review. Needs `write` on the collection, and a server
+        with authentication.
+
+        The Hounsfield units, the size of the voxels and their place leave the
+        server. No header, key, UID, date or subject does. Refused are a series
+        without calibrated values or regular slices, one marked as containing
+        burned-in text, and one that shows a head or face unless the request
+        has `allowRecognizable`. In a study such a series is skipped.
+
+        A mask of the same model in the same version is replaced, unless a
+        person confirmed, rejected or chose it. Masks of the server, of other
+        versions and of other models stay beside it.
+      operationId: runDicomSegmenter
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DicomSegmenterRunRequest" }
+            example: { collection: imaging, key: dicom/2.25.1003/2.25.2003 }
+      responses:
+        "202":
+          description: The job, which has just begun
+          headers:
+            Cache-Control: { $ref: "#/components/headers/DicomNoStore" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DicomSegmenterJob" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/DicomForbidden" }
+        "404": { $ref: "#/components/responses/DicomNotFound" }
+        "405": { $ref: "#/components/responses/OpenWebUIMethodNotAllowed" }
+        "409":
+          description: >
+            No model is configured (`notConfigured`), another job works on the series (`running`, with its id in `job`), or the series must not be sent: `notCT`, `geometry`, `burnedIn`, `recognizable`, or `noSeries` for a study without a suitable one
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DicomSegmenterRefusal" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "503":
+          description: As many jobs are running as the server allows
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying
+              schema: { type: integer, example: 60 }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DicomSegmenterRefusal" }
+
+  /v1/dicom/segmenter/job:
+    get:
+      tags: [Medical Imaging]
+      summary: Follow a segmentation job
+      description: |
+        The state of a job. The server keeps the last 100 finished jobs until
+        it is restarted. A restart ends running jobs; the masks they stored
+        stay.
+      operationId: getDicomSegmenterJob
+      parameters:
+        - name: collection
+          in: query
+          required: true
+          schema: { type: string }
+        - name: id
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: The job
+          headers:
+            Cache-Control: { $ref: "#/components/headers/DicomNoStore" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DicomSegmenterJob" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/DicomForbidden" }
+        "404": { $ref: "#/components/responses/DicomNotFound" }
+        "405": { $ref: "#/components/responses/OpenWebUIMethodNotAllowed" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /v1/dicom/segmenter/cancel:
+    post:
+      tags: [Medical Imaging]
+      summary: End a segmentation job
+      description: |
+        Ends a job and tells the model to drop the series. Masks that were
+        stored stay. The answer can still say `running`: the job ends as soon as
+        its current step can. Needs `write` on the collection.
+      operationId: cancelDicomSegmenterJob
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DicomSegmenterCancelRequest" }
+            example: { collection: imaging, id: 0f8e5c1b7a9d4e6f8a0b2c3d4e5f6071 }
+      responses:
+        "200":
+          description: The job
+          headers:
+            Cache-Control: { $ref: "#/components/headers/DicomNoStore" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DicomSegmenterJob" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/DicomForbidden" }
+        "404": { $ref: "#/components/responses/DicomNotFound" }
+        "405": { $ref: "#/components/responses/OpenWebUIMethodNotAllowed" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /v1/dicom/mask/current:
+    post:
+      tags: [Medical Imaging]
+      summary: Choose the outline of an organ that counts
+      description: |
+        When a series has several outlines of an organ, one of them made by a
+        segmentation model, this chooses the one that reports, reviews and
+        comparisons use. The others stay stored. The last choice counts. Needs
+        `write` on the collection.
+      operationId: chooseDicomMask
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DicomMaskCurrentRequest" }
+            example: { collection: imaging, mask: dicom/2.25.1003/2.25.2003/masks/liver }
+      responses:
+        "200":
+          description: All outlines of the organ, the current one first
+          headers:
+            Cache-Control: { $ref: "#/components/headers/DicomNoStore" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DicomMaskCurrent" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/DicomForbidden" }
+        "404": { $ref: "#/components/responses/DicomNotFound" }
+        "405": { $ref: "#/components/responses/OpenWebUIMethodNotAllowed" }
+        "409":
+          description: >
+            The mask shows no organ the server knows (`noOrgan`), was rejected (`rejected`), is out of date, or was not stored completely
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DicomSegmenterRefusal" }
+        "429": { $ref: "#/components/responses/RateLimited" }
         "507": { $ref: "#/components/responses/InsufficientStorage" }
 
   /v1/dicom/describe:
@@ -13871,6 +14366,130 @@ paths:
         "405": { $ref: "#/components/responses/OpenWebUIMethodNotAllowed" }
         "429": { $ref: "#/components/responses/RateLimited" }
 
+  /v1/dicom/attachments:
+    get:
+      tags: [Medical Imaging]
+      summary: Download a file of a clinical event
+      description: |
+        The file as it was added. The headers tell a browser to save it and not to display
+        it. Needs `read`.
+      operationId: getDicomAttachment
+      parameters:
+        - { name: collection, in: query, required: true, schema: { type: string } }
+        - { name: key, in: query, required: true, description: Key of the attachment, schema: { type: string, minLength: 1, maxLength: 512 } }
+      responses:
+        "200":
+          description: The file
+          headers:
+            Cache-Control: { $ref: "#/components/headers/DicomNoStore" }
+            Content-Disposition: { schema: { type: string }, description: "`attachment` with the name of the file" }
+            X-Content-Type-Options: { schema: { type: string, enum: [nosniff] } }
+            Content-Security-Policy: { schema: { type: string }, description: Allows nothing }
+          content:
+            application/pdf: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+            image/jpeg: { schema: { type: string, format: binary } }
+            text/plain: { schema: { type: string } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/DicomForbidden" }
+        "404": { $ref: "#/components/responses/DicomNotFound" }
+        "405": { $ref: "#/components/responses/OpenWebUIMethodNotAllowed" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /v1/dicom/attachments/add:
+    post:
+      tags: [Medical Imaging]
+      summary: Add a file to a clinical event
+      description: |
+        PDF, PNG, JPEG or plain text in UTF-8, told from the content, up to
+        `MDDB_DICOM_MAX_ATTACHMENT_BYTES`. The other fields come before `file` in the form.
+        Needs `write`.
+      operationId: addDicomAttachment
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [collection, event, file]
+              properties:
+                collection: { type: string }
+                event: { type: string, minLength: 1, maxLength: 512, description: Key of the event or the result }
+                name: { type: string, maxLength: 200, description: Name to keep in place of that of the file }
+                file: { type: string, format: binary }
+      responses:
+        "201":
+          description: The attachment
+          headers:
+            Cache-Control: { $ref: "#/components/headers/DicomNoStore" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DicomAttachment" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/DicomForbidden" }
+        "404": { $ref: "#/components/responses/DicomNotFound" }
+        "405": { $ref: "#/components/responses/OpenWebUIMethodNotAllowed" }
+        "408":
+          description: The body arrived too slowly
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "409":
+          description: The event has 20 files already
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "413":
+          description: The file is larger than `MDDB_DICOM_MAX_ATTACHMENT_BYTES`
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "415":
+          description: The file is of a type that is not taken
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "503":
+          description: The server is receiving as many large uploads as it allows
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /v1/dicom/attachments/delete:
+    post:
+      tags: [Medical Imaging]
+      summary: Delete a file of a clinical event
+      description: |
+        Needs `write`. The event stays.
+      operationId: deleteDicomAttachment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [collection, key]
+              properties:
+                collection: { type: string }
+                key: { type: string, minLength: 1, maxLength: 512 }
+      responses:
+        "200":
+          description: The key of the deleted attachment
+          headers:
+            Cache-Control: { $ref: "#/components/headers/DicomNoStore" }
+          content:
+            application/json:
+              schema: { type: object, required: [deleted], properties: { deleted: { type: string } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/DicomForbidden" }
+        "404": { $ref: "#/components/responses/DicomNotFound" }
+        "405": { $ref: "#/components/responses/OpenWebUIMethodNotAllowed" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
   /v1/dicom/card:
     get:
       tags: [Medical Imaging]
@@ -14329,7 +14948,7 @@ components:
       properties:
         key: { type: string }
         label: { type: string, description: The caller's name for the structure }
-        method: { type: string, enum: [regionGrow, denseFocus, imported, spineAnalysis, aortaAnalysis, bodyAnalysis, wallAnalysis, bowelAnalysis, vesselsAnalysis] }
+        method: { type: string, enum: [regionGrow, denseFocus, imported, spineAnalysis, aortaAnalysis, bodyAnalysis, wallAnalysis, bowelAnalysis, vesselsAnalysis, segmenter] }
         voxelCount: { type: integer, format: int64 }
         volumeMm3:
           { type: number, format: double, description: Absent when the size of a voxel is not known }
@@ -14338,7 +14957,7 @@ components:
         huMin: { type: integer, description: Lowest value of a region grown from seeds; absent for an imported mask }
         huMax: { type: integer, description: Its highest value }
         openingRadius: { type: integer, description: Its opening radius in voxels }
-        organ: { type: string, enum: [liver, spleen, leftKidney, rightKidney, gallbladder], description: The organ the server found; absent for other masks }
+        organ: { allOf: [{ $ref: "#/components/schemas/DicomOrganName" }], description: The organ the server found; absent for other masks }
         located: { type: string, enum: [automatic], description: The server found the structure by itself }
         confidence: { type: number, format: double, minimum: 0, maximum: 1, description: How well the organ passed the checks }
         incomplete: { type: boolean, description: True when the scan ends inside the organ }
@@ -14350,6 +14969,12 @@ components:
           maxItems: 3
           items: { type: number, format: double }
         focus: { $ref: "#/components/schemas/DicomMaskFocus" }
+        source: { $ref: "#/components/schemas/DicomMaskSource" }
+        model: { $ref: "#/components/schemas/DicomModel" }
+        segmentedAt: { type: string, format: date-time, description: When the result of the model arrived }
+        structure: { type: string, description: "For a mask of a model: the organ, or `model:` and the name the model gave" }
+        current: { type: boolean, description: False when reports use another outline of the same organ and series }
+        currentSince: { type: string, format: date-time, description: When a person chose this outline; absent for never }
         stale:
           type: boolean
           description: True when the series changed after the mask was made; the mask cannot be used then
@@ -14361,6 +14986,74 @@ components:
         slice: { type: integer, minimum: 0 }
         row: { type: integer, minimum: 0 }
         column: { type: integer, minimum: 0 }
+    DicomOrganName:
+      type: string
+      description: "A structure the server can find. `pancreas` is its body and tail"
+      enum: [liver, spleen, leftKidney, rightKidney, gallbladder, stomach, pancreas, urinaryBladder, leftPsoas, rightPsoas, leftLung, rightLung, leftRibs, rightRibs, leftHipBone, rightHipBone, sacrum, leftFemoralHead, rightFemoralHead]
+    DicomReviewOrgan:
+      type: string
+      enum: [other, liver, spleen, leftKidney, rightKidney, gallbladder, stomach, pancreas, urinaryBladder, leftPsoas, rightPsoas, leftLung, rightLung, leftRibs, rightRibs, leftHipBone, rightHipBone, sacrum, leftFemoralHead, rightFemoralHead]
+    DicomOrgansRequest:
+      type: object
+      required: [collection, key]
+      properties:
+        collection: { type: string }
+        key: { type: string, minLength: 1, maxLength: 512, description: Series key }
+        organs: { type: array, uniqueItems: true, description: Those to look for; default all, items: { $ref: "#/components/schemas/DicomOrganName" } }
+        prefer: { type: string, enum: [builtin, segmenter], default: builtin, description: As in `/v1/dicom/segment` }
+        replace: { type: boolean, default: false, description: Make masks that are there already again }
+    DicomOrgans:
+      type: object
+      required: [collection, key, organs, notLocated, caveats, disclaimer]
+      properties:
+        collection: { type: string }
+        key: { type: string }
+        organs: { type: array, description: One entry for each organ asked for, items: { $ref: "#/components/schemas/DicomOrganResult" } }
+        notLocated:
+          type: array
+          description: Structures the server does not look for
+          items:
+            type: object
+            required: [structure, reason]
+            properties:
+              structure: { type: string }
+              reason: { type: string }
+        caveats: { type: array, description: Sentences to show with the result, items: { type: string } }
+        disclaimer: { type: string }
+    DicomOrganResult:
+      type: object
+      required: [organ, label, status]
+      properties:
+        organ: { $ref: "#/components/schemas/DicomOrganName" }
+        label: { type: string }
+        status: { type: string, enum: [found, notFound, notAssessable], description: "`notAssessable` when the scan or the search does not allow an answer" }
+        reason: { type: string, enum: [notCT, geometry, notAbdomen, outsideRange, ambiguous, notFound, noSpine, tooLong, failed] }
+        message: { type: string }
+        confidence: { type: number, format: double, minimum: 0, maximum: 1, description: How well the organ passed the checks of the algorithm; not a probability }
+        checks: { type: array, items: { $ref: "#/components/schemas/DicomOrganCheck" } }
+        maskKey: { type: string }
+        kept: { type: boolean, description: True when the mask was there before the request }
+        source: { $ref: "#/components/schemas/DicomMaskSource" }
+        incomplete: { type: boolean, description: True when the scan ends inside the organ }
+        volumeMl: { type: number, format: double }
+        meanHu: { type: number, format: double }
+        uncertainty: { $ref: "#/components/schemas/DicomUncertainties" }
+        fallback: { $ref: "#/components/schemas/DicomSegmentFallback" }
+        caveats: { type: array, description: What the mask of this organ leaves out, items: { type: string } }
+    DicomPancreasDensity:
+      type: object
+      description: "The outlined body and tail of a pancreas. Absent for other structures. Small focal lesions cannot be seen without contrast agent."
+      required: [bodyThicknessMm, tailThicknessMm, meanHu, uncertainty, beyondMeasurementError, caveats]
+      properties:
+        bodyThicknessMm: { type: number, format: double, description: Diameter of the largest ball that fits into the half at the middle of the body }
+        tailThicknessMm: { type: number, format: double, description: The same in the half at the side }
+        meanHu: { type: number, format: double }
+        spleenMaskKey: { type: string, description: Absent without a usable mask of the spleen in the series }
+        spleenMeanHu: { type: number, format: double }
+        pancreasMinusSpleenHu: { type: number, format: double }
+        uncertainty: { $ref: "#/components/schemas/DicomUncertainties" }
+        beyondMeasurementError: { $ref: "#/components/schemas/DicomBeyondError" }
+        caveats: { type: array, items: { type: string } }
     DicomSegmentRequest:
       type: object
       description: One of `organ`, `focus` and `seeds`.
@@ -14369,9 +15062,13 @@ components:
         collection: { type: string }
         key: { type: string, minLength: 1, maxLength: 512, description: Series key }
         organ:
-          type: string
-          enum: [liver, spleen, leftKidney, rightKidney, gallbladder]
+          allOf: [{ $ref: "#/components/schemas/DicomOrganName" }]
           description: Not together with seeds, values or limits
+        prefer:
+          type: string
+          enum: [builtin, segmenter]
+          default: builtin
+          description: "With `organ`: `segmenter` returns the outline a segmentation model made of it, and lets the server find the organ when there is none"
         focus: { $ref: "#/components/schemas/DicomFocusRequest" }
         label: { type: string, minLength: 1, description: Name of the structure; cut to 64 bytes. With `organ` and `focus` the server has one }
         name: { type: string, maxLength: 64, description: Makes the key of the mask; default the label }
@@ -14412,7 +15109,7 @@ components:
       properties:
         mask: { type: string, description: Mask of the organ }
         centre: { $ref: "#/components/schemas/DicomSeed" }
-        organ: { type: string, enum: [other, liver, spleen, leftKidney, rightKidney, gallbladder], description: What the mask shows, as in the review }
+        organ: { allOf: [{ $ref: "#/components/schemas/DicomReviewOrgan" }], description: What the mask shows, as in the review }
         denseMinHu: { type: number, format: double, minimum: 50, maximum: 3000, default: 130 }
         denseMinVoxels: { type: integer, minimum: 1, maximum: 10000, default: 2 }
     DicomFocusPosition:
@@ -14432,7 +15129,7 @@ components:
         maxHu: { type: number, format: double }
         coreHu: { type: number, format: double }
         position: { $ref: "#/components/schemas/DicomFocusPosition" }
-        suggestion: { type: string, enum: [possibleStone, vesselCalcification, parenchymalCalcification, undetermined] }
+        suggestion: { type: string, enum: [possibleStone, possibleBladderStone, vesselCalcification, parenchymalCalcification, undetermined] }
         confidence: { type: number, format: double, description: Of the suggestion, 0 to 1 }
     DicomOrganCheck:
       type: object
@@ -14458,12 +15155,147 @@ components:
         removedVoxels: { type: integer, format: int64, description: Their size }
         removedLimited: { type: boolean, description: True when more was cut off than was counted }
         paddingExcluded: { type: boolean, description: True when voxels in the range were left out as padding }
+    DicomModel:
+      type: object
+      description: A segmentation model, as its service names it
+      required: [id, version]
+      properties:
+        id: { type: string }
+        version: { type: string }
+    DicomSegmentFallback:
+      type: object
+      description: Why the server found the organ although `prefer` asked for the outline of a model
+      required: [reason, message]
+      properties:
+        reason: { type: string, enum: [notConfigured, notRun, notInResult, unusable] }
+        message: { type: string }
+    DicomSegmenterStatus:
+      type: object
+      required: [contractVersion, ready, structures, embeddingDimension, maxJobs, jobs]
+      properties:
+        contractVersion: { type: integer, example: 1, description: Version of the messages between the server and the model }
+        model: { $ref: "#/components/schemas/DicomModel" }
+        ready: { type: boolean, description: The service takes jobs now }
+        structures:
+          type: array
+          items:
+            type: object
+            required: [name, stored]
+            properties:
+              name: { type: string, description: As the model calls it }
+              organ: { type: string, example: leftKidney, description: The organ of the server it is stored as; absent for any other structure }
+              stored: { type: boolean, description: False for a structure the operator left out }
+        embeddingDimension: { type: integer, description: Length of the vectors it gives with the masks; 0 for none }
+        problem: { type: string, description: Why the service cannot be used now }
+        maxJobs: { type: integer, description: How many jobs run at the same time }
+        jobs: { type: array, items: { $ref: "#/components/schemas/DicomSegmenterJob" } }
+    DicomSegmenterRunRequest:
+      type: object
+      description: Give either `key` or `study`.
+      required: [collection]
+      properties:
+        collection: { type: string }
+        key: { type: string, maxLength: 512, description: Series key }
+        study: { type: string, maxLength: 512, description: Study key }
+        allowRecognizable: { type: boolean, default: false, description: Also send a series that shows a head or face }
+    DicomSegmenterCancelRequest:
+      type: object
+      required: [collection, id]
+      properties:
+        collection: { type: string }
+        id: { type: string }
+    DicomSegmenterJob:
+      type: object
+      required: [id, collection, state, startedAt, series]
+      properties:
+        id: { type: string }
+        collection: { type: string }
+        study: { type: string, description: Set for a job on a whole study }
+        state: { type: string, enum: [running, done, failed, cancelled], description: "`done` when at least one series was; `failed` when none was" }
+        startedAt: { type: string, format: date-time }
+        finishedAt: { type: string, format: date-time }
+        series:
+          type: array
+          items:
+            type: object
+            required: [key, state, masks, notStored]
+            properties:
+              key: { type: string }
+              state: { type: string, enum: [waiting, sending, queued, running, storing, done, failed, cancelled, skipped] }
+              progress: { type: number, format: double, minimum: 0, maximum: 1, description: Absent while the model does not say }
+              reason: { type: string, description: "Why it was skipped or failed: a reason of the request, or `busy`, `failed`, `lost`, `invalidAnswer`, `refused`, `timeout`, `unreachable`" }
+              message: { type: string }
+              model: { $ref: "#/components/schemas/DicomModel" }
+              vectorDimension: { type: integer, description: Length of the vectors kept with the masks; absent for none }
+              masks:
+                type: array
+                items:
+                  type: object
+                  required: [key, label, structure, voxelCount]
+                  properties:
+                    key: { type: string }
+                    label: { type: string }
+                    structure: { type: string, description: "The organ, or `model:` and the name the model gave", example: leftKidney }
+                    organ: { type: string }
+                    voxelCount: { type: integer, format: int64 }
+                    volumeMm3: { type: number, format: double }
+                    confidence: { type: number, format: double, minimum: 0, maximum: 1, description: As the model gave it }
+                    incomplete: { type: boolean, description: The structure reaches the first or the last slice }
+              notStored:
+                type: array
+                description: Structures of the result without a new mask
+                items:
+                  type: object
+                  required: [name, reason, message]
+                  properties:
+                    name: { type: string }
+                    reason: { type: string, enum: [empty, leftOut, decided], description: "`decided`: a person confirmed, rejected or chose the stored mask of this model" }
+                    message: { type: string }
+    DicomSegmenterRefusal:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+        reason: { type: string, example: recognizable }
+        job: { type: string, description: The job that works on the series already }
+        messages: { type: array, items: { type: string }, description: Why no series of the study can be sent }
+    DicomMaskCurrentRequest:
+      type: object
+      required: [collection, mask]
+      properties:
+        collection: { type: string }
+        mask: { type: string, description: Mask key }
+    DicomMaskCurrent:
+      type: object
+      required: [collection, seriesKey, organ, outlines]
+      properties:
+        collection: { type: string }
+        seriesKey: { type: string }
+        organ: { type: string }
+        outlines: { type: array, items: { $ref: "#/components/schemas/DicomOrganOutline" } }
+    DicomOrganOutline:
+      type: object
+      description: One of the masks of an organ in a series.
+      required: [maskKey, label, source, reviewStatus, current]
+      properties:
+        maskKey: { type: string }
+        label: { type: string }
+        source: { $ref: "#/components/schemas/DicomMaskSource" }
+        model: { $ref: "#/components/schemas/DicomModel" }
+        reviewStatus: { type: string }
+        current: { type: boolean, description: Reports use this one }
+        currentSince: { type: string, format: date-time, description: When a person chose it; absent for never }
+    DicomMaskSource:
+      type: string
+      enum: [builtin, segmenter, seeds, imported]
+      description: "Where an outline comes from: the rules of the server, a segmentation model, points a person or a program gave, or an import"
     DicomSegmentRefusal:
       type: object
       required: [error]
       properties:
         error: { type: string }
         reason: { type: string, description: Why an organ or a focus was not extracted, example: notFound }
+        fallback: { $ref: "#/components/schemas/DicomSegmentFallback" }
         organ: { type: string }
         checks:
           type: array
@@ -14478,7 +15310,7 @@ components:
         seriesKey: { type: string }
         studyDate: { type: string }
         label: { type: string, description: The caller's name for the structure }
-        method: { type: string, enum: [regionGrow, denseFocus, imported, spineAnalysis, aortaAnalysis, bodyAnalysis, wallAnalysis, bowelAnalysis, vesselsAnalysis] }
+        method: { type: string, enum: [regionGrow, denseFocus, imported, spineAnalysis, aortaAnalysis, bodyAnalysis, wallAnalysis, bowelAnalysis, vesselsAnalysis, segmenter] }
         voxelCount: { type: integer, format: int64 }
         volumeMm3:
           { type: number, format: double, description: Absent when the size of a voxel is not known }
@@ -14494,10 +15326,14 @@ components:
             slices: { $ref: "#/components/schemas/DicomRange" }
             rows: { $ref: "#/components/schemas/DicomRange" }
             columns: { $ref: "#/components/schemas/DicomRange" }
-        organ: { type: string, enum: [liver, spleen, leftKidney, rightKidney, gallbladder], description: The organ the server found; absent for other masks }
+        organ: { allOf: [{ $ref: "#/components/schemas/DicomOrganName" }], description: The organ the server found; absent for other masks }
         located: { type: string, enum: [automatic], description: The server found the structure by itself }
         confidence: { type: number, format: double, minimum: 0, maximum: 1, description: How well the organ passed the checks }
         incomplete: { type: boolean, description: True when the scan ends inside the organ }
+        source: { $ref: "#/components/schemas/DicomMaskSource" }
+        model: { $ref: "#/components/schemas/DicomModel" }
+        structure: { type: string, description: "For a mask of a model: the organ, or `model:` and the name the model gave" }
+        fallback: { $ref: "#/components/schemas/DicomSegmentFallback" }
         uncertainty: { $ref: "#/components/schemas/DicomUncertainties" }
         sizeMm:
           type: array
@@ -14638,7 +15474,7 @@ components:
       properties:
         key: { type: string }
         label: { type: string, description: The caller's name for the structure }
-        method: { type: string, enum: [regionGrow, denseFocus, imported, spineAnalysis, aortaAnalysis, bodyAnalysis, wallAnalysis, bowelAnalysis, vesselsAnalysis] }
+        method: { type: string, enum: [regionGrow, denseFocus, imported, spineAnalysis, aortaAnalysis, bodyAnalysis, wallAnalysis, bowelAnalysis, vesselsAnalysis, segmenter] }
         voxelCount: { type: integer, format: int64, description: Size of the whole mask }
         volumeMm3:
           { type: number, format: double, description: Absent when the size of a voxel is not known }
@@ -14949,7 +15785,7 @@ components:
         key: { type: string, minLength: 1, maxLength: 512, description: Series key }
         mask: { type: string, minLength: 1, maxLength: 583, description: Mask of the series }
         reference: { type: string, maxLength: 583, description: "Mask of the same structure at another date: places are also given in its frame" }
-        organ: { type: string, enum: [other, liver, spleen, leftKidney, rightKidney, gallbladder], description: "What the mask shows, when the server did not find it itself and the label is not the name of an organ" }
+        organ: { allOf: [{ $ref: "#/components/schemas/DicomReviewOrgan" }], description: "What the mask shows, when the server did not find it itself and the label is not the name of an organ" }
         minZ: { type: number, format: double, minimum: 1, maximum: 20, default: 3, description: List parts that differ by this many robust standard deviations }
         minVolumeMl: { type: number, format: double, minimum: 0.01, maximum: 1000, default: 0.2, description: Least volume of such a part }
         minVolumeChangePercent: { type: number, format: double, minimum: 0.1, maximum: 1000, default: 10, description: Flag a change of the volume from here on }
@@ -14984,6 +15820,7 @@ components:
             referenceCollection: { type: string, description: Collection with studies of other subjects, for the set `reference` }
             matchDemographics: { type: boolean, default: true, description: "Leave masks of patients of the other sex or of a distant age band out of the set `reference`, where the studies state both" }
             similarTo: { $ref: "#/components/schemas/DicomSeed" }
+            space: { type: string, enum: [builtin, segmenter], default: builtin, description: Compare the vectors the server makes or those a segmentation model gave with the mask }
     DicomReview:
       type: object
       description: A structure measured, with candidates for review by a clinician.
@@ -15095,6 +15932,7 @@ components:
               flagged: { type: array, description: What reached its threshold and changed by more than its error, items: { type: string, enum: [volume, meanHu] } }
               limits: { type: array, description: Why the two scans compare badly, items: { type: string } }
         liverDensity: { $ref: "#/components/schemas/DicomLiverDensity" }
+        pancreasDensity: { $ref: "#/components/schemas/DicomPancreasDensity" }
         novelty: { $ref: "#/components/schemas/DicomNovelty" }
         references: { type: array, description: "Measurements beside published values; absent where there are none", items: { $ref: "#/components/schemas/DicomReferenceAssessment" } }
         rules:
@@ -15138,7 +15976,7 @@ components:
             columns: { $ref: "#/components/schemas/DicomRange" }
     DicomDenseFocus:
       type: object
-      description: A dense group of voxels in a kidney or the gallbladder.
+      description: "A dense group of voxels in a kidney, the gallbladder, the urinary bladder or the pancreas."
       required: [centre, centreMm, bounds, sizeMm, maxDiameterMm, volumeMm3, voxels, maxHu, meanHu, coreHu, densityBand, position, suggestion, confidence, reasons]
       properties:
         centre: { $ref: "#/components/schemas/DicomSeed" }
@@ -15160,7 +15998,7 @@ components:
         coreHu: { type: number, format: double, description: Mean of its densest part }
         densityBand: { type: string, enum: [lowDensity, intermediate, highDensity], description: "Below 400 HU, 400 to 1000 HU, above 1000 HU" }
         position: { $ref: "#/components/schemas/DicomFocusPosition" }
-        suggestion: { type: string, enum: [possibleStone, vesselCalcification, parenchymalCalcification, undetermined] }
+        suggestion: { type: string, enum: [possibleStone, possibleBladderStone, vesselCalcification, parenchymalCalcification, undetermined] }
         confidence: { type: number, format: double, description: "Of the suggestion, at most 0.9" }
         reasons: { type: array, items: { type: string } }
         uncertainty:
@@ -15288,6 +16126,15 @@ components:
         stepMm: { type: number, format: double }
         minZ: { type: number, format: double }
         cubes: { type: integer, description: How many the structure has }
+        space:
+          type: object
+          description: Whose vectors were compared. Those of two sources, models or versions never are
+          required: [source, dimension]
+          properties:
+            source: { type: string, enum: [builtin, segmenter] }
+            model: { type: string }
+            modelVersion: { type: string }
+            dimension: { type: integer }
         sets:
           type: array
           items:
@@ -15299,6 +16146,15 @@ components:
               insufficientReference: { type: boolean, description: "Nothing or too little to compare with; the set has no scores" }
               reason: { type: string }
               masks: { type: array, items: { type: string } }
+              structureDistances:
+                type: array
+                description: How far the structure as a whole is from that of each mask, where a model gave a vector for both; 0 for equal
+                items:
+                  type: object
+                  required: [maskKey, distance]
+                  properties:
+                    maskKey: { type: string }
+                    distance: { type: number, format: double }
               expectedFalseMarkRate: { $ref: "#/components/schemas/DicomFalseMarkRate" }
               demographics:
                 type: object
@@ -15645,14 +16501,18 @@ components:
           type: object
           description: "Keys of the stored masks by class: `subcutaneousFat`, `visceralFat`, `intermuscularFat`, `muscle`, `bone` and `other`. Absent without `storeMasks`"
           additionalProperties: { type: string }
-        stated:
-          type: object
-          description: Weight and height written down with the scan. Absent when the server does not keep them
-          properties:
-            weightKg: { type: number, format: double }
-            heightM: { type: number, format: double }
+        stated: { $ref: "#/components/schemas/DicomStated" }
         references: { type: array, description: "Measurements beside published values; absent where there are none", items: { $ref: "#/components/schemas/DicomReferenceAssessment" } }
         disclaimer: { type: string }
+    DicomStated:
+      type: object
+      description: >
+        Weight and height at the study, entered by a clinician or stated in the files. Absent when neither is known.
+      required: [facts]
+      properties:
+        weightKg: { type: number, format: double }
+        heightM: { type: number, format: double }
+        facts: { type: array, minItems: 1, maxItems: 2, description: Where each comes from, items: { $ref: "#/components/schemas/DicomUsedFact" } }
     DicomBodyCompareRequest:
       type: object
       required: [collection, beforeKey, afterKey]
@@ -15674,6 +16534,8 @@ components:
         afterReducedResolution: { $ref: "#/components/schemas/DicomReducedResolution" }
         comparison: { $ref: "#/components/schemas/DicomBodyComparison" }
         sideBySide: { $ref: "#/components/schemas/DicomBodySideBySide" }
+        statedBefore: { $ref: "#/components/schemas/DicomStated" }
+        statedAfter: { $ref: "#/components/schemas/DicomStated" }
         disclaimer: { type: string }
     DicomWallRequest:
       type: object
@@ -15802,6 +16664,7 @@ components:
         notAssessed: { type: array, items: { $ref: "#/components/schemas/DicomWallArc" } }
         subcutaneousMm: { type: number, format: double, description: "`subcutaneousMm` is the median thickness of the fat over the layer" }
         contour: { type: array, items: { $ref: "#/components/schemas/DicomWallRing" } }
+        contourSliceReason: { type: string, description: "Why entries of `contour` have no `slice`" }
         levels: { type: array, items: { $ref: "#/components/schemas/DicomWallLevel" } }
         fatHu: { type: number, format: double, description: "`fatHu` and `muscleHu` are the values of this scan the search went by" }
         muscleHu: { type: number, format: double }
@@ -15870,6 +16733,7 @@ components:
         centre: { $ref: "#/components/schemas/DicomSpinePlace" }
         depthMm: { type: number, format: double, description: "`depthMm` is the way from the layer to the skin" }
         certain: { type: boolean, description: "True when every check passed. What is measured from a doubtful umbilicus is doubtful, too" }
+        reason: { type: string, description: "Why it is doubtful, when the way the patient lay explains it" }
         confidence: { type: number, format: double, description: "The share of the checks that passed, 0 to 1. It is no probability" }
         checks: { type: array, items: { $ref: "#/components/schemas/DicomWallCheck" } }
     DicomWallXiphoid:
@@ -15901,7 +16765,7 @@ components:
       required: [zMm, slice, fromUmbilicusMm, fromXiphoidMm, nearCostalMargin, costalMarginMm]
       properties:
         zMm: { type: number, format: double }
-        slice: { type: integer, description: "The closest slice of an axial series" }
+        slice: { type: integer, description: "The slice the place lies in" }
         level: { type: string, description: "The vertebra at this height" }
         levelUnknown: { type: string, description: "Why there is no `level`" }
         fromUmbilicusMm: { $ref: "#/components/schemas/DicomWallLandmarkDistance" }
@@ -15965,8 +16829,9 @@ components:
       description: "What lies in front of the pubic bone on one side"
       required: [areaCm2, calibreMm, volumeMl, gasMl]
       properties:
-        areaCm2: { type: number, format: double, description: "`areaCm2` and `calibreMm` are those of the largest structure in the fat in front of the bone; the normal cord counts, too" }
-        calibreMm: { $ref: "#/components/schemas/DicomWallValue" }
+        areaCm2: { type: number, format: double, nullable: true, description: "`areaCm2` and `calibreMm` are those of the largest structure in the fat in front of the bone; the normal cord counts, too. Null when none was found or it could not be measured" }
+        calibreMm: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomWallValue" }] }
+        reason: { type: string, description: "Why `calibreMm` is null" }
         volumeMl: { allOf: [{ $ref: "#/components/schemas/DicomWallValue" }], description: "`volumeMl` is the volume of all such structures over the heights looked at" }
         gasMl: { type: number, format: double }
     DicomWallHiatus:
@@ -15995,7 +16860,7 @@ components:
       required: [zMm, slice, points, seen]
       properties:
         zMm: { type: number, format: double }
-        slice: { type: integer, description: "`slice` is the closest slice of an axial series" }
+        slice: { type: integer, nullable: true, description: "The slice that shows the contour. Null in a series whose slices cut through it, such as a coronal one" }
         points: { type: array, items: { $ref: "#/components/schemas/DicomPoint" } }
         seen: { type: array, items: { type: boolean }, description: "`seen` says for every point whether the layer shows there. Elsewhere the contour is drawn between its neighbours" }
     DicomWallLevel:
@@ -16347,6 +17212,399 @@ components:
         beyondMeasurementError: { type: boolean, description: "`beyondMeasurementError`: the change is larger than `factor` times its bound" }
         factor: { type: number, format: double }
         notJudged: { type: string, description: "`notJudged` says why the change is not held against its error" }
+    DicomAppendixRequest:
+      type: object
+      required: [collection, key]
+      properties:
+        collection: { type: string }
+        key: { type: string, description: Key of a CT series }
+        options: { $ref: "#/components/schemas/DicomAppendixOptions" }
+    DicomAppendixAnswer:
+      type: object
+      required: [collection, key, studyDate, appendix, bowelUsed, spineUsed, disclaimer]
+      properties:
+        collection: { type: string }
+        key: { type: string }
+        studyDate: { type: string }
+        appendix: { $ref: "#/components/schemas/DicomAppendixResult" }
+        bowelUsed: { type: boolean, description: "True when the bowel of the series was measured, from which the caecum is taken" }
+        spineUsed: { type: boolean, description: "True when the vertebrae of the series went into the result" }
+        disclaimer: { type: string }
+    DicomAppendixCompareRequest:
+      type: object
+      required: [collection, beforeKey, afterKey]
+      properties:
+        collection: { type: string }
+        beforeKey: { type: string, description: Key of the earlier series }
+        afterKey: { type: string, description: Key of the later series of the same subject }
+        options: { $ref: "#/components/schemas/DicomAppendixOptions" }
+    DicomAppendixComparisonAnswer:
+      type: object
+      required: [collection, beforeKey, afterKey, beforeDate, afterDate, comparison, disclaimer]
+      properties:
+        collection: { type: string }
+        beforeKey: { type: string }
+        afterKey: { type: string }
+        beforeDate: { type: string }
+        afterDate: { type: string }
+        beforeReducedResolution: { $ref: "#/components/schemas/DicomReducedResolution" }
+        afterReducedResolution: { $ref: "#/components/schemas/DicomReducedResolution" }
+        comparison: { $ref: "#/components/schemas/DicomAppendixComparison" }
+        disclaimer: { type: string }
+    DicomAppendixResult:
+      type: object
+      description: "What was found of the appendix"
+      required: [status, statement, reasons, confidence, checks, otherCandidates, placesToReview, caecum, base, tip, lengthMm, largestDiameterMm, largestAt, wall, content, denseContent, fat, freeFluid, position, centreline, assessed, notAssessed, warnings, limits, sliceMm, inPlaneMm, contrastAgent, options]
+      properties:
+        status: { type: string, enum: [found, uncertain, notFound, notAssessable] }
+        statement: { type: string, description: "`statement` says the status in words, with what it does not mean" }
+        reasons: { type: array, items: { $ref: "#/components/schemas/DicomAppendixReason" }, description: "`reasons` say why the scan does not allow an answer, or what makes it weaker" }
+        confidence: { type: number, format: double, description: "`confidence`, 0 to 1, is the share of `checks` that were passed: how clearly the structure looks like an appendix. It is no probability, and 0 without one" }
+        checks: { type: array, items: { $ref: "#/components/schemas/DicomBowelCheck" } }
+        otherCandidates: { type: integer, description: "`otherCandidates` is the number of other tubes that look about as much like it" }
+        placesToReview: { type: array, items: { $ref: "#/components/schemas/DicomAppendixPlaceToReview" } }
+        caecum: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomAppendixCaecum" }], description: "`caecum` is null when it was not found" }
+        base: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomSpinePlace" }], description: "What follows is about the structure that was found, for `found` and `uncertain`" }
+        tip: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomSpinePlace" }] }
+        lengthMm: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }] }
+        largestDiameterMm: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`largestDiameterMm` is the largest outer diameter along the tube" }
+        largestAt: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomSpinePlace" }] }
+        wall: { $ref: "#/components/schemas/DicomAppendixWall" }
+        content: { $ref: "#/components/schemas/DicomAppendixContent" }
+        denseContent: { type: array, items: { $ref: "#/components/schemas/DicomAppendixDenseContent" }, description: "`denseContent` are dense objects in the lumen" }
+        fat: { $ref: "#/components/schemas/DicomAppendixFat" }
+        freeFluid: { $ref: "#/components/schemas/DicomAppendixFreeFluid" }
+        position: { $ref: "#/components/schemas/DicomAppendixPosition" }
+        centreline: { type: array, items: { $ref: "#/components/schemas/DicomAppendixStation" }, description: "`centreline` has a station about every 2 mm from the caecum to the tip" }
+        assessed: { type: array, items: { type: string }, description: "`assessed` and `notAssessed` say what the result covers" }
+        notAssessed: { type: array, items: { type: string } }
+        warnings: { type: array, items: { type: string } }
+        limits: { type: array, items: { type: string } }
+        sliceMm: { type: number, format: double }
+        inPlaneMm: { type: number, format: double }
+        contrastAgent: { nullable: true, type: boolean, description: "`contrastAgent` is what the series states" }
+        options: { $ref: "#/components/schemas/DicomAppendixOptions" }
+    DicomAppendixReason:
+      type: object
+      description: "A code with a sentence"
+      required: [code, text]
+      properties:
+        code: { type: string, enum: [caecumNotFound, scanTooCoarse, noContrastAgent, contrastAgentNotStated, littleFatAroundCaecum, scanEndsAtCaecum] }
+        text: { type: string }
+    DicomAppendixCaecum:
+      type: object
+      description: "The lowest part of the large bowel that was followed"
+      required: [lowest, basis, contentMl, fatShare]
+      properties:
+        lowest: { $ref: "#/components/schemas/DicomSpinePlace" }
+        basis: { type: string, enum: [largeBowelLike, undetermined], description: "`basis` is the class the measurement of the bowel gave it" }
+        contentMl: { type: number, format: double, description: "`contentMl` is the gas and stool in it that was followed" }
+        fatShare: { type: number, format: double, description: "`fatShare` is the part of the surroundings that is fat, against which a thin tube stands out" }
+    DicomAppendixStation:
+      type: object
+      description: "A cross-section of the tube"
+      required: [place, alongMm, diameterMm, wallMm, contentHu, content, edgeShare]
+      properties:
+        place: { $ref: "#/components/schemas/DicomSpinePlace" }
+        alongMm: { type: number, format: double }
+        diameterMm: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`diameterMm` is the outer diameter, null where too little of the edge lies against fat" }
+        wallMm: { nullable: true, type: number, format: double, description: "`wallMm` is null where the wall cannot be told from the content" }
+        contentHu: { type: number, format: double, description: "`contentHu` is the value in the middle, and `content` its kind" }
+        content: { type: string, enum: [gas, fluid, dense, softTissueOrCollapsed] }
+        edgeShare: { type: number, format: double, description: "`edgeShare` is the part of the circumference with an edge against fat" }
+    DicomAppendixWall:
+      type: object
+      description: "The thickness of the wall"
+      required: [thicknessMm, measuredShare]
+      properties:
+        thicknessMm: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`thicknessMm` is the median over the stations where it can be measured, null without enough of them, for `reason`" }
+        reason: { type: string, enum: [noLumenSeen, thinnerThanTheScanResolves, noFatOutside, noAppendix] }
+        measuredShare: { type: number, format: double }
+    DicomAppendixContent:
+      type: object
+      description: "The parts of the length with each kind of content"
+      required: [gasShare, fluidShare, denseShare, softTissueOrCollapsedShare]
+      properties:
+        gasShare: { type: number, format: double }
+        fluidShare: { type: number, format: double }
+        denseShare: { type: number, format: double }
+        softTissueOrCollapsedShare: { type: number, format: double }
+    DicomAppendixDenseContent:
+      type: object
+      description: "A dense object in the tube"
+      required: [centre, diametersMm, volumeMm3, meanHu, maxHu, edgeHu, kind, alongMm, confidence, reasons]
+      properties:
+        centre: { $ref: "#/components/schemas/DicomSpinePlace" }
+        diametersMm: { type: array, minItems: 3, maxItems: 3, items: { $ref: "#/components/schemas/DicomMeasuredValue" }, description: "`diametersMm` are three extents at right angles, the longest first" }
+        volumeMm3: { $ref: "#/components/schemas/DicomMeasuredValue" }
+        meanHu: { $ref: "#/components/schemas/DicomMeasuredValue" }
+        maxHu: { $ref: "#/components/schemas/DicomMeasuredValue" }
+        edgeHu: { type: number, format: double, description: "`edgeHu` is the value at which the object was taken to end: halfway between what lies around it and its own" }
+        kind: { type: string, enum: [possibleAppendicolith, denseContent] }
+        alongMm: { type: number, format: double, description: "`alongMm` is the way from the caecum" }
+        confidence: { type: number, format: double, description: "`confidence`, 0 to 0.9, says how clearly it meets the rules in `reasons`" }
+        reasons: { type: array, items: { type: string } }
+    DicomAppendixFat:
+      type: object
+      description: "The fat close around the tube, held against the fat of the same scan far from bowel"
+      required: [aroundHu, referenceHu, differenceHu, raised]
+      properties:
+        aroundHu: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }] }
+        referenceHu: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }] }
+        differenceHu: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }] }
+        raised: { nullable: true, type: boolean, description: "`raised`: the difference is larger than its measurement error; null when it was not measured, for `reason`" }
+        reason: { type: string }
+    DicomAppendixFreeFluid:
+      type: object
+      description: "Fluid near the tube without a wall around it"
+      required: [assessed, pockets, fluidInAWall, statement]
+      properties:
+        assessed: { type: boolean, description: "`assessed` is false without a structure to look around" }
+        pockets: { type: array, items: { $ref: "#/components/schemas/DicomAppendixFluidPocket" } }
+        fluidInAWall: { type: integer, description: "`fluidInAWall` counts the places with fluid in a wall, which are bowel or bladder" }
+        statement: { type: string }
+    DicomAppendixFluidPocket:
+      type: object
+      description: "Fluid without a wall around it"
+      required: [centre, volumeMl, meanHu, distanceMm]
+      properties:
+        centre: { $ref: "#/components/schemas/DicomSpinePlace" }
+        volumeMl: { $ref: "#/components/schemas/DicomMeasuredValue" }
+        meanHu: { $ref: "#/components/schemas/DicomMeasuredValue" }
+        distanceMm: { type: number, format: double }
+    DicomAppendixPosition:
+      type: object
+      description: "Where the tube runs, null with a reason when that is not clear"
+      required: [name]
+      properties:
+        name: { nullable: true, type: string, enum: [retrocaecal, subcaecal, pelvic, null] }
+        reason: { type: string }
+    DicomAppendixPlaceToReview:
+      type: object
+      description: "A suggestion for a clinician to look at"
+      required: [kind, centre, measurements, reasons, confidence]
+      properties:
+        kind: { type: string, enum: [possibleAppendicolith, largeDiameter, fatDensityRaised, possibleFreeFluid] }
+        centre: { $ref: "#/components/schemas/DicomSpinePlace" }
+        measurements: { type: object, additionalProperties: { $ref: "#/components/schemas/DicomMeasuredValue" } }
+        reasons: { type: array, items: { type: string } }
+        confidence: { type: number, format: double, description: "`confidence` says how clearly the pictures show the place and is no probability" }
+    DicomAppendixOptions:
+      type: object
+      description: "Zero means the default"
+      properties:
+        maxSliceMm: { type: number, format: double, default: 3, description: "`maxSliceMm` and `maxInPlaneMm` are the largest slice distance or thickness, and the largest pixel, in which a tube of a few millimetres is looked for" }
+        maxInPlaneMm: { type: number, format: double, default: 1.2 }
+        maxDiameterMm: { type: number, format: double, default: 20, description: "`maxDiameterMm` is the widest tube that is followed. A wider one looks like a loop of bowel" }
+        denseHu: { type: number, format: double, default: 200, description: "`denseHu` is the value from which content counts as dense" }
+        reviewDiameterMm: { type: number, format: double, default: 0, description: "`reviewDiameterMm` is the outer diameter from which the clinician wants the structure listed. There is no default: 0 compares with nothing" }
+        factor: { type: number, format: double, default: 1, description: "`factor` is how many times its error a change must exceed in a comparison" }
+    DicomAppendixComparison:
+      type: object
+      description: "Holds two results of the same person against each other. A change is null when one of its values is missing"
+      required: [status, statusBefore, statusAfter, largestDiameterMm, lengthMm, wallMm, fatDifferenceHu, possibleAppendicoliths, warnings, limits]
+      properties:
+        status: { type: string, enum: [both, onlyBefore, onlyAfter, neither] }
+        statusBefore: { type: string, enum: [found, uncertain, notFound, notAssessable] }
+        statusAfter: { type: string, enum: [found, uncertain, notFound, notAssessable] }
+        largestDiameterMm: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredChange" }] }
+        lengthMm: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredChange" }] }
+        wallMm: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredChange" }] }
+        fatDifferenceHu: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredChange" }], description: "`fatDifferenceHu` compares how much denser the fat around the tube is than that elsewhere, which does not depend on the scanner" }
+        possibleAppendicoliths: { allOf: [{ $ref: "#/components/schemas/DicomAppendixCountChange" }], description: "`possibleAppendicoliths` are the numbers of objects of kind `possibleAppendicolith`" }
+        warnings: { type: array, items: { type: string } }
+        limits: { type: array, items: { type: string } }
+    DicomAppendixCountChange:
+      type: object
+      description: "A number at two dates"
+      required: [before, after]
+      properties:
+        before: { type: integer }
+        after: { type: integer }
+    DicomEnthesesRequest:
+      type: object
+      required: [collection, key]
+      properties:
+        collection: { type: string }
+        key: { type: string, description: Key of a CT series }
+        options: { $ref: "#/components/schemas/DicomEnthesesOptions" }
+    DicomEnthesesAnswer:
+      type: object
+      required: [collection, key, studyDate, entheses, vesselsUsed, disclaimer]
+      properties:
+        collection: { type: string }
+        key: { type: string }
+        studyDate: { type: string }
+        entheses: { $ref: "#/components/schemas/DicomEnthesesResult" }
+        vesselsUsed: { type: boolean, description: "True when the vessels of the series were followed before, so that calcium in their walls is told apart" }
+        disclaimer: { type: string }
+    DicomEnthesesCompareRequest:
+      type: object
+      required: [collection, beforeKey, afterKey]
+      properties:
+        collection: { type: string }
+        beforeKey: { type: string, description: Key of the earlier series }
+        afterKey: { type: string, description: Key of the later series of the same subject }
+        options: { $ref: "#/components/schemas/DicomEnthesesOptions" }
+    DicomEnthesesComparisonAnswer:
+      type: object
+      required: [collection, beforeKey, afterKey, beforeDate, afterDate, comparison, disclaimer]
+      properties:
+        collection: { type: string }
+        beforeKey: { type: string }
+        afterKey: { type: string }
+        beforeDate: { type: string }
+        afterDate: { type: string }
+        beforeReducedResolution: { $ref: "#/components/schemas/DicomReducedResolution" }
+        afterReducedResolution: { $ref: "#/components/schemas/DicomReducedResolution" }
+        comparison: { $ref: "#/components/schemas/DicomEnthesesComparison" }
+        disclaimer: { type: string }
+    DicomEnthesesResult:
+      type: object
+      description: "What was found at the attachments of tendons"
+      required: [status, statement, reasons, placesToReview, foci, sites, iliopsoas, denseObjectsBesideGas, thresholdHu, softTissueHu, noiseHu, femoralHeads, assessed, notAssessed, warnings, limits, sliceMm, inPlaneMm, contrastAgent, options]
+      properties:
+        status: { type: string, enum: [assessed, partlyAssessed, notAssessable] }
+        statement: { type: string, description: "`statement` says the status in words, with what it does not mean" }
+        reasons: { type: array, items: { $ref: "#/components/schemas/DicomEnthesesReason" } }
+        placesToReview: { type: array, items: { $ref: "#/components/schemas/DicomEnthesesPlaceToReview" } }
+        foci: { type: array, items: { $ref: "#/components/schemas/DicomEnthesesFocus" }, description: "`foci` are the dense objects near the sites, those worth a look first" }
+        sites: { type: array, items: { $ref: "#/components/schemas/DicomEnthesesSite" }, description: "`sites` are all attachment sites that are looked for" }
+        iliopsoas: { $ref: "#/components/schemas/DicomEnthesesIliopsoas" }
+        denseObjectsBesideGas: { type: integer, description: "`denseObjectsBesideGas` counts dense objects beside gas, which are left out as content of the bowel" }
+        thresholdHu: { type: number, format: double, description: "`thresholdHu` is the value from which a cell counted as dense, `softTissueHu` and `noiseHu` what it was taken from" }
+        softTissueHu: { type: number, format: double }
+        noiseHu: { type: number, format: double }
+        femoralHeads: { type: array, items: { $ref: "#/components/schemas/DicomSpinePlace" }, description: "`femoralHeads` are the middles of the femoral heads, the right one first" }
+        assessed: { type: array, items: { type: string } }
+        notAssessed: { type: array, items: { type: string } }
+        warnings: { type: array, items: { type: string } }
+        limits: { type: array, items: { type: string } }
+        sliceMm: { type: number, format: double }
+        inPlaneMm: { type: number, format: double }
+        contrastAgent: { nullable: true, type: boolean }
+        options: { $ref: "#/components/schemas/DicomEnthesesOptions" }
+    DicomEnthesesReason:
+      type: object
+      description: "A code with a sentence"
+      required: [code, text]
+      properties:
+        code: { type: string, enum: [pelvisNotFound, scanTooCoarse] }
+        text: { type: string }
+    DicomEnthesesSite:
+      type: object
+      description: "A bony place where tendons are attached, or the course of one"
+      required: [name, side, assessed, place, foci]
+      properties:
+        name: { type: string, enum: [iliacCrest, anteriorSuperiorIliacSpine, anteriorInferiorIliacSpine, ischialTuberosity, greaterTrochanter, lesserTrochanter, pubicSymphysis, iliopsoasTendon] }
+        side: { type: string, enum: [right, left, middle] }
+        assessed: { type: boolean, description: "`assessed`: the site lies in the scan. `reason` says why not" }
+        reason: { type: string }
+        place: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomSpinePlace" }], description: "`place` is the middle of the site, null when it was not found" }
+        foci: { type: integer, description: "`foci` counts the foci listed for the site" }
+    DicomEnthesesFocus:
+      type: object
+      description: "A dense object near a site"
+      required: [centre, diametersMm, volumeMm3, meanHu, maxHu, edgeHu, kind, site, side, siteDistanceMm, distanceToBoneMm, gapHu, separateFromBoneConfidence, confidence, reasons, fromFemoralHeadMm]
+      properties:
+        centre: { $ref: "#/components/schemas/DicomSpinePlace" }
+        diametersMm: { type: array, minItems: 3, maxItems: 3, items: { $ref: "#/components/schemas/DicomMeasuredValue" }, description: "`diametersMm` are three extents at right angles, the longest first" }
+        volumeMm3: { $ref: "#/components/schemas/DicomMeasuredValue" }
+        meanHu: { $ref: "#/components/schemas/DicomMeasuredValue" }
+        maxHu: { $ref: "#/components/schemas/DicomMeasuredValue" }
+        edgeHu: { type: number, format: double, description: "`edgeHu` is the value at which the object was taken to end: halfway between what lies around it and its own" }
+        kind: { type: string, enum: [possibleTendonCalcification, continuousWithBone, mayBeVascular, possiblePhlebolith] }
+        site: { type: string, enum: [iliacCrest, anteriorSuperiorIliacSpine, anteriorInferiorIliacSpine, ischialTuberosity, greaterTrochanter, lesserTrochanter, pubicSymphysis, iliopsoasTendon] }
+        side: { type: string, enum: [right, left, middle] }
+        siteDistanceMm: { type: number, format: double, description: "`siteDistanceMm` is the way from the middle of the focus to the site" }
+        distanceToBoneMm: { allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`distanceToBoneMm` is the gap between the focus and the nearest bone, 0 for `continuousWithBone`" }
+        gapHu: { nullable: true, type: number, format: double, description: "`gapHu` is the least value between the focus and the bone, null without a gap" }
+        separateFromBoneConfidence: { type: number, format: double, description: "`separateFromBoneConfidence`, 0 to 1, says how clearly the focus is separate from bone. It is no probability" }
+        confidence: { type: number, format: double, description: "`confidence`, 0 to 0.9, says how clearly the focus meets the rules for `kind`" }
+        reasons: { type: array, items: { type: string } }
+        fromFemoralHeadMm: { type: array, minItems: 3, maxItems: 3, items: { type: number, format: double }, description: "`fromFemoralHeadMm` is the way from the femoral head of the side, by which a comparison matches foci" }
+    DicomEnthesesPlaceToReview:
+      type: object
+      description: "A suggestion for a clinician to look at"
+      required: [kind, site, side, centre, measurements, reasons, confidence]
+      properties:
+        kind: { type: string, enum: [possibleTendonCalcification, continuousWithBone] }
+        site: { type: string, enum: [iliacCrest, anteriorSuperiorIliacSpine, anteriorInferiorIliacSpine, ischialTuberosity, greaterTrochanter, lesserTrochanter, pubicSymphysis, iliopsoasTendon] }
+        side: { type: string, enum: [right, left, middle] }
+        centre: { $ref: "#/components/schemas/DicomSpinePlace" }
+        measurements: { type: object, additionalProperties: { $ref: "#/components/schemas/DicomMeasuredValue" } }
+        reasons: { type: array, items: { type: string } }
+        confidence: { type: number, format: double }
+    DicomEnthesesIliopsoas:
+      type: object
+      description: "The cross-sections of both muscles at one height"
+      required: [level, aboveFemoralHeadsMm, right, left, areaDifferenceCm2, densityDifferenceHu]
+      properties:
+        level: { type: string, description: "`level` says in words where the section lies, and `aboveFemoralHeadsMm` how far above the middles of the femoral heads" }
+        aboveFemoralHeadsMm: { type: number, format: double }
+        right: { $ref: "#/components/schemas/DicomEnthesesMuscle" }
+        left: { $ref: "#/components/schemas/DicomEnthesesMuscle" }
+        areaDifferenceCm2: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomEnthesesDifference" }], description: "`areaDifferenceCm2` and `densityDifferenceHu` are left minus right, null when a side was not measured" }
+        densityDifferenceHu: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomEnthesesDifference" }] }
+    DicomEnthesesMuscle:
+      type: object
+      description: "The cross-section of one side"
+      required: [centre, areaCm2, meanHu]
+      properties:
+        centre: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomSpinePlace" }] }
+        areaCm2: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`areaCm2` is null when the muscle cannot be told from what touches it, for `reason`" }
+        meanHu: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredValue" }], description: "`meanHu` is the density without the edge" }
+        reason: { type: string }
+    DicomEnthesesDifference:
+      type: object
+      description: "A difference between the sides"
+      required: [value, uncertainty, percent, beyondMeasurementError]
+      properties:
+        value: { type: number, format: double }
+        uncertainty: { $ref: "#/components/schemas/DicomMeasuredInterval" }
+        lowerBound: { type: boolean }
+        percent: { type: number, format: double, description: "Percent of the mean of both sides" }
+        beyondMeasurementError: { type: boolean, description: "`beyondMeasurementError`: the difference is larger than `factor` times its error" }
+    DicomEnthesesOptions:
+      type: object
+      description: "Zero means the default"
+      properties:
+        maxSliceMm: { type: number, format: double, default: 3, description: "`maxSliceMm` and `maxInPlaneMm` are the largest slice distance or thickness, and the largest pixel, in which small foci are looked for" }
+        maxInPlaneMm: { type: number, format: double, default: 1.5 }
+        denseHu: { type: number, format: double, default: 0, description: "`denseHu` is the value from which a cell counts as dense. 0 takes it from the soft tissue and the noise of the scan" }
+        leastVolumeMm3: { type: number, format: double, default: 10, description: "`leastVolumeMm3` is the least volume of a focus" }
+        maxDistanceMm: { type: number, format: double, default: 20, description: "`maxDistanceMm` is how far from an attachment site a focus may lie" }
+        factor: { type: number, format: double, default: 1, description: "`factor` is how many times its error a difference must exceed" }
+    DicomEnthesesComparison:
+      type: object
+      description: "Holds two results of the same person against each other"
+      required: [foci, iliopsoas, warnings, limits]
+      properties:
+        foci: { type: array, items: { $ref: "#/components/schemas/DicomEnthesesFocusChange" } }
+        iliopsoas: { $ref: "#/components/schemas/DicomEnthesesIliopsoasChange" }
+        warnings: { type: array, items: { type: string } }
+        limits: { type: array, items: { type: string } }
+    DicomEnthesesFocusChange:
+      type: object
+      description: "A focus at two dates"
+      required: [status, site, side, before, after, longestMm, volumeMm3]
+      properties:
+        status: { type: string, enum: [both, onlyBefore, onlyAfter, notComparable] }
+        site: { type: string, enum: [iliacCrest, anteriorSuperiorIliacSpine, anteriorInferiorIliacSpine, ischialTuberosity, greaterTrochanter, lesserTrochanter, pubicSymphysis, iliopsoasTendon] }
+        side: { type: string, enum: [right, left, middle] }
+        before: { nullable: true, type: integer, description: "`before` and `after` are the numbers in `foci` of the two results, from 0" }
+        after: { nullable: true, type: integer }
+        longestMm: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredChange" }] }
+        volumeMm3: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredChange" }] }
+    DicomEnthesesIliopsoasChange:
+      type: object
+      description: "The changes of both muscles, null where a date lacks them"
+      required: [rightAreaCm2, leftAreaCm2, rightMeanHu, leftMeanHu]
+      properties:
+        rightAreaCm2: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredChange" }] }
+        leftAreaCm2: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredChange" }] }
+        rightMeanHu: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredChange" }] }
+        leftMeanHu: { nullable: true, allOf: [{ $ref: "#/components/schemas/DicomMeasuredChange" }] }
     DicomVesselsRequest:
       type: object
       required: [collection, key]
@@ -17510,7 +18768,8 @@ components:
         meaning: { type: string, description: The same in words }
         reasons: { type: array, items: { type: string } }
         confidence: { type: number, format: double, description: How clearly the rules are met; no probability }
-        decidedAt: { type: string, description: When the decision was last written }
+        decidedAt: { type: string, description: When the decision was made }
+        decidedBy: { type: string, description: User who decided; absent for a decision written in a batch }
         decisionKey: { type: string }
         place:
           type: object
@@ -18042,6 +19301,19 @@ components:
         references: { type: array, description: "Measurements beside published values; absent where there are none", items: { $ref: "#/components/schemas/DicomReferenceAssessment" } }
         overTime: { $ref: "#/components/schemas/DicomReportTime" }
         notes: { type: array, items: { type: string } }
+        decisions:
+          type: array
+          description: What a clinician decided about the places to review; absent without a decision
+          items: { $ref: "#/components/schemas/DicomMarkDecision" }
+    DicomMarkDecision:
+      type: object
+      required: [place, status]
+      properties:
+        place: { type: string, description: The place in words, as in `notes` }
+        status: { type: string, enum: [confirmed, rejected] }
+        decidedAt: { type: string, format: date-time }
+        decidedBy: { type: string, description: User who decided; absent for a decision written in a batch }
+        decisionKey: { type: string }
     DicomReport:
       type: object
       description: What is stored and measured about a study.
@@ -18087,6 +19359,9 @@ components:
               seriesRef: { type: string }
               maskKey: { type: string }
               method: { type: string, description: How the outline was made }
+              source: { $ref: "#/components/schemas/DicomMaskSource" }
+              model: { $ref: "#/components/schemas/DicomModel" }
+              otherOutlines: { type: array, description: Masks of the same organ that were not used; absent for none, items: { $ref: "#/components/schemas/DicomOrganOutline" } }
               located: { type: boolean, description: The server found the organ by itself }
               confidence: { type: number, format: double }
               incomplete: { type: boolean, description: The scan ends inside the organ }
@@ -18118,6 +19393,8 @@ components:
         wall: { $ref: "#/components/schemas/DicomReportSection" }
         bowel: { $ref: "#/components/schemas/DicomReportSection" }
         vessels: { $ref: "#/components/schemas/DicomReportSection" }
+        appendix: { $ref: "#/components/schemas/DicomReportSection" }
+        entheses: { $ref: "#/components/schemas/DicomReportSection" }
         patient:
           type: object
           description: Facts about the patient that hold at the study and what follows from them
@@ -18363,7 +19640,9 @@ components:
         year: { type: integer, description: "Year of an operation, of a diagnosis or of stopping to smoke" }
         unit: { type: string }
         source: { type: string, enum: [clinician, dicom], description: "clinician for an entered fact, dicom for one the files state" }
-        daysFromStudy: { type: integer, description: Below 0 when taken before the scan }
+        measuredDaysFromStudy: { type: integer, description: Below 0 when taken before the scan }
+        outsideWindow: { type: boolean, description: "Taken further from the study than maxDays of the fact" }
+        warning: { type: string, description: What that means; only with outsideWindow }
         statedInFiles:
           type: object
           description: What the files state, when it differs
@@ -18395,7 +19674,8 @@ components:
               value: { type: number, format: double }
               unit: { type: string }
               date: { type: string }
-              daysFromStudy: { type: integer }
+              measuredDaysFromStudy: { type: integer }
+              outsideWindow: { type: boolean }
     DicomHistoryPatient:
       type: object
       required: [facts, studies]
@@ -18482,7 +19762,20 @@ components:
         changedBy: { type: string }
         changedAt: { type: integer, format: int64 }
         revision: { type: string }
+        attachments: { type: array, maxItems: 20, description: Files added to it, items: { $ref: "#/components/schemas/DicomAttachment" } }
         versions: { type: array, description: "The latest first; only with history=true", items: { $ref: "#/components/schemas/DicomEventVersion" } }
+    DicomAttachment:
+      type: object
+      description: A file added to a clinical event
+      required: [key, name, type, sizeBytes, sha256, createdAt]
+      properties:
+        key: { type: string }
+        name: { type: string, maxLength: 200 }
+        type: { type: string, enum: [application/pdf, image/png, image/jpeg, "text/plain; charset=utf-8"] }
+        sizeBytes: { type: integer }
+        sha256: { type: string, description: Of the content }
+        createdBy: { type: string, description: "User; absent on a server without authentication" }
+        createdAt: { type: integer, format: int64, description: Unix seconds }
     DicomEventList:
       type: object
       required: [collection, subjectId, events]
@@ -18551,6 +19844,7 @@ components:
         conclusion: { type: string }
         note: { type: string }
         enteredBy: { type: string }
+        attachmentCount: { type: integer, minimum: 1, maximum: 20, description: How many files were added to it }
     DicomCard:
       type: object
       description: >
@@ -18715,7 +20009,7 @@ components:
       type: object
       required: [analysis, state]
       properties:
-        analysis: { type: string, enum: [spine, aorta, body] }
+        analysis: { type: string, enum: [spine, aorta, body, wall, bowel, vessels, appendix, entheses] }
         state: { type: string, enum: [measured, notAnalysed] }
         measures: { type: array, items: { $ref: "#/components/schemas/DicomHistoryMeasure" } }
     DicomHistoryMeasure:
@@ -18749,14 +20043,34 @@ components:
         note: { type: string, maxLength: 2000, description: "Free text, which may hold personal data. It stays out of every de-identified answer" }
         findingRef: { type: string }
         createdBy: { type: string }
+        attachmentCount: { type: integer, minimum: 1, maximum: 20, description: How many files were added to it }
+        attachments: { type: array, maxItems: 20, description: Files added to it, items: { $ref: "#/components/schemas/DicomAttachment" } }
     DicomHistoryDecision:
       type: object
-      required: [status, findingRef]
+      description: >
+        About the finding `findingRef` names, or about `place`.
+      required: [status]
       properties:
         key: { type: string }
         status: { type: string, enum: [confirmed, rejected] }
         studyRef: { type: string }
         findingRef: { type: string }
+        place: { $ref: '#/components/schemas/DicomHistoryPlace' }
+        decidedBy: { type: string, description: User; absent for a decision written in a batch }
+    DicomHistoryPlace:
+      type: object
+      description: >
+        A place an analysis of a whole series listed for review.
+      required: [analysis, state]
+      properties:
+        analysis: { type: string, enum: [spine, aorta, wall, bowel, vessels, appendix, entheses] }
+        state:
+          type: string
+          enum: [listed, notListed, notAnalysed]
+          description: >
+            `notListed`: the kept result has no such place any more. `notAnalysed`: no
+            result is kept.
+        name: { type: string, description: The kind of a listed place and what tells it from others there }
     DicomHistoryConclusion:
       type: object
       description: >
@@ -18868,7 +20182,7 @@ components:
       properties:
         mask: { type: string }
         centre: { $ref: "#/components/schemas/DicomSeed" }
-        organ: { type: string, enum: [other, liver, spleen, leftKidney, rightKidney, gallbladder] }
+        organ: { $ref: "#/components/schemas/DicomReviewOrgan" }
         denseMinHu: { type: number, format: double, minimum: 50, maximum: 3000, default: 130 }
         denseMinVoxels: { type: integer, minimum: 1, maximum: 10000, default: 2 }
     DicomHypothesesRequest:
@@ -27661,7 +28975,7 @@ components:
         (v2.19.16+) The write changes, adds or removes metadata the imaging
         module owns in a document of kind `dicomStudy`, `dicomSeries`,
         `dicomMask`, `dicomDescription`, `dicomExplanation`, `dicomAnalysis`,
-        `dicomEvent`, `dicomFact` or `dicomHypothesis`, gives another document one of these kinds, or changes the
+        `dicomEvent`, `dicomAttachment`, `dicomFact` or `dicomHypothesis`, gives another document one of these kinds, or changes the
         kind of a `dicomFinding` or `dicomFile`. Nothing was written. The
         message names the key. Keys left out keep their stored values. A batch
         answers so only when none of its documents could be written; otherwise

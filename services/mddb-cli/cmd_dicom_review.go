@@ -20,14 +20,19 @@ import (
 const dicomMasksPart = "/masks/"
 
 func newDicomSegmentCmd() *cobra.Command {
-	var collection, organ, focus, name string
+	var collection, organ, focus, name, prefer string
 	var centre []int
 	cmd := &cobra.Command{
 		Use:   "segment <series key> --collection <name> --organ <organ>",
 		Short: "Find an organ in a CT series and store it as a mask",
 		Long: `Ask the server to find an organ in an abdominal CT series and to store it as a
-mask. The organs are liver, spleen, leftKidney, rightKidney and gallbladder. The
-server refuses when it cannot find the organ, or is not sure of it.
+mask. The organs are ` + dicomOrganNames + `.
+The server refuses when it cannot find the organ, or is not sure of it.
+"dicom organs" looks for all of them at once.
+
+--prefer segmenter takes the outline that a connected segmentation model made of
+the organ ("dicom segmenter run"). Without one the server finds the organ and
+says why.
 
 With --focus and --at it stores one of the dense foci that "dicom review" lists
 as a mask of its own.
@@ -47,6 +52,9 @@ as a mask of its own.
 				return errors.New("give either --organ or --focus")
 			case organ != "":
 				body["organ"] = organ
+				if prefer != "" {
+					body["prefer"] = prefer
+				}
 			case len(centre) != 3:
 				return errors.New("--focus needs --at SLICE,ROW,COLUMN")
 			default:
@@ -56,7 +64,8 @@ as a mask of its own.
 		},
 	}
 	cmd.Flags().StringVarP(&collection, "collection", "c", "", "Collection of the series (required)")
-	cmd.Flags().StringVar(&organ, "organ", "", "Organ to find: liver, spleen, leftKidney, rightKidney or gallbladder")
+	cmd.Flags().StringVar(&organ, "organ", "", "Organ to find, such as liver or leftKidney")
+	cmd.Flags().StringVar(&prefer, "prefer", "", "With --organ: builtin (the default) or segmenter")
 	cmd.Flags().StringVar(&focus, "focus", "", "Mask key of the organ whose dense focus is stored")
 	cmd.Flags().IntSliceVar(&centre, "at", nil, "Centre of the focus as SLICE,ROW,COLUMN")
 	cmd.Flags().StringVar(&name, "name", "", "Name of the mask in its key (default: made from the label)")
@@ -71,8 +80,9 @@ func newDicomReviewCmd() *cobra.Command {
 		Use:   "review <mask key> --collection <name>",
 		Short: "List places in a mask for a person to look at",
 		Long: `Ask the server for the places in an organ mask that a person should look at:
-parts of another density, dense foci in a kidney or the gallbladder, and what
-changed between the dates that have a mask with the same label. --novelty also
+parts of another density, dense foci in a kidney, the gallbladder, the urinary
+bladder or the pancreas, and what changed between the dates that have a mask with
+the same label. --novelty also
 lists regions that are unlike the rest of the organ or unlike earlier dates.
 
 A dense focus of a kidney is also measured as a possible stone: size, density,
@@ -117,16 +127,21 @@ The list is not a diagnosis.
 // askImaging sends a request to the imaging module. Its error is safe to print.
 func askImaging(ctx context.Context, method, path string, body any) ([]byte, error) {
 	raw, err := newClient().Do(ctx, method, path, body)
-	if err == nil {
-		return raw, nil
+	if err != nil {
+		return nil, imagingError(err)
 	}
+	return raw, nil
+}
+
+// imagingError explains a refusal of the imaging module, and prints safely.
+func imagingError(err error) error {
 	// 404 is also the answer for a study, a series or a mask that is not there,
 	// and what is said about 400 and 413 is about an import.
 	var refused *mddb.APIError
 	if !errors.As(err, &refused) || !slices.Contains([]int{http.StatusBadRequest, http.StatusNotFound, http.StatusRequestEntityTooLarge}, refused.StatusCode) {
 		err = explainDicomError(err)
 	}
-	return nil, printableError{err}
+	return printableError{err}
 }
 
 // dicomAnswer sends a request to the imaging module and prints the answer.
@@ -146,6 +161,9 @@ func dicomAnswerWithin(ctx context.Context, path string, body map[string]any, sh
 
 func printDicomMask(a map[string]any) {
 	fmt.Printf("%s\t%s\t%s\n", printable(asString(a["key"])), printable(asString(a["label"])), dicomVolume(a["volumeMm3"]))
+	if why := asString(asMap(a["fallback"])["message"]); why != "" {
+		fmt.Println("found by the server: " + printable(why))
+	}
 }
 
 func printDicomReview(a map[string]any) {
@@ -169,6 +187,7 @@ func printDicomReview(a map[string]any) {
 		printDicomStone(f)
 	}
 	printDicomLiver(asMap(a["liverDensity"]))
+	printDicomPancreas(asMap(a["pancreasDensity"]))
 	printDicomReferences(a["references"])
 	for _, item := range asList(asMap(a["novelty"])["regions"]) {
 		r := asMap(item)

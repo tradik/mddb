@@ -54,3 +54,11 @@ test('small texts', () => {
   expect(settingsOf({ a: { value: ' ' }, b: { value: '12.5' } })).toEqual({ factors: { b: { value: 0.125 } } });
   expect(evidenceTexts({ dates: [{ studyDate: '2025', state: 'odd' }], events: [{ key: 'e', date: '2025-01-01', datePrecision: 'day', kind: 'shockWave', reason: 'why' }], notes: [] })).toMatchObject({ dates: ['2025: odd'], events: [{ text: '2025-01-01: Shock wave treatment. Not used: why' }] });
 });
+
+test('a decision about a place of a whole series names the analysis and what the server calls the place', () => {
+  const factsOf = (place) => historyRows(historyOf({ entries: [{ type: 'decision', ref: 'd', date: '2025-01-01', decision: { status: 'confirmed', place } }] }), [STATEMENTS])[0].facts;
+  expect(factsOf({ analysis: 'entheses', state: 'listed', name: 'possibleTendonCalcification left greaterTrochanter' })).toEqual(['About: Tendon attachments: possible tendon calcification left greater trochanter']);
+  expect(factsOf({ analysis: 'spine', state: 'listed', name: 'vertebra bodyHeight L3' })).toEqual(['About: Spine: vertebra body height L3']);
+  expect(factsOf({ analysis: 'wall', state: 'notListed' })).toEqual(['About: Abdominal wall: the place is not in the stored result any more']);
+  expect(factsOf({ analysis: 'newOne', state: 'newState' })).toEqual(['About: newOne: newState']);
+});

@@ -115,7 +115,7 @@ func (w *reportText) estimate(e *stonefacts.OutcomeEstimate) {
 			}
 			reasons[i] = reason
 		}
-		w.line(3, "not applicable because %s", strings.Join(reasons, "; "))
+		w.line(3, "not applicable: %s", strings.Join(reasons, "; "))
 	}
 	if len(e.Possible) > 1 {
 		w.line(3, "within the errors of the measurements the score can be another one, with rates from %s to %s %%", dicomNumber(*e.LowPercent), dicomNumber(*e.HighPercent))

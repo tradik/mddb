@@ -29,3 +29,8 @@ test('one weight is no line, other limits stay, and nothing is calculated withou
   expect(limitText('Common.')).toBe('Common.');
   expect(derivedRows(undefined)).toEqual([]);
 });
+
+test('a weight taken too long before the study says so', () => {
+  const weight = { fact: 'patientWeightKg', value: 80, unit: 'kg', source: 'clinician', measuredDaysFromStudy: -400, outsideWindow: true, warning: 'It may no longer be right.' };
+  expect(reportedFacts({ facts: [weight] })).toEqual([['Weight', '80 kg, entered by a clinician, 400 days before the study. It may no longer be right.']]);
+});

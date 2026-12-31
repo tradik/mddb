@@ -1,7 +1,8 @@
 /**
  * What the server measures in a whole series besides single organs. `method`
  * and `compare` are the calls of the client, `area` the kind its places to
- * review have, and `color` draws it on every image.
+ * review have, and `color` draws it on every image. `hasOutlines` is false
+ * where the server stores none.
  */
 export const SYSTEMS = [
   { id: 'spine', label: 'Spine', measure: 'Measure the spine', method: 'getDicomSpine', compare: 'compareDicomSpine', color: '#82b1ff' },
@@ -10,6 +11,8 @@ export const SYSTEMS = [
   { id: 'wall', label: 'Abdominal wall', measure: 'Examine the abdominal wall', method: 'getDicomWall', compare: 'compareDicomWall', color: '#ce93d8' },
   { id: 'bowel', label: 'Bowel', measure: 'Examine the bowel', method: 'getDicomBowel', compare: 'compareDicomBowel', color: '#aed581' },
   { id: 'vessels', label: 'Blood vessels', measure: 'Examine the blood vessels', method: 'getDicomVessels', compare: 'compareDicomVessels', color: '#ff6e6e' },
+  { id: 'appendix', label: 'Appendix', measure: 'Look for the appendix', method: 'getDicomAppendix', compare: 'compareDicomAppendix', color: '#80deea', hasOutlines: false },
+  { id: 'entheses', label: 'Tendon attachments', measure: 'Examine the attachments', method: 'getDicomEntheses', compare: 'compareDicomEntheses', color: '#ffb74d', hasOutlines: false },
 ];
 
 export const systemOf = (id) => SYSTEMS.find((system) => system.id === id);
@@ -32,6 +35,7 @@ const WORDS = {
   aboveDiaphragmMm: 'Height above the diaphragm', hiatusWidthMm: 'Width of the opening of the diaphragm', midlineWidthMm: 'Largest distance between the rectus muscles',
   calibreMm: 'Calibre', calibreRatio: 'Wide over narrow side', widerSideMm: 'Calibre of the wide side', narrowerSideMm: 'Calibre of the narrow side', count: 'Number', widestLevelMm: 'Width of the widest level',
   volumeMl: 'Volume', largestMm: 'Largest extent', wallThicknessMm: 'Thickness of the wall', fatHu: 'Density of the fat around it', fatElsewhereHu: 'Density of the fat elsewhere', fatRiseHu: 'Difference of the two densities',
+  largestDiameterMm: 'Largest outer diameter', appendixLengthMm: 'Length that was followed', fatDifferenceHu: 'Fat around it less fat elsewhere', longestMm: 'Longest extent', volumeMm3: 'Volume', meanHu: 'Mean density', maxHu: 'Highest density', distanceToBoneMm: 'Distance to the bone',
 };
 /** What the server calls a measurement, in words. */
 export const measurementText = (name) => WORDS[name] ?? name;

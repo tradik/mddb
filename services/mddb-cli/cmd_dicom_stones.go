@@ -64,7 +64,7 @@ func printDicomEstimate(e map[string]any) {
 		}
 		fmt.Println(line)
 	} else {
-		fmt.Println("    not applicable because", dicomTexts(e["reasons"], "; "))
+		fmt.Println("    not applicable:", dicomTexts(e["reasons"], "; "))
 	}
 	fmt.Printf("    from %s patients, %s\n", dicomNumber(asMap(e["population"])["patients"]), dicomCitation(e["citation"]))
 	if notes := dicomTexts(e["notes"], "; "); notes != "" {

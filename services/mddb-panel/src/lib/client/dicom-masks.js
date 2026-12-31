@@ -25,11 +25,22 @@ export const dicomMaskMethods = {
   },
 
   /**
+   * Lets the server look for all organs it can find in a series, or for those
+   * named in `organs`, and store a mask of each. `replace` makes those that are
+   * there again. The answer is `{ organs: [{ organ, label, status, reason,
+   * message, maskKey, caveats }], notLocated, caveats }`; it can take minutes.
+   */
+  findDicomOrgans({ collection, key, organs, prefer, replace }, { signal } = {}) {
+    return postJson(this, '/dicom/organs', { collection, key, organs, prefer, replace }, { signal });
+  },
+
+  /**
    * Measures inside `mask` of a series and lists areas that differ from the
    * rest of it, and changes between the dates. Stores nothing. The limits
-   * default to those of the server. `novelty` (`{ sets, minZ,
+   * default to those of the server. `novelty` (`{ sets, minZ, space,
    * referenceCollection, similarTo }`) also compares small cubes of the
-   * structure by vectors, and with `similarTo`, a voxel, lists places like it.
+   * structure by vectors, those of the server or with the `space` `segmenter`
+   * those of the segmentation model, and with `similarTo`, a voxel, lists places like it.
    * `references` is false to leave out the published values beside the measurements.
    */
   reviewDicom({ collection, key, mask, minZ, minVolumeMl, minVolumeChangePercent, minMeanChangeHu, novelty, references }, { signal } = {}) {

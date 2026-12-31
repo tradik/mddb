@@ -245,8 +245,10 @@ func (s *Server) handleEndpoints(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if s.featureEnabled(FeatureDicom) {
-		for _, tool := range append(append(mcpDicomTools(), mcpDicomReviewTool(), mcpDicomReportTool(), mcpDicomSegmentTool()), append(append(mcpDicomAnalysisTools(), mcpDicomSegmenterTools()...), mcpDicomHistoryTools()...)...) {
-			mcpTools = append(mcpTools, MCPTool{Name: tool.Name, Description: tool.Description})
+		for _, tool := range append(append(mcpDicomTools(), mcpDicomReviewTool(), mcpDicomReportTool(), mcpDicomSegmentTool(), mcpDicomOrgansTool()), append(append(mcpDicomAnalysisTools(), mcpDicomSegmenterTools()...), mcpDicomHistoryTools()...)...) {
+			if _, shown := s.withoutSegmenter(tool.Name, tool); shown {
+				mcpTools = append(mcpTools, MCPTool{Name: tool.Name, Description: tool.Description})
+			}
 		}
 	}
 
@@ -450,11 +452,16 @@ func (s *Server) httpEndpointCatalogue(authEnabled bool) []HTTPEndpoint {
 			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/bowel/compare", Description: "Changes of the bowel between two series", RequiresAuth: authEnabled},
 			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/vessels", Description: "Follow and measure the blood vessels of the trunk in a CT series", RequiresAuth: authEnabled},
 			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/vessels/compare", Description: "Changes of the blood vessels between two series", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/appendix", Description: "Look for the appendix in a CT series and measure it", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/appendix/compare", Description: "Changes of the appendix between two series", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/entheses", Description: "Look for calcium at the attachments of tendons to the pelvis and the thigh in a CT series", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/entheses/compare", Description: "Changes at the attachments of tendons between two series", RequiresAuth: authEnabled},
 			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/review", Description: "What to look at inside a mask, and what changed between dates", RequiresAuth: authEnabled},
 			HTTPEndpoint{Method: "GET", Path: "/v1/dicom/region", Description: "The surroundings of a mask as cubes, on those of another study", RequiresAuth: authEnabled},
 			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/measure", Description: "Value statistics and volumes per value range of a series", RequiresAuth: authEnabled},
 			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/compare", Description: "Measured differences between one subject's series across dates", RequiresAuth: authEnabled},
 			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/segment", Description: "Grow a region from seed voxels and store it as a mask of the series", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/organs", Description: "Find every organ the server can find in a CT series and store the masks", RequiresAuth: authEnabled},
 			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/mask", Description: "Store the masks of a label volume made elsewhere (multipart form)", RequiresAuth: authEnabled},
 			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/mask/current", Description: "Choose which outline of an organ reports use", RequiresAuth: authEnabled},
 			HTTPEndpoint{Method: "GET", Path: "/v1/dicom/segmenter", Description: "The connected segmentation model and its jobs", RequiresAuth: authEnabled},

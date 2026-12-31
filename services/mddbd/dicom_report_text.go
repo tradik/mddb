@@ -272,6 +272,8 @@ func (r *dicomReport) text() string {
 	w.section("Abdominal wall", r.Wall)
 	w.section("Bowel", r.Bowel)
 	w.section("Vessels", r.Vessels)
+	w.section("Appendix", r.Appendix)
+	w.section("Tendon attachments", r.Entheses)
 	w.published(r)
 	w.stones(r.StoneFacts)
 	w.hypotheses(r.Hypotheses)

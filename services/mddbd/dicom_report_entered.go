@@ -174,5 +174,8 @@ func (w *reportText) entered(list []dicomReportEntry) {
 		}
 		w.field(2, "conclusion", e.Conclusion)
 		w.field(2, "note", e.Note)
+		if e.AttachmentCount > 0 {
+			w.line(2, "attached files: %d", e.AttachmentCount)
+		}
 	}
 }

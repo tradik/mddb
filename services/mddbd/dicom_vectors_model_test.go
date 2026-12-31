@@ -9,6 +9,7 @@ import (
 	"mddb/internal/locate"
 	"mddb/internal/novelty"
 	"mddb/internal/phantom"
+	"mddb/internal/register"
 	"mddb/internal/segmenter"
 	"mddb/internal/segmenter/fakeservice"
 
@@ -17,16 +18,17 @@ import (
 
 const smtVectorSpace = `"space":"segmenter"`
 
-// smtPlaces lets the model give a vector for a place every 8 mm of a scan, all
-// much alike, and one of the whole for the first structure.
+// smtPlaces lets the model give a vector for a place every 8 mm of its structures,
+// all much alike, and one of the whole for the first structure.
 func smtPlaces(t *testing.T, s *Server, m *fakeservice.Service, key string) {
 	t.Helper()
 	m.Dimension = 3
 	m.Table[0].Vector = []float32{1, 0, 0}
 	m.Patches = &segmenter.Patches{StepMm: 8, SizeMm: 16}
+	var frame *register.Frame
 	err := s.readDicomSeries(t.Context(), "docs", key, func(d *dicomSeries) error {
-		frame, err := d.dicomFrame()
-		if err != nil {
+		var err error
+		if frame, err = d.dicomFrame(); err != nil {
 			return err
 		}
 		a, b := frame.Place(0, 0, 0), frame.Place(float64(frame.Dims.Slices-1), float64(frame.Dims.Rows-1), float64(frame.Dims.Columns-1))
@@ -43,6 +45,13 @@ func smtPlaces(t *testing.T, s *Server, m *fakeservice.Service, key string) {
 	for x := range n[0] {
 		for y := range n[1] {
 			for z := range n[2] {
+				place := m.Patches.OriginMm
+				for a, at := range []int{x, y, z} {
+					place[a] += 8 * float64(at)
+				}
+				if v, ok := frame.Nearest(place); !ok || m.Label(v.Slice, v.Row, v.Column, 0) == 0 {
+					continue
+				}
 				i := float32((7*x + 5*y + 3*z) % 11)
 				m.Patches.List = append(m.Patches.List, segmenter.Patch{At: [3]int{x, y, z}, Vector: []float32{1, 0.01 * i, 0.02 * (11 - i)}})
 			}

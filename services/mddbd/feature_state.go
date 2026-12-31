@@ -41,6 +41,8 @@ type featureList struct {
 	// DicomLocate (2.19.16) says that POST /v1/dicom/segment takes an organ;
 	// absent on an older server and while the module is off.
 	DicomLocate bool `json:"dicomLocate,omitempty"`
+	// DicomOrgans (2.19.16) says that POST /v1/dicom/organs is there.
+	DicomOrgans bool `json:"dicomOrgans,omitempty"`
 	// DicomReview says the same of POST /v1/dicom/review, and of focus in
 	// POST /v1/dicom/segment.
 	DicomReview bool `json:"dicomReview,omitempty"`
@@ -58,6 +60,10 @@ type featureList struct {
 	DicomWall    bool `json:"dicomWall,omitempty"`
 	DicomBowel   bool `json:"dicomBowel,omitempty"`
 	DicomVessels bool `json:"dicomVessels,omitempty"`
+	// DicomAppendix and DicomEntheses say the same of /v1/dicom/appendix and
+	// /v1/dicom/entheses.
+	DicomAppendix bool `json:"dicomAppendix,omitempty"`
+	DicomEntheses bool `json:"dicomEntheses,omitempty"`
 	// DicomEvents says that the routes under /v1/dicom/events and GET
 	// /v1/dicom/history are there, DicomHypotheses those under
 	// /v1/dicom/hypotheses.

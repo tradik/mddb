@@ -193,3 +193,61 @@ func TestSternumWithGaps(t *testing.T) {
 		t.Errorf("%d planes to %d, want %d to %d", len(again), again[len(again)-1].z, len(parts)-2, tip)
 	}
 }
+
+// The abdomen of a patient on the front rolls to one side and is pressed flat.
+func TestUmbilicusOnTheFront(t *testing.T) {
+	p := upper()
+	p.aside = 24
+	lying := func(way [3]Vec) *Umbilicus {
+		t.Helper()
+		w, err := Analyse(t.Context(), p.scan(way, usual, wide), Options{Spine: p.column()})
+		if err != nil || w.Umbilicus == nil {
+			t.Fatalf("%+v %v", w, err)
+		}
+		if at := w.Umbilicus.Centre.Mm; math.Abs(at[0]-p.aside) > besideMiddle || math.Abs(at[2]-p.navel) > 5 {
+			t.Errorf("at %v", at)
+		}
+		return w.Umbilicus
+	}
+	if u := lying(prone); !u.Certain || u.Reason != "" {
+		t.Errorf("beside the middle of the body: %+v", u)
+	}
+	p.fat, p.navelFat = 22, 17
+	if u := lying(prone); u.Certain || u.Reason != reasonFlatNavel || !slices.Equal(failed(u.Checks), []string{checkStandsOut}) {
+		t.Errorf("flat: %+v", u)
+	}
+	if u := lying(supine); u.Certain || u.Reason != "" {
+		t.Errorf("flat on the back: %+v", u)
+	}
+}
+
+func TestRectusMiddleFallsBack(t *testing.T) {
+	a := ready(t, upper())
+	a.tones.muscle, a.tones.fat = 2000, 1000 // no muscle shows
+	if got := a.rectusMiddle(10); got != arcRays {
+		t.Errorf("middle %v", got)
+	}
+}
+
+// Bone behind the sternum, like a heart with contrast agent, is left out.
+func TestSternumIsNoDeepBone(t *testing.T) {
+	a := ready(t, upper())
+	planes := *a.Planes
+	planes.Values = slices.Clone(planes.Values)
+	a.Planes = &planes
+	z := a.Grid.NZ - 1
+	for !a.base.valid[z] {
+		z--
+	}
+	layer, centre := a.LayerOf(z), a.base.centre[z]
+	for i := range layer {
+		if x, y := a.Cell(i); math.Abs(x-centre[0]) < 10 && y > centre[1]-a.base.outer[z][0]+2*sternumDeep && y < centre[1] {
+			layer[i] = 1000
+		} else {
+			layer[i] = 0
+		}
+	}
+	if p, ok := a.sternumAt(z, centre[0]); ok {
+		t.Errorf("%+v", p)
+	}
+}

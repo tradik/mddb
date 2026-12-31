@@ -4,7 +4,9 @@ import (
 	"math"
 	"testing"
 
+	"mddb/internal/bodycomp/trunk"
 	"mddb/internal/segment"
+	"mddb/internal/stats"
 )
 
 func hips() *phantom {
@@ -19,8 +21,8 @@ func TestNormalGroins(t *testing.T) {
 	if !g.Assessable || len(w.PlacesToReview) != 0 {
 		t.Fatalf("groin %+v, suggested %+v", g, w.PlacesToReview)
 	}
-	holdsTruth(t, "right cord", g.Right.CalibreMm, 12, 3)
-	holdsTruth(t, "left cord", g.Left.CalibreMm, 14, 3)
+	holdsTruth(t, "right cord", *g.Right.CalibreMm, 12, 3)
+	holdsTruth(t, "left cord", *g.Left.CalibreMm, 14, 3)
 }
 
 func TestGroinProtrusion(t *testing.T) {
@@ -42,6 +44,37 @@ func TestGroinProtrusion(t *testing.T) {
 				t.Errorf("excess %+v, asymmetry %+v", got.Measurements[MeasureExcess], w.Groin.AsymmetryMl)
 			}
 		})
+	}
+}
+
+// Nothing in the groin is no structure of 0 mm.
+func TestGroinWithoutAStructure(t *testing.T) {
+	b := &baseline{Planes: &trunk.Planes{}}
+	b.Grid.Size = [3]float64{1.5, 1.5, 3}
+	for _, c := range []struct {
+		area, radius []float64
+		reason       string
+		area2        *float64
+	}{
+		{[]float64{0, 0, 0, 0}, []float64{0, 0, 0, 0}, reasonNoStructure, nil},
+		{[]float64{0, 1.2, 0, 0}, []float64{0, 6, 0, 0}, reasonFewPlanes, new(1.2)},
+	} {
+		s := &grooveSide{area: c.area, radius: c.radius, ml: 1, gasMl: 1, cells: []int{}}
+		got := s.result(b, 1)
+		if got.CalibreMm != nil || got.Reason != c.reason || (got.AreaCm2 == nil) != (c.area2 == nil) || got.AreaCm2 != nil && *got.AreaCm2 != *c.area2 {
+			t.Errorf("%+v", got)
+		}
+	}
+	a := ready(t, plain())
+	gas := func() *grooveSide { return &grooveSide{ml: 1, cells: []int{0}} }
+	g := Groin{Assessable: true, Left: &GroinSide{GasMl: 1, Reason: reasonFewPlanes}, Right: &GroinSide{Reason: reasonNoStructure}, AsymmetryMl: &Value{Value: 1, Uncertainty: &stats.Uncertainty{PlusMinus: 1}}}
+	a.wall.PlacesToReview = nil
+	a.groinPlaces(&g, [2]*grooveSide{gas(), gas()})
+	if n := len(a.wall.PlacesToReview); n != 1 {
+		t.Fatalf("%d places", n)
+	}
+	if _, has := a.wall.PlacesToReview[0].Measurements[MeasureCalibre]; has {
+		t.Error("a diameter that was not measured is listed")
 	}
 }
 

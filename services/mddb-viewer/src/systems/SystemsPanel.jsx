@@ -33,7 +33,7 @@ function Outlines({ station, system, series }) {
 
 function SystemRow({ station, system, series }) {
   const { systems } = station;
-  const { id, label, measure, color } = system;
+  const { id, label, measure, color, hasOutlines = true } = system;
   const [data, error] = [systems.dataOf(id, series), systems.errorOf(id, series)];
   const isBusy = systems.at?.id === id && systems.at.seriesKey === series.key;
   const isIn3d = systems.solid.includes(id);
@@ -50,7 +50,7 @@ function SystemRow({ station, system, series }) {
         <span className="flex items-center gap-1.5 text-sm text-mark"><Ruler {...icon} /> {data ? 'Show' : measure}</span>
       </button>
       <ErrorNote error={error} className="mt-1" />
-      {data && (
+      {data && hasOutlines && (
         <div className="mt-1 flex flex-wrap gap-2 pl-5.5">
           <Outlines station={station} system={system} series={series} />
           {id !== 'body' && (id === 'vessels' || masksOfSystem(series, id).length > 0) && <button type="button" aria-pressed={isIn3d} className={`${button} min-h-7! px-2! text-xs!`} onClick={toggle3d}><Rotate3d {...icon} /> In 3D</button>}

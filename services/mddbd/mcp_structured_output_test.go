@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -200,6 +201,25 @@ type outputCase struct {
 	prepare func(t *testing.T, s *Server) func()
 	// slow calls go over one of the three surfaces when the race detector runs.
 	slow bool
+	// claims are the user the call is made for, nil for none.
+	claims *JWTClaims
+	// settle, when set, waits for what a call left running.
+	settle func(t *testing.T, s *Server)
+}
+
+// context is what the call is made with.
+func (c *outputCase) context(t *testing.T) context.Context {
+	if c.claims == nil {
+		return t.Context()
+	}
+	return context.WithValue(t.Context(), authContextKey, c.claims)
+}
+
+func (c *outputCase) settled(t *testing.T, s *Server) {
+	t.Helper()
+	if c.settle != nil {
+		c.settle(t, s)
+	}
 }
 
 // statsWithAPendingCollection adds a collection the stats snapshot has not
@@ -427,7 +447,7 @@ func declaredPaths(path string, schema map[string]any) []string {
 
 // dicomReportParts begin parts of the schema of dicom_report that are the same
 // at several paths. What turns up at one of them has turned up.
-var dicomReportParts = []string{".uncertainty.", "measures[].", "overTime."}
+var dicomReportParts = []string{".uncertainty.", "measures[].", "overTime.", "decisions"}
 
 // errorField is a path inside the error of a measurement, or the number of blocks
 // a density was averaged over, which a small part has none of. It has the same form
@@ -439,6 +459,10 @@ var errorField = regexp.MustCompile(`\.uncertainty\b.*\.(plusMinus|basis.*|inter
 func samePart(tool, path string) string {
 	if m := errorField.FindStringSubmatch(path); m != nil {
 		return "uncertainty:" + m[1] + m[2]
+	}
+	if strings.HasPrefix(tool, "dicom_segmenter") {
+		// Three of the tools answer with the same job, each at another stage.
+		return "uncertainty:job " + strings.Replace(path, "$.jobs[]", "$", 1)
 	}
 	if tool != "dicom_report" {
 		return path
@@ -490,6 +514,9 @@ func TestMCPOutputSchemas_StructuredContent(t *testing.T) {
 	for tool, more := range outputTrunkCases() {
 		cases[tool] = append(cases[tool], more...)
 	}
+	for tool, more := range outputSegmenterCases() {
+		cases[tool] = append(cases[tool], more...)
+	}
 	for tool, more := range outputWallCases() {
 		cases[tool] = append(cases[tool], more...)
 	}
@@ -524,24 +551,27 @@ func TestMCPOutputSchemas_StructuredContent(t *testing.T) {
 			label := name + "/" + c.name
 			params := func() map[string]any { return map[string]any{"name": name, "arguments": c.args} }
 
-			modern := modernResult(t, on.rpc, modernRequest("tools/call", params()))
-			checkToolResult(t, label+" (2026-07-28)", schema, roundTrip(t, modern), seen)
+			modern := on.rpc.HandleContext(c.context(t), modernRequest("tools/call", params()))
+			checkToolResult(t, label+" (2026-07-28)", schema, roundTrip(t, modern["result"]), seen)
+			c.settled(t, on.server)
 			if c.slow && raceEnabled {
 				undo()
 				continue
 			}
 
-			legacy := on.rpc.Handle(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params()})
+			legacy := on.rpc.HandleContext(c.context(t), map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params()})
 			checkToolResult(t, label+" (legacy)", schema, roundTrip(t, legacy["result"]), seen)
+			c.settled(t, on.server)
 
 			body, _ := json.Marshal(params())
 			rec := httptest.NewRecorder()
-			on.http.handleToolCall(rec, httptest.NewRequest(http.MethodPost, "/mcp/tools/call", bytes.NewReader(body)))
+			on.http.handleToolCall(rec, httptest.NewRequestWithContext(c.context(t), http.MethodPost, "/mcp/tools/call", bytes.NewReader(body)))
 			if rec.Code != http.StatusOK {
 				t.Errorf("%s (POST /tools/call): %d %s", label, rec.Code, rec.Body.String())
 			} else {
 				checkToolResult(t, label+" (POST /tools/call)", schema, decodeExact(t, rec.Body.String()), seen)
 			}
+			c.settled(t, on.server)
 			on.server.SearchMaxLimit = 0
 			undo()
 		}

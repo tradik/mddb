@@ -36,7 +36,8 @@ type dicomReviewAnswer struct {
 	// reason in ContrastReason.
 	ContrastLimitsDenseFoci bool   `json:"contrastLimitsDenseFoci"`
 	ContrastReason          string `json:"contrastReason,omitempty"`
-	// DenseFoci are those of a kidney or the gallbladder, FocusHistory the same
+	// DenseFoci are those of a kidney, the gallbladder, the urinary bladder or
+	// the pancreas, FocusHistory the same
 	// over the dates.
 	DenseFoci    []dicomDenseFocus   `json:"denseFoci"`
 	FocusHistory []dicomFocusHistory `json:"focusHistory"`
@@ -46,6 +47,9 @@ type dicomReviewAnswer struct {
 
 	// LiverDensity is there for a mask of the liver that is large enough.
 	LiverDensity *dicomLiverDensity `json:"liverDensity,omitempty"`
+
+	// PancreasDensity is there for a mask of the pancreas.
+	PancreasDensity *dicomPancreasDensity `json:"pancreasDensity,omitempty"`
 
 	// References are the volume of the organ and the density of a liver beside
 	// published values, absent where there are none.
@@ -58,6 +62,10 @@ type dicomReviewAnswer struct {
 	Rules      dicomReviewRules `json:"rules"`
 	Caveats    []string         `json:"caveats"`
 	Disclaimer string           `json:"disclaimer"`
+
+	// stoneLimits name the other dates with more dense foci than were measured as
+	// stones. The report has them from here, the caveats say the same.
+	stoneLimits []string
 }
 
 // dicomReviewRegion is a part of the structure with another density.

@@ -74,8 +74,14 @@ func printDicomWall(a map[string]any) {
 	}
 	line("largest distance between the rectus muscles", midline, midline["widest"])
 	dicomMidline(midline)
-	line("thickest structure in the left groin", groin, asMap(groin["left"])["calibreMm"])
-	line("thickest structure in the right groin", groin, asMap(groin["right"])["calibreMm"])
+	for _, side := range []string{"left", "right"} {
+		name, found := "thickest structure in the "+side+" groin", asMap(groin[side])
+		if groin["assessable"] == true && found["calibreMm"] == nil {
+			fmt.Printf("%s\tnot measured: %s\n", name, printable(asString(found["reason"])))
+			continue
+		}
+		line(name, groin, found["calibreMm"])
+	}
 	line("height above the opening of the diaphragm", hiatus, hiatus["aboveMm"])
 	dicomPlaces(w["placesToReview"], "side", "location", "level")
 	if n := len(asList(w["unclearPlaces"])); n > 0 {
@@ -159,37 +165,44 @@ func printDicomWallChanges(a map[string]any) {
 	dicomWarnings(c["warnings"])
 }
 
+// dicomMeasuredChange prints a value at two dates. judged is added to what is said
+// about its error.
+func dicomMeasuredChange(name string, v map[string]any, unit, judged string) {
+	beyond := dicomBeyond(v["beyondMeasurementError"])
+	if why := asString(v["notJudged"]); why != "" {
+		beyond = "not judged: " + printable(why)
+	} else if judged != "" {
+		beyond += ", " + judged
+	}
+	fmt.Printf("%s\t%s to %s %s\tchange %s%s\t%s\n", printable(name), dicomNumber(asMap(v["before"])["value"]), dicomNumber(asMap(v["after"])["value"]),
+		unit, dicomNumber(v["change"]), dicomError(v["uncertainty"]), beyond)
+}
+
 func printDicomBowelChanges(a map[string]any) {
 	c := asMap(a["comparison"])
-	// Contents and calibres change with every meal, so they are not judged.
-	line := func(name string, v map[string]any, unit, judged string) {
-		if why := asString(v["notJudged"]); why != "" {
-			judged = "not judged: " + printable(why)
-		}
-		fmt.Printf("%s\t%s to %s %s\tchange %s%s\t%s\n", printable(name), dicomNumber(asMap(v["before"])["value"]), dicomNumber(asMap(v["after"])["value"]),
-			unit, dicomNumber(v["change"]), dicomError(v["uncertainty"]), judged)
-	}
+	// Contents and calibres change with every meal, so a change beyond the error is no
+	// change of the bowel.
 	const passing = "differs from hour to hour"
 	for _, l := range dicomBowelLines {
-		line(l[1], asMap(asMap(c["contents"])[l[0]]), "ml", passing)
+		dicomMeasuredChange(l[1], asMap(asMap(c["contents"])[l[0]]), "ml", passing)
 	}
-	line("gas outside bowel", asMap(c["gasOutsideBowelMl"]), "ml", passing)
-	line("gas-fluid levels", asMap(c["levels"]), "", passing)
+	dicomMeasuredChange("gas outside bowel", asMap(c["gasOutsideBowelMl"]), "ml", passing)
+	dicomMeasuredChange("gas-fluid levels", asMap(c["levels"]), "", passing)
 	for _, item := range asList(c["widest"]) {
 		if w := asMap(item); asMap(w["calibreMm"]) != nil {
-			line("widest calibre "+asString(w["class"]), asMap(w["calibreMm"]), "mm", passing)
+			dicomMeasuredChange("widest calibre "+asString(w["class"]), asMap(w["calibreMm"]), "mm", passing)
 		}
 	}
 	for _, item := range asList(c["outpouchings"]) {
 		p := asMap(item)
 		count := asMap(p["count"])
-		line("outpouchings "+asString(p["quadrant"]), count, "", dicomBeyond(count["beyondMeasurementError"]))
+		dicomMeasuredChange("outpouchings "+asString(p["quadrant"]), count, "", "")
 	}
 	for _, item := range asList(c["calibreChanges"]) {
 		p := asMap(item)
 		fmt.Printf("abrupt change of the calibre\t%s\n", dicomTwoDates(p["status"]))
 		if ratio := asMap(p["calibreRatio"]); ratio != nil {
-			line("  wide over narrow side", ratio, "", dicomBeyond(ratio["beyondMeasurementError"]))
+			dicomMeasuredChange("  wide over narrow side", ratio, "", "")
 		}
 	}
 	dicomWarnings(c["warnings"])

@@ -7,7 +7,7 @@ const ICONS = { study: ScanLine, procedure: Syringe, event: Stethoscope, result:
 const small = `${button} min-h-7! px-2! text-xs! print:hidden`;
 
 /** The entries of some `groups`, the oldest first, with the time between. `mayOpen(seriesKey)` says whether a study can be shown, and `onNote(start)` starts a note that belongs to an entry. */
-export default function Timeline({ history, groups, events, readOnly, mayOpen, onOpen, onOpenCalculation, onNote, onEdit, onRemove }) {
+export default function Timeline({ collection, history, groups, events, readOnly, mayOpen, onOpen, onOpenCalculation, onNote, onEdit, onRemove, onAttach, onDetach }) {
   const entries = historyRows(history, groups);
   if (entries.length === 0) return <p className="text-sm">Nothing is stored or entered here yet.</p>;
   return (
@@ -30,7 +30,7 @@ export default function Timeline({ history, groups, events, readOnly, mayOpen, o
                 {rows.length > 0 && <dl className="mt-1 grid gap-x-4 gap-y-0.5 text-xs sm:grid-cols-[minmax(12rem,max-content)_1fr]">{rows.map(([name, text], i) => <div key={`${name} ${i}`} className="contents"><dt className="text-ink-soft">{name}</dt><dd>{text}</dd></div>)}</dl>}
                 {facts.map((fact) => <p key={fact} className="text-xs text-ink-soft">{fact}</p>)}
                 {texts.map((text) => <p key={text} className="mt-1 whitespace-pre-wrap">{text}</p>)}
-                {event && <EventActions event={event} readOnly={readOnly} onEdit={onEdit} onRemove={onRemove} />}
+                {event && <EventActions collection={collection} event={event} readOnly={readOnly} onEdit={onEdit} onRemove={onRemove} onAttach={onAttach} onDetach={onDetach} />}
               </div>
             </article>
           </li>

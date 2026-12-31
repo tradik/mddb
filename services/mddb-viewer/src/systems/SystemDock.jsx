@@ -7,16 +7,18 @@ import ErrorNote from '../ui/ErrorNote';
 import IconButton from '../ui/IconButton';
 import { button } from '../ui/styles';
 import AortaView from './AortaView';
+import AppendixView from './AppendixView';
 import BodyDates from './BodyDates';
 import BodyView from './BodyView';
 import BowelView from './BowelView';
+import EnthesesView from './EnthesesView';
 import ReducedNote from './ReducedNote';
 import SpineView from './SpineView';
 import SystemChange from './SystemChange';
 import VesselsView from './VesselsView';
 import WallView from './WallView';
 
-const VIEWS = { spine: SpineView, aorta: AortaView, body: BodyView, wall: WallView, bowel: BowelView, vessels: VesselsView };
+const VIEWS = { spine: SpineView, aorta: AortaView, body: BodyView, wall: WallView, bowel: BowelView, vessels: VesselsView, appendix: AppendixView, entheses: EnthesesView };
 
 function ThisDate({ station, system: { id, measure } }) {
   const { systems, main: { series } } = station;

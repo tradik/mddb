@@ -68,7 +68,10 @@ type dicomWallGroin struct {
 	Reason         string     `json:"reason,omitempty"`
 	LeftCalibreMm  *dicomSpan `json:"leftCalibreMm,omitempty"`
 	RightCalibreMm *dicomSpan `json:"rightCalibreMm,omitempty"`
-	AsymmetryMl    *dicomSpan `json:"asymmetryMl,omitempty"`
+	// LeftReason and RightReason say why a side has no diameter.
+	LeftReason  string     `json:"leftReason,omitempty"`
+	RightReason string     `json:"rightReason,omitempty"`
+	AsymmetryMl *dicomSpan `json:"asymmetryMl,omitempty"`
 }
 
 type dicomWallHiatus struct {
@@ -91,13 +94,13 @@ func newDicomWallBrief(w *wall.Wall) dicomWallBrief {
 		b.Xiphoid = dicomWallLandmark{true, x.Certain, ""}
 	}
 	if u := w.Umbilicus; u != nil {
-		b.Umbilicus = dicomWallLandmark{true, u.Certain, ""}
+		b.Umbilicus = dicomWallLandmark{true, u.Certain, u.Reason}
 	}
 	if g := w.Groin.Left; g != nil {
-		b.Groin.LeftCalibreMm = wallSpan(&g.CalibreMm)
+		b.Groin.LeftCalibreMm, b.Groin.LeftReason = wallSpan(g.CalibreMm), g.Reason
 	}
 	if g := w.Groin.Right; g != nil {
-		b.Groin.RightCalibreMm = wallSpan(&g.CalibreMm)
+		b.Groin.RightCalibreMm, b.Groin.RightReason = wallSpan(g.CalibreMm), g.Reason
 	}
 	for i := range w.PlacesToReview {
 		p := &w.PlacesToReview[i]

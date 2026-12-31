@@ -42,7 +42,20 @@ type landmarks struct {
 	pelvisTop int
 	// lung are the cells of the lungs.
 	lung []bool
+	// low is the refusal of the organs of the upper abdomen in a scan that does
+	// not reach them, else nil.
+	low error
 }
+
+// frame is what the places of an organ are measured from: the middle of the
+// spine or of the pelvis in every cross-section, and a height, all in cells.
+type frame struct {
+	x, y []float64
+	base float64
+}
+
+// upper is the frame of the organs of the abdomen.
+func (l *landmarks) upper() *frame { return &frame{l.spineX, l.spineY, float64(l.lungBase)} }
 
 // findLandmarks looks for the trunk, the spine, the lungs and the pelvis.
 func (g *grid) findLandmarks() (*landmarks, error) {
@@ -67,7 +80,7 @@ func (g *grid) findLandmarks() (*landmarks, error) {
 	g.findLungs(l)
 	g.findPelvis(l)
 	if top, bottom := min(l.lungBase+cellsOf(lungOverlapMm, g.Size[2]), g.NZ), l.pelvisTop+1; float64(top-bottom)*g.Size[2] < abdomenMinMm {
-		return nil, refuse(ReasonNotAbdomen, "the scan does not reach the upper abdomen")
+		l.low = refuse(ReasonNotAbdomen, "the scan does not reach the upper abdomen")
 	}
 	return l, nil
 }

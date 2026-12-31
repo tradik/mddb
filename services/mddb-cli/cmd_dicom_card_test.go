@@ -41,14 +41,14 @@ func TestDicomCard(t *testing.T) {
 			"findings":[{"ref":"finding1","kind":"denseFocus","organ":"liver","studyDate":"2024-01-02","state":"detected"}],"notes":[{"type":"event","date":"2024-01-03","event":{"kind":"note","note":"after"}}]}],
 		"events":[{"type":"event","date":"2024-02","event":{"kind":"shockWave"},"notes":[{"type":"event","daysFromFirst":40,"event":{"kind":"note"}}]}],
 		"results":[{"examination":"blood","entries":[{"type":"event","date":"2024-03","event":{"kind":"result"}}],"series":[{"name":"crp","unit":"mg/L","points":[{"date":"2024-03","value":5}]}]}],
-		"decisions":[{"type":"decision","date":"2024-04-01","decision":{"status":"confirmed"}}],"disclaimer":"For a clinician."}`
+		"decisions":[{"type":"decision","date":"2024-04-01","decision":{"status":"confirmed","place":{"analysis":"wall","name":"possibleWallDefect","state":"listed"}}}],"disclaimer":"For a clinician."}`
 	out, asked, err := getDicom(t, 200, answer, "card", "-c", "scans", "--subject", "case-17", "--deidentify")
 	want := "fact\tpatientHeightM\t1.65 m\tclinician\nfact\tdiabetes\tno\tclinician\n" +
 		"2024-01-02\tstudy\tCT\n  organ liver\tmeasured\t1500.0 ml\n  organ spleen\tnotAnalysed\n" +
 		"  finding1 denseFocus liver\t2024-01-02\tdetected\n  2024-01-03\tevent\tnote\tnote: after\n" +
 		"2024-02\tevent\tshockWave\n  day 40\tevent\tnote\n" +
 		"blood\n  2024-03\tevent\tresult\n  over time\tcrp\tmg/L\t2024-03 5\n" +
-		"2024-04-01\tdecision\tconfirmed\nFor a clinician.\n"
+		"2024-04-01\tdecision\tconfirmed\twall\tpossibleWallDefect\tlisted\nFor a clinician.\n"
 	if err != nil || out != want {
 		t.Errorf("%q %v", out, err)
 	}

@@ -12,7 +12,7 @@ import (
 )
 
 // DenseFocus is a connected group of voxels far above soft tissue in or at a
-// kidney or a gallbladder.
+// structure whose kind has foci.
 type DenseFocus struct {
 	Focus
 
@@ -112,8 +112,8 @@ type surroundings struct {
 	filledMl float64
 }
 
-// DenseFoci looks for groups of least voxels or more above minHU. The structure
-// is a kidney or a gallbladder.
+// DenseFoci looks for groups of least voxels or more above minHU. The kind
+// of the structure has foci.
 func (s *Structure) DenseFoci(ctx context.Context, minHU float64, least int) (Foci, error) {
 	f := Foci{ThresholdHU: max(minHU, math.Ceil(s.Density.Median+noiseSDs*s.Density.RobustSD))}
 	if s.Density.Median >= enhancedHU {
@@ -232,7 +232,7 @@ func (s *Structure) denseFocus(group []int32, a *surroundings, limit float64) De
 	for axis, r := range [3]segment.Range{f.Bounds.Columns, f.Bounds.Rows, f.Bounds.Slices} {
 		f.SizeMm[axis] = stats.Rounded(float64(r.End-r.Start)*voxels.Size[axis], 1)
 	}
-	diameter, _ := longest(&voxels, core)
+	diameter, _ := s.longest(core)
 	f.MaxDiameterMm = stats.Rounded(diameter, 1)
 	f.Measured = s.measured(core, limit)
 	f.Errors = s.focusErrors(&f, group, top, middle)
@@ -255,32 +255,12 @@ func (s *Structure) Mask(f *DenseFocus) (*segment.Mask, error) {
 	return mask, nil
 }
 
-// longest is the largest extent of a set of voxels over directions about 15
-// degrees apart, the size of a voxel in that direction, along, included.
-func longest(g *cells.Grid, set []int32) (most, along float64) {
-	const steps = 12
-	for turn := range steps {
-		for tilt := range steps {
-			a, b := math.Pi*float64(turn)/steps, math.Pi*float64(tilt)/steps
-			d := [3]float64{math.Cos(a) * math.Sin(b), math.Sin(a) * math.Sin(b), math.Cos(b)}
-			low, high := math.Inf(1), math.Inf(-1)
-			for _, i := range set {
-				x, y, z := g.Place(int(i))
-				at := float64(x)*g.Size[0]*d[0] + float64(y)*g.Size[1]*d[1] + float64(z)*g.Size[2]*d[2]
-				low, high = min(low, at), max(high, at)
-			}
-			voxel := math.Hypot(math.Hypot(d[0]*g.Size[0], d[1]*g.Size[1]), d[2]*g.Size[2])
-			if extent := high - low + voxel; extent > most {
-				most, along = extent, voxel
-			}
-		}
-	}
-	return most, along
-}
-
 // position tells where a focus lies.
 func (s *Structure) position(core []int32, a *surroundings) Position {
 	p := Position{Region: RegionLumen, Third: s.third(core)}
+	if s.kind == Pancreas {
+		p.Region = RegionParenchyma
+	}
 	if s.kind != Kidney {
 		return p
 	}

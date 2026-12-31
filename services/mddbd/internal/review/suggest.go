@@ -19,6 +19,7 @@ type Suggestion struct {
 // The kinds of a suggestion.
 const (
 	SuggestStone         = "possibleStone"
+	SuggestBladderStone  = "possibleBladderStone"
 	SuggestVessel        = "vesselCalcification"
 	SuggestParenchyma    = "parenchymalCalcification"
 	SuggestUndetermined  = "undetermined"
@@ -58,6 +59,11 @@ func (s *Structure) suggest(f *DenseFocus) Suggestion {
 	say := func(factor float64, reason string) { certain, g.Reasons = certain*factor, append(g.Reasons, reason) }
 	switch f.Position.Region {
 	case RegionLumen:
+		if s.kind == Bladder {
+			g.Kind = SuggestBladderStone
+			say(0.8, "it lies in the urinary bladder or its wall, where the end of a ureter lies too")
+			break
+		}
 		g.Kind = SuggestStone
 		say(1, "it lies in the gallbladder or its wall")
 	case RegionCollectingSystem:
@@ -67,6 +73,11 @@ func (s *Structure) suggest(f *DenseFocus) Suggestion {
 		g.Kind = SuggestVessel
 		say(0.6, "it lies at the hilum, where the renal vessels and the start of the ureter are close together")
 	case RegionParenchyma:
+		if s.kind == Pancreas {
+			g.Kind = SuggestParenchyma
+			say(0.6, "it lies in the pancreas or at its surface, where the splenic artery runs, whose wall can hold calcium")
+			break
+		}
 		if f.Position.toHollow <= calyxMm {
 			g.Kind = SuggestStone
 			say(0.7, fmt.Sprintf("it lies in the tissue %.0f mm from the hollow of the kidney, where a calyx can end", f.Position.toHollow))
@@ -87,7 +98,7 @@ func (s *Structure) suggest(f *DenseFocus) Suggestion {
 		say(0.7, "it is elongated and as dense as calcium")
 	}
 	switch g.Kind {
-	case SuggestStone:
+	case SuggestStone, SuggestBladderStone:
 		if !compact {
 			g.Kind = SuggestUndetermined
 		}

@@ -1,7 +1,7 @@
 /** The build of the trunk as numbers with their errors, sentences and the points of its chart. */
 import { formatDifference, formatPercent, formatValue } from '@panel/lib/dicom-format';
 import { WITHIN, withError } from './measurement-error';
-import { amountText, rangeOf, sourcesOf } from './measured-value';
+import { amountText, rangeOf, sourcesOf, unitOf } from './measured-value';
 import { measurementText } from './systems';
 
 /** How the parts of the reference slice are coloured. */
@@ -15,8 +15,6 @@ export const CLASSES = [
 export const DRAWN_AREAS = { subcutaneousFatCm2: CLASSES[0], visceralFatCm2: CLASSES[1], muscleCm2: CLASSES[3] };
 export const colorOfClass = (id) => CLASSES.find((item) => item.id === id).color;
 
-const UNITS = { Cm2: 'cm²', Mm: 'mm', Hu: 'HU', Ml: 'ml' };
-const unitOf = (name) => UNITS[/(Cm2|Mm|Hu|Ml)$/.exec(name)?.[1]] ?? '';
 const LISTED = ['subcutaneousFatCm2', 'visceralFatCm2', 'visceralToSubcutaneous', 'intermuscularFatCm2', 'muscleCm2', 'muscleHu', 'circumferenceMm', 'anteroposteriorMm', 'transverseMm', 'bodyAreaCm2'];
 
 /** The values around the level and the volumes over the abdomen: `{ name, value, from }`. */

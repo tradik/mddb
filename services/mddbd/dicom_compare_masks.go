@@ -57,7 +57,7 @@ func (s *Server) attachMasks(q *dicomCompareRequest, series []*dicomCompared) er
 	}
 	masksOf := groupByParent(docs)
 	for _, c := range series {
-		masks := slices.DeleteFunc(finishedDicomMasks(masksOf[c.doc.Key]), func(m dicomMaskInfo) bool { return m.Label != q.Label })
+		masks := slices.DeleteFunc(s.finishedMasks(q.Collection, masksOf[c.doc.Key]), func(m dicomMaskInfo) bool { return m.Label != q.Label })
 		if len(masks) == 0 {
 			continue
 		}

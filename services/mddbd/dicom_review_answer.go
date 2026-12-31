@@ -17,7 +17,9 @@ const (
 
 	dicomCaveatReviewMask = "Everything is measured inside the mask: what the mask leaves out is not reviewed, and tissue it wrongly includes is."
 	dicomCaveatReviewRim  = "Parts with another density are averaged over about 6 mm and not looked for within 3.5 mm of the surface."
-	dicomCaveatHollow     = "The hollow of the kidney, with fat, vessels and the collecting system, is not searched for parts with another density. " +
+	dicomCaveatUneven     = "The inside of this structure has parts of different density by nature, so neither such parts nor dense foci are looked for. " +
+		"The empty lists say nothing about them."
+	dicomCaveatHollow = "The hollow of the kidney, with fat, vessels and the collecting system, is not searched for parts with another density. " +
 		"A part next to it can belong to it, such as urine in a calyx."
 	dicomCaveatFoci = "Dense foci are found by density alone. Material that is not much denser than soft tissue is not found, and one that is smaller " +
 		"than about two slices looks fainter than it is or is missed."
@@ -53,7 +55,10 @@ func (q *dicomReviewRequest) answer(own *dicomReviewed, dates []*dicomReviewDate
 		a.Caveats = append(a.Caveats, fmt.Sprintf(dicomCaveatCandidates, dicomReviewMaxListed))
 	}
 	a.addDates(q, dates)
-	if own.kind != review.Other {
+	if !own.kind.HasCandidates() {
+		a.Caveats = append(a.Caveats, dicomCaveatUneven)
+	}
+	if own.kind.HasFoci() {
 		a.addFoci(own, dates, histories, laid)
 	}
 	return a
@@ -90,6 +95,12 @@ func (a *dicomReviewAnswer) addFoci(own *dicomReviewed, dates []*dicomReviewDate
 	}
 	a.Caveats = append(a.Caveats, dicomCaveatFoci, dicomCaveatSuggestion, dicomCaveatConfidence, dicomCaveatPlaces)
 	for _, date := range dates {
+		if left := date.seen.stonesLeftOut(); left != "" {
+			a.Caveats = append(a.Caveats, date.mask.StudyDate+": "+left+".")
+			if !date.current {
+				a.stoneLimits = append(a.stoneLimits, "of "+date.mask.StudyDate+": "+left)
+			}
+		}
 		if date.limit != "" {
 			a.Caveats = append(a.Caveats, fmt.Sprintf(dicomCaveatDateLimit, date.mask.StudyDate, date.limit))
 		}

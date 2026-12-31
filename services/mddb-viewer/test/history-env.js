@@ -28,7 +28,7 @@ export const historyOf = (patch = {}) => ({
     { type: 'event', ref: 'event1', date: '2025-01-20', datePrecision: 'day', daysFromFirst: 385, event: { ...SHOCK_WAVE, findingRef: 'finding1' } },
     { type: 'event', ref: 'event2', date: '2025-03', datePrecision: 'month', daysFromFirst: 425, event: { ...SYMPTOM, findingRef: 'unknown' } },
     { type: 'study', ref: 'study2', date: '2025-07-09', daysFromFirst: 1225, study: { key: 'dicom/s2', series: [seriesOf('dicom/s2/a')] } },
-    { type: 'decision', ref: 'decision1', date: '2025-07-09', daysFromFirst: 1225, decision: { key: 'dicom/s2/a/findings/x', status: 'confirmed', findingRef: 'finding2', studyRef: 'study2' } },
+    { type: 'decision', ref: 'decision1', date: '2025-07-09', daysFromFirst: 1225, decision: { key: 'dicom/s2/a/findings/x', status: 'confirmed', decidedBy: 'ann', findingRef: 'finding2', studyRef: 'study2' } },
     { type: 'conclusion', ref: 'conclusion1', date: '2025-07-10', daysFromFirst: 1226, conclusion: { studyRef: 'study2' } },
     { type: 'explanation', ref: 'explanation1', date: '2025-07-11', daysFromFirst: 1227, explanation: { approvedBy: 'ann', studyRef: 'study2' } },
     { type: 'explanation', ref: 'explanation2', explanation: { studyRef: 'study2' } },

@@ -5,6 +5,7 @@ import (
 	"mddb/internal/bodycomp/trunk"
 	"mddb/internal/segment"
 	"mddb/internal/spine"
+	"mddb/internal/stats"
 )
 
 // Vec is a place in the axes of the patient, in mm: x to the left, y to the
@@ -22,6 +23,10 @@ type Input struct {
 	Series spine.Series
 	// Focus holds the voxels of the focus.
 	Focus *segment.Mask
+	// Reviewed is what the review that found the focus measured, so that both state the
+	// same size with the same error. nil works it out from the outline here, for a
+	// focus no review measured.
+	Reviewed *Reviewed
 	// Kidney holds those of its kidney, nil when it was not marked.
 	Kidney *segment.Mask
 	// CollectingSystem is an outline of the calyces, the renal pelvis and the
@@ -31,10 +36,22 @@ type Input struct {
 	Side string
 	// ContrastAgent is what the series says, nil when it says nothing.
 	ContrastAgent *bool
-	// AgeYears and FociInKidney decide which published groups the patient
-	// belongs to; nil when they are not known.
-	AgeYears     *float64
+	// Age and FociInKidney decide which published groups the patient belongs to; nil
+	// when they are not known.
+	Age          *AgeRange
 	FociInKidney *int
+}
+
+// Reviewed are the volume and the largest diameter of a focus in a review.
+type Reviewed struct {
+	VolumeMm3, LargestDiameterMm float64
+	VolumeError, DiameterError   *stats.Uncertainty
+}
+
+// AgeRange is the age as far as it is known, in years. To is nil without an upper end.
+type AgeRange struct {
+	From float64
+	To   *float64
 }
 
 // Facts are the measurements of one focus.
@@ -52,6 +69,10 @@ type Facts struct {
 	// Statement goes with every use of the factors and estimates.
 	Statement string  `json:"statement"`
 	Options   Options `json:"options"`
+
+	// contrastUnknown: neither the series nor the images tell whether contrast agent
+	// was given.
+	contrastUnknown bool
 }
 
 // Axes are three diameters.

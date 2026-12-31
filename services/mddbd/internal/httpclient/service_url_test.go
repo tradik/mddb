@@ -95,12 +95,12 @@ func TestValidateServiceURLRejectsWhatIsNotAnHTTPURL(t *testing.T) {
 // rebinding attack subverts, and "localhost" is not a name worth re-checking.
 func TestIsLoopbackHost(t *testing.T) {
 	for _, host := range []string{"localhost", "127.0.0.1", "127.1.2.3", "::1"} {
-		if !isLoopbackHost(host) {
+		if !IsLoopbackHost(host) {
 			t.Errorf("%s should be loopback", host)
 		}
 	}
 	for _, host := range []string{"example.com", "10.0.0.1", "169.254.169.254", ""} {
-		if isLoopbackHost(host) {
+		if IsLoopbackHost(host) {
 			t.Errorf("%s should not be loopback", host)
 		}
 	}

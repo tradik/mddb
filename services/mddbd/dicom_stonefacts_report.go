@@ -39,6 +39,9 @@ type dicomStoneHistory struct{ stonefacts.History }
 // addStones comes after addFindings. A focus the clinician rejected is left out.
 func (r *dicomReport) addStones(a *dicomReviewAnswer) {
 	organ := dicomReportOrgans[a.Organ]
+	for _, limit := range a.stoneLimits {
+		r.Limits = appendNew(r.Limits, sentence("Dense foci of the "+organ+" "+limit))
+	}
 	for i := range a.DenseFoci {
 		d := &a.DenseFoci[i]
 		if d.StoneFactsReason != "" {

@@ -61,6 +61,29 @@ func (s *scene) surface() []int32 {
 	return out
 }
 
+// ofFemur keeps the surface of the femur below its neck, where the ischium beside it
+// is no longer connected with it.
+func (s *scene) ofFemur(surface []int32, up float64) []int32 {
+	low := make([]bool, len(s.bone))
+	for i, in := range s.bone {
+		_, _, above := s.from(s.Place(i))
+		low[i] = in && above <= up
+	}
+	femur, most := map[int32]bool{}, math.Inf(-1)
+	for _, part := range s.Grid.Components(low, 1) {
+		for _, i := range part {
+			if out, _, _ := s.from(s.Place(int(i))); out > most {
+				clear(femur)
+				for _, k := range part {
+					femur[k] = true
+				}
+				most = out
+			}
+		}
+	}
+	return slices.DeleteFunc(slices.Clone(surface), func(i int32) bool { return !femur[i] })
+}
+
 // foremost are the places in a region that lie farthest along its direction.
 func (s *scene) foremost(r *region, surface []int32) []Vec {
 	most := math.Inf(-1)
@@ -192,7 +215,11 @@ func (s *scene) sites() []Site {
 	var lesser []Vec
 	for i := range regions {
 		r := &regions[i]
-		marks := s.foremost(r, surface)
+		of := surface
+		if r.name == SiteLesserTrochanter {
+			of = s.ofFemur(surface, r.up[1])
+		}
+		marks := s.foremost(r, of)
 		shown := s.head[2]+r.up[0]+20 >= low[2] // the regions are larger than the sites
 		if r.name == SiteLesserTrochanter && shown {
 			lesser = marks

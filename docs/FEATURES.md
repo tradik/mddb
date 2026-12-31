@@ -384,17 +384,20 @@ pixels stored next to it.
 - Axial, coronal and sagittal images as PNG with an adjustable window, and a viewer in the panel with linked planes and two dates side by side
 - Descriptions of slices written by a language model, as drafts for review. Off by default, because it sends images of a patient to the configured provider
 - Statistics, voxel counts and volumes per range of Hounsfield units, for a series or a part of it
-- Liver, spleen, kidneys and gallbladder found in CT scans of the abdomen, or refused with a reason. Other structures are marked from points you give or imported as a label volume. Each is stored as a mask with volume, outline and mean value
-- Review of a mask for a clinician: parts of another density, dense foci such as possible stones with size and reasons, the density of the liver, what an earlier scan shows at the place of a focus, and the changes between dates. Every measurement has its error, and a change within it is not flagged. On request, regions unlike the rest of the organ, earlier dates or other subjects, compared by vectors
+- Liver, spleen, kidneys, gallbladder, stomach, body and tail of the pancreas, urinary bladder, psoas muscles, lungs, ribs, hip bones, sacrum and femoral heads found in CT scans of the abdomen, one by one or all in one call, or refused with a reason. Other structures are marked from points you give or imported as a label volume. Each is stored as a mask with volume, outline and mean value
+- Connection to a segmentation model you run yourself, off by default: a CT series goes to it without names, dates or UIDs, and what it outlines is stored beside the masks of the server. A clinician chooses which outline counts
+- Review of a mask for a clinician: parts of another density, dense foci such as possible stones with size and reasons, the density of the liver, the thickness and density of the pancreas, what an earlier scan shows at the place of a focus, and the changes between dates. Every measurement has its error, and a change within it is not flagged. On request, regions unlike the rest of the organ, earlier dates or other subjects, compared by vectors
 - The same box around an organ from several dates, laid on each other by its outline
 - Comparison of one subject's studies by date, for whole series or for one labelled structure, with checks of what can be compared and a list of changes for a person to review
 - A report of a study as JSON or text with every measure and its definition, also without anything that names the patient or a date
 - Facts about the patient, such as height and weight, entered by a clinician or taken from the files, with values worked out from them: age, body surface, and organ, aorta, muscle and fat sizes per body surface or height
-- A patient card: facts, studies with their measurements and notes, events, and results of other examinations with their values over time
+- A patient card: facts, studies with their measurements and notes, events, and results of other examinations with their values over time and the files added to them
 - A subject's history: studies, treatments, laboratory values and other events a clinician entered, decisions, and each organ and finding over the studies
 - A comparison of the explanations for a dense focus seen again after shock wave treatment, from published rates, measurements and inputs of the clinician, each marked as such
 - Dense foci of a kidney measured as possible stones: size, density, distance to the skin and position, with reference points and the success rates of published scores for shock wave treatment, each with its citation
 - Places in the abdominal wall, the bowel and the blood vessels for a clinician to look at in a whole CT series, with what could not be assessed, and the distance between the rectus muscles over their height
+- The appendix in a CT series, with its diameter, wall, content and the fat around it, or the reason why the scan does not show it
+- Calcium at the attachments of tendons around the pelvis, told apart from outgrowths of bone and calcium of vessels, and both iliopsoas muscles measured
 - Published reference values beside organ volumes, liver density, vertebrae, discs, aorta, muscle and fat, for people of the patient's age and sex, with the study group and the citation
 - An explanation of the results for the patient, drafted by a language model and released by a clinician. Off by default, because it sends measured results to the configured provider
 - 3D surfaces as binary glTF files, and a 3D view in the panel

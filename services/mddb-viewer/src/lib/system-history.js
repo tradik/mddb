@@ -11,9 +11,10 @@ const COLUMNS = {
   spine: [], aorta: ['aortaMaxMm', 'aortaLengthMm', 'aortaCalciumMm3'], body: [...Object.keys(DRAWN_AREAS), 'circumferenceMm'],
   wall: ['wallPlacesToReview', 'midlineWidestMm', 'groinAsymmetryMl', 'wallAssessedShare'], bowel: ['bowelPlacesToReview', 'bowelTracedShare', 'bowelGasMl', 'bowelFluidMl', 'bowelDenseMl', 'gasFluidLevels'],
   vessels: ['vesselPlacesToReview', 'vesselSmallestMm', 'vesselCalciumMm3'],
+  appendix: ['appendixDiameterMm', 'appendixLengthMm', 'appendixWallMm', 'appendixFatDifferenceHu'], entheses: ['enthesisPlacesToReview', 'iliopsoasAreaDifferenceCm2', 'iliopsoasDensityDifferenceHu'],
 };
-/** The spine has no value of its own to draw: its levels do. What the bowel holds differs from hour to hour, so a line through it would mislead. */
-const CHARTS = { spine: {}, aorta: { aortaMaxMm: { name: nameText('aortaMaxMm'), color: systemOf('aorta').color } }, body: DRAWN_AREAS, wall: { midlineWidestMm: { name: nameText('midlineWidestMm'), color: systemOf('wall').color } }, bowel: {}, vessels: {} };
+/** The spine has no value of its own to draw: its levels do. What the bowel and the appendix hold differs from hour to hour, so a line through it would mislead. */
+const CHARTS = { spine: {}, aorta: { aortaMaxMm: { name: nameText('aortaMaxMm'), color: systemOf('aorta').color } }, body: DRAWN_AREAS, wall: { midlineWidestMm: { name: nameText('midlineWidestMm'), color: systemOf('wall').color } }, bowel: {}, vessels: {}, appendix: {}, entheses: {} };
 const CHART_LABELS = { aorta: 'Largest diameter of the aorta by date, mm', body: 'Fat and muscle at the level by date, cm²', wall: 'Largest distance between the rectus muscles by date, mm' };
 
 /** The part that a sentence about a place to review begins with. */

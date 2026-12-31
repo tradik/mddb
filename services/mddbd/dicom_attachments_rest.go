@@ -44,7 +44,7 @@ func (q *dicomAttachmentRequest) collectionName() string       { return q.Collec
 func (q *dicomAttachmentDeleteRequest) collectionName() string { return q.Collection }
 
 func (*dicomAttachmentAddRequest) action() string    { return "attachments.add" }
-func (*dicomAttachmentRequest) action() string       { return "attachments.get" }
+func (*dicomAttachmentRequest) action() string       { return "attachments" }
 func (*dicomAttachmentDeleteRequest) action() string { return "attachments.delete" }
 
 func (q *dicomAttachmentAddRequest) validate() error {
@@ -143,6 +143,10 @@ func (s *Server) receiveAttachment(w http.ResponseWriter, r *http.Request) (*dic
 		}
 		if err := s.authorize(r.Context(), ruleWrite, []string{req.Collection}); err != nil {
 			return nil, dicomDenied(err)
+		}
+		// Asked again when the file is stored: here it saves receiving one for nothing.
+		if _, err := s.loadDicomKindDoc(r.Context(), req.Collection, req.Event, dicomKindEvent, errDicomNoEvent); err != nil {
+			return nil, err
 		}
 		if req.data, err = io.ReadAll(io.LimitReader(part, most+1)); err != nil {
 			return nil, failed(err)

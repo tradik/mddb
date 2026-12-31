@@ -3,7 +3,7 @@
  * dates and none of the texts people typed. Another date becomes the time
  * between it and the study.
  */
-import { ORGANS } from './organs';
+import { isServerLabel } from './organ-groups';
 
 const DAYS_PER_MONTH = 30.44;
 const MS_PER_DAY = 86400000;
@@ -33,7 +33,7 @@ function withoutDates(area, studyDate) {
 
 export function withoutIdentity(results, studyDate) {
   const rowsOf = (rows) => rows.map((row) => ({ ...row, date: intervalText(row.date, studyDate) }));
-  const madeUp = results.organs.map(({ label }) => label.toLowerCase()).filter((label) => !ORGANS.some((organ) => organ.label.toLowerCase() === label));
+  const madeUp = results.organs.map(({ label }) => label.toLowerCase()).filter((label) => !isServerLabel(label));
   /** The name of an outline, unless somebody made it up. */
   const labelOf = (label) => (madeUp.includes(label?.toLowerCase()) ? 'Other structure' : label);
   const withoutNote = (finding) => ({ ...finding, organ: labelOf(finding.organ), note: '', outline: undefined, area: withoutDates(finding.area, studyDate) });

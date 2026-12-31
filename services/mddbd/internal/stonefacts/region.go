@@ -5,6 +5,8 @@ import (
 	"slices"
 
 	"mddb/internal/bodycomp/trunk"
+	"mddb/internal/register"
+	"mddb/internal/review"
 	"mddb/internal/segment"
 )
 
@@ -52,50 +54,20 @@ func (r *region) extent(d Vec) float64 {
 	return high - low + r.geometry.Extent(d)
 }
 
-// longest is the largest distance of two voxels, their size included, and their
-// centres.
+// longest is the largest diameter, the size of a voxel included, and its ends.
 func (r *region) longest() (float64, [2]Vec) {
 	// Only the ends of the rows can be farthest apart.
-	var ends []Vec
+	var ends []register.Vec
 	for i, v := range r.voxels {
 		first := i == 0 || r.voxels[i-1] != segment.Voxel{Slice: v.Slice, Row: v.Row, Column: v.Column - 1}
 		last := i == len(r.voxels)-1 || r.voxels[i+1] != segment.Voxel{Slice: v.Slice, Row: v.Row, Column: v.Column + 1}
 		if first || last {
-			ends = append(ends, r.place(v))
+			ends = append(ends, register.Vec(r.place(v)))
 		}
 	}
-	// With the outermost first the search can stop where two places cannot be
-	// farther apart than those found, by their distances from the centre.
-	from := func(p Vec) float64 { return trunk.Length(trunk.Minus(p, r.centre)) }
-	slices.SortStableFunc(ends, func(a, b Vec) int {
-		switch da, db := from(a), from(b); {
-		case da > db:
-			return -1
-		case da < db:
-			return 1
-		}
-		return 0
-	})
-	best, pair := -1.0, [2]Vec{}
-	for i, a := range ends {
-		reach := from(a)
-		if 2*reach < best {
-			break
-		}
-		for _, b := range ends[i:] {
-			if reach+from(b) < best {
-				break
-			}
-			if d := trunk.Length(trunk.Minus(a, b)); d > best {
-				best, pair = d, [2]Vec{a, b}
-			}
-		}
-	}
-	direction := Vec{1, 0, 0}
-	if best > 0 {
-		direction = trunk.Along(Vec{}, trunk.Minus(pair[1], pair[0]), 1/best)
-	}
-	return best + r.geometry.Extent(direction), pair
+	steps := r.geometry.Steps
+	mm, _, pair := review.Longest(ends, [3]register.Vec{steps[0], steps[1], steps[2]})
+	return mm, [2]Vec{pair[0], pair[1]}
 }
 
 // axes are the directions in which the region spreads most, less and least, at

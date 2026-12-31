@@ -102,7 +102,7 @@ func (s *Server) dicomMasksOf(collection, seriesKey string) ([]dicomMaskInfo, er
 	if err != nil {
 		return nil, errDicomDocumentRead
 	}
-	return finishedDicomMasks(docs), nil
+	return s.finishedMasks(collection, docs), nil
 }
 
 func finishedDicomMasks(docs []storage.Doc) []dicomMaskInfo {

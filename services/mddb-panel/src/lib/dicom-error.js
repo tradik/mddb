@@ -7,6 +7,8 @@ const TITLES = {
   403: 'Access refused',
   404: 'Not found',
   409: 'Not available for this series',
+  413: 'The file is too large',
+  415: 'This kind of file is not taken',
   429: 'Too many requests, try again in a moment',
   501: 'This server cannot do this yet',
   502: 'The language model did not answer as expected',
@@ -46,6 +48,14 @@ const REASONS = {
   eventDatePrecision: 'The date of an event is not known exactly enough',
   laterDate: 'There is a later study of this organ',
   otherSubject: 'The outline belongs to another patient',
+  noSegmenter: 'No segmentation model is connected to this server',
+  segmenterNoAuth: 'A segmentation model needs a server with authentication',
+  noSeries: 'No series of this study can be sent to the model',
+  running: 'A job is already working on this series',
+  noModelVectors: 'The model gave no vectors for this outline',
+  noOrgan: 'This outline belongs to no organ',
+  rejected: 'This outline was rejected',
+  tooLong: 'The search took too long. What was found is stored; search again to go on',
   parentMask: 'The outline of the organ around this focus is gone',
 };
 

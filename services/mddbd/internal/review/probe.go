@@ -288,7 +288,7 @@ func (s *Structure) brightest(p *Probe, around []int32, place register.Vec, resi
 	set[at] = true // the cell can reach beyond the sphere
 	grid := s.voxelGrid()
 	group := grid.Component(set, at)
-	diameter, along := longest(&grid, group)
+	diameter, along := s.longest(group)
 	g := &Group{
 		Focus: s.focus(group), Voxels: len(group), VolumeMm3: stats.Rounded(float64(len(group))*grid.CellVolume(), 1),
 		MaxDiameterMm: stats.Rounded(diameter, 1), DiameterError: stats.Combine(1, stats.Term{Source: stats.SourceVoxel, PlusMinus: along}),

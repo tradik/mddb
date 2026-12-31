@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"mddb/internal/locate"
 	"mddb/internal/segment"
 	"mddb/internal/volume"
 )
@@ -58,6 +59,10 @@ type dicomSegmentRequest struct {
 	MaxVoxels int64 `json:"maxVoxels,omitempty"`
 
 	slug string // set by validate
+	// search is shared by the organs of one request, sacrum the place where the
+	// sacrum begins; both are set by the server.
+	search *dicomOrganSearch
+	sacrum *locate.Endplate
 }
 
 func (q *dicomSegmentRequest) collectionName() string { return q.Collection }

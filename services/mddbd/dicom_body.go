@@ -59,7 +59,7 @@ type dicomBodyComparison struct {
 	// StatedBefore and StatedAfter say where these come from, absent when not known.
 	StatedBefore *dicomStated `json:"statedBefore,omitempty"`
 	StatedAfter  *dicomStated `json:"statedAfter,omitempty"`
-	Disclaimer string              `json:"disclaimer"`
+	Disclaimer   string       `json:"disclaimer"`
 }
 
 func (s *Server) handleDicomBody(w http.ResponseWriter, r *http.Request) {

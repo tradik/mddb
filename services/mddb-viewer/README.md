@@ -2,8 +2,8 @@
 
 A web app where clinicians sign in with a password and read the CT and X-ray
 studies stored in MDDB. It shows three linked planes and 3D, extracts organs,
-measures the spine, the aorta, body fat, the abdominal wall, the bowel and the blood
-vessels, sets measurements beside published values, shows the same place on all dates
+measures the spine, the aorta, body fat, the abdominal wall, the bowel, the blood
+vessels, the appendix and the attachments of tendons, sets measurements beside published values, shows the same place on all dates
 of a patient, marks areas for a clinician to assess and keeps a card for each patient.
 The admin interface is a separate app,
 [`services/mddb-panel`](../mddb-panel/README.md).
@@ -56,13 +56,14 @@ Put a reverse proxy with TLS in front of it.
 | `src/App.jsx` | Which screen is shown |
 | `src/screens/` | Sign-in, the list of studies, adding a study, the station |
 | `src/station/` | The images, the 3D view, the toolbar, the organs and the tabs |
-| `src/systems/` | The spine, the aorta, the body composition, the abdominal wall, the bowel and the blood vessels: values, charts, places to review and changes |
+| `src/systems/` | The spine, the aorta, the body composition, the abdominal wall, the bowel, the blood vessels, the appendix and the attachments of tendons: values, charts, places to review and changes |
+| `src/segmenter/` | The operator's segmentation model: its jobs, and which outline of an organ is in use |
 | `src/stones/` | A possible stone: measurements, ways to the skin, published estimates |
 | `src/ranges/` | Measurements beside published values: bars, tables and the switch |
 | `src/time/` | The same place on all dates |
 | `src/card/` | The patient card: facts, timeline, scans over time, other results, print and export |
 | `src/facts/` | The fields for facts about a patient, and the question for those a report would gain from |
-| `src/history/` | The timeline, and the events, notes and results a clinician enters |
+| `src/history/` | The timeline, and the events, notes, results and files a clinician enters |
 | `src/hypotheses/` | Explanations compared: inputs, shares, charts and sources |
 | `src/results/` | The results of a study on one page, for the screen and for print |
 | `src/explain/` | The explanation for the patient: draft, approval and printed page |
@@ -112,7 +113,8 @@ black, and text on them has a black edge so that it can also be read on white.
 The planes have amber, cyan and pink, the organs the colours in
 `src/lib/organs.js`, and dense foci `#76ff03`, which nothing else uses. The spine
 (`#82b1ff`), the aorta (`#ff6e6e`) and the body (`#ffd54f`), the abdominal wall
-(`#ce93d8`) and the bowel (`#aed581`) have theirs in `src/lib/systems.js`, arteries
+(`#ce93d8`), the bowel (`#aed581`), the appendix (`#80deea`) and the attachments of
+tendons (`#ffb74d`) have theirs in `src/lib/systems.js`, arteries
 (`#ff6e6e`), veins (`#82b1ff`), portal veins (`#b388ff`) and vessels without a name
 (`#b0bec5`) in `src/lib/vessels.js`, the tissues of the trunk in `src/lib/body.js`. The compared
 explanations have `#ba68c8`, `#26a69a` and `#ff7043`, each with its own line, in

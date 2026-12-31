@@ -14,19 +14,20 @@ import (
 // even while the module is off, because an administrator can switch it on
 // without a restart.
 const (
-	dicomPseudonymKeyEnv     = "MDDB_DICOM_PSEUDONYM_KEY" // #nosec G101 -- the variable's name, not a key
-	dicomKeepIdentifiersEnv  = "MDDB_DICOM_KEEP_IDENTIFIERS"
-	dicomKeepDemographicsEnv = "MDDB_DICOM_KEEP_DEMOGRAPHICS"
-	dicomMcpIdentifiersEnv   = "MDDB_DICOM_MCP_IDENTIFIERS"
-	dicomKeepDescriptionsEnv = "MDDB_DICOM_KEEP_DESCRIPTIONS"
-	dicomBurnedInEnv         = "MDDB_DICOM_BURNED_IN"
-	dicomAllowNoAuthEnv      = "MDDB_DICOM_ALLOW_NO_AUTH"
-	dicomMaxUploadBytesEnv   = "MDDB_DICOM_MAX_UPLOAD_BYTES"
-	dicomMaxSeriesBytesEnv   = "MDDB_DICOM_MAX_SERIES_BYTES"
-	dicomMaxAnalysisBytesEnv = "MDDB_DICOM_MAX_ANALYSIS_BYTES"
+	dicomPseudonymKeyEnv       = "MDDB_DICOM_PSEUDONYM_KEY" // #nosec G101 -- the variable's name, not a key
+	dicomKeepIdentifiersEnv    = "MDDB_DICOM_KEEP_IDENTIFIERS"
+	dicomKeepDemographicsEnv   = "MDDB_DICOM_KEEP_DEMOGRAPHICS"
+	dicomMcpIdentifiersEnv     = "MDDB_DICOM_MCP_IDENTIFIERS"
+	dicomMcpSegmenterEnv       = "MDDB_DICOM_MCP_SEGMENTER"
+	dicomKeepDescriptionsEnv   = "MDDB_DICOM_KEEP_DESCRIPTIONS"
+	dicomBurnedInEnv           = "MDDB_DICOM_BURNED_IN"
+	dicomAllowNoAuthEnv        = "MDDB_DICOM_ALLOW_NO_AUTH"
+	dicomMaxUploadBytesEnv     = "MDDB_DICOM_MAX_UPLOAD_BYTES"
+	dicomMaxSeriesBytesEnv     = "MDDB_DICOM_MAX_SERIES_BYTES"
+	dicomMaxAnalysisBytesEnv   = "MDDB_DICOM_MAX_ANALYSIS_BYTES"
 	dicomMaxAttachmentBytesEnv = "MDDB_DICOM_MAX_ATTACHMENT_BYTES"
-	dicomEmbedEnv            = "MDDB_DICOM_EMBED"
-	dicomDescribeEnv         = "MDDB_DICOM_DESCRIBE"
+	dicomEmbedEnv              = "MDDB_DICOM_EMBED"
+	dicomDescribeEnv           = "MDDB_DICOM_DESCRIBE"
 )
 
 const (
@@ -34,6 +35,7 @@ const (
 	// are guessable, so a short key could be found by trying.
 	dicomMinPseudonymKeyBytes = 32
 	dicomDefaultMaxBytes      = 1 << 30
+	dicomDefaultMaxAttachment = 20 << 20
 )
 
 // dicomConfig is the parsed configuration of the dicom module.
@@ -51,6 +53,9 @@ type dicomConfig struct {
 	// McpIdentifiers shows the stored identifiers and demographics to MCP clients too
 	// (mcp_identifiers.go).
 	McpIdentifiers bool
+	// McpSegmenter lets MCP clients send series to the segmentation model and ask for
+	// its outlines (mcp_dicom_segmenter_gate.go).
+	McpSegmenter bool
 	// BurnedIn decides which images an MCP client gets (dicom_burnedin.go).
 	BurnedIn dicomBurnedInPolicy
 	// AllowNoAuth serves the module on a server without authentication.
@@ -89,10 +94,10 @@ func (c dicomConfig) GoString() string { return c.String() }
 // defaultDicomConfig is the configuration of a server with no setting.
 func defaultDicomConfig() dicomConfig {
 	return dicomConfig{
-		BurnedIn:         dicomBurnedInFlagged,
-		MaxUploadBytes:   dicomDefaultMaxBytes,
-		MaxSeriesBytes:   dicomDefaultMaxBytes,
-		MaxAnalysisBytes: dicomDefaultMaxBytes,
+		BurnedIn:           dicomBurnedInFlagged,
+		MaxUploadBytes:     dicomDefaultMaxBytes,
+		MaxSeriesBytes:     dicomDefaultMaxBytes,
+		MaxAnalysisBytes:   dicomDefaultMaxBytes,
 		MaxAttachmentBytes: dicomDefaultMaxAttachment,
 	}
 }
@@ -118,7 +123,7 @@ func parseDicomConfig(getenv func(string) string) (dicomConfig, error) {
 	}
 	for name, target := range map[string]*bool{
 		dicomKeepIdentifiersEnv: &c.KeepIdentifiers, dicomKeepDescriptionsEnv: &c.KeepDescriptions,
-		dicomAllowNoAuthEnv: &c.AllowNoAuth, dicomEmbedEnv: &c.Embed, dicomMcpIdentifiersEnv: &c.McpIdentifiers,
+		dicomAllowNoAuthEnv: &c.AllowNoAuth, dicomEmbedEnv: &c.Embed, dicomMcpIdentifiersEnv: &c.McpIdentifiers, dicomMcpSegmenterEnv: &c.McpSegmenter,
 		dicomDescribeEnv: &c.Describe, dicomKeepDemographicsEnv: &c.KeepDemographics,
 	} {
 		errs = append(errs, dicomBoolSetting(name, getenv(name), target))

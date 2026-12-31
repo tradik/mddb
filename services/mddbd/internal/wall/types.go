@@ -31,6 +31,8 @@ type Umbilicus struct {
 	// Certain: every check passed. A place measured from a doubtful umbilicus is
 	// doubtful, too.
 	Certain bool `json:"certain"`
+	// Reason says why it is doubtful, when the way the patient lay explains it.
+	Reason string `json:"reason,omitempty"`
 	// Confidence, 0 to 1, is the share of the checks that passed, no probability.
 	Confidence float64 `json:"confidence"`
 	Checks     []Check `json:"checks"`
@@ -68,9 +70,11 @@ type Midline struct {
 // GroinSide is what lies in front of the pubic bone on one side.
 type GroinSide struct {
 	// AreaCm2 and CalibreMm are those of the largest structure in the fat in
-	// front of the bone; the normal cord counts, too.
-	AreaCm2   float64 `json:"areaCm2"`
-	CalibreMm Value   `json:"calibreMm"`
+	// front of the bone; the normal cord counts, too. They are nil when none shows
+	// or it cannot be measured, and Reason says why.
+	AreaCm2   *float64 `json:"areaCm2"`
+	CalibreMm *Value   `json:"calibreMm"`
+	Reason    string   `json:"reason,omitempty"`
 	// VolumeMl is the volume of all such structures over the heights looked at.
 	VolumeMl Value   `json:"volumeMl"`
 	GasMl    float64 `json:"gasMl"`
@@ -112,8 +116,9 @@ type Arc struct {
 // Ring is the outer contour of the muscle and fascia layer at one height.
 type Ring struct {
 	ZMm float64 `json:"zMm"`
-	// Slice is the closest slice of an axial series.
-	Slice  int             `json:"slice"`
+	// Slice is the slice that holds the whole ring, nil in a series whose slices
+	// cut through it; Wall.ContourSliceReason says so.
+	Slice  *int            `json:"slice"`
 	Points []segment.Point `json:"points"`
 	// Seen says for every point whether the layer shows there. Elsewhere the
 	// contour is drawn between its neighbours.
@@ -151,7 +156,9 @@ type Wall struct {
 	// SubcutaneousMm is the median thickness of the fat over the layer.
 	SubcutaneousMm float64 `json:"subcutaneousMm"`
 	Contour        []Ring  `json:"contour"`
-	Levels         []Level `json:"levels"`
+	// ContourSliceReason says why rings have no slice.
+	ContourSliceReason string  `json:"contourSliceReason,omitempty"`
+	Levels             []Level `json:"levels"`
 	// FatHu and MuscleHu are the values of this scan the search went by.
 	FatHu    float64  `json:"fatHu"`
 	MuscleHu float64  `json:"muscleHu"`

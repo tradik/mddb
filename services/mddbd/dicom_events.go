@@ -53,7 +53,7 @@ var (
 			names = append(names, string(organ))
 		}
 		return names
-	}(), "kidney", "ureter", "bladder", "aorta", "spine", "lung", "heart", "pancreas", "bowel", "other")
+	}(), "kidney", "ureter", "bladder", "aorta", "spine", "lung", "heart", "bowel", "other")
 	// dicomEventTests are what a laboratory value is of. The list keeps typed text
 	// out of what is given on without the note.
 	dicomEventTests = []string{"creatinine", "egfr", "urea", "uricAcid", "calcium", "phosphate", "magnesium", "sodium", "potassium",
@@ -161,11 +161,26 @@ func dicomEventPeriod(date string) (from, to time.Time, precision string) {
 
 // dicomOrganSide is the side of an organ of a pair, empty for others.
 func dicomOrganSide(organ string) string {
-	switch locate.Organ(organ) {
-	case locate.LeftKidney:
+	if !slices.Contains(locate.Organs(), locate.Organ(organ)) {
+		return ""
+	}
+	switch {
+	case strings.HasPrefix(organ, dicomSideLeft):
 		return dicomSideLeft
-	case locate.RightKidney:
+	case strings.HasPrefix(organ, dicomSideRight):
 		return dicomSideRight
+	}
+	return ""
+}
+
+// dicomOtherSide is the same organ on the other side, empty for one that is no
+// pair.
+func dicomOtherSide(organ string) string {
+	switch side := dicomOrganSide(organ); side {
+	case dicomSideLeft:
+		return dicomSideRight + strings.TrimPrefix(organ, side)
+	case dicomSideRight:
+		return dicomSideLeft + strings.TrimPrefix(organ, side)
 	}
 	return ""
 }

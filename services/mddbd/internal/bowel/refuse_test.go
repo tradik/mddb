@@ -156,7 +156,7 @@ func TestWallAndSpine(t *testing.T) {
 	}
 	for slice := 20; slice < s.Dims.Slices; slice += 2 {
 		z := s.Origin[2] + float64(slice)*s.Spacing.Slice
-		ring := wall.Ring{ZMm: z, Slice: slice}
+		ring := wall.Ring{ZMm: z, Slice: &slice}
 		for ray := range 360 {
 			sin, cos := math.Sincos(float64(ray) * math.Pi / 180)
 			ring.Points = append(ring.Points, segment.Point{Slice: float64(slice), Row: (-100*cos - s.Origin[1]) / s.Spacing.Row, Column: (142*sin - s.Origin[0]) / s.Spacing.Row})

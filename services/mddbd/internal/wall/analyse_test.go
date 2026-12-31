@@ -174,7 +174,13 @@ func TestContourFollowsTheMuscles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if w.ContourSliceReason != "" {
+		t.Error(w.ContourSliceReason)
+	}
 	for _, r := range w.Contour {
+		if at := s.Origin[2] + float64(derefSlice(r.Slice))*usual.Slice; math.Abs(at-r.ZMm) > usual.Slice/2+0.1 {
+			t.Errorf("slice at %v of a ring at %v", at, r.ZMm)
+		}
 		for i, v := range r.Points {
 			x := s.Origin[0] + v.Column*usual.Column
 			y := s.Origin[1] + v.Row*usual.Row
@@ -189,6 +195,29 @@ func TestContourFollowsTheMuscles(t *testing.T) {
 	}
 	if _, err := json.Marshal(w); err != nil {
 		t.Error(err)
+	}
+}
+
+func derefSlice(slice *int) int {
+	if slice == nil {
+		return -1
+	}
+	return *slice
+}
+
+// The slices of a coronal series run through every ring.
+func TestContourAcrossTheSlices(t *testing.T) {
+	coronal := [3]Vec{{1, 0, 0}, {0, 0, -1}, {0, 1, 0}}
+	w, err := Analyse(t.Context(), plain().scan(coronal, usual, wide), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w.ContourSliceReason != reasonRingCut || slices.ContainsFunc(w.Contour, func(r Ring) bool { return r.Slice != nil }) {
+		t.Errorf("%q", w.ContourSliceReason)
+	}
+	// The place in the midline lies in one slice all the same.
+	if m := w.Midline; math.Abs(float64(m.WidestLocation.Slice)-m.WidestAt.Voxel.Slice) > 0.5 {
+		t.Errorf("slice %d of %+v", m.WidestLocation.Slice, m.WidestAt)
 	}
 }
 

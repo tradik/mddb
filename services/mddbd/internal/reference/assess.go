@@ -52,7 +52,7 @@ func (e *Entry) assess(m *Measurement, s *Subject, o *Options) []Result {
 	}
 	if len(f.reasons)+len(f.missing) > 0 {
 		for _, fact := range f.missing {
-			base.Reasons = append(base.Reasons, "it is not known: "+factNames[fact])
+			base.Reasons = append(base.Reasons, factNames[fact]+" not known")
 		}
 		base.Notes = []string{}
 		return []Result{base}
@@ -112,6 +112,6 @@ func (e *Entry) compared(m *Measurement, s *Subject) measured.Value {
 
 // factNames are the facts in words.
 var factNames = map[string]string{
-	FactSex: "the sex of the patient", FactAge: "the age at the scan", FactHeight: "the height of the patient",
-	FactWeight: "the weight of the patient", FactContrast: "whether contrast agent was given", FactKVp: "the tube voltage of the scan",
+	FactSex: "sex", FactAge: "age", FactHeight: "height",
+	FactWeight: "weight", FactContrast: "contrast agent", FactKVp: "tube voltage",
 }

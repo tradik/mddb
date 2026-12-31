@@ -57,6 +57,9 @@ var dicomReportCatalog = map[string]dicomMeasureKind{
 	"noveltyScore":            {"", "How unlike the compared cubes a region is, in robust standard deviations of their distances."},
 	"liverTissueMeanHu":       {"HU", "Mean density of the liver more than 5 mm below its surface, without vessels and foci."},
 	"spleenMeanHu":            {"HU", "Mean density of the spleen, measured like the liver."},
+	"pancreasBodyThicknessMm": {"mm", "Diameter of the largest ball that fits into the half of the outlined pancreas at the middle of the body."},
+	"pancreasTailThicknessMm": {"mm", "Diameter of the largest ball that fits into the half of the outlined pancreas at the side of the body."},
+	"pancreasMinusSpleenHu":   {"HU", "Density of the outlined pancreas less that of the spleen in the same series. Fat between the lobes of the pancreas lowers it."},
 	"liverMinusSpleenHu":      {"HU", "Density of the liver less that of the spleen. Without contrast agent a healthy liver is usually the denser of the two."},
 	"liverToSpleenRatio":      {"", "Density of the liver over that of the spleen."},
 	"partSpreadHu":            {"HU", "Largest less smallest median of the four parts of the liver."},
@@ -164,6 +167,24 @@ var dicomReportCatalog = map[string]dicomMeasureKind{
 	"vesselNarrowestPercent": {"%", "How much smaller the diameter is at the narrowest place than that of the same vessel before and behind."},
 	"vesselCalibreMm":        {"mm", "Diameter at a place along the vessel, of a circle with the same area."},
 
+	"appendixDiameterMm":      {"mm", "Largest outer diameter of the tube that may be the appendix, of a circle with the same area."},
+	"appendixLengthMm":        {"mm", "Length of the tube along its middle, as far as it was followed. It may go on beyond that."},
+	"appendixWallMm":          {"mm", "Thickness of its wall, only where the scan can resolve it."},
+	"appendixFatHu":           {"HU", "Mean density of the fat around the tube."},
+	"appendixFatDifferenceHu": {"HU", "Fat around the tube less fat elsewhere in the same scan."},
+	"appendixDenseLongestMm":  {"mm", "Longest diameter of a dense object inside the tube."},
+	"appendixDenseHu":         {"HU", "Mean density of a dense object inside the tube."},
+
+	"enthesisPlacesToReview":       {"", "Number of dense places at the attachments of tendons suggested for review."},
+	"enthesisLongestMm":            {"mm", "Longest diameter of a dense focus at an attachment."},
+	"enthesisVolumeMm3":            {"mm3", "Volume of a dense focus at an attachment."},
+	"enthesisMeanHu":               {"HU", "Mean density of a dense focus at an attachment."},
+	"enthesisToBoneMm":             {"mm", "Smallest distance between a dense focus and the bone."},
+	"iliopsoasAreaCm2":             {"cm2", "Cross-section of the iliopsoas muscle at the level the section names."},
+	"iliopsoasMeanHu":              {"HU", "Mean density of the iliopsoas muscle at that level."},
+	"iliopsoasAreaDifferenceCm2":   {"cm2", "Cross-section of the left less the right iliopsoas muscle."},
+	"iliopsoasDensityDifferenceHu": {"HU", "Density of the left less the right iliopsoas muscle."},
+
 	"ageYears":              {"years", "Age at the study, from the year of birth. Before the birthday the patient is one year younger."},
 	"bodyMassIndex":         {"kg/m2", "Weight over the square of the height, both stated."},
 	"bodySurfaceAreaM2":     {"m2", "Surface of the body, estimated from the stated height and weight by the formula of Mosteller."},
@@ -187,13 +208,13 @@ var dicomReportTerms = []dicomReportExplanation{
 	{"expectedFalseMarkRate", "Part of comparable places that would be marked in the same way. upper95 is the highest rate that fits the count."},
 	{"percentile", "Part of the compared cubes with a lower score, in percent."},
 	{"referenceSize", "Number of cubes of 16 mm an organ was compared with."},
-	{"classification", "detected: the focus was found at this date. raisedDensity: it was not found, and its place is denser than the tissue around it. " +
-		"notRaised: its place is like the tissue around it. notAssessable: the scan cannot tell."},
+	{"classification", "Found [detected]: the focus was found at this date. Denser place [raisedDensity]: it was not found, and its place is denser than the tissue around it. " +
+		"Not found [notRaised]: its place is like the tissue around it. Not assessable [notAssessable]: the scan cannot tell."},
 }
 
 // dicomReportLimits are what the reader has to know about any report.
 var dicomReportLimits = []string{
-	"Only organs with a mask are measured, and the spine, the aorta, the body, the abdominal wall, the bowel and the vessels when they have a section. Everything outside them, and every organ that is not listed, was not looked at.",
+	"Only organs with a mask are measured, and the spine, the aorta, the body, the abdominal wall, the bowel, the vessels, the appendix and the attachments of tendons when they have a section. Everything outside them, and every organ that is not listed, was not looked at.",
 	"That nothing is listed does not mean that nothing is there: lesions as dense as the organ, small ones and those at a border are missed.",
 	"Findings are listed by density, place and shape. What a finding is has to be decided by a clinician.",
 	"The uncertainties are worked out from the scan. They do not include an outline that is wrong as a whole.",

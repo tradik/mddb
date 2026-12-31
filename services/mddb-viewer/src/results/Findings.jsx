@@ -35,7 +35,7 @@ function Finding({ finding, station, timeOf, hasEstimates, onOpen }) {
         {note && <p className="whitespace-pre-wrap">Note: {note}</p>}
         {area?.stoneFacts && <StoneResult area={area} hasEstimates={hasEstimates} />}
         {area?.stoneFactsReason && !area.stoneFacts && <p className="text-ink-soft">Not measured as a possible stone: {area.stoneFactsReason}.</p>}
-        <LinkedEntries entries={entriesAbout(station.entries.events, about)} />
+        <LinkedEntries collection={station.collection} entries={entriesAbout(station.entries.events, about)} />
         {about.link && <AddEntry station={station} belongs={{ finding: about.link }} findings={[{ key: about.link, title }]} />}
         {voxel && <button type="button" aria-label={`Open in the station: ${title}`} className={`${button} mt-2 print:hidden`} onClick={() => onOpen(finding)}><ExternalLink {...icon} /> Open in the station</button>}
       </div>

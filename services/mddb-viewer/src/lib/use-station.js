@@ -8,6 +8,7 @@ import { useViewer } from '@panel/lib/use-viewer';
 import { SURFACE, panesOf } from './layouts';
 import { placeOfMask } from './mask-place';
 import { ORGANS } from './organs';
+import { seriesOfMask } from './outlines';
 import { sharedOrgans } from './organ-surface';
 import { SEGMENT_TOOL } from './tools';
 import { isFocus } from './dense-foci';
@@ -21,11 +22,13 @@ import { useEntries } from './use-entries';
 import { useFacts } from './use-facts';
 import { useSaveFinding } from './use-findings';
 import { useMaskLooks } from './use-mask-looks';
+import { useFindOrgans } from './use-find-organs';
 import { useOrgans } from './use-organs';
 import { useOverTime } from './use-over-time';
 import { useReference } from './use-reference';
 import { useReferenceRanges } from './use-reference-ranges';
 import { useReview } from './use-review';
+import { useSegmenter } from './use-segmenter';
 import { useSystems } from './use-systems';
 import { useTimeMode } from './use-time-mode';
 import { counterpartOf } from './worklist';
@@ -41,7 +44,7 @@ export const OVER_TIME = 'over time';
  */
 export function useStation({ timeline, startKey }) {
   const { collection, subjectId, studies, readOnly } = timeline;
-  const { dicomLocate, dicomReview, dicomNovelty, dicomReport, dicomExplain, dicomSpine, dicomAorta, dicomBody, dicomWall, dicomBowel, dicomEvents, dicomFacts, dicomCard, dicomHypotheses, dicomReferences, dicomStoneFacts, dicomVessels } = useFeatures();
+  const { dicomLocate, dicomReview, dicomNovelty, dicomReport, dicomExplain, dicomSpine, dicomAorta, dicomBody, dicomWall, dicomBowel, dicomEvents, dicomFacts, dicomCard, dicomHypotheses, dicomReferences, dicomStoneFacts, dicomVessels, dicomAppendix, dicomEntheses, dicomSegmenter, dicomAttachments, dicomOrgans } = useFeatures();
   const { series: listed, version, masks, descriptions, findings } = useSeriesMasks(studies);
   const seriesList = useMemo(() => listed.map(withSystemMasks), [listed]);
   const viewer = useViewer(collection, seriesList, { key: startKey });
@@ -61,25 +64,37 @@ export function useStation({ timeline, startKey }) {
   const entries = useEntries({ collection, subjectId, isOn: dicomCard });
   const labels = useMemo(() => seriesList.flatMap((series) => liveMasks(series).map(({ label }) => label)), [seriesList]);
   const looks = useMaskLooks(labels);
+  /** The timeline says which outlines the server has stored, and which of them are in use. */
+  const readMasks = async (keys) => {
+    const { studies: now } = await mddbClient.getDicomTimeline({ collection, subjectId });
+    for (const series of now.flatMap((study) => study.series).filter(({ key }) => keys.includes(key))) masks.add(series.key, series.masks);
+  };
+  /** Which outline of an organ is in use can change with one that comes or goes. */
+  const readSpares = async (mask) => {
+    const own = seriesList.find(({ key }) => key === seriesOfMask(mask));
+    if (own && [...own.masks, ...own.spareMasks].some(({ model }) => model)) await readMasks([own.key]);
+  };
+  const segmenter = useSegmenter({ collection, isOn: dicomSegmenter, seriesKeys: seriesList.map(({ key }) => key), onStored: readMasks });
+  const finder = useFindOrgans({ collection, onStored: readMasks });
+  const [previews, setPreviews] = useState([]);
+  const [vectors, setVectors] = useState('');
   const fusion = useFusion({ isOn: isFused && Boolean(second), collection, sides: viewer.sides, rule: viewer.rule });
-  const available = [dicomSpine && 'spine', dicomAorta && 'aorta', dicomBody && 'body', dicomWall && 'wall', dicomBowel && 'bowel', dicomVessels && 'vessels'].filter(Boolean);
+  const available = [dicomSpine && 'spine', dicomAorta && 'aorta', dicomBody && 'body', dicomWall && 'wall', dicomBowel && 'bowel', dicomVessels && 'vessels', dicomAppendix && 'appendix', dicomEntheses && 'entheses'].filter(Boolean);
   const ranges = useReferenceRanges(dicomReferences);
   const systems = useSystems({
     collection, available, references: ranges.option, onSelect: (area) => goTo(area.seriesKey, area.centre),
-    /** The timeline says which outlines the server has stored. */
-    onStored: async ({ key }) => {
-      const { studies: now } = await mddbClient.getDicomTimeline({ collection, subjectId });
-      const stored = now.flatMap(({ series }) => series).find((series) => series.key === key);
-      masks.add(key, withSystemMasks(stored).systemMasks);
-    },
+    onStored: ({ key }) => readMasks([key]),
   });
   const overTime = useOverTime({ collection, studies, seriesList, spineOf: (series) => systems.dataOf('spine', series) });
   const reference = useReference(collection);
   const [hasCalipers, setCalipers] = useState(false);
   const saveFinding = useSaveFinding(collection, findings);
-  const organs = useOrgans({ collection, masks, onStored: ({ label }) => looks.change(label, { isShown: true }) });
+  const organs = useOrgans({ collection, masks, onRemoved: readSpares, onStored: (mask) => {
+    looks.change(mask.label, { isShown: true });
+    void readSpares(mask);
+  } });
 
-  const review = useReview({ collection, seriesList, hasNovelty: dicomNovelty, referenceCollection: reference.name, references: ranges.option, onSelect: (area) => {
+  const review = useReview({ collection, seriesList, hasNovelty: dicomNovelty, space: vectors, referenceCollection: reference.name, references: ranges.option, onSelect: (area) => {
     looks.change(area.label, { isShown: true });
     if (overTime.isOpen) overTime.openAt(area);
     else goTo(area.seriesKey, area.centre, isFocus(area) || isUnusual(area));
@@ -160,6 +175,10 @@ export function useStation({ timeline, startKey }) {
 
   /** Extracts the organs the open series does not have yet: the server finds them, or the first one waits for a click. */
   const extractAll = () => {
+    if (dicomOrgans && canSegment(main.series)) {
+      finder.find(main.series);
+      return;
+    }
     const missing = ORGANS.map(({ label }) => label).filter((label) => !main.series.masks.some((mask) => mask.label.toLowerCase() === label.toLowerCase()) && !organs.locate.isMissing(main.series, label));
     if (missing.length === 0 || !canSegment(main.series)) return;
     if (dicomLocate) organs.find(main.series, missing);
@@ -169,8 +188,20 @@ export function useStation({ timeline, startKey }) {
   return {
     extractAll,
     collection, subjectId, studies, seriesList, version, readOnly, masks, descriptions, saveFinding, viewer, main, second, mode, looks, review, overTime, timeMode,
-    canLocate: dicomLocate, canReview: dicomReview, canFindSimilar: dicomNovelty, canReport: dicomReport, canExplain: dicomExplain, canWeigh: dicomHypotheses, card: { events: dicomEvents, card: dicomCard, review: dicomReview, weigh: dicomHypotheses }, reference, hasCalipers, setCalipers,
-    fusion, organs, distances, systems, isMeasurable, systemDates, facts, entries,
+    canLocate: dicomLocate, canFindAll: dicomOrgans, finder, canReview: dicomReview, canFindSimilar: dicomNovelty, canReport: dicomReport, canExplain: dicomExplain, canWeigh: dicomHypotheses, card: { events: dicomEvents, card: dicomCard, review: dicomReview, weigh: dicomHypotheses, attach: dicomAttachments }, reference, hasCalipers, setCalipers,
+    fusion, organs, distances, segmenter,
+    /** Whose vectors the organs are compared by: empty for those of the server. */
+    vectors, setVectors,
+    /** Outlines beside the ones in use that are drawn as well, by key. */
+    previews, togglePreview: ({ key }) => setPreviews((all) => (all.includes(key) ? all.filter((item) => item !== key) : [...all, key])),
+    /** Makes another stored outline of an organ the one that everything uses. */
+    chooseOutline: async (series, mask) => {
+      const { outlines } = await mddbClient.setCurrentDicomMask({ collection, mask: mask.key });
+      const now = new Map(outlines.map(({ maskKey, current, currentSince }) => [maskKey, { current, currentSince }]));
+      masks.add(series.key, [...series.masks, ...series.spareMasks].filter(({ key }) => now.has(key)).map((item) => ({ ...item, ...now.get(item.key) })));
+      setPreviews((all) => all.filter((key) => key !== mask.key));
+    },
+    systems, isMeasurable, systemDates, facts, entries,
     isCardOpen, setCardOpen, hasStoneFacts: dicomStoneFacts, hasRays, setRays,
     /** Published values beside the measurements; `onEnter` opens the form for the facts of the patient they wait for. */
     ranges: {

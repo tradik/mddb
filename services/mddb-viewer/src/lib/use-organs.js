@@ -17,9 +17,9 @@ const IDLE = { armed: null, parent: null, points: [], seriesKey: null, review: n
  * search to the server (`locate`, see useLocate). `armFocus(organ, label)`
  * waits for a click on a dense focus inside the mask `organ`, and
  * `takeFocus(jobs)` stores foci of the review, on every date they were seen.
- * `masks` is the list of the page.
+ * `masks` is the list of the page; `onStored(mask)` and `onRemoved(mask)` follow its changes.
  */
-export function useOrgans({ collection, masks, onStored }) {
+export function useOrgans({ collection, masks, onStored, onRemoved }) {
   const [state, setState] = useState(IDLE);
   const { busy, error, run, cancel: abort } = useLatest();
   const { armed, parent, points, seriesKey, review } = state;
@@ -80,6 +80,7 @@ export function useOrgans({ collection, masks, onStored }) {
     await mddbClient.deleteDocument({ collection, key: mask.key, lang: DICOM_LANG });
     masks.remove(key, mask.key);
     setState(IDLE);
+    await onRemoved(mask);
   });
   const discard = () => remove(seriesKey, review);
 

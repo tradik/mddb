@@ -33,7 +33,7 @@ const (
 // apart.
 type MidlineLocation struct {
 	ZMm float64 `json:"zMm"`
-	// Slice is the closest slice of an axial series.
+	// Slice is the slice the place lies in.
 	Slice int    `json:"slice"`
 	Level string `json:"level,omitempty"`
 	// LevelUnknown says why there is no Level.

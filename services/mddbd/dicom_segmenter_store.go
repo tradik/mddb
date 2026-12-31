@@ -93,23 +93,21 @@ func (r *dicomSegmenterRun) store(ctx context.Context, i int, result *segmenter.
 			if dicomSeriesDigest(d.manifest) != digest {
 				return errDicomMaskStale
 			}
-			if batch, err = dicomMaskBatch(dicomDims(d.manifest), len(named)); err != nil {
-				return err
-			}
+			batch, err = dicomMaskBatch(dicomDims(d.manifest), len(named))
 			part := named[start:min(start+batch, len(named))]
-			if err := patiently(ctx, func() error { return memory.reserve(ctx, d.splitBytes(len(part)), errDicomMasksTooLarge) }); err != nil {
-				return err
+			if err == nil {
+				err = patiently(ctx, func() error { return memory.reserve(ctx, d.splitBytes(len(part)), errDicomMasksTooLarge) })
 			}
-			masks, err = d.modelMasks(ctx, result, part, made)
+			if err == nil {
+				masks, err = d.modelMasks(ctx, result, part, made)
+			}
 			return err
 		})
+		for n := 0; err == nil && n < len(masks); n++ {
+			err = r.keep(ctx, i, masks[n])
+		}
 		if err != nil {
 			return err
-		}
-		for _, mask := range masks {
-			if err := r.keep(ctx, i, mask); err != nil {
-				return err
-			}
 		}
 	}
 	return nil
@@ -145,10 +143,10 @@ func (d *dicomSeries) modelMasks(ctx context.Context, result *segmenter.Result, 
 	}
 	defer release()
 	frame, err := d.dicomFrame()
-	if err != nil {
-		return nil, err
+	var split map[uint8]*segment.Mask
+	if err == nil {
+		split, err = result.Split(labelsOf(list))
 	}
-	split, err := result.Split(labelsOf(list))
 	if err != nil {
 		return nil, err
 	}

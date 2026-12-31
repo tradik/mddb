@@ -18,7 +18,7 @@ import (
 
 const (
 	// dicomReportDeadline bounds measuring a study.
-	dicomReportDeadline = time.Minute
+	dicomReportDeadline = 3 * time.Minute
 
 	dicomReportJSON = "json"
 	dicomReportText = "text"
@@ -172,12 +172,13 @@ func (s *Server) measureStudy(ctx context.Context, collection string, study *sto
 	}
 	report, decisions := newDicomReport(study), newDicomDecisions(findings)
 	report.asked = asked
-	stored := finishedDicomMasks(masks)
+	stored := s.finishedMasks(collection, masks)
 	for _, mask := range reportedMasks(stored, decisions) {
-		answer, err := runDicom(ctx, s, &dicomReviewRequest{
-			Collection: collection, Key: mask.SeriesKey, Mask: mask.Key, Novelty: &dicomNoveltyRequest{ReferenceCollection: reference},
-			References: asked,
-		}, s.dicomReview)
+		request := &dicomReviewRequest{Collection: collection, Key: mask.SeriesKey, Mask: mask.Key, References: asked}
+		if dicomReviewKind(dicomOrganOf("", &mask)).HasCandidates() {
+			request.Novelty = &dicomNoveltyRequest{ReferenceCollection: reference}
+		}
+		answer, err := runDicom(ctx, s, request, s.dicomReview)
 		if refused, final := refusedForGood(err); final {
 			// Out of date, for example. Its confirmed findings are named as not included.
 			report.NotReviewed = append(report.NotReviewed, dicomReportSkipped{dicomReportOrgans[dicomOrganOf("", &mask)], refused.message})

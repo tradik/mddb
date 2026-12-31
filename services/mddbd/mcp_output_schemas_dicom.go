@@ -36,9 +36,10 @@ func outAll(groups ...outProps) outProps {
 func outDicomTimeline() map[string]interface{} {
 	numbers := outArray(outType("number"))
 	finding := outAll(outTexts("key", "source", "reviewStatus", "text"), outIntegers("sliceIndex"))
-	mask := outAll(outTexts("key", "label", "method", "reviewStatus", "organ", "located"), outIntegers("voxelCount"),
+	mask := outAll(outTexts("key", "label", "method", "reviewStatus", "organ", "located", "source", "segmentedAt", "structure", "currentSince"), outIntegers("voxelCount"),
 		outNumbers("volumeMm3", "meanHu", "confidence"), outIntegers("huMin", "huMax", "openingRadius"),
-		outProps{"stale": outType("boolean"), "incomplete": outType("boolean"), "sizeMm": outArray(outType("number")), "focus": outMaskFocus()},
+		outProps{"stale": outType("boolean"), "incomplete": outType("boolean"), "sizeMm": outArray(outType("number")), "focus": outMaskFocus(),
+			"model": outSegmenterModel(), "current": outType("boolean")},
 		outErrors("volumeMm3", "meanHu", "maxDiameterMm"))
 	indexes := outArray(outType("integer"))
 	description := outAll(outTexts("key", "text", "model", "language", "orientation", "reviewStatus", "disclaimer"), outIntegers("createdAt"),

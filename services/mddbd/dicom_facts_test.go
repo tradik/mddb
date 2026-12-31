@@ -157,24 +157,26 @@ func TestDicomPersonAtAStudy(t *testing.T) {
 		want   float64 // 0 for none
 		source string
 		differ bool
+		old    bool // outside the window
 	}{
-		"the clinician wins":         {[]dicomFactEntry{files(study, weight, at, 70), clinician(weight, "2024-05-01", 72)}, weight, 72, dicomSourceClinician, true},
-		"both say the same":          {[]dicomFactEntry{files(study, weight, at, 70), clinician(weight, at, 70)}, weight, 70, dicomSourceClinician, false},
-		"an old entry does not":      {[]dicomFactEntry{files(study, weight, at, 70), clinician(weight, "2020-05-01", 72)}, weight, 70, dicomSourceDicom, false},
-		"the nearest":                {[]dicomFactEntry{clinician(weight, "2024-03-01", 72), clinician(weight, "2024-06-20", 73), clinician(weight, "2024-01-20", 74)}, weight, 73, dicomSourceClinician, false},
-		"another study in time":      {[]dicomFactEntry{files("dicom/2", weight, "2024-07-01", 75)}, weight, 75, dicomSourceDicom, false},
-		"no entry near":              {[]dicomFactEntry{clinician(weight, "2020-05-01", 72)}, weight, 0, "", false},
-		"a date nobody knows":        {[]dicomFactEntry{files("dicom/2", weight, "", 75)}, weight, 0, "", false},
-		"height of an adult":         {[]dicomFactEntry{clinician(height, "2010-05-01", 1.7)}, height, 1.7, dicomSourceClinician, false},
-		"height of an adult by year": {[]dicomFactEntry{clinician(dicomFactBirthYear, "", 1980), clinician(height, "2010-05-01", 1.7)}, height, 1.7, dicomSourceClinician, false},
-		"height of a child, too old": {[]dicomFactEntry{clinician(dicomFactBirthYear, "", 2000), clinician(height, "2010-05-01", 1.4)}, height, 0, "", false},
-		"height of a child, near":    {[]dicomFactEntry{clinician(dicomFactBirthYear, "", 2012), clinician(height, "2024-05-01", 1.5)}, height, 1.5, dicomSourceClinician, false},
+		"the clinician wins":         {[]dicomFactEntry{files(study, weight, at, 70), clinician(weight, "2024-05-01", 72)}, weight, 72, dicomSourceClinician, true, false},
+		"both say the same":          {[]dicomFactEntry{files(study, weight, at, 70), clinician(weight, at, 70)}, weight, 70, dicomSourceClinician, false, false},
+		"an old entry does not":      {[]dicomFactEntry{files(study, weight, at, 70), clinician(weight, "2020-05-01", 72)}, weight, 70, dicomSourceDicom, false, false},
+		"the nearest":                {[]dicomFactEntry{clinician(weight, "2024-03-01", 72), clinician(weight, "2024-06-20", 73), clinician(weight, "2024-01-20", 74)}, weight, 73, dicomSourceClinician, false, false},
+		"another study in time":      {[]dicomFactEntry{files("dicom/2", weight, "2024-07-01", 75)}, weight, 75, dicomSourceDicom, false, false},
+		"no entry near":              {[]dicomFactEntry{clinician(weight, "2020-05-01", 72)}, weight, 72, dicomSourceClinician, false, true},
+		"entered and stated, old":    {[]dicomFactEntry{files("dicom/2", weight, "2022-05-01", 75), clinician(weight, "2020-05-01", 72)}, weight, 72, dicomSourceClinician, true, true},
+		"a date nobody knows":        {[]dicomFactEntry{files("dicom/2", weight, "", 75)}, weight, 0, "", false, false},
+		"height of an adult":         {[]dicomFactEntry{clinician(height, "2010-05-01", 1.7)}, height, 1.7, dicomSourceClinician, false, false},
+		"height of an adult by year": {[]dicomFactEntry{clinician(dicomFactBirthYear, "", 1980), clinician(height, "2010-05-01", 1.7)}, height, 1.7, dicomSourceClinician, false, false},
+		"height of a child, too old": {[]dicomFactEntry{clinician(dicomFactBirthYear, "", 2000), clinician(height, "2010-05-01", 1.4)}, height, 1.4, dicomSourceClinician, false, true},
+		"height of a child, near":    {[]dicomFactEntry{clinician(dicomFactBirthYear, "", 2012), clinician(height, "2024-05-01", 1.5)}, height, 1.5, dicomSourceClinician, false, false},
 	} {
 		got := personAt(c.facts, study, at).facts[c.fact]
 		switch {
 		case (got == nil) != (c.want == 0):
 			t.Errorf("%s: %+v", name, got)
-		case got != nil && (*got.Value != c.want || got.Source != c.source || (got.StatedInFiles != nil) != c.differ):
+		case got != nil && (*got.Value != c.want || got.Source != c.source || (got.StatedInFiles != nil) != c.differ || got.OutsideWindow != c.old || (got.Warning != "") != c.old):
 			t.Errorf("%s: %+v", name, got)
 		}
 	}
@@ -230,7 +232,7 @@ func TestDicomDerivedValues(t *testing.T) {
 	}
 	muscle := got["muscleIndex"]
 	if muscle.Uncertainty.PlusMinus != 5 || muscle.LowerBound || !got["visceralFatIndex"].LowerBound || len(muscle.Inputs) != 2 ||
-		muscle.Inputs[0].Kind != dicomInputStated || muscle.Inputs[0].Source != dicomSourceClinician || *muscle.Inputs[0].DaysFromStudy != -517 ||
+		muscle.Inputs[0].Kind != dicomInputStated || muscle.Inputs[0].Source != dicomSourceClinician || *muscle.Inputs[0].MeasuredDaysFromStudy != -517 ||
 		muscle.Inputs[1].Kind != dicomInputMeasured || muscle.Inputs[1].Value != 144.5 {
 		t.Errorf("%+v", muscle)
 	}
@@ -334,7 +336,7 @@ func TestDicomPatientText(t *testing.T) {
 	value, other, days := 80.0, 71.3, 0
 	w := &reportText{}
 	w.patient(&dicomReportPatient{
-		Facts: []dicomUsedFact{{dicomFactValue: dicomFactValue{Fact: "patientWeightKg", Value: &value}, Unit: "kg", Source: dicomSourceClinician, DaysFromStudy: &days,
+		Facts: []dicomUsedFact{{dicomFactValue: dicomFactValue{Fact: "patientWeightKg", Value: &value}, Unit: "kg", Source: dicomSourceClinician, MeasuredDaysFromStudy: &days,
 			StatedInFiles: &dicomStatedValue{Value: &other}}},
 		Derived: []dicomDerived{{Name: "muscleIndex", Value: 40, Unit: "cm2/m2", LowerBound: true, Formula: "area / height²"}},
 	})

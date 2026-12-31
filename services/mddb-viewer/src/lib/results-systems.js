@@ -1,7 +1,9 @@
-/** The measured spine, aorta, trunk, abdominal wall, bowel and blood vessels in the results of a study. */
+/** The measured spine, aorta, trunk, abdominal wall, bowel, blood vessels, appendix and attachments of tendons in the results of a study. */
 import { ZONE_NOTE, aortaFacts } from './aorta';
+import { appendixFacts, appendixNotes, appendixStatement, appendixTexts } from './appendix';
 import { bodyFacts, bodyNotes, statedTexts } from './body';
 import { bowelFacts, bowelNotes, coverageTexts } from './bowel';
+import { enthesesFacts, enthesesNotes, enthesesStatement } from './entheses';
 import { BODY_HEADS, DISC_HEADS, bodyRows, discRows, spineFacts } from './spine';
 import { confidenceText } from './systems';
 import { calciumPlaces, contrastTexts, coverageTexts as vesselCoverage, unresolvedPlaces, vesselFacts, vesselNotes } from './vessels';
@@ -19,9 +21,11 @@ const NOTES = {
   wall: wallNotes,
   bowel: (data) => [...coverageTexts(data), ...bowelNotes(data)],
   vessels: (data) => [...contrastTexts(data), ...vesselCoverage(data), ...[...unresolvedPlaces(data), ...calciumPlaces(data)].map(({ text }) => text), ...vesselNotes(data)],
+  appendix: (data) => [...appendixStatement(data), ...appendixTexts(data), ...appendixNotes(data)],
+  entheses: (data) => [...enthesesStatement(data), ...enthesesNotes(data)],
 };
-/** The server gives no confidence for the trunk, the abdominal wall, the bowel and the blood vessels as a whole. */
-export const systemNotes = ({ id, data }) => [...NOTES[id](data), ...(data.confidence === undefined ? [] : [confidenceText(data.confidence)])];
+/** The confidence of the spine and the aorta stands below everything; the appendix says what its own is made of, and the others have none as a whole. */
+export const systemNotes = ({ id, data }) => [...NOTES[id](data), ...(data.confidence === undefined || id === 'appendix' ? [] : [confidenceText(data.confidence)])];
 
 const LINES = {
   spine: (data) => [...spineFacts(data), ...bodyRows(data).map(rowText(BODY_HEADS)), ...discRows(data).map(rowText(DISC_HEADS))],
@@ -30,6 +34,8 @@ const LINES = {
   wall: wallFacts,
   bowel: bowelFacts,
   vessels: vesselFacts,
+  appendix: appendixFacts,
+  entheses: enthesesFacts,
 };
 /** Everything measured, as sentences for the text. */
 export const systemLines = ({ id, data }) => [...(data.reducedResolution ? [data.reducedResolution.text] : []), ...LINES[id](data)];

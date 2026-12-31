@@ -63,7 +63,10 @@ func (s *Server) reviewDicomMask(ctx context.Context, q *dicomReviewRequest) (*d
 		}
 		answer.Caveats = append(answer.Caveats, caveat)
 	}
-	if err := s.reviewReferences(ctx, q, own, answer); err != nil {
+	if err = s.reviewPancreas(q, own, answer); err == nil {
+		err = s.reviewReferences(ctx, q, own, answer)
+	}
+	if err != nil {
 		return nil, err
 	}
 	if q.Novelty != nil {
@@ -90,6 +93,8 @@ type dicomReviewed struct {
 	foci       review.Foci
 	// stones are the foci of a kidney as possible stones, in the same order.
 	stones []dicomStone
+	// thickness is that of a pancreas, nil for other structures.
+	thickness *review.HalfThickness
 }
 
 // nameStoredFoci says which of the foci of an organ are stored as masks.
@@ -134,11 +139,17 @@ func (s *Server) reviewOneDate(ctx context.Context, q *dicomReviewRequest, mask 
 		}
 		if candidates {
 			res.shape = newDicomShape(structure, mask, res.align.own)
-			if res.candidates, err = structure.Candidates(ctx, *q.MinZ, *q.MinVolumeMl); err != nil {
+			if res.kind == review.Pancreas {
+				res.thickness = new(structure.ThicknessOfHalves(1))
+			}
+			if res.kind.HasCandidates() {
+				res.candidates, err = structure.Candidates(ctx, *q.MinZ, *q.MinVolumeMl)
+			}
+			if err != nil {
 				return err
 			}
 		}
-		if res.kind != review.Other {
+		if res.kind.HasFoci() {
 			if res.foci, err = structure.DenseFoci(ctx, *q.DenseMinHu, *q.DenseMinVoxels); err != nil {
 				return err
 			}

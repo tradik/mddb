@@ -88,7 +88,7 @@ func (s *Server) measureStones(ctx context.Context, d *dicomSeries, q *dicomRevi
 		case reason != "":
 			out[i].reason = reason
 		case i >= dicomStoneMaxFoci:
-			out[i].reason = fmt.Sprintf("only the first %d foci are measured as stones", dicomStoneMaxFoci)
+			out[i].reason = stonesLeftOut(len(foci))
 		default:
 			if out[i], err = measureStone(ctx, in, structure, &foci[i], options, memory, held); err != nil {
 				return nil, err
@@ -102,6 +102,9 @@ func measureStone(ctx context.Context, in stonefacts.Input, structure *review.St
 	var err error
 	if in.Focus, err = structure.Mask(focus); err != nil {
 		return dicomStone{}, err
+	}
+	in.Reviewed = &stonefacts.Reviewed{
+		VolumeMm3: focus.VolumeMm3, VolumeError: focus.Errors.VolumeMm3, LargestDiameterMm: focus.MaxDiameterMm, DiameterError: focus.Errors.MaxDiameterMm,
 	}
 	// The surroundings of the kidney are held at the same time.
 	if err := memory.reserve(ctx, held+stonefacts.Bytes(in), errDicomReviewTooLarge); err != nil {
@@ -136,29 +139,41 @@ func (s *Server) stoneInput(ctx context.Context, d *dicomSeries, q *dicomReviewR
 		if err != nil {
 			return in, "", err
 		}
-		in.AgeYears = person.ageForModels(s.Dicom.stoneModels())
+		in.Age = person.ageForModels()
 	}
 	return in, "", nil
 }
 
-// ageForModels is an age that stands for all the patient can have, nil when a limit of
-// a study group lies among them: the age is known as two years or as a band.
-func (p *dicomPerson) ageForModels(models []stonefacts.Model) *float64 {
+// ageForModels is the age as far as it is known, as two years or as a band.
+func (p *dicomPerson) ageForModels() *stonefacts.AgeRange {
 	age := p.ageRange(false)
 	if age == nil {
 		return nil
 	}
-	low := float64(age.From)
-	for i := range models {
-		g := &models[i].Population
-		if low < derefFloat64(g.MinAgeYears, 0) && (age.To == nil || float64(*age.To) >= *g.MinAgeYears) {
-			return nil
-		}
-		if g.MaxAgeYears != nil && low <= *g.MaxAgeYears && (age.To == nil || float64(*age.To) > *g.MaxAgeYears) {
-			return nil
-		}
+	out := &stonefacts.AgeRange{From: float64(age.From)}
+	if age.To != nil {
+		out.To = new(float64(*age.To))
 	}
-	return &low
+	return out
+}
+
+// stonesLeftOut says how many foci of a date were not measured, empty when all were.
+// The foci are sorted by their volume.
+func stonesLeftOut(found int) string {
+	if found <= dicomStoneMaxFoci {
+		return ""
+	}
+	return fmt.Sprintf("only the %d largest by volume of the %d dense foci of this date were measured as possible stones, and %d were not",
+		dicomStoneMaxFoci, found, found-dicomStoneMaxFoci)
+}
+
+// stonesLeftOut is the same for a date of a review; empty too where nothing could be
+// measured, which every focus says.
+func (r *dicomReviewed) stonesLeftOut() string {
+	if r == nil || len(r.stones) <= dicomStoneMaxFoci || r.stones[dicomStoneMaxFoci].reason != stonesLeftOut(len(r.stones)) {
+		return ""
+	}
+	return stonesLeftOut(len(r.stones))
 }
 
 // stoneHistory follows a focus over the dates up to one, all when that is empty; nil

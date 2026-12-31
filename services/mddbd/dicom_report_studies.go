@@ -14,8 +14,8 @@ import (
 // of the analyses there are.
 
 // dicomAnalysisKinds are in the order they are made: the spine helps the others, and
-// the wall helps the bowel.
-var dicomAnalysisKinds = [6]string{dicomAnalysisSpine, dicomAnalysisAorta, dicomAnalysisBody, dicomAnalysisWall, dicomAnalysisBowel, dicomAnalysisVessels}
+// the wall helps the bowel, the bowel the appendix, and the vessels the attachments of tendons.
+var dicomAnalysisKinds = [8]string{dicomAnalysisSpine, dicomAnalysisAorta, dicomAnalysisBody, dicomAnalysisWall, dicomAnalysisBowel, dicomAnalysisVessels, dicomAnalysisAppendix, dicomAnalysisEntheses}
 
 type dicomAnalysedStudy struct {
 	key, date string

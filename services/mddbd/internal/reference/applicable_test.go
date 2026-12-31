@@ -78,10 +78,10 @@ func TestNeeded(t *testing.T) {
 	}
 }
 
-// A size that cannot be checked is said, and the entry still applies.
+// A size the study has limits for has to be known. What the study leaves open is said.
 func TestNotes(t *testing.T) {
 	r := only(t, value(MuscleCm2, LevelL3, 110, 5), Subject{Sex: SexFemale, Age: ParseAge("50"), HeightCm: ptr(165.)}, Options{Only: []string{"vanDerWerf2018"}})
-	if !r.Applicable || !strings.Contains(strings.Join(r.Notes, " "), "body mass indices of the study (17.5 to 40.7 kg/m²)") {
+	if r.Applicable || !slices.Equal(r.Reasons, []string{"weight not known"}) || !slices.Equal(r.MissingFacts, []string{FactWeight}) {
 		t.Errorf("%+v", r)
 	}
 	a := Assess(value(MuscleCm2, LevelL3, 110, 5), Subject{Sex: SexFemale, Age: ParseAge("45-54"), HeightCm: ptr(165.)}, Options{Only: []string{"westenberg2023Muscle"}})

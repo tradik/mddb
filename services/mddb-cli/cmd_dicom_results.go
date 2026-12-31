@@ -19,7 +19,7 @@ func newDicomResultsCmd() *cobra.Command {
 		Use:   "results",
 		Short: "List, add and remove the results of other examinations",
 	}
-	cmd.AddCommand(newDicomResultsListCmd(), newDicomResultsAddCmd(), newDicomEntryRemoveCmd("result", "dicom results remove"))
+	cmd.AddCommand(newDicomResultsListCmd(), newDicomResultsAddCmd(), newDicomEntryRemoveCmd("result", "results remove", dicomEventExample))
 	return cmd
 }
 

@@ -50,11 +50,11 @@ func TestDicomStoneFactsOfAReview(t *testing.T) {
 	dicomStoneMaxFoci = 1
 	expDecide(t, s, "focus-left-kidney"+centrePlace(a.DenseFoci[0].Centre), "confirmed")
 	b := revAsk(t, s, regLater, stnMask, "")
-	if b.DenseFoci[1].StoneFacts != nil || !strings.Contains(b.DenseFoci[1].StoneFactsReason, "first 1 foci") {
+	if b.DenseFoci[1].StoneFacts != nil || !strings.Contains(b.DenseFoci[1].StoneFactsReason, "only the 1 largest by volume of the ") {
 		t.Errorf("%+v", b.DenseFoci[1])
 	}
 	r := repOf(t, s, "")
-	if len(r.StoneFacts) != 1 || !strings.Contains(strings.Join(r.Limits, "\n"), "not measured as possible stones: only the first 1 foci") {
+	if len(r.StoneFacts) != 1 || !strings.Contains(strings.Join(r.Limits, "\n"), "not measured as possible stones: only the 1 largest by volume of the ") {
 		t.Errorf("%+v", r.Limits)
 	}
 }
@@ -152,11 +152,35 @@ func TestDicomStoneFactsStop(t *testing.T) {
 }
 
 func TestDicomAgeForModels(t *testing.T) {
-	low, high := 18.0, 60.0
-	models := []stonefacts.Model{{Population: stonefacts.Population{MinAgeYears: &low}}, {Population: stonefacts.Population{MaxAgeYears: &high}}}
-	at := func(band string) *float64 { return (&dicomPerson{ageBand: band}).ageForModels(models) }
-	if at("") != nil || at("15-19") != nil || at("60-64") != nil || at("90+") == nil || *at("40-44") != 40 || *at("10-14") != 10 {
-		t.Errorf("%v %v %v %v", at("15-19"), at("60-64"), at("90+"), at("40-44"))
+	at := func(band string) *stonefacts.AgeRange { return (&dicomPerson{ageBand: band}).ageForModels() }
+	if at("") != nil || at("90+").To != nil || at("90+").From != 90 || at("40-44").From != 40 || *at("40-44").To != 44 {
+		t.Errorf("%+v %+v", at("90+"), at("40-44"))
+	}
+}
+
+// Foci beyond the bound are counted, for the reviewed date and for the others.
+func TestDicomStonesLeftOut(t *testing.T) {
+	left := "only the 20 largest by volume of the 23 dense foci of this date were measured as possible stones, and 3 were not"
+	stones := make([]dicomStone, 23)
+	for i := dicomStoneMaxFoci; i < len(stones); i++ {
+		stones[i].reason = stonesLeftOut(len(stones))
+	}
+	date := func(day string, stones []dicomStone) *dicomReviewDate {
+		return &dicomReviewDate{mask: &dicomMaskInfo{StudyDate: day}, seen: &dicomReviewed{stones: stones}, current: day == revSecond}
+	}
+	a := &dicomReviewAnswer{Organ: "leftKidney"}
+	uneven := make([]dicomStone, 23)
+	uneven[20].reason = "the slices are uneven"
+	a.addFoci(&dicomReviewed{}, []*dicomReviewDate{{mask: &dicomMaskInfo{}}, date("2020-01-01", stones[:1]), date("2021-01-01", uneven), date(revFirst, stones), date(revSecond, stones)}, nil, nil)
+	caveats := strings.Join(a.Caveats, "\n")
+	allOf(t, "the caveats", caveats, revFirst+": "+left+".", revSecond+": "+left+".")
+	if strings.Count(caveats, "largest by volume") != 2 {
+		t.Error(caveats)
+	}
+	r := &dicomReport{}
+	r.addStones(a)
+	if want := "Dense foci of the left kidney of " + revFirst + ": " + left + "."; len(r.Limits) != 1 || r.Limits[0] != want {
+		t.Errorf("%q", r.Limits)
 	}
 }
 
@@ -203,7 +227,7 @@ func TestDicomStoneText(t *testing.T) {
 		"distance to the skin: not measured, the skin lies outside the scanned field\n", "third of the kidney: middle, the mark is the lower third\n",
 		"78.7 % of the patients of the study with a score of 2, 95 % confidence interval 70 to 85, as published\n", "rates from 41.3 to 78.7 %\n", ", below 600\n",
 		", not below 120, but the limit lies within the error\n", "in the lower third: yes\n", "volume of the possible stone: not measured\n", "study group: 1 patient. One centre.\n",
-		"not applicable because distance to the skin was not measured; there are 2 foci\n", "DOI 10.1/y. The numbers were compared with the abstract.\n",
+		"not applicable: distance to the skin was not measured; there are 2 foci\n", "DOI 10.1/y. The numbers were compared with the abstract.\n",
 		"2024-02-01: not found\n", "not held against the error: another voltage\n", "; 12 HU per year; not held", "; 50 %; larger than the error\n", "1 mm +/- 1; within the error\n", "152 days, first to last:\n",
 	} {
 		if !strings.Contains(text, want) {

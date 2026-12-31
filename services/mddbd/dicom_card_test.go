@@ -57,7 +57,8 @@ func TestDicomCardSortsTheHistory(t *testing.T) {
 
 // The measurements of each study are on the card too.
 func TestDicomCardHasTheMeasurements(t *testing.T) {
-	s, _ := hisServer(t)
+	s, a := hisServer(t)
+	revAsk(t, s, regLater, a.Mask.Key, "") // the fixture may answer from an earlier one
 	facSet(t, s, facAll, http.StatusOK)
 	card := hisGet[dicomPatientCard](t, s, "card", "subjectId=S1", http.StatusOK)
 	last := card.Studies[len(card.Studies)-1]

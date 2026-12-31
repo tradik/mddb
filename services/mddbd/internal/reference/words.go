@@ -26,7 +26,7 @@ func wordsOf(lang string) words {
 			within: "The value lies %s", overlap: "but the interval of the measurement error reaches across a limit", clear: "and so does the whole interval of the measurement error",
 			cutOff: "The value lies %s the cut-off of %g %s published by %s", atCutOff: "derived against %s; the study marks values %s it",
 			source:     "Source: %s. %s %d;%s:%s. doi:%s. Numbers checked against the %s. Population: %s, n = %d. %s",
-			definition: "Definition in the study: %s", note: "Note: %s", notApplicable: "%s: not applicable, because %s.",
+			definition: "Definition in the study: %s", note: "Note: %s", notApplicable: "%s: not applicable: %s.",
 			agreement: "%d studies give a percentile; they range from %s to %s.", differ: " They place the value on different sides of their ranges.",
 			none: "The table has no reference values for this measurement.\n", statement: Statement,
 			sides: map[string]string{SideWithin: "within", SideAbove: "above", SideBelow: "below", "abstract": "abstract", "fullText": "full text"},

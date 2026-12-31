@@ -42,7 +42,7 @@ function Row({ row: { study, main, seriesCount, imageCount, organCount }, collec
 /** The studies of one person, newest first. A click anywhere in a row opens it. */
 export default function StudyTable({ timeline, loader, onOpen }) {
   const { collection, subjectId, studies, total, truncated } = timeline;
-  const { dicomEvents, dicomFacts, dicomCard, dicomReview, dicomHypotheses } = useFeatures();
+  const { dicomEvents, dicomFacts, dicomCard, dicomReview, dicomHypotheses, dicomAttachments } = useFeatures();
   const [isCardOpen, setCardOpen] = useState(false);
   const facts = useFacts({ collection, subjectId, isOn: dicomFacts && isCardOpen });
   if (studies.length === 0) return <p role="status" className="py-10 text-center text-ink-soft">No studies are stored for this patient ID in this collection.</p>;
@@ -59,7 +59,7 @@ export default function StudyTable({ timeline, loader, onOpen }) {
         )}
         {(dicomFacts || dicomEvents) && <button type="button" className={`${button} ml-auto min-h-9!`} onClick={() => setCardOpen(true)}><IdCard {...icon} /> Patient card</button>}
       </div>
-      {isCardOpen && <PatientCard patient={timeline} facts={facts} can={{ events: dicomEvents, card: dicomCard, review: dicomReview, weigh: dicomHypotheses }} seriesKeys={studies.flatMap(({ series }) => series.map(({ key }) => key))} onOpen={(key) => onOpen(key)} onClose={() => setCardOpen(false)} />}
+      {isCardOpen && <PatientCard patient={timeline} facts={facts} can={{ events: dicomEvents, card: dicomCard, review: dicomReview, weigh: dicomHypotheses, attach: dicomAttachments }} seriesKeys={studies.flatMap(({ series }) => series.map(({ key }) => key))} onOpen={(key) => onOpen(key)} onClose={() => setCardOpen(false)} />}
       {truncated && <p className="text-sm text-warn">The newest {studies.length} of {total} studies are shown.</p>}
       <div className="mt-3 overflow-x-auto">
         <table className="w-full text-left">

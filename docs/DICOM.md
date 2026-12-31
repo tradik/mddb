@@ -1,7 +1,7 @@
 ---
 title: "Medical Imaging (DICOM)"
 slug: "docs/dicom"
-description: "Import CT and X-ray studies in DICOM format into MDDB, find organs and mark structures as masks, measure and review them with their measurement errors, measure the spine, the aorta, the body, the abdominal wall, the bowel and the vessels, compare one subject's studies over time, get a report of a study, and view images in three planes and 3D surfaces over REST, MCP, the CLI and the admin panel."
+description: "Import CT and X-ray studies in DICOM format into MDDB, find organs and mark structures as masks, measure and review them with their measurement errors, measure the spine, the aorta, the body, the abdominal wall, the bowel, the vessels, the appendix and the attachments of tendons, compare one subject's studies over time, get a report of a study, and view images in three planes and 3D surfaces over REST, MCP, the CLI and the admin panel."
 status: publish
 ---
 
@@ -15,14 +15,16 @@ then answers questions about them:
 - what a slice looks like, or a coronal or sagittal image through all slices,
   as a PNG;
 - which values a series or a part of it holds, with volumes in mm³;
-- where the liver, the spleen, the kidneys and the gallbladder lie in a CT of
-  the abdomen, and how large they or a structure you mark are;
+- where [organs, muscles and bones](#finding-an-organ) lie in a CT of the
+  abdomen, and how large they or a structure you mark are;
 - which places in such an organ a clinician may want to look at, such as a
   possible stone;
 - the vertebrae, the aorta, and the fat and muscles of the trunk, measured in a
   whole CT series;
 - places in the [abdominal wall](#the-abdominal-wall), the
   [bowel](#reviewing-the-bowel) and the [blood vessels](#vessels) to look at;
+- the [appendix](#the-appendix), when the scan shows it, and calcium at the
+  [attachments of tendons](#attachments-of-tendons) around the pelvis;
 - how those values changed between studies of one subject, and whether the
   change is larger than the error of the measurement;
 - everything known about a study, in one [report](#study-report);
@@ -41,10 +43,11 @@ clients over [MCP](DICOM-API.md#mcp-tools), and to people on the panel's
 [Imaging page](#the-imaging-page) and in the [MDDB Viewer](VIEWER.md), a separate
 web app for clinicians.
 
-Two functions use a language model outside the server. Both are off by default.
+Three functions use a model outside the server. All are off by default.
 [Machine-written descriptions](#machine-written-descriptions) send images of a
-patient to it, and an [explanation for the patient](#explanation-for-the-patient)
-sends the results of a study without the images.
+patient to a language model, and an [explanation for the patient](#explanation-for-the-patient)
+sends the results of a study without the images. A
+[segmentation model](#using-a-segmentation-model) that you run gets the voxels of a CT series.
 
 > The module supports the decision of a clinician with measurements and
 > suggestions to review. It makes no diagnosis. It has not been assessed for
@@ -96,15 +99,17 @@ refuses to start when one is invalid.
 | `MDDB_DICOM_MAX_UPLOAD_BYTES` | `1073741824` (1 GiB) | Largest DICOM file or ZIP in an upload |
 | `MDDB_DICOM_MAX_SERIES_BYTES` | `1073741824` (1 GiB) | Largest series, counted as decoded pixels |
 | `MDDB_DICOM_MAX_ANALYSIS_BYTES` | `1073741824` (1 GiB) | Most memory one [analysis](#large-series-in-an-analysis) may take |
+| `MDDB_DICOM_MAX_ATTACHMENT_BYTES` | `20971520` (20 MiB) | Largest [file added to a clinical event](#attached-files) |
 | `MDDB_DICOM_EMBED` | `false` | Send the module's documents to the embedding, reranking and chat providers ([Providers](#embedding-reranking-and-chat-providers)) |
 | `MDDB_DICOM_DESCRIBE` | `false` | Let users with `write` send images of a series to a language model, which needs [settings of its own](#switching-it-on) |
+| `MDDB_DICOM_SEGMENTER_*` | not set | Connection to a segmentation model of your own ([Connecting the model](#connecting-the-model)) |
 | `MDDB_DICOM_STONE_MODELS` | not set | File with [published models](#published-rates-of-success) for stones, used in place of the table of the server |
 | `MDDB_DICOM_REFERENCE_TABLE` | not set | File with [published reference values](#published-reference-values), used in place of the table of the server |
 
 While authentication is off, the import, the routes and the tools answer `403`
 unless `MDDB_DICOM_ALLOW_NO_AUTH=true`. With authentication on, importing
-images, making or importing a mask and requesting a description need `write` on
-the collection. Everything else needs `read`.
+images, making, importing or choosing a mask, sending a series to a segmentation model
+and requesting a description need `write` on the collection. Everything else needs `read`.
 
 `MDDB_FEATURES_FORCE_OFF=dicom` keeps the module off whatever the panel says.
 
@@ -297,6 +302,7 @@ listed in `problems`.
 | Pixels of one series | `MDDB_DICOM_MAX_SERIES_BYTES` |
 | Series shown in [other planes](#coronal-and-sagittal-images) | 768 MiB decoded, which is 1536 slices of 512 × 512 |
 | Memory of one [analysis](#large-series-in-an-analysis) | `MDDB_DICOM_MAX_ANALYSIS_BYTES`; a series that needs more is measured at reduced resolution |
+| [File of a clinical event](#attached-files) | `MDDB_DICOM_MAX_ATTACHMENT_BYTES`, and 20 files for an event |
 | Imports at the same time | 2 per server |
 
 While the module is on, the limits on the size of a request, on uploads being
@@ -344,6 +350,7 @@ An import writes one document per study and one per series. Each
 [description](#machine-written-descriptions) has a document too, and so have each
 [explanation](#explanation-for-the-patient),
 [stored analysis](#stored-results), [clinical event](#clinical-events),
+[attached file](#attached-files),
 [patient fact](#patient-facts) and [stored calculation](#stored-calculations). All are stored under the language
 `en_US`. Descriptions and explanations hold their own text, and the others a text
 generated by the server. What a clinician entered is in the metadata key
@@ -359,6 +366,7 @@ generated by the server. What a clinician entered is in the metadata key
 | Explanation | `{studyKey}/explanations/{id}`, and the same with `/approved` | `dicomExplanation` |
 | Analysis | `{seriesKey}/analyses/{name}`, and the same with `-options` | `dicomAnalysis` |
 | Clinical event | `dicom/events/{id}` | `dicomEvent` |
+| Attached file | `{eventKey}/attachments/{id}` | `dicomAttachment` |
 | Patient fact | `dicom/facts/{id}/{fact}`, with `/{date}` after it for a height, a weight or a waist | `dicomFact` |
 | Calculation | `{studyKey}/hypotheses/{id}` | `dicomHypothesis` |
 
@@ -463,13 +471,24 @@ numbers are the `centre` of the entry:
 | `novelty.regions` | `unusual` | `relevant` or `notRelevant` |
 | `liverDensity.suggestions` | `density-liver`, followed by the part, such as `-upper-right-part`, and no numbers | `confirmed` or `rejected` |
 
-The key of a decision about a place the [abdominal wall](#the-abdominal-wall), the
-[bowel](#reviewing-the-bowel) or the [vessels](#vessels) list begins with
-`{seriesKey}/findings/wall-`, `bowel-` or `vessels-`. The report lists such a place
-whatever was decided about it.
+The key of a decision about a place that the [spine](#spine), the [aorta](#aorta), the
+[abdominal wall](#the-abdominal-wall), the [bowel](#reviewing-the-bowel) or the
+[vessels](#vessels) list begins with `{seriesKey}/findings/` and `spine-`, `aorta-`,
+`wall-`, `bowel-` or `vessels-`, followed by the `kind` of the place in small letters. For
+the spine and the aorta the `measurement` comes next, because one place can reach several
+limits. The key ends with the `centre`, each number rounded:
+`wall-possiblewalldefect-midline-l4-120-88-254`, `spine-disc-discheight-l4-l5-140-250-256`.
+`reviewStatus` is `confirmed` or
+`rejected`. The report keeps the place in its list, writes the decision and its date
+before it, and has the decisions in `decisions` of the section. A confirmed place that a
+later measurement does not list is named, too.
 
-The [MDDB Viewer](VIEWER.md) writes its decisions this way. The document does not
-say who decided. The [audit log](#audit-trail) has the user of every write.
+The [MDDB Viewer](VIEWER.md) writes its decisions this way. When a decision is written
+or changed as a single document, the server adds the user name as `decidedBy` and the
+time in Unix seconds as `decidedAt`. It replaces what a client sends for these two keys.
+Both stay when the document is written again with the same `reviewStatus`. A decision
+written in a batch or by an update by filter has neither key; its user is in the
+[audit log](#audit-trail).
 
 ## Marking a structure
 
@@ -486,14 +505,27 @@ A mask is made in one of these ways:
 - You name a dense focus from a review, and the server
   [extracts it](#extracting-a-dense-focus).
 - You [import](#importing-a-mask) a label volume made by another program.
+- You send the series to a [segmentation model](#using-a-segmentation-model) that you run.
 
 Every mask is a candidate for a person to check against the images.
 
 ### Finding an organ
 
-In a CT of the abdomen the server finds the `liver`, the `spleen`, the
-`leftKidney`, the `rightKidney` and the `gallbladder` without a point from
+In a CT of the abdomen the server finds these structures without a point from
 you:
+
+| `organ` | What the mask holds |
+|---|---|
+| `liver`, `spleen`, `leftKidney`, `rightKidney`, `gallbladder` | The organ |
+| `stomach`, `urinaryBladder` | Content and wall together. The volume follows how full it is |
+| `pancreas` | The body and the tail, [without the head](#the-pancreas) |
+| `leftPsoas`, `rightPsoas` | The muscle from the spine to where it joins the iliacus |
+| `leftLung`, `rightLung` | The part of the lung in the scan, with its vessels |
+| `leftRibs`, `rightRibs` | The ribs of one side, without the part next to the spine |
+| `leftHipBone`, `rightHipBone`, `sacrum` | The bone |
+| `leftFemoralHead`, `rightFemoralHead` | The ball that fits the head of the thigh bone best |
+
+To look for one of them:
 
 ```bash
 curl -s -X POST http://localhost:11023/v1/dicom/segment \
@@ -511,8 +543,14 @@ The mask gets the English name of the organ as its label unless you send a
 `label`. Use the same label on every date, because comparisons and reviews
 match masks by it.
 
+`mddb-cli dicom organs` and [`POST /v1/dicom/organs`](DICOM-API.md#post-v1dicomorgans)
+[look for all of them](#finding-all-organs) in one call.
+
 The search starts from the spine, the lungs and the pelvis and looks for a
 region with the usual place, size, shape and density of the organ in an adult.
+Bones and lungs are found by the values of bone and air. The `sacrum` is told
+from the spine by the lowest lumbar vertebra, so the server measures the
+[spine](#spine-aorta-and-body) first when nobody has done so.
 It uses fixed rules and no trained model. `checks` in the answer lists what
 was tested, and `confidence` how well the region fits. When the scan ends
 inside the organ, the mask has `incomplete: true` and its volume is a lower
@@ -528,6 +566,7 @@ The server refuses with `409` when it is not sure, and `reason` says why:
 | `outsideRange` | The scan ends before the organ, or too little of it is in the scan |
 | `ambiguous` | Nothing fits well enough, or several regions do |
 | `notFound` | Nothing in the usual place looks like the organ |
+| `noSpine` | For the `sacrum`: the lowest lumbar vertebra was not recognised |
 
 A gallbladder that was removed or is empty gives `notFound`. The rules are made
 for adults with organs in their usual place. Do not rely on them for children,
@@ -535,6 +574,32 @@ a transplanted kidney, mirrored organs or an organ of very unusual size. An
 organ that touches a neighbour of the same density
 over a wide area can include a part of it, so check the outline. When the
 server refuses, grow the region from a point.
+
+### Finding all organs
+
+One request looks for every structure of the table and stores a mask of each it
+finds:
+
+```bash
+mddb-cli dicom organs dicom/2.25.1003/2.25.2003 -c imaging
+```
+
+The answer has one entry for each organ, with a `status`:
+
+| `status` | Meaning |
+|---|---|
+| `found` | The mask is stored. `confidence` says how well the organ passed the checks of the algorithm and is not a probability |
+| `notFound` | Nothing in the usual place looks like the organ. It can still be there |
+| `notAssessable` | The scan or the search does not allow an answer. `reason` is one of the table above, `tooLong` when the time ran out, or `failed` when the server could not finish the work |
+
+An organ that has a mask keeps it, unless you send `replace: true`. A mask you
+corrected or imported is therefore safe. `organs` limits the search to some of them.
+
+`notLocated` lists structures the server does not look for, with the reason: the
+head of the pancreas, the duodenum, the adrenal glands, the prostate, the uterus and
+the ovaries, the heart, and the oesophagus. In a scan without contrast agent they
+have the same density as what they touch, or only a small part of them is in a
+scan of the abdomen. Mark them from points, or import a mask.
 
 ### Growing a region over REST
 
@@ -825,6 +890,163 @@ outline shows it.
 Masks are made separately on every date. Part of the difference between two
 dates can come from another point, another range or another contrast phase.
 
+## Using a segmentation model
+
+The rules of the server find a small number of organs. If you run a segmentation model of
+your own, you can connect it. A clinician then sends a CT series to it, and each structure it
+outlines is stored as a mask like any other.
+
+The model is a separate service that you install and run. MDDB contains no model
+and downloads none. The service has to speak a [small HTTP contract](DICOM-API.md#the-segmentation-service),
+and [`examples/dicom-segmenter`](https://github.com/tradik/mddb/tree/main/examples/dicom-segmenter)
+is a Python service with that contract and a marked place for your model.
+
+> You are responsible for the licence of the model, for whether it may be used with
+> patients, and for where the images go. What it returns is a suggestion for a clinician
+> to check, as are the results of the server itself. It is no diagnosis, and neither MDDB nor
+> this connection has been assessed for conformity as a medical device.
+
+### Connecting the model
+
+```bash
+export MDDB_DICOM_SEGMENTER_URL=https://segmenter.example.org
+export MDDB_DICOM_SEGMENTER_TOKEN="$(cat /run/secrets/segmenter-token)"
+```
+
+Nothing is sent while the URL is empty. The server also needs authentication, even with
+`MDDB_DICOM_ALLOW_NO_AUTH=true`. `GET /v1/features` has `dicomSegmenter: true` when the
+connection can be used.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `MDDB_DICOM_SEGMENTER_URL` | not set | Address of the service |
+| `MDDB_DICOM_SEGMENTER_TOKEN` | not set | Sent as `Authorization: Bearer` |
+| `MDDB_DICOM_SEGMENTER_ALLOW_HTTP` | `false` | Allow an address without TLS other than loopback. Patient images then cross the network unencrypted |
+| `MDDB_DICOM_SEGMENTER_TIMEOUT_MS` | `1800000` | Most time for one series, 4 hours at most |
+| `MDDB_DICOM_SEGMENTER_MAX_JOBS` | `1` | Jobs at the same time, 1 to 8 |
+| `MDDB_DICOM_SEGMENTER_NAMES` | not set | File that says [what the names of the model mean](#names-of-structures) |
+| `MDDB_DICOM_MCP_SEGMENTER` | `false` | Let MCP clients send series to the model and ask for its outlines |
+
+To try the connection, start the example on the same machine and set the URL to
+`http://127.0.0.1:8900`. It marks every voxel from 300 HU on and says nothing about a patient:
+
+```bash
+cd examples/dicom-segmenter
+SEGMENTER_TOKEN="$MDDB_DICOM_SEGMENTER_TOKEN" uv run service.py
+```
+
+The address comes only from this setting; no request can name another. A service in a
+private network needs [`MDDB_OUTBOUND_ALLOWLIST` or `MDDB_OUTBOUND_ALLOW_PRIVATE`](config.md).
+The certificate is always checked. For one from a private authority, point
+`SSL_CERT_FILE` at a file with its root certificate.
+
+### Sending a series
+
+```bash
+curl -s -X POST http://localhost:11023/v1/dicom/segmenter/run \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"collection": "imaging", "key": "dicom/2.25.1003/2.25.2003"}'
+```
+
+This needs `write` on the collection. With `study` in place of `key`, every suitable series
+of the study is sent, one after the other. The answer is a job. Ask for it with
+[`GET /v1/dicom/segmenter/job`](DICOM-API.md#segmentation-model) until its `state` is no longer
+`running`, or let the CLI wait:
+
+```bash
+mddb-cli dicom segmenter run dicom/2.25.1003/2.25.2003 -c imaging
+```
+
+An AI client can start a job only with `MDDB_DICOM_MCP_SEGMENTER=true`, and never for a head or a face.
+Without the setting the tool `dicom_segmenter_run` is not listed and refuses calls, and so does
+`prefer: segmenter` in the tools `dicom_segment` and `dicom_organs`. Asking about the model and its
+jobs, and ending a job, work in both cases.
+
+Jobs are kept in memory. A restart of the server ends the running ones, and the masks they
+had stored stay.
+
+What is sent:
+
+- the Hounsfield units of all voxels, with −1024 for pixels outside the image;
+- the number of slices, rows and columns, the size of a voxel, and the position and direction
+  of the volume in the scanner;
+- a random number for the job.
+
+No DICOM header, name, date, UID, key, subject ID or description is sent. The voxels
+themselves are a picture of the body, though, and the surface of a head can show who it
+belongs to. Treat them as patient data.
+
+| Series | Answer |
+|---|---|
+| Not in Hounsfield units, or not one evenly spaced stack | Refused: `notCT`, `geometry` |
+| Marked as containing burned-in text | Refused: `burnedIn` |
+| Does not say whether it contains burned-in text | Refused with `MDDB_DICOM_BURNED_IN=strict`, sent otherwise |
+| Shows a [head or a face](#heads-and-faces) | Refused as `recognizable` unless the request has `allowRecognizable: true` |
+
+In a study such a series is skipped and the job says why.
+
+### Names of structures
+
+A structure whose name is that of an [organ of the server](#finding-an-organ) is stored as
+that organ. Upper and lower case, separators and the order of the words do not matter:
+`kidney_left`, `Left Kidney` and `leftKidney` are the same. Any other structure keeps the name
+the model gave it, and its `structure` is `model:` with that name.
+
+To map other names, or to leave a structure out, write a JSON file and name it in
+`MDDB_DICOM_SEGMENTER_NAMES`. An empty text means that no mask is stored:
+
+```json
+{"hepar": "liver", "ren_sinister": "leftKidney", "table": ""}
+```
+
+The `pancreas` of a model is not taken for that of the server, which is only the body and the
+tail, because the two volumes cannot be compared. If your model outlines the same part, map it
+in the file.
+
+If two names lead to the same organ, both structures are stored under their own names,
+because the server cannot tell which one you want.
+
+### Which outline counts
+
+A series can have an outline the server found and one of the model for the same organ. All of them stay
+stored, and reports, reviews and comparisons use one of them, the current one:
+
+1. An outline that is not [out of date](#replacing-and-deleting-masks) before one that is.
+2. One that was not rejected before one that was.
+3. The one a person chose last.
+4. One a person confirmed.
+5. The outline of the server, or one a person made, before that of a model.
+6. Of several results of models, the newest.
+
+The first line that tells two outlines apart decides.
+
+So a new result of the model changes nothing in a report until a person confirms or
+chooses it, unless the organ had no outline before. To choose, take the key of the mask from
+the timeline:
+
+```bash
+mddb-cli dicom current "$MASK_KEY" -c imaging
+```
+
+The timeline marks the `current` outline and names the `source` of each. The report gives the
+`source` and the `model` of each organ and lists the others under `otherOutlines`.
+
+When the same version of a model works on a series again, it replaces its own masks, except
+those a person confirmed, rejected or chose. Masks of other versions stay. If every outline of
+an organ is out of date, the report names the organ under `notReviewed` until one is made again.
+
+A request that [names an organ](#finding-an-organ) can take the outline of the model with
+`"prefer": "segmenter"`. It uses a stored result and never sends anything. Without a usable one the server
+looks for the organ itself, and `fallback` in the answer says why.
+
+### Vectors of the model
+
+A model can return vectors with the labels, for a whole structure and for single places in it. They
+are stored with the masks and deleted with them. A review
+compares them with `"novelty": {"space": "segmenter"}` ([Unusual regions](#unusual-regions)).
+Vectors are only compared with those of the same version of the same model, so run the
+model on the earlier dates and the reference studies too.
+
 ## Reviewing a structure
 
 A review measures one mask and lists the places in it that a clinician may
@@ -860,11 +1082,13 @@ robust standard deviations from the median of the structure, such as a cyst
 or a denser nodule. The values are averaged over about 6 mm, so smaller
 details do not appear, and the outer 3.5 mm of the structure are not searched.
 In a kidney the hollow with fat, vessels and the collecting system is left
-out; a part next to it can belong to it.
+out; a part next to it can belong to it. The stomach, the lungs and the bones are
+uneven by nature, so no parts are listed for them, only sizes, density and
+changes.
 
 ### Dense foci and stones
 
-In a kidney and the gallbladder, `denseFoci` lists groups of voxels that are
+In a kidney, the gallbladder, the urinary bladder and the pancreas, `denseFoci` lists groups of voxels that are
 much denser than the organ: 130 HU or more, and higher in a noisy scan. Each
 has its size along three axes, its largest diameter in mm, its volume in mm³,
 its density, its place, and a suggestion of what it may be:
@@ -872,8 +1096,9 @@ its density, its place, and a suggestion of what it may be:
 | `suggestion` | When |
 |---|---|
 | `possibleStone` | Compact and as dense as calcium, in or next to the collecting system or in the gallbladder |
+| `possibleBladderStone` | The same in the urinary bladder |
 | `vesselCalcification` | At the hilum, where the renal vessels enter |
-| `parenchymalCalcification` | Surrounded by the tissue of the kidney, away from the collecting system |
+| `parenchymalCalcification` | Surrounded by the tissue of the kidney, away from the collecting system, or in the pancreas |
 | `undetermined` | None of these fits clearly |
 
 `confidence` says how clearly the focus meets the rules. It is at most 0.9 and
@@ -908,7 +1133,7 @@ In a kidney, each dense focus is also measured as a possible stone, whatever its
 
 | Part | What it has |
 |---|---|
-| `size` | The largest diameter and where it lies, the diameters along the axes of the stone and of the patient, the volume, and the volume of an ellipsoid with the three diameters of the patient's axes |
+| `size` | The largest diameter and where it lies, the diameters along the axes of the stone and of the patient, the volume, and the volume of an ellipsoid with the three diameters of the patient's axes. The largest diameter and the volume are those of the focus in the review, with the same errors |
 | `density` | Mean, median, highest value, and the mean of the inner part. `bias: "low"` marks a focus so small that its mean reads too low |
 | `skinDistance` | The distance from the focus to the skin along three lines, to the side, obliquely and to the back, with the fat, soft tissue, bone and gas each one passes, and their mean |
 | `position` | The third of the kidney. `thirdsPossible` lists two when the focus lies at a border within the error |
@@ -925,8 +1150,9 @@ is `null` with a `reason`. The distance to the skin is missing when the back or 
 side of the patient lies outside the scanned field. The way out of the calyx
 (`collectingSystem`) is not measured, because the server has no outline of the calyces.
 
-The first 20 dense foci of a kidney on a date are measured. The others have a
-`stoneFactsReason` in place of `stoneFacts`.
+The 20 dense foci of a kidney with the largest volume are measured on each date. The
+others have a `stoneFactsReason` in place of `stoneFacts`. The `caveats` of the review
+and the limits of the report say for which date foci were left out, and how many.
 
 `history` of a focus in `focusHistory` has the changes of its size, volume, density
 and place from date to date. A rate per year is given when at least 30 days lie
@@ -946,8 +1172,8 @@ the citation with its DOI, and in `checkedAgainst` whether the numbers were comp
 with the `fullText` or the `abstract` of the publication.
 
 A model for stones of another size, or for patients of another age, has
-`applicable: false`, its `reasons`, and no estimate. When the age of the patient is
-not known, a note says that it could not be checked.
+`applicable: false`, its `reasons`, and no estimate. So has a model with a limit that
+cannot be checked, with a reason such as `age not known`.
 
 The rates are those of the cited study groups. They carry over to one patient only
 approximately and this software has not validated them. Show the `statement` of the
@@ -958,6 +1184,28 @@ some of them. To use other models, set `MDDB_DICOM_STONE_MODELS` to a JSON file 
 the form of
 [`models.json`](https://github.com/tradik/mddb/blob/main/services/mddbd/internal/stonefacts/models.json).
 It replaces the whole table. The server refuses to start with a file it cannot use.
+
+In the urinary bladder a dense focus is suggested as a `possibleBladderStone`. It
+can also lie in the wall, or in the end of a ureter. In the pancreas a dense focus is
+suggested as a `parenchymalCalcification`; calcium in the wall of the splenic artery,
+which runs along the pancreas, looks the same.
+
+### The pancreas
+
+For a mask of the `pancreas`, `pancreasDensity` has the thickness of the body and of
+the tail, each as the diameter of the largest ball that fits inside, and the
+mean density. When the series has a mask of the spleen, it adds the difference from
+the spleen, with its error, and whether it is larger than that error.
+
+What a scan without contrast agent does not show:
+
+- Small focal lesions have the density of the tissue around them and cannot be seen.
+  An empty list says nothing about them.
+- The head of the pancreas cannot be told from the duodenum, so the mask leaves it out.
+  The volume is that of the body and the tail.
+- The width of the duct is not measured.
+
+Fat between the lobes lowers the density and makes the outline less certain.
 
 ### Density of the liver
 
@@ -1097,7 +1345,9 @@ they are compared with, in density or in texture. The structure is divided
 into overlapping cubes of 16 mm, and each cube is described by a vector of 26
 numbers: its values, their spread, edges, texture and place. The vectors of a
 mask are kept with it, so the next review is faster, and they go when the mask
-goes. No model and no outside service is involved.
+goes. They are made in the server, without a model. `space: segmenter` compares the vectors
+of your own [segmentation model](#vectors-of-the-model) instead, and `space` in the answer says
+which were used.
 
 Each cube is compared with the most similar ones of up to four sets:
 
@@ -1129,10 +1379,11 @@ organs depend on age, sex and size. For some of them the server gives
 [published reference values](#published-reference-values) for people like the
 patient, and the [report](#patient-facts) gives sizes per height and body surface.
 
-With [`MDDB_DICOM_KEEP_DEMOGRAPHICS=true`](#facts-about-the-patient) studies hold the
-sex and the age band of the patient. The set `reference` then takes only
-subjects of the same sex and of the same or the next age band. Masks whose
-study does not state both are used and counted as `unknown`.
+The sex and the age band of a patient are known when a clinician
+[entered](#patient-facts) the sex and the year of birth, or when studies are imported with
+[`MDDB_DICOM_KEEP_DEMOGRAPHICS=true`](#facts-about-the-patient). The set `reference`
+then takes only subjects of the same sex and of the same or the next age band. Masks of a
+patient for whom both are not known are used and counted as `unknown`.
 `matchDemographics: false` switches the filter off, and
 `demographics` in the answer says what was applied. Weight and height are not used
 for this.
@@ -1371,6 +1622,7 @@ errors that follow from the voxel size grow with it.
 | Abdominal wall | Openings of a few millimetres may be missed |
 | Bowel | Small bubbles of gas and small outpouchings may be missed |
 | Vessels | Not made. The branches to the organs are a few voxels wide, and their widths and narrowings would be wrong |
+| Appendix, attachments of tendons | Not made. The appendix and the foci are a few voxels wide and would be averaged away |
 
 A refusal with `tooLarge` has the setting, its value and the memory needed in `limit`,
 and as a sentence in `operator`. With a higher setting, restart the server: results
@@ -1418,7 +1670,7 @@ heights their names, and without them the opening of the diaphragm is not assess
 | `unclearPlaces` | Places where the layer cannot be followed and nothing with a border of its own lies beyond it. They are no suggestions, and there are nearly always some: the line between the rectus muscles is often thinner than a voxel |
 | `stomaLike` | Places where contents with gas reach the skin through the wall, as at a stoma |
 | `midline` | The [distance between the rectus muscles](#distance-between-the-rectus-muscles) |
-| `groin` | The thickest structure in front of the pubic bone on each side, and the difference between the sides |
+| `groin` | The thickest structure in front of the pubic bone on each side, and the difference between the sides. `calibreMm` is `null` with a `reason` when no structure was found |
 | `hiatus` | How far something reaches above the opening of the diaphragm, and its width |
 | `assessedShare`, `notAssessed` | How much of the front and side wall was looked at, and the parts that were not, with the reason |
 
@@ -1455,8 +1707,8 @@ What the analysis cannot do:
 
 `/v1/dicom/wall/compare` lays two series of one subject on each other by the
 vertebrae, or else by the umbilicus. It matches the places of both dates and gives
-the change of their sizes and of the largest distance between the rectus muscles. A
-warning says when that distance was measured at different heights. A place that is
+the change of their sizes and of the largest distance between the rectus muscles.
+`beyondMeasurementError` says whether a change is larger than its error. A warning says when that distance was measured at different heights. A place that is
 found at one date only can be missing at the other because of the scan.
 
 `storeMasks` stores what lies beyond the wall at every place to review.
@@ -1468,7 +1720,7 @@ found at one date only can be missing at the other because of the scan.
 
 | Field | Meaning |
 |---|---|
-| `zMm`, `slice` | The height in the axes of the patient, and the closest slice of an axial series |
+| `zMm`, `slice` | The height in the axes of the patient, and the slice the place lies in |
 | `level` | The vertebra at that height. `levelUnknown` has the reason when there is none |
 | `fromUmbilicusMm`, `fromXiphoidMm` | The height over the umbilicus and over the lower end of the sternum, positive towards the head. `value` is `null` with a `reason` when the landmark was not found or lies outside the scan |
 | `nearCostalMargin` | `true` when a rib lies within 10 mm of the space between the muscles. There the muscles run apart along the ribs in everyone, so a large distance says little |
@@ -1481,8 +1733,9 @@ across a muscle too large.
 
 `umbilicus` and `xiphoid` hold the landmarks with the `checks` they went through. When
 one check failed, `certain` is `false` there and in every distance taken from the
-landmark. The sternum is followed to where its bone ends; a tip of cartilage does not
-show.
+landmark. In a patient who lies on the front the umbilicus is pressed flat; when it is
+doubtful for that, `umbilicus.reason` says so. The sternum is followed to where its bone
+ends; a tip of cartilage does not show.
 
 `aboveReference` lists the parts of the midline over which the muscles are farther
 apart than `midlineReferenceMm`, with the length and its error and the vertebrae at
@@ -1559,8 +1812,8 @@ What the analysis cannot do:
   for. `outpouchingsAssessed` says over how much of the length they were.
 
 `/v1/dicom/bowel/compare` compares two series of one subject. Gas, fluid, calibre and
-levels change from hour to hour, so their changes are given as numbers and nothing is
-flagged. Only outpouchings and abrupt changes of the calibre are matched between the
+levels change from hour to hour. Their changes have `beyondMeasurementError` like all
+others, and the report never marks them for review. Only outpouchings and abrupt changes of the calibre are matched between the
 dates. `notJudged` says why a change is not held against its error, such as another
 position of the patient or another part of the abdomen in the scan.
 
@@ -1654,6 +1907,133 @@ change is also larger than its error:
 
 `storeMasks` stores the branches of each system, the vena cava, the calcium and every
 place to review. The aorta has its mask in [its own analysis](#aorta).
+
+## The appendix
+
+This analysis looks for the appendix in a CT of the abdomen. It starts at the caecum,
+follows a thin tube from it to its end and measures it:
+
+```bash
+curl -s -X POST http://localhost:11023/v1/dicom/appendix \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"collection": "imaging", "key": "dicom/2.25.1003/2.25.2003"}'
+```
+
+`mddb-cli dicom appendix` and the MCP tool `dicom_appendix` give the same results. The
+fields are listed under [`POST /v1/dicom/appendix`](DICOM-API.md#post-v1dicomappendix).
+The server measures the [bowel](#reviewing-the-bowel) first when that was not done,
+because the caecum comes from it.
+
+Read `status` before anything else:
+
+| `status` | What it means |
+|---|---|
+| `found` | A thin tube leaves the caecum and ends blind. The measurements are about this tube |
+| `uncertain` | The tube may be the appendix, a vessel or a collapsed loop of bowel. This is the most a scan without contrast agent gets |
+| `notFound` | The scan would show a tube a few millimetres wide, and there was none like the appendix |
+| `notAssessable` | The scan allows no answer, and `reasons` says why: the caecum was not found, the slices are too thick, the scan ends near the caecum, or no tube was seen and there is no contrast agent or too little fat to rule one out |
+
+None of them says that the appendix is healthy, inflamed or missing.
+
+| Field | What it holds |
+|---|---|
+| `largestDiameterMm`, `lengthMm` | The largest outer diameter, and the length as far as the tube was followed |
+| `wall` | The thickness of the wall, where the scan can resolve it, or the reason why there is none |
+| `content`, `denseContent` | What the tube holds by density, and dense objects in it. A compact one as dense as calcium is a possible appendicolith |
+| `fat` | The density of the fat around the tube against fat elsewhere in the same scan. `raised` is `true` when the difference is larger than its error |
+| `freeFluid` | Fluid without a wall within 30 mm of the tube |
+| `position` | Behind or below the caecum, or down into the pelvis, when that is clear |
+| `placesToReview` | Dense objects, denser fat, fluid, and a diameter from your own limit on, each with its reasons |
+
+| Option | Default | Meaning |
+|---|---|---|
+| `reviewDiameterMm` | none | Outer diameter from which the tube is listed for review. The server has no limit of its own |
+| `maxDiameterMm` | 20 | The widest tube that is followed |
+| `denseHu` | 200 | Density from which content counts as dense |
+| `maxSliceMm`, `maxInPlaneMm` | 3 and 1.2, which are also the highest values | The largest distance of slices, and the largest pixel, that are measured |
+| `factor` | 1 | How many times its error a change must exceed in a comparison |
+
+`confidence` is the part of the `checks` that passed. It is not a probability.
+
+What the analysis cannot do:
+
+- The method was not validated in patients.
+- Without contrast agent the followed tube is at most `uncertain`, however well it fits.
+- Inflammation, tumours and perforation are not assessed.
+- When the bowel analysis took another loop for the caecum, the search was in the wrong
+  place.
+- Small vessels, a collapsed end of the small bowel and an ovary can look like a part of
+  the appendix.
+- Where the tube touches bowel or muscle its edge does not show, and its end can be
+  missed.
+
+`/v1/dicom/appendix/compare` compares two series of one subject. The differences are held
+against their error only when the appendix was `found` on both dates. It moves and fills
+from hour to hour, so a difference need not mean anything for its health.
+
+## Attachments of tendons
+
+This analysis looks for calcium where tendons are attached to the pelvis and the upper
+thigh: at the iliac crest, both front iliac spines, the ischial tuberosity, the greater
+and the lesser trochanter, the pubic symphysis and along the iliopsoas tendon. It also
+measures the iliopsoas muscle on both sides.
+
+CT does not show tears or inflammation of tendons, and this analysis says nothing about
+them.
+
+```bash
+curl -s -X POST http://localhost:11023/v1/dicom/entheses \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"collection": "imaging", "key": "dicom/2.25.1003/2.25.2003"}'
+```
+
+`mddb-cli dicom entheses` and the MCP tool `dicom_entheses` give the same results. The
+fields are listed under [`POST /v1/dicom/entheses`](DICOM-API.md#post-v1dicomentheses).
+The scan has to show both hip joints, the pubic bones and the front iliac spines. `sites`
+says which places were looked at: a tendon outside the scan is listed as not assessed.
+
+Every focus in `foci` has its size, volume, density, its distance to the bone and one of
+these kinds:
+
+| `kind` | Meaning | Suggested for review |
+|---|---|---|
+| `possibleTendonCalcification` | Lies in soft tissue, apart from the bone | yes |
+| `continuousWithBone` | An outgrowth of the bone, or calcium so close to it that the two cannot be told apart | yes |
+| `mayBeVascular` | Lies where large vessels run, or at the wall of one that was followed | no |
+| `possiblePhlebolith` | Small and round, among the veins of the pelvis | no |
+
+Dense tissue inside the outline of a bone is part of the bone and is not listed. The same
+goes for dense tissue 30 mm long or longer that runs along a bone, so a strip of calcium of
+that length beside a bone is missed.
+
+Run `/v1/dicom/vessels` on the same series first to tell more calcium of the vessels
+apart. `separateFromBoneConfidence` says how clearly a gap shows between the focus and the
+bone. This value and `confidence` are not probabilities.
+
+`iliopsoas` has the cross-section and the mean density of both muscles, 60 mm above the
+femoral heads or 10 mm below the iliac spine where that is lower, and the difference
+between the sides with its error. The area depends on how far the hip is bent.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `denseHu` | from the scan | Density from which something counts as dense. By default 130 HU or 10 times the noise above soft tissue, and at least 350 HU when contrast agent was given or the scan does not say |
+| `leastVolumeMm3` | 10 | The least volume of a focus |
+| `maxDistanceMm` | 20, at most 40 | How far from a site a focus may lie |
+| `maxSliceMm`, `maxInPlaneMm` | 3 and 1.5, which are also the highest values | The largest distance of slices, and the largest pixel, that are measured |
+| `factor` | 1 | How many times its error a difference must exceed |
+
+What the analysis cannot do:
+
+- A list without foci does not mean that the tendons are healthy.
+- A focus near a site can also lie in a bursa, a muscle, a vessel or the capsule of the
+  hip joint.
+- The back of the iliac crest, the sacrum, and tendons of the knee, foot and shoulder are
+  not looked at.
+- The sites are found by their usual position against the femoral head. The method was
+  not validated in patients.
+
+`/v1/dicom/entheses/compare` matches the foci of two series by their place against the
+femoral head and gives the changes of their size and of both muscles.
 
 ## Published reference values
 
@@ -1826,8 +2206,8 @@ The server [reviews](#reviewing-a-structure) every organ that has a mask, with t
 default limits, and compares it by [vectors](#unusual-regions) with itself, with
 earlier dates and with the other kidney. Organs without a mask are not in the
 report, so [find them](#finding-an-organ) first. The analyses of the spine, the
-aorta, the body, the abdominal wall, the bowel and the vessels are in it
-[as far as they were made](#spine-aorta-and-body-over-time). The report has:
+aorta, the body, the abdominal wall, the bowel, the vessels, the appendix and the
+attachments of tendons are in it [as far as they were made](#spine-aorta-and-body-over-time). The report has:
 
 - how the scan was made, and whether contrast agent was stated or is visible;
 - for each organ its size, density and shape, how it was outlined, and its values
@@ -1837,8 +2217,9 @@ aorta, the body, the abdominal wall, the bowel and the vessels are in it
   [clinician's decision](#findings), `unconfirmed`, and `seenBeforeOnly` for a focus
   that only an earlier scan shows;
 - the [spine, the aorta and the body](#spine-aorta-and-body), the
-  [abdominal wall](#the-abdominal-wall), the [bowel](#reviewing-the-bowel) and the
-  [vessels](#vessels), with the marked places as notes, what was not assessed, and
+  [abdominal wall](#the-abdominal-wall), the [bowel](#reviewing-the-bowel), the
+  [vessels](#vessels), the [appendix](#the-appendix) and the
+  [attachments of tendons](#attachments-of-tendons), with the marked places as notes, what was not assessed, and
   their history;
 - the dense foci of the kidneys [measured as possible stones](#measurements-of-a-stone),
   with reference points, published rates and their changes over time, under `stoneFacts`,
@@ -1878,15 +2259,17 @@ point to a person.
 
 ### Spine, aorta and body over time
 
-The sections `spine`, `aorta`, `body`, `wall`, `bowel` and `vessels` show the study and,
-under `overTime`, every earlier study of the subject that has a CT series:
+The sections `spine`, `aorta`, `body`, `wall`, `bowel`, `vessels`, `appendix` and
+`entheses` show the study and, under `overTime`, every earlier study of the subject that has a CT series:
 
 - `dates` has the measurements of each date: for the spine the heights, the density
   and the canal of every vertebra, the disc spaces and the offsets; for the aorta its
   largest diameter and that of each part, the length and the calcium; for the body the
   areas, the circumference, the density of the muscles and the volumes; for the wall the
   sizes of the places, the midline and the groins; for the bowel the contents, the
-  calibres and the outpouchings; for the vessels the diameters and the calcium.
+  calibres and the outpouchings; for the vessels the diameters and the calcium; for the
+  appendix the status and the size of the tube; for the attachments of tendons the foci
+  and the iliopsoas muscles.
 - `changes` compares each measured date with the one before, and the last with the
   first, in the way of [Two dates](#two-dates). Each difference has the values of both
   dates. When two scans cannot be matched, `limits` says why.
@@ -1897,7 +2280,9 @@ under `overTime`, every earlier study of the subject that has a CT series:
   some of the scans were made with contrast agent, and the circumference when the
   patient lay differently. The vessels have none when the scans were made at different
   phases of the contrast agent, the wall only one, for the largest distance between the
-  rectus muscles, and the bowel none, because its content changes from hour to hour.
+  rectus muscles, and the bowel and the appendix none, because their
+  content changes from hour to hour. The attachments of tendons have one for the area of
+  each iliopsoas muscle.
 
 A date that was never measured stays in the list with `notMeasured`. The report does
 not measure it unless you ask for that:
@@ -1969,6 +2354,9 @@ is used. The values of the spine have no error, so for them only the
 | `spleenMeanHu` | Mean density of the spleen, measured like the liver. |
 | `liverMinusSpleenHu` | Density of the liver less that of the spleen. Without contrast agent a healthy liver is usually the denser of the two. |
 | `liverToSpleenRatio` | Density of the liver over that of the spleen. |
+| `pancreasBodyThicknessMm` | Diameter of the largest ball that fits into the half of the outlined pancreas at the middle of the body. |
+| `pancreasTailThicknessMm` | Diameter of the largest ball that fits into the half of the outlined pancreas at the side of the body. |
+| `pancreasMinusSpleenHu` | Density of the outlined pancreas less that of the spleen in the same series. Fat between the lobes of the pancreas lowers it. |
 | `partSpreadHu` | Largest less smallest median of the four parts of the liver. |
 | `displacementMm` | Distance from the place at the date before, after the outlines were laid on each other. |
 | `placePeakHu` | Highest average over about 2 mm at the place of the focus in this scan. |
@@ -2068,6 +2456,22 @@ is used. The values of the spine have no error, so for them only the
 | `vesselTypicalMm` | Usual diameter of the whole vessel, of a circle with the same area. |
 | `vesselNarrowestPercent` | How much smaller the diameter is at the narrowest place than that of the same vessel before and behind. |
 | `vesselCalibreMm` | Diameter at a place along the vessel, of a circle with the same area. |
+| `appendixDiameterMm` | Largest outer diameter of the tube that may be the appendix, of a circle with the same area. |
+| `appendixLengthMm` | Length of the tube along its middle, as far as it was followed. It may go on beyond that. |
+| `appendixWallMm` | Thickness of its wall, only where the scan can resolve it. |
+| `appendixFatHu` | Mean density of the fat around the tube. |
+| `appendixFatDifferenceHu` | Fat around the tube less fat elsewhere in the same scan. |
+| `appendixDenseLongestMm` | Longest diameter of a dense object inside the tube. |
+| `appendixDenseHu` | Mean density of a dense object inside the tube. |
+| `enthesisPlacesToReview` | Number of dense places at the attachments of tendons suggested for review. |
+| `enthesisLongestMm` | Longest diameter of a dense focus at an attachment. |
+| `enthesisVolumeMm3` | Volume of a dense focus at an attachment. |
+| `enthesisMeanHu` | Mean density of a dense focus at an attachment. |
+| `enthesisToBoneMm` | Smallest distance between a dense focus and the bone. |
+| `iliopsoasAreaCm2` | Cross-section of the iliopsoas muscle at the level the section names. |
+| `iliopsoasMeanHu` | Mean density of the iliopsoas muscle at that level. |
+| `iliopsoasAreaDifferenceCm2` | Cross-section of the left less the right iliopsoas muscle. |
+| `iliopsoasDensityDifferenceHu` | Density of the left less the right iliopsoas muscle. |
 | `ageYears` | Age at the study, from the year of birth. Before the birthday the patient is one year younger. |
 | `bodyMassIndex` | Weight over the square of the height, both stated. |
 | `bodySurfaceAreaM2` | Surface of the body, estimated from the stated height and weight by the formula of Mosteller. |
@@ -2082,8 +2486,8 @@ is used. The values of the spine have no error, so for them only the
 ## History of a subject
 
 `GET /v1/dicom/history` puts everything known about one subject in order of date:
-the studies, what clinicians entered, their decisions about findings, their
-conclusions, approved explanations and stored calculations, with the days between
+the studies, what clinicians entered, their decisions about findings and
+places, their conclusions, approved explanations and stored calculations, with the days between
 them. It then lists each organ and each followed finding with what every study
 shows of it, and the [facts about the patient](#patient-facts) with what they give
 together with the measurements of each study.
@@ -2103,10 +2507,14 @@ organ to fill it in, and run it again after a restart of the server. The results
 the analyses of a whole series are [stored](#stored-results) and stay. An outline
 made before the series changed is `stale`.
 
-A decision or a conclusion has the day on which it was last written. Who wrote it is
-in the [audit log](#audit-trail) only.
+A decision has the day on which it was made and the [user](#findings) in `decidedBy`. It
+is about a finding, or about a `place` that an analysis of a whole series listed, such as
+a gap in the abdominal wall. The `state` of the place is `listed`, `notListed` when the
+stored result no longer has it, or `notAnalysed` when no result is stored. A conclusion has the day on which it was last written, and its user is in the
+[audit log](#audit-trail).
 
-`deidentify=true` leaves out the subject, keys, dates, notes and user names, and
+`deidentify=true` leaves out the subject, keys, dates, notes, attached files and user
+names, [rounds](#sizes-without-identification) the height, the weight and the waist, and
 counts days from the first entry.
 
 ### Clinical events
@@ -2179,11 +2587,40 @@ with the text of a report, or both.
 
 The range and the flag of an item are those printed on the result. The server keeps
 names, units, ranges and flags as they are entered. It converts no units, has no ranges
-of its own for these values and does not say whether one is normal. Files cannot be
-attached. `mddb-cli dicom results` lists, adds and removes results.
+of its own for these values and does not say whether one is normal. `mddb-cli dicom
+results` lists, adds and removes results.
 
 An entry can have 30,000 bytes in all, which a long conclusion with many items can
 exceed. Enter such a result as two.
+
+### Attached files
+
+Users with `write` can add the paper of a laboratory or a picture to an event or a
+result:
+
+```bash
+curl -s -X POST http://localhost:11023/v1/dicom/attachments/add \
+  -H "Authorization: Bearer $TOKEN" \
+  -F collection=imaging -F event=dicom/events/5f1c0a9be2d74c33 -F file=@blood.pdf
+```
+
+`file` comes last in the form. The server takes PDF, PNG, JPEG and plain text in UTF-8,
+and tells the type from the content of the file. A file can have up to
+`MDDB_DICOM_MAX_ATTACHMENT_BYTES`, and an event up to 20 files.
+
+`attachments` of an event lists its files with `name`, `type`, `sizeBytes` and the
+`sha256` of the content. `GET /v1/dicom/attachments` with the `key` of one downloads it
+and needs `read`. The answer tells a browser to save the file and not to display it. The
+server does not scan files for malware and does not take out what a file says about the
+person.
+
+Files are encrypted when the [collection is](SECURITY.md); their names are metadata,
+which is not. They go with their event, or with `POST /v1/dicom/attachments/delete`.
+Search does not find their content, no model gets it, and there is no MCP tool for them.
+MCP clients and de-identified answers get the number of files in `attachmentCount`, and
+no names.
+
+`mddb-cli dicom attachments` adds, downloads and removes files.
 
 ### Patient card
 
@@ -2195,7 +2632,8 @@ exceed. Enter such a result as two.
 - the events, each with the notes and results that belong to it;
 - the results by type of examination, with the numbers of the same name and unit over
   the dates as a series for a chart;
-- the decisions, conclusions, approved explanations and stored calculations.
+- the decisions about findings and places, conclusions, approved explanations and stored
+  calculations.
 
 ```bash
 curl -s 'http://localhost:11023/v1/dicom/card?collection=imaging&subjectId=SUBJ-001' \
@@ -2212,8 +2650,9 @@ know. Such an item keeps its numbers under the name `other`. There is no MCP too
 the card.
 
 The [study report](#study-report) lists the notes, results and laboratory values that
-belong to the study, or to an organ or a finding it shows, under `entered`. It draws
-nothing from them.
+belong to the study, or to an organ or a finding it shows, under `entered`. An entry
+about a dense focus also appears in the reports of later studies that show the same
+focus. The report draws nothing from the entries.
 
 ## Patient facts
 
@@ -2237,7 +2676,8 @@ curl -s -X POST http://localhost:11023/v1/dicom/facts/set \
   }'
 ```
 
-`mddb-cli dicom facts set` does the same. No MCP tool changes facts.
+`mddb-cli dicom facts set` does the same, and `mddb-cli dicom facts delete` removes a
+fact. No MCP tool changes facts.
 
 | Fact | What to enter |
 |---|---|
@@ -2262,9 +2702,20 @@ the [files of a study](#facts-about-the-patient) state with the source `dicom`. 
 study the server takes the value a clinician entered, and that of the files when there
 is none. When both exist and differ, the report shows the other one in `statedInFiles`.
 
-Of several values from one source the one taken nearest to the study is used. A weight
-or a waist counts up to 180 days before or after the study, and so does the height of a
-patient younger than 20 years. The height of an adult counts at any date.
+The report, the [body analysis](#body) and its comparison, the
+[reference values](#published-reference-values) and the choice of
+[comparable subjects](#age-and-sex) all use the value found this way.
+
+Of several values from one source the one taken nearest to the study is used, and
+`measuredDaysFromStudy` says how many days lie between them, below 0 for one taken before
+the study. A weight or a waist holds for 180 days before and after the day it was taken,
+and so does the height of a patient younger than 20 years. The height of an adult holds
+at any date.
+
+An entered value outside these 180 days gives way to one from the files inside them. When
+there is none, it is still used. It then has `outsideWindow: true` and a `warning`,
+which the report repeats under `limits`, and `GET /v1/dicom/facts/needed` keeps asking
+for a newer value.
 
 ### Calculated values
 
@@ -2293,9 +2744,17 @@ An organ that the scan cuts off, or whose outline is older than its series, give
 `organVolumeIndex`. When a fact is missing, `missing` names it with the values left
 out, and so do the `limits` of the report.
 
-De-identified answers keep the sex, the flags, the height, the weight and the values
-worked out from them. They give the age band in place of the year of birth and the age,
-and leave out all dates and years. MCP clients and the
+### Sizes without identification
+
+De-identified answers keep the sex and the flags. They give the age band in place of the
+year of birth and the age, and leave out all dates and years. The height is rounded to
+5 cm, the weight to 5 kg and the waist to 5 cm, in a report, a history and a card alike.
+The [calculated values](#calculated-values) are not rounded. Somebody who has the body
+mass index and the body surface area can work out the height and the weight from them, so
+take the calculated values out too before you give such an answer to people who must not
+learn these.
+
+MCP clients and the
 [explanation for the patient](#explanation-for-the-patient) get none of the facts and
 none of these values, unless `MDDB_DICOM_MCP_IDENTIFIERS=true` allows it for MCP.
 
@@ -2584,8 +3043,8 @@ them, and a backup rule made by one does not run to an S3 bucket while a
 collection it covers holds such values. `MDDB_DICOM_MCP_IDENTIFIERS=true` lifts this for every MCP
 client.
 
-What clinicians enter as [clinical events](#clinical-events), [patient facts](#patient-facts)
-and calculations is in the key `clinicalRecord`, which no MCP client gets, whatever the
+What clinicians enter as [clinical events](#clinical-events) with their
+[files](#attached-files), as [patient facts](#patient-facts) and calculations is in the key `clinicalRecord`, which no MCP client gets, whatever the
 setting. The tools `dicom_history` and `dicom_hypotheses` give the events without typed
 text and without user names. `dicom_history` and `dicom_report` leave out the facts,
 notes, laboratory values and results. With `MDDB_DICOM_MCP_IDENTIFIERS=true` they give
@@ -2619,7 +3078,6 @@ together with a date and a place they narrow down who it can be. Studies
 imported before the setting was switched on get them when they are imported
 again.
 
-[Reviews](#age-and-sex) use the sex and the age band to choose comparable subjects.
 The timeline shows all four, and the [report](#study-report) those for which a clinician
 [entered](#patient-facts) no other value.
 
@@ -2658,10 +3116,11 @@ full-text search do. They are not sent to a reranking provider either
 places. Pixels are never sent to these providers.
 
 Images leave the server only through
-[machine-written descriptions](#machine-written-descriptions), and results through
-an [explanation for the patient](#explanation-for-the-patient), to a provider
-with settings of its own. `MDDB_DICOM_EMBED` has no effect on these two functions, and
-`MDDB_DICOM_DESCRIBE` none on those three.
+[machine-written descriptions](#machine-written-descriptions) and to your
+[segmentation model](#using-a-segmentation-model), and results through
+an [explanation for the patient](#explanation-for-the-patient). Each has settings
+of its own. `MDDB_DICOM_EMBED` has no effect on them, and
+`MDDB_DICOM_DESCRIBE` none on the embedding, reranking and chat providers.
 
 The rule follows the document's `kind`. It also applies while the module is
 off, and to documents of another origin that use one of these values.
@@ -2689,17 +3148,23 @@ With [`MDDB_AUDIT_ENABLED=true`](SECURITY.md#1-audit-log), every request to
 the module is recorded: who asked, from which address, for which collection
 and subject, and whether it succeeded. The actions are `dicom.timeline`,
 `dicom.image`, `dicom.measure`, `dicom.compare`, `dicom.surface`,
-`dicom.segment`, `dicom.mask`, `dicom.review`, `dicom.region`, `dicom.report`,
+`dicom.segment`, `dicom.organs`, `dicom.mask`, `dicom.review`, `dicom.region`, `dicom.report`,
 `dicom.spine`, `dicom.aorta`, `dicom.body`, `dicom.wall`, `dicom.bowel`,
 `dicom.vessels`, the six with `.compare` at the end,
 `dicom.collections`, `dicom.describe`, `dicom.explain`, `dicom.explain.approve`,
 `dicom.explanations`, `dicom.events`, `dicom.events.add`, `dicom.events.update`,
-`dicom.events.delete`, `dicom.facts`, `dicom.facts.needed`, `dicom.facts.set`,
+`dicom.events.delete`, `dicom.attachments`, `dicom.attachments.add`,
+`dicom.attachments.delete`, `dicom.facts`, `dicom.facts.needed`, `dicom.facts.set`,
 `dicom.facts.delete`, `dicom.card`, `dicom.history`, `dicom.hypotheses`,
-`dicom.hypotheses.stored`, `dicom.hypotheses.scenarios` and `dicom.import`. An import
+`dicom.hypotheses.stored`, `dicom.hypotheses.scenarios`, `dicom.segmenter`,
+`dicom.segmenter.run`, `dicom.segmenter.send`, `dicom.segmenter.job`, `dicom.segmenter.cancel`,
+`dicom.mask.current` and `dicom.import`. An import
 gives one event per study. When images were sent to the describing model, its
 event also has the number of `images` and the name of the `model`, whether or
-not a description came back; for an explanation it has the `model`. The events name the subject by its subject ID and
+not a description came back; for an explanation it has the `model`. `dicom.segmenter.send` is written each time a series is
+about to go to the segmentation model, with the `host` and `seriesRef`, the first 16 hexadecimal
+digits of the SHA-256 of the collection, a line feed and the key of the series. To find the event of a
+series, [work out its reference](#which-series-was-sent). The events name the subject by its subject ID and
 hold no UIDs and no document keys. Refused requests are recorded too, except those that fail before the
 server knows what was asked, such as a malformed body or a call on a read-only
 server. While the module is on, any upload that is refused before its files are
@@ -2712,6 +3177,18 @@ disk takes them, further events are lost, and `dropped` in the answer of
 
 Reading the documents through the ordinary search and document routes is not
 recorded.
+
+#### Which series was sent
+
+To learn when a series went to the segmentation model, work out its `seriesRef` and look for it in the
+events:
+
+```bash
+printf '%s\n%s' imaging dicom/2.25.1003/2.25.2003 | sha256sum | cut -c1-16
+```
+
+The way back from an event to a series is to do this for the series of the subject the event
+names, which the timeline lists.
 
 ## Operations
 
@@ -2794,7 +3271,7 @@ most `limit` documents, 1000 by default and 10,000 at most.
 ### Erasing a subject
 
 1. Delete the subject's documents. This includes studies, series with their
-   pixels, masks, descriptions, clinical events, patient facts, calculations, findings that carry
+   pixels, masks, descriptions, clinical events and their files, patient facts, calculations, findings that carry
    the `subjectId`, and all revisions of them:
 
    ```bash
@@ -2834,11 +3311,12 @@ imports then need another key or a `subjectId`.
 
 ## Limits of this release
 
-- The server finds five organs, in CT scans of the abdomen of adults: the liver,
-  the spleen, both kidneys and the gallbladder. The [spine and the aorta](#spine-aorta-and-body),
+- The server finds [organs, muscles and bones](#finding-an-organ) in CT scans of the
+  abdomen of adults only. It does not look for the head of the pancreas, the duodenum,
+  the adrenal glands, the prostate or the uterus. The [spine and the aorta](#spine-aorta-and-body),
   the [abdominal wall](#the-abdominal-wall), the [bowel](#reviewing-the-bowel) and the
-  [vessels](#vessels) have analyses of their own. Other structures are marked from your points or
-  imported.
+  [vessels](#vessels) have analyses of their own. Other structures are marked from your points,
+  imported, or outlined by a [segmentation model](#using-a-segmentation-model) that you run.
 - A review suggests places to look at from their density and texture. It does
   not recognise diseases, and it can miss what a clinician would see.
 - Measurement errors are worked out from each scan. The values of the spine have

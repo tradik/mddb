@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"mddb/internal/imgcompare"
-	"mddb/internal/review"
 )
 
 // The same structure at other dates: masks of the same subject with the same
@@ -48,7 +47,7 @@ func (s *Server) reviewDates(ctx context.Context, q *dicomReviewRequest, own *di
 		date.series.MaskMethod = info.howMade()
 		if date.current {
 			date.seen = own
-		} else if own.kind != review.Other {
+		} else if own.kind.HasFoci() {
 			if err := s.reviewOtherDate(ctx, q, own, date, memory); err != nil {
 				return nil, err
 			}
@@ -88,7 +87,7 @@ func (s *Server) masksOfDates(collection string, own *dicomMaskInfo) ([]*dicomMa
 		return nil, errDicomDocumentRead
 	}
 	byDate := map[string]*dicomMaskInfo{own.StudyDate: own}
-	for _, info := range currentLast(finishedDicomMasks(docs)) {
+	for _, info := range currentLast(s.finishedMasks(collection, docs)) {
 		best := byDate[info.StudyDate]
 		if best == nil || best != own && (best.howMade() != own.howMade() || info.howMade() == own.howMade()) {
 			byDate[info.StudyDate] = &info

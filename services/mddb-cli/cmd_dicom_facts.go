@@ -16,9 +16,10 @@ import (
 func newDicomFactsCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "facts",
-		Short: "Show and set facts about a patient",
+		Short: "Show, set and delete facts about a patient",
 	}
-	cmd.AddCommand(newDicomFactsShowCmd(), newDicomFactsSetCmd())
+	cmd.AddCommand(newDicomFactsShowCmd(), newDicomFactsSetCmd(),
+		newDicomEntryRemoveCmd("fact", "facts delete", "dicom/facts/0123456789abcdef"))
 	return cmd
 }
 
@@ -29,7 +30,7 @@ func newDicomFactsShowCmd() *cobra.Command {
 		Use:   "show --collection <name> --subject <id>",
 		Short: "Show the facts about a patient",
 		Long: `Show the facts that clinicians entered and those that the files of the studies
-state. --versions also shows the earlier versions of each entered fact. --needed
+state. An entered fact comes with its key. --versions also shows the earlier versions of each entered fact. --needed
 shows the missing facts instead, with the values of a report that need them.
 
   mddb-cli dicom facts show -c scans --subject case-17
@@ -119,11 +120,14 @@ func printDicomFacts(a map[string]any) {
 	}
 	for _, item := range asList(a["facts"]) {
 		f := asMap(item)
-		from := asString(f["source"])
+		from := printable(asString(f["source"]))
 		if study := asString(f["studyKey"]); study != "" {
-			from += " " + study
+			from += " " + printable(study)
 		}
-		fmt.Println(dicomFactLine(f, units) + "\t" + printable(from))
+		if key := asString(f["key"]); key != "" {
+			from += "\t" + printable(key)
+		}
+		fmt.Println(dicomFactLine(f, units) + "\t" + from)
 		for _, version := range asList(f["versions"]) {
 			fmt.Println("  earlier:\t" + dicomFactLine(asMap(version), units))
 		}

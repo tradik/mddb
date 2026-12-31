@@ -107,18 +107,20 @@ var httpAccessRules = map[string]accessRule{
 	"/v1/dicom/spine/compare": ruleRead, "/v1/dicom/aorta/compare": ruleRead, "/v1/dicom/body/compare": ruleRead,
 	"/v1/dicom/wall": ruleRead, "/v1/dicom/wall/compare": ruleRead, "/v1/dicom/bowel": ruleRead, "/v1/dicom/bowel/compare": ruleRead,
 	"/v1/dicom/vessels": ruleRead, "/v1/dicom/vessels/compare": ruleRead,
+	"/v1/dicom/appendix": ruleRead, "/v1/dicom/appendix/compare": ruleRead, "/v1/dicom/entheses": ruleRead, "/v1/dicom/entheses/compare": ruleRead,
 	"/v1/dicom/measure":   ruleRead,
 	"/v1/dicom/compare":   ruleRead,
 	"/v1/dicom/surface":   ruleRead,
 	"/v1/dicom/segment":   ruleWrite,
+	"/v1/dicom/organs":    ruleWrite,
 	"/v1/dicom/segmenter": ruleRead, "/v1/dicom/segmenter/job": ruleRead, "/v1/dicom/segmenter/run": ruleWrite, "/v1/dicom/segmenter/cancel": ruleWrite,
 	"/v1/dicom/mask/current": ruleWrite,
 	"/v1/dicom/describe":     ruleWrite, "/v1/dicom/explain": ruleWrite, "/v1/dicom/explain/approve": ruleWrite,
 	"/v1/dicom/explanations": ruleRead,
 	"/v1/dicom/facts":        ruleRead, "/v1/dicom/facts/needed": ruleRead, "/v1/dicom/facts/set": ruleWrite, "/v1/dicom/facts/delete": ruleWrite,
 	"/v1/dicom/events": ruleRead, "/v1/dicom/events/add": ruleWrite, "/v1/dicom/events/update": ruleWrite, "/v1/dicom/events/delete": ruleWrite,
-	"/v1/dicom/history": ruleRead,
-	"/v1/dicom/card":    ruleRead,
+	"/v1/dicom/history":     ruleRead,
+	"/v1/dicom/card":        ruleRead,
 	"/v1/dicom/attachments": ruleRead, "/v1/dicom/attachments/delete": ruleWrite,
 	// Storing a calculation is a field of the request; the handler checks the
 	// permission for it.
@@ -166,37 +168,37 @@ var httpAccessRules = map[string]accessRule{
 	"/v1/memory/history":   memoryRule(PermRead),
 
 	// Authorized in the handler, which alone knows the collection.
-	"/v1/upload":               ruleHandler, // multipart form field
-	"/v1/import-wiki":          ruleHandler, // multipart form field
-	"/v1/dicom/mask":           ruleHandler, // multipart form field
+	"/v1/upload":                ruleHandler, // multipart form field
+	"/v1/import-wiki":           ruleHandler, // multipart form field
+	"/v1/dicom/mask":            ruleHandler, // multipart form field
 	"/v1/dicom/attachments/add": ruleHandler, // multipart form field
-	"/v1/bulk-ingest-job/":     ruleHandler, // the job's collection
-	"/v1/vector-reindex/jobs":  ruleHandler, // the jobs' collections
-	"/v1/vector-reindex/jobs/": ruleHandler,
-	"/v1/curation":             ruleHandler, // a rule looked up by id
-	"/v1/aliases":              ruleHandler, // the alias's old and new collection
-	"/v1/aliases/":             ruleHandler,
-	"/v1/chat/scenarios/":      ruleHandler, // #403: admin to write, the scenario's collections to read; /access is admin (#441)
-	"/v1/features/":            ruleHandler, // GO-049: PUT needs admin, checked in the handler
-	"/v1/tenants/":             ruleHandler, // GO-054: a global admin, or for reads the tenant's own admin
-	"/v1/chat/conversations":   ruleHandler, // the chat collection of the caller's tenant (#405)
-	"/v1/chat/conversations/":  ruleHandler,
-	"/v1/web-search":           ruleHandler, // #449: every collection the caller may read, or the URL's, checked one by one
-	"/v1/events":               ruleHandler, // each event is filtered by permission
-	"/events":                  ruleHandler,
-	"/graphql":                 ruleHandler, // per field: graphqlAccessRules
-	"/es":                      ruleHandler, // the index in the path (INT-019)
-	"/es/":                     ruleHandler,
-	"/v1/vector_stores/":       ruleHandler, // #446: the collection is the {id} in the path
-	"/qdrant":                  ruleHandler, // the collection in the path (#447)
-	"/qdrant/":                 ruleHandler,
-	"/tools/call":              ruleHandler, // per tool: mcpToolAccessRules
-	"/resources/read":          ruleHandler, // per resource: mcpResourceRule
-	"/sse":                     ruleHandler, // JSON-RPC, per tool and resource
-	"/message":                 ruleHandler,
-	"/mcp":                     ruleHandler,
-	"/tools":                   ruleAuthenticated,
-	"/resources":               ruleAuthenticated,
+	"/v1/bulk-ingest-job/":      ruleHandler, // the job's collection
+	"/v1/vector-reindex/jobs":   ruleHandler, // the jobs' collections
+	"/v1/vector-reindex/jobs/":  ruleHandler,
+	"/v1/curation":              ruleHandler, // a rule looked up by id
+	"/v1/aliases":               ruleHandler, // the alias's old and new collection
+	"/v1/aliases/":              ruleHandler,
+	"/v1/chat/scenarios/":       ruleHandler, // #403: admin to write, the scenario's collections to read; /access is admin (#441)
+	"/v1/features/":             ruleHandler, // GO-049: PUT needs admin, checked in the handler
+	"/v1/tenants/":              ruleHandler, // GO-054: a global admin, or for reads the tenant's own admin
+	"/v1/chat/conversations":    ruleHandler, // the chat collection of the caller's tenant (#405)
+	"/v1/chat/conversations/":   ruleHandler,
+	"/v1/web-search":            ruleHandler, // #449: every collection the caller may read, or the URL's, checked one by one
+	"/v1/events":                ruleHandler, // each event is filtered by permission
+	"/events":                   ruleHandler,
+	"/graphql":                  ruleHandler, // per field: graphqlAccessRules
+	"/es":                       ruleHandler, // the index in the path (INT-019)
+	"/es/":                      ruleHandler,
+	"/v1/vector_stores/":        ruleHandler, // #446: the collection is the {id} in the path
+	"/qdrant":                   ruleHandler, // the collection in the path (#447)
+	"/qdrant/":                  ruleHandler,
+	"/tools/call":               ruleHandler, // per tool: mcpToolAccessRules
+	"/resources/read":           ruleHandler, // per resource: mcpResourceRule
+	"/sse":                      ruleHandler, // JSON-RPC, per tool and resource
+	"/message":                  ruleHandler,
+	"/mcp":                      ruleHandler,
+	"/tools":                    ruleAuthenticated,
+	"/resources":                ruleAuthenticated,
 
 	// Global administration.
 	"/v1/backup":                        ruleAdmin,

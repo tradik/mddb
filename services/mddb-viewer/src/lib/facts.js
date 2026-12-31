@@ -81,8 +81,8 @@ export function reportedFacts({ facts }) {
   const known = facts.filter((fact) => isBackground(fact) && !CLEAR.includes(fact.answer)).map(({ fact, answer, year }) => `${fact === 'smoking' ? { former: 'former smoker', current: 'smoker' }[answer] : factName(fact).toLowerCase()}${year ? ` (${year})` : ''}`);
   return [
     ...facts.filter((fact) => !isBackground(fact)).map((fact) => {
-      const { unit, source, daysFromStudy, statedInFiles } = fact;
-      return [factName(fact.fact), `${factText(fact, unit)}, ${sourceText(source)}${apartText(daysFromStudy)}${statedInFiles ? `; the study states ${factText(statedInFiles, unit)}` : ''}`];
+      const { unit, source, measuredDaysFromStudy, statedInFiles, warning } = fact;
+      return [factName(fact.fact), `${factText(fact, unit)}, ${sourceText(source)}${apartText(measuredDaysFromStudy)}${statedInFiles ? `; the study states ${factText(statedInFiles, unit)}` : ''}${warning ? `. ${warning}` : ''}`];
     }),
     ...(known.length > 0 ? [['Known, as entered', known.join('; ')]] : []),
   ];
@@ -100,7 +100,7 @@ export function patientRows(header, patient) {
 }
 
 /** What a calculated value rests on: "height 1.8 m, stated; muscle 120 cm², measured". */
-const inputText = ({ name, kind, value, unit, source, daysFromStudy }) => `${factName(name).toLowerCase()} ${isYear(name) ? value : amountOf({ value, unit })}, ${kind === 'measured' ? 'measured' : `stated, ${sourceText(source)}${apartText(daysFromStudy)}`}`;
+const inputText = ({ name, kind, value, unit, source, measuredDaysFromStudy }) => `${factName(name).toLowerCase()} ${isYear(name) ? value : amountOf({ value, unit })}, ${kind === 'measured' ? 'measured' : `stated, ${sourceText(source)}${apartText(measuredDaysFromStudy)}`}`;
 
 /** A place in words of the server keeps its level: "at L2". */
 const placeName = (at) => (at.includes(' ') ? `${at.charAt(0).toUpperCase()}${at.slice(1)}` : nameText(at));

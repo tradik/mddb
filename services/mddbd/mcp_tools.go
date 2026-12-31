@@ -290,6 +290,8 @@ func (s *MCPToolServer) dispatchTool(ctx context.Context, name string, args map[
 		return s.toolDicomSegmenterCancel(ctx, args)
 	case "dicom_segment":
 		return s.toolDicomSegment(ctx, args)
+	case "dicom_organs":
+		return s.toolDicomOrgans(ctx, args)
 	case "dicom_spine":
 		return s.toolDicomSpine(ctx, args)
 	case "dicom_spine_compare":
@@ -314,6 +316,14 @@ func (s *MCPToolServer) dispatchTool(ctx context.Context, name string, args map[
 		return s.toolDicomVessels(ctx, args)
 	case "dicom_vessels_compare":
 		return s.toolDicomVesselsCompare(ctx, args)
+	case "dicom_appendix":
+		return s.toolDicomAppendix(ctx, args)
+	case "dicom_appendix_compare":
+		return s.toolDicomAppendixCompare(ctx, args)
+	case "dicom_entheses":
+		return s.toolDicomEntheses(ctx, args)
+	case "dicom_entheses_compare":
+		return s.toolDicomEnthesesCompare(ctx, args)
 	case "dicom_history":
 		return s.toolDicomHistory(ctx, args)
 	case "dicom_hypotheses":

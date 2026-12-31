@@ -84,6 +84,19 @@ func outDicomHypotheses(answer reflect.Type) map[string]interface{} {
 	return schema
 }
 
+// outDicomStated is a schema with stated heights and weights, which are numbers taken
+// on a day: they have no answer in words and no year.
+func outDicomStated(schema map[string]interface{}) map[string]interface{} {
+	eachProps(schema, func(props map[string]interface{}) {
+		if props["measuredDaysFromStudy"] != nil {
+			delete(props, "year")
+			delete(props, "answer")
+			delete(props["statedInFiles"].(map[string]interface{})["properties"].(map[string]interface{}), "answer")
+		}
+	})
+	return schema
+}
+
 // withoutTypedText is a schema without the texts that no tool gives on.
 func withoutTypedText(schema map[string]interface{}) map[string]interface{} {
 	eachProps(schema, func(props map[string]interface{}) {

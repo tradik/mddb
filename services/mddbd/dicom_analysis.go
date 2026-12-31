@@ -165,7 +165,7 @@ func dicomAnalysisError(err error) error {
 // plainError is the text of an error without the names a package puts in front.
 func plainError(err error) string {
 	text := err.Error()
-	for _, start := range []string{"spine: ", "aorta: ", "bodycomp: ", "wall: ", "bowel: ", "vessels: ", "invalid options: "} {
+	for _, start := range []string{"spine: ", "aorta: ", "bodycomp: ", "wall: ", "bowel: ", "vessels: ", "appendix: ", "entheses: ", "invalid options: "} {
 		text = strings.TrimPrefix(text, start)
 	}
 	return text

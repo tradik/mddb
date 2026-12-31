@@ -95,11 +95,11 @@ type dicomDerived struct {
 type dicomDerivedInput struct {
 	Name string `json:"name"`
 	// Kind is stated or measured, Source clinician or dicom for a stated one.
-	Kind          string  `json:"kind"`
-	Source        string  `json:"source,omitempty"`
-	Value         float64 `json:"value"`
-	Unit          string  `json:"unit,omitempty"`
-	Date          string  `json:"date,omitempty"`
+	Kind   string  `json:"kind"`
+	Source string  `json:"source,omitempty"`
+	Value  float64 `json:"value"`
+	Unit   string  `json:"unit,omitempty"`
+	Date   string  `json:"date,omitempty"`
 	// MeasuredDaysFromStudy and OutsideWindow are those of the fact.
 	MeasuredDaysFromStudy *int `json:"measuredDaysFromStudy,omitempty"`
 	OutsideWindow         bool `json:"outsideWindow,omitempty"`

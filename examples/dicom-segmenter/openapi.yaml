@@ -1,0 +1,197 @@
+openapi: 3.1.0
+info:
+  title: Segmentation service for the DICOM module of MDDB
+  version: "1"
+  license:
+    name: BUSL-1.1
+    url: https://github.com/tradik/mddb/blob/main/LICENSE
+  summary: What a segmentation model offers so that MDDB can use it.
+  description: |
+    MDDB sends one CT series at a time and asks about it until the result is
+    there. All requests carry `Authorization: Bearer <token>`. MDDB follows no
+    redirects.
+
+    Bodies of type `application/gzip` hold one line of JSON, a line feed, and
+    then binary numbers, little endian, without padding. docs/DICOM-API.md
+    explains them.
+servers:
+  - url: http://127.0.0.1:8900
+security:
+  - token: []
+paths:
+  /v1/info:
+    get:
+      operationId: getInfo
+      summary: Say what the service is
+      responses:
+        "200":
+          description: The model and its structures
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Info" }
+        "401": { $ref: "#/components/responses/Refused" }
+  /v1/jobs:
+    post:
+      operationId: createJob
+      summary: Take a volume
+      description: |
+        The body is sent with chunked transfer encoding. Its first line is a
+        `Volume`. After it come slices × rows × columns values of 16 bits with a
+        sign, slice by slice and row by row.
+      requestBody:
+        required: true
+        content:
+          application/gzip:
+            schema: { $ref: "#/components/schemas/Volume" }
+      responses:
+        "202": { description: The job is taken }
+        "400": { $ref: "#/components/responses/Refused" }
+        "401": { $ref: "#/components/responses/Refused" }
+        "429": { $ref: "#/components/responses/Busy" }
+        "503": { $ref: "#/components/responses/Busy" }
+  /v1/jobs/{jobId}:
+    parameters:
+      - $ref: "#/components/parameters/JobId"
+    get:
+      operationId: getJob
+      summary: Say how far a job is
+      responses:
+        "200":
+          description: The state of the job
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Progress" }
+        "401": { $ref: "#/components/responses/Refused" }
+        "404": { $ref: "#/components/responses/Refused" }
+    delete:
+      operationId: deleteJob
+      summary: Drop a job with its volume and its result
+      description: |
+        MDDB sends this after every job, also after a failure or when a user
+        cancelled it. Stop the work and delete the data. A job that is not known
+        is no error.
+      responses:
+        "204": { description: Nothing is left of the job }
+        "401": { $ref: "#/components/responses/Refused" }
+        "404": { $ref: "#/components/responses/Refused" }
+  /v1/jobs/{jobId}/result:
+    parameters:
+      - $ref: "#/components/parameters/JobId"
+    get:
+      operationId: getResult
+      summary: Return the result of a job that is done
+      description: |
+        The first line of the body is a `Result`. After it come, in this order:
+
+        1. the labels, one byte for each voxel in the order of the volume;
+        2. for each entry of `embeddings.structures` a vector of `dimension`
+           32-bit floats;
+        3. for each of `embeddings.patches.count` places three 16-bit numbers
+           without a sign, its position along x, y and z in the grid of the
+           patches, and a vector.
+      responses:
+        "200":
+          description: The result
+          content:
+            application/gzip:
+              schema: { $ref: "#/components/schemas/Result" }
+        "401": { $ref: "#/components/responses/Refused" }
+        "404": { $ref: "#/components/responses/Refused" }
+        "409": { $ref: "#/components/responses/Refused" }
+components:
+  securitySchemes:
+    token: { type: http, scheme: bearer }
+  parameters:
+    JobId:
+      name: jobId
+      in: path
+      required: true
+      description: The random name MDDB gave the job
+      schema: { type: string, pattern: "^[0-9a-f]{32}$" }
+  responses:
+    Refused:
+      description: The request was refused. MDDB reads only the status
+    Busy:
+      description: No job is taken now
+  schemas:
+    Model:
+      type: object
+      required: [id, version]
+      properties:
+        id: { type: string, maxLength: 128 }
+        version: { type: string, maxLength: 128, description: Changes with every change of the results }
+    Info:
+      type: object
+      required: [contractVersion, model, ready]
+      properties:
+        contractVersion: { type: integer, const: 1 }
+        model: { $ref: "#/components/schemas/Model" }
+        ready: { type: boolean, description: The service takes a job now }
+        structures: { type: array, maxItems: 1024, items: { type: string, maxLength: 128 }, description: Everything the model can find }
+        embeddingDimension: { type: integer, minimum: 0, maximum: 2048, default: 0, description: "Length of the vectors, 0 for none" }
+    Progress:
+      type: object
+      required: [state]
+      properties:
+        state: { type: string, enum: [queued, running, done, failed] }
+        progress: { type: number, minimum: 0, maximum: 1 }
+    Place:
+      type: array
+      minItems: 3
+      maxItems: 3
+      items: { type: number }
+      description: Along x, y and z of the patient in mm; x grows to the left, y to the back, z to the head
+    Grid:
+      type: object
+      required: [slices, rows, columns, originMm, columnStepMm, rowStepMm, sliceStepMm]
+      properties:
+        slices: { type: integer, minimum: 1 }
+        rows: { type: integer, minimum: 1 }
+        columns: { type: integer, minimum: 1 }
+        originMm: { $ref: "#/components/schemas/Place" }
+        columnStepMm: { $ref: "#/components/schemas/Place" }
+        rowStepMm: { $ref: "#/components/schemas/Place" }
+        sliceStepMm: { $ref: "#/components/schemas/Place" }
+    Volume:
+      type: object
+      required: [contractVersion, jobId, unit, dataType, grid]
+      properties:
+        contractVersion: { type: integer, const: 1 }
+        jobId: { type: string }
+        unit: { type: string, const: HU }
+        dataType: { type: string, const: int16 }
+        grid: { $ref: "#/components/schemas/Grid" }
+    Result:
+      type: object
+      required: [contractVersion, jobId, model, grid, structures]
+      properties:
+        contractVersion: { type: integer, const: 1 }
+        jobId: { type: string }
+        model: { $ref: "#/components/schemas/Model" }
+        grid: { $ref: "#/components/schemas/Grid" }
+        structures:
+          type: array
+          maxItems: 255
+          items:
+            type: object
+            required: [label, name]
+            properties:
+              label: { type: integer, minimum: 1, maximum: 255 }
+              name: { type: string, maxLength: 128 }
+              confidence: { type: number, minimum: 0, maximum: 1 }
+        embeddings:
+          type: object
+          required: [dimension, structures]
+          properties:
+            dimension: { type: integer, minimum: 1, maximum: 2048 }
+            structures: { type: array, items: { type: integer }, description: Labels with a vector of the whole structure }
+            patches:
+              type: object
+              description: Vectors of places on a grid along the axes of the patient
+              required: [originMm, stepMm, sizeMm, dimensions, count]
+              properties:
+                originMm: { $ref: "#/components/schemas/Place" }
+                stepMm: { type: number, minimum: 1, maximum: 200 }
+                sizeMm: { type: number, minimum: 1, maximum: 200, description: Side of the cube a vector describes }
+                dimensions: { type: array, minItems: 3, maxItems: 3, items: { type: integer, minimum: 1, maximum: 1024 } }
+                count: { type: integer, minimum: 1, maximum: 65536 }

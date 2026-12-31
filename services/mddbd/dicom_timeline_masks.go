@@ -71,12 +71,15 @@ func (s *Server) addStoredState(collection string, doc *storage.Doc, series *dic
 // timelineMasks describes the masks of a series; pixels is nil when they
 // cannot be read.
 func timelineMasks(masks []dicomMaskInfo, pixels *volume.Manifest) []dicomTimelineMask {
+	for i := range masks {
+		masks[i].stale = pixels == nil || masks[i].checkSeries(pixels) != nil
+	}
 	out, replaced := make([]dicomTimelineMask, len(masks)), replacedOutlines(masks)
 	for i := range masks {
 		m := &masks[i]
 		out[i] = dicomTimelineMask{
 			Key: m.Key, Label: m.Label, Method: m.Method, VoxelCount: m.VoxelCount, VolumeMm3: m.VolumeMm3, MeanHu: m.MeanHu,
-			Uncertainty: m.Errors.answer(), SizeMm: m.SizeMm, Focus: m.Focus, ReviewStatus: m.ReviewStatus, Stale: pixels == nil || m.checkSeries(pixels) != nil,
+			Uncertainty: m.Errors.answer(), SizeMm: m.SizeMm, Focus: m.Focus, ReviewStatus: m.ReviewStatus, Stale: m.stale,
 			Source: m.source(), Model: m.model(), Current: !replaced[m.Key], CurrentSince: m.CurrentSince,
 		}
 		if m.Made != nil {

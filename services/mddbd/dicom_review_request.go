@@ -153,6 +153,13 @@ func dicomReviewKind(organ string) review.Kind {
 		return review.Kidney
 	case locate.Gallbladder:
 		return review.Gallbladder
+	case locate.UrinaryBladder:
+		return review.Bladder
+	case locate.Pancreas:
+		return review.Pancreas
+	case locate.Stomach, locate.LeftLung, locate.RightLung, locate.LeftRibs, locate.RightRibs, locate.LeftHipBone, locate.RightHipBone,
+		locate.Sacrum, locate.LeftFemoralHead, locate.RightFemoralHead:
+		return review.Uneven
 	}
 	return review.Other
 }

@@ -171,8 +171,9 @@ func TestDicomHistoryOfAFocusBeyondTheStudies(t *testing.T) {
 }
 
 func TestDicomHistoryShowsKeptAnalyses(t *testing.T) {
+	defer fullTissue(0)()
 	s := trunkServer(t)
-	for _, kind := range []string{"spine", "aorta", "body", "wall", "bowel", "vessels"} {
+	for _, kind := range []string{"spine", "aorta", "body", "wall", "bowel", "vessels", "appendix", "entheses"} {
 		anaCall(t, s, kind, `"key":"`+trunkBefore+`"`)
 	}
 	h := hisGet[*dicomPatientHistory](t, s, "history", "subjectId=S7", http.StatusOK)

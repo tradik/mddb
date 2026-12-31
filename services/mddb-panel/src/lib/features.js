@@ -119,7 +119,7 @@ export function toFeatureMap(list = []) {
 }
 
 /** What the server can do in the module `dicom` beyond the module switch, off until it says so. */
-const DICOM_EXTRAS = ['dicomDescribe', 'dicomLocate', 'dicomReview', 'dicomNovelty', 'dicomReport', 'dicomExplain', 'dicomSpine', 'dicomAorta', 'dicomBody', 'dicomWall', 'dicomBowel', 'dicomVessels', 'dicomEvents', 'dicomFacts', 'dicomCard', 'dicomHypotheses', 'dicomStoneFacts', 'dicomReferences'];
+const DICOM_EXTRAS = ['dicomDescribe', 'dicomLocate', 'dicomReview', 'dicomNovelty', 'dicomReport', 'dicomExplain', 'dicomSpine', 'dicomAorta', 'dicomBody', 'dicomWall', 'dicomBowel', 'dicomVessels', 'dicomAppendix', 'dicomEntheses', 'dicomEvents', 'dicomFacts', 'dicomCard', 'dicomHypotheses', 'dicomStoneFacts', 'dicomReferences', 'dicomSegmenter', 'dicomAttachments', 'dicomOrgans'];
 const NO_DICOM_EXTRAS = Object.fromEntries(DICOM_EXTRAS.map((name) => [name, false]));
 
 // One shared copy for every component: the menu, the page router and the
@@ -182,9 +182,11 @@ export function resetFeatures() {
  * areas of an organ for review, `dicomNovelty` when it also compares them by
  * vectors, `dicomReport` when it puts everything about a study into a report,
  * `dicomExplain` when it can draft an explanation for a patient, and
- * `dicomSpine`, `dicomAorta`, `dicomBody`, `dicomWall`, `dicomBowel` and `dicomVessels` when it measures these. `dicomEvents` is for the history
+ * `dicomSpine`, `dicomAorta`, `dicomBody`, `dicomWall`, `dicomBowel`, `dicomVessels`, `dicomAppendix` and `dicomEntheses` when it measures these. `dicomEvents` is for the history
  * of a patient, `dicomFacts` for facts such as the height, `dicomHypotheses` for explanations of a finding, `dicomStoneFacts` for
  * the measurements of a possible stone, and `dicomReferences` for published values beside measurements.
+ * `dicomSegmenter` says that the operator connected a segmentation model, `dicomAttachments` that an event
+ * can have files, and `dicomOrgans` that all organs can be looked for in one request.
  */
 export function useFeatures() {
   const current = useSyncExternalStore(subscribe, snapshot);

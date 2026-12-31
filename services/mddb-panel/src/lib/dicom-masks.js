@@ -4,14 +4,16 @@
  */
 import { formatCount, formatValue } from './dicom-format';
 
-const METHOD_LABELS = { regionGrow: 'A region grown from your point', imported: 'An imported mask' };
+const METHOD_LABELS = { regionGrow: 'A region grown from your point', imported: 'An imported mask', segmenter: 'Outlined by a segmentation model' };
+/** Who made an outline, as newer servers say; the method alone does not tell. */
+const SOURCE_LABELS = { builtin: 'Outlined by the server' };
 
 const known = (value) => value !== undefined && value !== null;
 
 /** What is known about a mask, one short text each. */
-export function maskFacts({ method, voxelCount, volumeMm3, meanHu, sdHu, minHu, maxHu, reviewStatus }) {
+export function maskFacts({ source, method, voxelCount, volumeMm3, meanHu, sdHu, minHu, maxHu, reviewStatus }) {
   return [
-    METHOD_LABELS[method] ?? method,
+    SOURCE_LABELS[source] ?? METHOD_LABELS[method] ?? method,
     `${formatCount(voxelCount)} voxels`,
     known(volumeMm3) && `Volume ${formatValue(volumeMm3)} mm³`,
     known(meanHu) && `Mean ${formatValue(meanHu)} HU`,

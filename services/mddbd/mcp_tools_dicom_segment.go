@@ -22,8 +22,8 @@ func mcpDicomSegmentTool() MCPTool {
 	return MCPTool{
 		Name: "dicom_segment",
 		Description: "Extract one structure of a CT series as a mask, measure its volume and values, and store it with the series. " +
-			"With organ the server finds the liver, the spleen, a kidney or the gallbladder of an adult in a scan of the abdomen by itself, or " +
-			"refuses and says why. With focus it takes a dense focus that dicom_review listed. For anything else give a label, seeds and a range of values: the region grows from the seeds over " +
+			"With organ the server finds an organ, a muscle or a bone of an adult in a scan of the abdomen or pelvis by itself, or " +
+			"refuses and says why; dicom_organs does it for all of them. With focus it takes a dense focus that dicom_review listed. For anything else give a label, seeds and a range of values: the region grows from the seeds over " +
 			"connected voxels in the range. Find the seeds with dicom_image first. The result is a candidate for a person to " +
 			"review. A region that leaks into its surroundings is refused with its size: narrow the range or limit the region.",
 		InputSchema: mcpObjectSchema(map[string]interface{}{
@@ -67,6 +67,29 @@ func mcpDicomSegmentTool() MCPTool {
 	}
 }
 
+func mcpDicomOrgansTool() MCPTool {
+	return MCPTool{
+		Name: "dicom_organs",
+		Description: "Find every organ, muscle and bone the server can find in a CT series of the abdomen or pelvis of an adult, and store a mask of each. " +
+			"Every entry has a status: found, notFound, or notAssessable with the reason. notLocated names structures the server does not look for. " +
+			"An organ that is not found can still be there, and nothing here says that an organ is healthy: give the reader the statuses and the reasons. " +
+			"confidence is that of the algorithm and no probability. Masks that are there already are kept. This takes up to a few minutes.",
+		InputSchema: mcpObjectSchema(map[string]interface{}{
+			"collection": mcpProp("string", "Collection that holds the imported studies"),
+			"key":        mcpProp("string", "Series key from dicom_timeline"),
+			"organs": map[string]interface{}{"type": "array", "items": map[string]interface{}{"type": "string", "enum": locate.Organs()},
+				"description": "Only these; default all"},
+			"prefer": map[string]interface{}{"type": "string", "enum": []string{dicomSourceBuiltin, dicomSourceSegmenter},
+				"description": "As in dicom_segment"},
+			"replace": mcpProp("boolean", "Make the masks again that are there already. A mask a clinician decided about is replaced too. Default false"),
+		}, "collection", "key"),
+	}
+}
+
+func (s *MCPToolServer) toolDicomOrgans(ctx context.Context, args map[string]interface{}) (string, error) {
+	return dicomToolJSON[*dicomOrgansAnswer](callDicomTool(ctx, s, args, &dicomOrgansRequest{}, (*Server).organsForMCP))
+}
+
 func (s *MCPToolServer) toolDicomSegment(ctx context.Context, args map[string]interface{}) (string, error) {
-	return dicomToolJSON[*dicomMaskAnswer](callDicomTool(ctx, s, args, &dicomSegmentRequest{}, (*Server).dicomSegment))
+	return dicomToolJSON[*dicomMaskAnswer](callDicomTool(ctx, s, args, &dicomSegmentRequest{}, (*Server).segmentForMCP))
 }

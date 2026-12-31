@@ -68,11 +68,12 @@ var mcpToolsets = map[string][]string{
 	ToolsetAutomation: {"list_automation", "create_automation", "get_automation", "update_automation", "delete_automation", "test_automation", "get_automation_logs", "run_automation"},
 	ToolsetWebhooks:   {"register_webhook", "list_webhooks", "delete_webhook"},
 	ToolsetWordPress:  {"wordpress_publish", "wordpress_set_status"},
-	ToolsetImaging: {"dicom_timeline", "dicom_image", "dicom_measure", "dicom_compare", "dicom_review", "dicom_report", "dicom_segment",
+	ToolsetImaging: {"dicom_timeline", "dicom_image", "dicom_measure", "dicom_compare", "dicom_review", "dicom_report", "dicom_segment", "dicom_organs",
 		"dicom_segmenter", "dicom_segmenter_run", "dicom_segmenter_job", "dicom_segmenter_cancel",
 		"dicom_spine", "dicom_spine_compare", "dicom_aorta", "dicom_aorta_compare", "dicom_body", "dicom_body_compare",
 		"dicom_wall", "dicom_wall_compare", "dicom_bowel", "dicom_bowel_compare",
 		"dicom_vessels", "dicom_vessels_compare",
+		"dicom_appendix", "dicom_appendix_compare", "dicom_entheses", "dicom_entheses_compare",
 		"dicom_history", "dicom_hypotheses"},
 }
 

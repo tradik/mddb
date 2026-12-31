@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -91,11 +92,7 @@ func attachmentName(name string) (string, error) {
 }
 
 func (s *Server) dicomAttachmentAdd(ctx context.Context, q *dicomAttachmentAddRequest) (*dicomAttachment, error) {
-	_, event, err := s.loadEvent(ctx, q.Collection, q.Event)
-	if err != nil {
-		return nil, err
-	}
-	studies, err := s.subjectStudies(ctx, q.Collection, event.SubjectID)
+	event, err := s.loadDicomKindDoc(ctx, q.Collection, q.Event, dicomKindEvent, errDicomNoEvent)
 	if err != nil {
 		return nil, err
 	}
@@ -110,17 +107,15 @@ func (s *Server) dicomAttachmentAdd(ctx context.Context, q *dicomAttachmentAddRe
 	record := &dicomAttachmentRecord{q.Name, q.kind, len(q.data), hex.EncodeToString(sum[:]), s.dicomActor(ctx), time.Now().Unix()}
 	key := event.Key + dicomAttachmentsPart + newDescriptionID()
 	ref := maskRef{q.Collection, genID(q.Collection, key, dicomDocumentLang), newMaskBits()}
-	var doc *storage.Doc
-	if err = s.writeAttachment(ref, q.data); err == nil {
-		m := dicomMeta{metaKind: {dicomKindAttachment}, metaParent: {event.Key}, dicomMetaMaskBits: {ref.bits}}
-		doc, err = s.putClinicalRecord(q.Collection, lastingStudy(studies), key, m, record, dicomAttachmentText, writeCondition{IfAbsent: true})
-	}
-	if err != nil {
-		s.deleteMask(q.Collection, ref.docID)
+	defer s.deleteMask(q.Collection, ref.docID) // which keeps the bytes a stored document names
+	if err := s.writeAttachment(ref, q.data); err != nil {
 		return nil, dicomMaskStoreError(err)
 	}
-	if err := s.dropDicomOrphan(q.Collection, event.Key, key); err != nil {
-		return nil, errDicomNoEvent // deleted meanwhile
+	m := dicomMeta{metaKind: {dicomKindAttachment}, metaParent: {event.Key}, dicomMetaMaskBits: {ref.bits}}
+	// It is kept as long as the event, and not stored when that was deleted meanwhile.
+	doc, err := s.putClinicalRecord(q.Collection, event, key, m, record, dicomAttachmentText, writeCondition{IfAbsent: true})
+	if err != nil {
+		return nil, err
 	}
 	out, err := newDicomAttachment(doc)
 	return &out, err
@@ -178,17 +173,14 @@ func (s *Server) dicomAttachmentDelete(ctx context.Context, q *dicomAttachmentDe
 
 func (s *Server) writeAttachment(ref maskRef, data []byte) error {
 	w := &volumeWriter{s: s, ref: volumeRef{collection: ref.collection}}
-	for n := 0; n*dicomAttachmentChunk < len(data); n++ {
-		chunk := data[n*dicomAttachmentChunk : min((n+1)*dicomAttachmentChunk, len(data))]
-		sealed, err := sealForCollection(chunk, ref.collection)
-		if err == nil {
+	var err error
+	for n := 0; err == nil && n*dicomAttachmentChunk < len(data); n++ {
+		var sealed []byte
+		if sealed, err = sealForCollection(data[n*dicomAttachmentChunk:min((n+1)*dicomAttachmentChunk, len(data))], ref.collection); err == nil {
 			err = w.queue(volumeChunk{ref.key(n), sealed}, len(sealed))
 		}
-		if err != nil {
-			return err
-		}
 	}
-	return w.flush()
+	return cmp.Or(err, w.flush())
 }
 
 func (s *Server) readAttachment(ref maskRef, size int) ([]byte, error) {

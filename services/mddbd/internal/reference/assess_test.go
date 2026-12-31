@@ -245,7 +245,7 @@ func TestSentences(t *testing.T) {
 		{text(value(VolumeMl, Liver, 240, 5), many), "The value lies above the 95th percentile"},
 		{text(value(VolumeMl, Liver, 90, 5), many), "The value lies between the 5th and the 95th percentile of the cited study group (50 to 200 ml)"},
 		{text(value(VolumeMl, "tail", 90, 5), many), "Volume, tail: 90 ± 5.\nThe table has no reference values"},
-		{RenderText(Assess(value(VolumeMl, Liver, 90, 5), Subject{}, numbers(t, spread)), ""), "- A B 2020: not applicable, because it is not known: the age at the scan."},
+		{RenderText(Assess(value(VolumeMl, Liver, 90, 5), Subject{}, numbers(t, spread)), ""), "- A B 2020: not applicable: age not known."},
 	} {
 		if !strings.Contains(c.text, c.want) {
 			t.Errorf("%q is not in\n%s", c.want, c.text)

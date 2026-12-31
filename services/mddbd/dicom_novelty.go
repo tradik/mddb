@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"slices"
 
-	"mddb/internal/locate"
 	"mddb/internal/novelty"
 	"mddb/internal/register"
 	"mddb/internal/review"
@@ -279,9 +278,9 @@ func (s *Server) priorVectors(ctx context.Context, q *dicomReviewRequest, g *nov
 	return nil
 }
 
-// contralateralVectors takes the other kidney of the same series.
+// contralateralVectors takes the same organ of the other side of the series.
 func (s *Server) contralateralVectors(ctx context.Context, q *dicomReviewRequest, g *noveltyGroup, mine *dicomVectors, memory *dicomMemory) error {
-	other := map[string]locate.Organ{string(locate.LeftKidney): locate.RightKidney, string(locate.RightKidney): locate.LeftKidney}[dicomOrganOf(q.Organ, mine.mask)]
+	other := dicomOtherSide(dicomOrganOf(q.Organ, mine.mask))
 	if other == "" {
 		g.reason = noveltyNoOther
 		return nil
@@ -292,7 +291,7 @@ func (s *Server) contralateralVectors(ctx context.Context, q *dicomReviewRequest
 	}
 	masks = mine.comparable(masks)
 	for i := range masks {
-		if dicomOrganOf("", &masks[i]) == string(other) && len(g.vectors) == 0 {
+		if dicomOrganOf("", &masks[i]) == other && len(g.vectors) == 0 {
 			if err := s.addMask(ctx, g, mine, q.Collection, masks[i].Key, novelty.Reference{Mirrored: true}, memory); err != nil {
 				return err
 			}
@@ -313,7 +312,7 @@ func (s *Server) referenceVectors(ctx context.Context, q *dicomReviewRequest, g 
 	}
 	wanted := s.wantedDemographics(ctx, q, g, mine)
 	seen := map[string]bool{mine.mask.subject: true, "": true}
-	for _, info := range mine.comparable(finishedDicomMasks(docs)) {
+	for _, info := range mine.comparable(s.finishedMasks(q.Novelty.ReferenceCollection, docs)) {
 		if seen[info.subject] || len(g.vectors) == dicomNoveltyMaxMasks {
 			continue
 		}

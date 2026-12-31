@@ -7,6 +7,9 @@ import (
 	"mddb/internal/segment"
 )
 
+// soft are the organs phantom.Plain draws.
+var soft = []Organ{Liver, Spleen, LeftKidney, RightKidney, Gallbladder}
+
 // scan draws a body with voxels of the given size.
 func scan(b *phantom.Body, how phantom.Lying, inPlane, slice float64) Series {
 	s := b.Scan(how, inPlane, slice, phantom.Half)
@@ -22,7 +25,7 @@ func scan(b *phantom.Body, how phantom.Lying, inPlane, slice float64) Series {
 func extract(t *testing.T, s Series, organ Organ, f *Found) (ml, inside float64) {
 	t.Helper()
 	mask, _, err := segment.Grow(t.Context(), s.Dims, f.Reader, segment.Options{
-		Seeds: []segment.Voxel{f.Seed}, Min: f.Min, Max: f.Max, Within: f.Within,
+		Seeds: f.Seeds, Min: f.Min, Max: f.Max, Within: f.Within,
 	})
 	if err != nil {
 		t.Fatal(err)

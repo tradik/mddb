@@ -32,6 +32,9 @@ import ScoreLayer from './ScoreLayer';
 const PLAIN_SIZE = 1024;
 const FULL_SIZE = 2048;
 
+/** Outlines stored beside the ones in use. */
+const SPARE_COLOR = '#ffffff';
+
 const cursorOf = (tool) => [...TOOLS, SEGMENT_TOOL].find(({ id }) => id === tool).cursor;
 
 const shareOf = ({ x, y }, { width, height }) => ({ x: x / width, y: y / height });
@@ -79,6 +82,7 @@ export default function ImagePane({ station, pane, side, subjectId }) {
   const name = `${series.studyDate}, ${planeLabel}`;
   const isFused = mode === 'fusion';
   const masks = isFused && !station.fusion.hasOutlines ? [] : liveMasks(series).filter((mask) => looks.lookOf(mask.label).isShown);
+  const spares = isFused ? [] : series.spareMasks.filter(({ key }) => station.previews.includes(key));
   const onImage = ({ seriesKey, plane: on, index: at }) => seriesKey === series.key && on === plane && at === index;
   const seeds = organs.seriesKey === series.key ? organs.points.map((point, i) => ({ point, number: i + 1 })).filter(({ point }) => point[axis] === index) : [];
   const areas = review.hasMarks ? review.areas.filter((area) => area.seriesKey === series.key && looks.lookOf(area.label).isShown && reaches(area, plane, index)) : [];
@@ -111,6 +115,7 @@ export default function ImagePane({ station, pane, side, subjectId }) {
               const look = looks.lookOf(mask.label);
               return <MaskLayer key={mask.key} loader={viewer.loader} name={`mask ${slot} ${plane} ${mask.key}`} request={{ ...base, index }} mask={mask} axes={volume.axes} box={box} color={look.color} opacity={look.opacity} filled={!isFused && !review.scoreSet} />;
             })}
+            {spares.map((mask) => <MaskLayer key={mask.key} loader={viewer.loader} name={`spare ${slot} ${plane} ${mask.key}`} request={{ ...base, index }} mask={mask} axes={volume.axes} box={box} color={SPARE_COLOR} filled={false} />)}
             {parts.map(({ mask, look }) => <MaskLayer key={mask.key} loader={viewer.loader} name={`part ${slot} ${plane} ${mask.key}`} request={{ ...base, index }} mask={mask} axes={volume.axes} box={box} color={look.color} />)}
             {tissue.length > 0 && <BodyLayer key={tissue.map(({ key, voxelCount }) => `${key} ${voxelCount}`).join(' ')} request={{ ...base, index }} masks={tissue} axes={volume.axes} box={box} />}
             {hasSystems && <SystemMarks systems={systems} series={series} volume={volume} plane={plane} index={index} box={box} geometry={geometry} />}

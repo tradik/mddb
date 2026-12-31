@@ -84,7 +84,9 @@ describe('the card', () => {
   test('a fact changes the values calculated from it', async () => {
     const { client } = await open({ answers: { ...withFeatures({ dicomEvents: true, dicomCard: true, dicomFacts: true }), getDicomFacts: async () => ({ facts: FACTS, kinds: KINDS }), getNeededDicomFacts: async () => ({ needed: [] }), setDicomFacts: async () => ({}), deleteDicomFact: async () => ({}) } });
     const about = part('Patient');
-    expect(within(about.getByRole('table', { name: 'Calculated for the studies' })).getAllByText('25.4 kg/m²').at(-1).closest('tr').textContent).toContain('2025-07-09');
+    const calculated = within(about.getByRole('table', { name: 'Calculated for the studies' })).getAllByText('25.4 kg/m²');
+    expect(calculated).toHaveLength(1);
+    expect(calculated[0].closest('tr').textContent).toContain('2025-07-09');
     await type('Was the gallbladder removed?', 'no', about);
     await submit(about.getByRole('form', { name: 'About the patient' }));
     expect(client.setDicomFacts).toHaveBeenCalled();

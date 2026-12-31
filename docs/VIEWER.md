@@ -1,7 +1,7 @@
 ---
 title: "MDDB Viewer - Imaging App for Clinicians"
 slug: "docs/viewer"
-description: "MDDB Viewer, a separate web app where clinicians sign in with a password and read CT and X-ray studies stored in MDDB: how to run it, create accounts, add studies, extract organs, measure the spine, the aorta, body fat, the abdominal wall, the bowel and the blood vessels, compare them over time, and keep a card for each patient."
+description: "MDDB Viewer, a separate web app where clinicians sign in with a password and read CT and X-ray studies stored in MDDB: how to run it, create accounts, add studies, extract organs, measure the spine, the aorta, body fat, the abdominal wall, the bowel, the blood vessels, the appendix and the attachments of tendons, compare them over time, and keep a card for each patient."
 status: publish
 ---
 
@@ -113,13 +113,16 @@ may read. If there is one, it is chosen already.
 |---|---|---|
 | Images in three planes and 3D, distances | yes | yes |
 | Extracted organs, and the same place on all dates | yes | yes |
-| Spine, aorta, body composition, abdominal wall, bowel and blood vessels: measure, compare the dates | yes | yes |
+| Spine, aorta, body composition, abdominal wall, bowel, blood vessels, appendix and attachments of tendons: measure, compare the dates | yes | yes |
 | Two dates side by side or laid over each other | yes | yes |
 | Suspicious areas, stored notes and descriptions | yes | yes |
 | Results of a study, to print or copy | yes | yes |
 | Patient card, to print or give to a language model, and explanations compared | yes | yes |
+| Files of an event, result or note: download | yes | yes |
+| Files of an event, result or note: add, delete | no | yes |
 | Add a study | no | yes |
-| Extract or delete an organ or a dense focus | no | yes |
+| Find, extract or delete an organ or a dense focus | no | yes |
+| Run a segmentation model, choose which outline of an organ is in use | no | yes |
 | Store the outlines of what was measured in the whole series | no | yes |
 | Enter, change and delete events, notes, results of other examinations and facts about the patient, store compared explanations | no | yes |
 | Decide about a suspicious area or a place to review, write a conclusion | no | yes |
@@ -179,21 +182,59 @@ Distances are kept until the study is closed. They are not stored.
 
 ## Extract organs
 
-**Extract** beside the left kidney, right kidney, spleen, liver or gallbladder
-asks the server to find the organ in the CT series. **Extract all** does this for
-every one that is missing. If the server cannot find an organ, press **Point to
-it yourself** and click inside it. *Other…* takes any structure you can name and
-click.
+**Find all** has the server look for every structure it knows in the CT series:
+solid and hollow organs, lungs, muscles and bones. This can take a few minutes, and
+**Stop the search** ends it; what was found until then stays. The structures are
+listed in groups, each with a colour, a volume and a place in the 3D view, where it
+can be shown alone. The lungs, muscles and bones start hidden, and the eye beside a
+name shows them.
 
-Go through the images and check the outline before you keep it. **Add a point**
-extends it, and **Discard** deletes it. Each organ then has a colour, a volume
-and a place in the 3D view, where it can be shown alone.
+A structure without an outline has the result of the search:
+
+- *not found*: nothing in its usual place looks like it. It can still be there. A
+  gallbladder may be removed or collapsed.
+- *cannot be assessed in this scan*: the scan does not allow an answer, for example
+  because it ends inside the organ. The reason stands behind it.
+- A sentence that the search failed or took too long says nothing about the scan.
+  Search again.
+
+**Search again** looks for one organ alone. If that fails, press **Point to it
+yourself** and click inside it. *Other…* takes any structure you can name and click.
+
+Go through the images and check the outline before you rely on it. **Add a point**
+extends it, and **Discard** deletes it.
 
 - *at least* before a volume means that the scan ends inside the organ. The
   change of such a volume is not marked for review.
 - *Check the outline* means that the organ is unusually large, so the outline
   may include structures beside it.
-- A gallbladder that is not found may be removed or collapsed.
+
+On a server without `dicomOrgans`, **Extract all** looks for the kidneys, spleen,
+liver and gallbladder one after the other.
+
+### Outlines from a segmentation model
+
+If the operator has [connected a segmentation model](DICOM.md#using-a-segmentation-model),
+**Segmentation model** stands below the organs with the name of the model and what
+it can outline. **Outline this series** or **Outline the whole study** starts it.
+
+When it runs, the pixel data of the series leave the server and go to the service
+the operator set up. The patient ID, name and dates are not sent. If the server holds
+a series back, for example because its images may have text burned in, the page gives
+the reason, and **Send it all the same** sends it after you have checked.
+
+The page shows the progress, and **Cancel the job** stops it. The job runs on the
+server, so you can go on working or close the page.
+
+An organ can then have more than one outline. Its line says where the one in use comes
+from, such as *by the server* or the name of the model. The details of the organ list
+all of them under *Outlines of this organ*:
+
+- **Show as a white line** draws another outline over the images, to compare the two.
+- **Use this one** makes it the outline for measurements, reports and comparisons,
+  for everyone who can read the collection.
+
+The outlines of a model are candidates to check, like those of the server.
 
 ## The same place over time
 
@@ -246,11 +287,11 @@ with the newest study.
 
 ## Spine, aorta and body
 
-**Spine, aorta and body**, on the right below the organs, measures six things in
+**Spine, aorta and body**, on the right below the organs, measures eight things in
 a CT series: the spine, the aorta, the body composition, the abdominal wall, the
-bowel and the blood vessels. Press the button beside one. The server measures it,
-which can take a minute and longer for the last three, and the values open below the
-images.
+bowel, the blood vessels, the appendix and the attachments of tendons. Press the
+button beside one. The server measures it, which can take several minutes, and the
+values open below the images.
 **Measure all** does them all for the open study and **On every date** for all
 dates of the patient. **Analyse all dates** in the *Review* tab includes them.
 
@@ -283,6 +324,16 @@ dates of the patient. **Analyse all dates** in the *Review* tab includes them.
   be followed* and shows the aorta, the iliac arteries where they begin, the
   approximate course of the vena cava, and calcium. **In 3D** draws the vessels as
   tubes.
+- *Appendix* follows a thin tube from the caecum. The first lines say whether one was
+  found, whether it may be something else, or why the scan allows no answer. For a
+  tube there are its length, its outer diameter with a chart, its contents, dense
+  objects in it, the fat around it against fat elsewhere, and fluid nearby. Nothing
+  here says that the appendix is healthy or inflamed.
+- *Tendon attachments* lists dense foci where tendons are attached to the pelvis and
+  the upper thighs, with their size, density and distance to the bone, and draws a ring
+  around each on the images. A table says which attachments were looked at. The muscle
+  that bends the hip is compared side with side. CT does not show tears or
+  inflammation of tendons.
 
 A press on a row of the spine or on a point of a chart moves all images there. The
 eye beside the heading hides the lines and names on the images.
@@ -302,12 +353,13 @@ when both scans are at the same phase of the contrast agent.
 
 What the bowel holds, how wide it is and where gas meets fluid differ from hour to
 hour. The comparison of two dates lists these changes apart and marks none of
-them. *What was looked at* and *What limits the result* stand beside the lists of
-the wall, the bowel and the vessels, also when a list is empty. Places where the wall cannot be
-followed are folded away. They are for information and cannot be confirmed or
-rejected.
+them. The appendix moves and fills too, and its changes are judged only if it was found
+on both dates. *What limits the result* stands beside the values of the wall, the bowel,
+the vessels, the appendix and the attachments of tendons, also when a list is empty. Places where the
+wall cannot be followed are folded away. They are for information and cannot be
+confirmed or rejected.
 
-The *algorithm confidence*, or *clarity* for the wall, the bowel and the vessels, says how
+The *algorithm confidence*, or *clarity* for the others, says how
 clearly the edges show in the scan. It is no probability of a disease.
 
 With write access, **Store outlines** keeps the outlines for everyone who can read
@@ -315,12 +367,13 @@ the collection. **In 3D** then shows the spine, or the aorta with its calcium, a
 **Colours on the image** colours the measured slice by tissue. The outlines of the
 wall and the bowel lie over the images while their values are open, and each kind
 of bowel has its colour. Until the outlines are stored, none of this is there. The
-vessels need no stored outlines to show in 3D.
+vessels need no stored outlines to show in 3D, and the appendix and the attachments
+of tendons have none.
 
 A series too large for the memory of the server is measured in averaged voxels. The
 page, the results and their text say so, because small parts can be missing. **For
-the operator of the server** names the setting to raise. The vessels are never
-measured this way.
+the operator of the server** names the setting to raise. The vessels, the appendix
+and the attachments of tendons are never measured this way.
 
 The server refuses a series it cannot measure, such as one with thick slices, and
 the page gives the reason. The values are stored with the series, so a study is
@@ -332,7 +385,7 @@ The **Review** tab analyses the organs of one date or of all dates. It lists
 what differs from the rest of an organ and marks it on the images and in 3D:
 
 1. Possible stones, each with an arrow. These are small dense foci in a
-   kidney or the gallbladder whose place and density fit a stone.
+   kidney, the gallbladder or the urinary bladder whose place and density fit a stone.
 2. Other dense foci, such as calcified vessels.
 3. Other areas that are denser or less dense than the rest of the organ.
 4. Unusual regions, whose density and texture look unlike what they were
@@ -349,6 +402,10 @@ would lie. The entry gives the highest density there and how far it is above the
 tissue around, and **Show the place of** a date opens that image. *Raised* can mean
 an early or very small focus, and it can be noise. For comparison, the entry says
 how many other places in the same organ would be marked the same way.
+
+The stomach, the lungs and the bones are not searched, because they are uneven by
+nature. The density of the pancreas stands beside that of the spleen in a part of its
+own.
 
 Contrast medium can hide stones: the tab names the scans this applies to,
 and no possible stone is suggested for them.
@@ -432,6 +489,10 @@ it. An account that can read several imaging collections can also choose one
 under **Compare with reference collection**, or *none*. The choice applies from
 the next analysis on.
 
+If a [segmentation model](#outlines-from-a-segmentation-model) gives vectors, regions can
+be compared by those in place of the ones the server makes. Only outlines that the model
+made have them; for the others the answer says so.
+
 *Answers by organ* names each comparison that could not be made and why, for
 example because there is no earlier date.
 
@@ -493,8 +554,8 @@ about a patient on one page. The buttons at the top go to its parts:
   of time, with the time that passed between two entries. It can show one kind
   alone. **Open** beside a study shows it.
 - **Imaging over time** has tables with one column per date: the organs, the
-  findings, and what was measured of the spine, the aorta, the body, the abdominal
-  wall and the bowel. A press on a finding goes to its place in the images.
+  findings, and what was measured in the whole series, such as the spine and the
+  aorta. A press on a finding goes to its place in the images.
 - **Other results** has [results of other examinations](#results-of-other-examinations)
   by type.
 - **Decisions and texts** has what clinicians decided about findings, their
@@ -552,7 +613,16 @@ with two or more dates has a chart, and the range the laboratory stated for each
 date is shaded. Ranges and marks such as *low* are those of the laboratory. The
 viewer converts and judges no value.
 
-Files cannot be attached.
+### Files
+
+**Add a file**, at an event, a result or a note, keeps a PDF, PNG, JPEG or plain text
+file with it, up to 20 for an entry and 20 MiB each unless the operator set another
+limit. **Download** saves it on your computer; the viewer never opens a file in the
+page. **Delete** removes it for everyone.
+
+A file is stored as it is. It may hold personal data, and everybody who may read the
+collection can download it. The printed card has the names of the files, and the text
+for a language model leaves them out.
 
 ### Print the card or give it to a language model
 
@@ -628,8 +698,8 @@ event makes it out of date.
 - the density of the liver, alone and beside the spleen,
 - the findings with an image, place, status and sizes; those a clinician rejected
   are folded away,
-- the spine, the aorta, the body composition, the abdominal wall, the bowel and the
-  blood vessels, each with a button to measure it if that was not done,
+- the spine, the aorta, the body composition, the abdominal wall, the bowel, the
+  blood vessels, the appendix and the attachments of tendons, each with a button to measure it if that was not done,
 - organs, dense foci and the density of the liver on every date, with the change
   since the date before,
 - the [history of the spine, the aorta and the body](#spine-aorta-and-body-on-every-date),
@@ -656,13 +726,13 @@ estimates of a possible stone are left out of print and text until you tick
 
 ### Spine, aorta and body on every date
 
-For each of the six that was measured on any date up to this study, the page has
+For each of the eight that was measured on any date up to this study, the page has
 a table with one row per date. The aorta, the body and the abdominal wall also have
 a chart of the main values with their measurement errors. The levels of the spine
 and the parts of the aorta that reached a limit are followed through all dates; the
-others are folded away. Below stand the changes from the first to the newest date with the rate per
-year, and trends once three dates have values. A study that was not measured itself
-still shows what the earlier dates have.
+others are folded away. Below stand the changes from the first to the newest date
+with the rate per year, and trends once three dates have values. A study that was
+not measured itself still shows what the earlier dates have.
 
 A date that nobody measured stands in the table as *not measured*, with the reason
 if the server gave one. **Measure this date** does it there, also for an account

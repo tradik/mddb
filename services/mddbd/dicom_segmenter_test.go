@@ -10,7 +10,6 @@ import (
 
 	json "mddb/internal/jsonx"
 	"mddb/internal/segmenter"
-	"mddb/internal/volume"
 )
 
 func TestSegmenterStoresMasks(t *testing.T) {
@@ -199,12 +198,11 @@ func TestSegmenterIsOffUntilItIsConfigured(t *testing.T) {
 	s.AuthManager = auth
 	smtMeta(t, s, serKey, map[string]string{dicomMetaBodyPart: "HEAD"})
 	run(http.StatusConflict, "recognizable")
-	dscSeries(func(c *serSeries) {
-		for i := range c.slices {
-			c.slices[i].BurnedIn = volume.StatedYes
-		}
-	}).store(t, s, "docs", serKey)
+	dscSeries(func(c *serSeries) { c.meta[dicomMetaBurnedIn] = dicomBurnedInYes }).store(t, s, "docs", serKey)
 	run(http.StatusConflict, "burnedIn")
+	if err := s.deleteDocumentInternal("docs", serKey, dicomDocumentLang); err != nil {
+		t.Fatal(err)
+	}
 	dscSeries(func(c *serSeries) { c.header.Geometry = nil }).store(t, s, "docs", serKey)
 	run(http.StatusConflict, "geometry")
 	smtRefused(t, s, "/v1/dicom/segmenter/run", `{"collection":"docs","key":"dicom/none"}`, http.StatusNotFound)
@@ -241,6 +239,7 @@ func TestSegmenterTools(t *testing.T) {
 		}
 		return text
 	}
+	s.Dicom.McpSegmenter = true
 	if text := call("dicom_segmenter", map[string]any{}); !strings.Contains(text, `"ready":true`) {
 		t.Error(text)
 	}

@@ -2,6 +2,7 @@ package wall
 
 import (
 	"math"
+	"slices"
 	"strings"
 	"testing"
 
@@ -141,5 +142,16 @@ func TestWidestElsewhere(t *testing.T) {
 	c := &Comparison{}
 	if c.elsewhere(nil, &Place{}); len(c.Warnings) != 0 {
 		t.Error("nothing to compare gives a warning")
+	}
+}
+
+// The layer lies so deep that the sheet ends before a rib can.
+func TestNoRibInADeepLayer(t *testing.T) {
+	a := ready(t, upper())
+	s := *a.sheet
+	s.edge = slices.Clone(s.edge)
+	s.edge[s.at(arcRays, 10)] = -inwards
+	if s.ribAt(arcRays, 10, 5000) {
+		t.Error("a rib where nothing is dense")
 	}
 }

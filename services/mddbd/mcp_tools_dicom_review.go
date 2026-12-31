@@ -16,7 +16,7 @@ func mcpDicomReviewTool() MCPTool {
 	return MCPTool{
 		Name: "dicom_review",
 		Description: "Measure what a clinician may want to look at inside a mask of a CT series: parts whose density differs from the rest, " +
-			"dense foci in a kidney or the gallbladder with a suggestion of what each may be, those of a kidney also with stoneFacts: size, density, distance to the skin and published rates of success of treatment, the density of the liver next to that of the spleen, and the changes of the same structure " +
+			"dense foci in a kidney, the gallbladder, the urinary bladder or the pancreas with a suggestion of what each may be, those of a kidney also with stoneFacts: size, density, distance to the skin and published rates of success of treatment, the density of the liver or the pancreas next to that of the spleen, and the changes of the same structure " +
 			"between the dates of the subject. Everything listed is a candidate for a person to confirm, and the answer is no diagnosis. " +
 			"Give the disclaimer and the caveats with what you report. dicom_segment with focus stores a dense focus as a mask.",
 		InputSchema: mcpObjectSchema(map[string]interface{}{
@@ -48,6 +48,8 @@ func mcpDicomReviewTool() MCPTool {
 					"minZ":                number("List regions from this score on (default 5)", 2, 50),
 					"referenceCollection": mcpProp("string", "Collection with studies of other subjects, for the set reference"),
 					"matchDemographics":   mcpProp("boolean", "Leave masks of patients of the other sex or a distant age band out of the set reference, where the studies state both (default true)"),
+					"space": map[string]interface{}{"type": "string", "enum": []string{dicomSourceBuiltin, dicomSourceSegmenter},
+						"description": "Whose vectors to compare: those the server makes (default), or those a segmentation model gave with the mask. Masks of another model or version are left out"},
 					"similarTo": mcpObjectSchema(map[string]interface{}{
 						"slice": mcpProp("integer", "Slice"), "row": mcpProp("integer", "Row"), "column": mcpProp("integer", "Column"),
 					}, "slice", "row", "column"),

@@ -1,3 +1,4 @@
+import { appendixMarks, enthesesMarks } from '../lib/appendix-tendon-marks';
 import { bowelMarks } from '../lib/bowel-marks';
 import { voxelIn } from '../lib/image-place';
 import { spineMarks } from '../lib/spine-marks';
@@ -43,9 +44,9 @@ function Aorta({ data, volume, plane, index, placeOf }) {
 const Lines = ({ id, lines, color, placeOf }) => (
   <g data-system={id}>{lines.map((line) => <Path key={line.id} d={lineOf(line.points.map(placeOf))} color={line.color ?? color} isClear={line.isClear} />)}</g>
 );
-const ALONE = { wall: wallMarks, bowel: bowelMarks, vessels: vesselsMarks };
+const ALONE = { wall: wallMarks, bowel: bowelMarks, vessels: vesselsMarks, appendix: appendixMarks, entheses: enthesesMarks };
 
-/** What was measured in a series where an image goes through it: the spine and the aorta, and the abdominal wall, the bowel or the other vessels while it is on screen. */
+/** What was measured in a series where an image goes through it: the spine and the aorta, and the abdominal wall, the bowel, the other vessels, the appendix or the attachments of tendons while it is on screen. */
 export default function SystemMarks({ systems, series, volume, plane, index, box, geometry }) {
   const placeOf = voxelIn(box, geometry);
   const [spine, aorta] = ['spine', 'aorta'].map((id) => systems.dataOf(id, series));

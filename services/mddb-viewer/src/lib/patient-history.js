@@ -11,7 +11,7 @@ const STATES = {
   stale: 'the series changed after the outline was made', notAnalysed: NOT_MEASURED,
 };
 const FINDINGS = { denseFocus: 'Dense focus', densityArea: 'Area of another density', unusualRegion: 'Unusual region', liverDensity: 'Liver density' };
-export const ANALYSES = { spine: 'Spine', aorta: 'Aorta', body: 'Body composition', wall: 'Abdominal wall', bowel: 'Bowel' };
+export const ANALYSES = { spine: 'Spine', aorta: 'Aorta', body: 'Body composition', wall: 'Abdominal wall', bowel: 'Bowel', vessels: 'Blood vessels', appendix: 'Appendix', entheses: 'Tendon attachments' };
 
 const DAYS = { month: 30.44, year: 365.25 };
 /** "10 days", "8 months" or "2.5 years". */
@@ -55,6 +55,13 @@ function studyFacts({ ref, study }, { organs, findings }) {
   return [...on(organs, ({ organ }) => organText(organ), organFact), ...on(findings, findingTitle, findingText), ...analyses.filter(Boolean)];
 }
 
+const PLACE_STATES = { notListed: 'the place is not in the stored result any more', notAnalysed: 'no result is stored' };
+/** A place that an analysis of the whole series listed: "Abdominal wall: possible wall defect". Its name holds the words of the server. */
+function wholePlaceText({ analysis, state, name = '' }) {
+  const words = name.replaceAll(/([a-z])([A-Z])/g, (_, last, first) => `${last} ${first.toLowerCase()}`);
+  return `${ANALYSES[analysis] ?? analysis}: ${words || (PLACE_STATES[state] ?? state)}`;
+}
+
 const DECISIONS = { confirmed: 'Finding confirmed', rejected: 'Finding rejected' };
 /** What an entry is, with the names of what it refers to: `{ title, facts, rows, texts }`. */
 function contentOf(entry, history) {
@@ -70,7 +77,7 @@ function contentOf(entry, history) {
     case 'event':
       return { title: eventTitle(own), rows: eventRows(own), facts: [...eventFacts(own), ...nameOf(own.findingRef), ...ofStudy(own.studyRef), ...ofEvent(own.eventRef)], texts: [own.conclusion, own.note].filter(Boolean) };
     case 'decision':
-      return { title: `${DECISIONS[own.status] ?? own.status} by a clinician`, facts: [...nameOf(own.findingRef), ...ofStudy(own.studyRef)] };
+      return { title: `${DECISIONS[own.status] ?? own.status} by a clinician`, facts: [...(own.decidedBy ? [`By ${own.decidedBy}`] : []), ...nameOf(own.findingRef), ...(own.place ? [`About: ${wholePlaceText(own.place)}`] : []), ...ofStudy(own.studyRef)] };
     case 'conclusion':
       return { title: 'Conclusion written', facts: ofStudy(own.studyRef) };
     case 'explanation':

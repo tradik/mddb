@@ -1,6 +1,7 @@
 /** The organs that can say where a place lies: those with an outline that is not far too large. */
 import { liveMasks } from '@panel/lib/dicom-masks';
 import { isFocusMask } from './focus-masks';
+import { isBackground } from './organ-groups';
 import { isOversized } from './organs';
 import { distanceMm, mmOf, voxelOf } from './series-place';
 
@@ -18,7 +19,7 @@ export const hasOutline = ({ mask }) => mask !== undefined && !isOversized(mask)
  * any. The place is `{ mm }` or `{ voxel }`.
  */
 export async function organAt({ series, others, place, boxOf }) {
-  const own = guidesOf(series);
+  const own = guidesOf(series).filter(({ label }) => !isBackground(label));
   const shared = own.filter(({ label }) => others.some((other) => guidesOf(other).some(sameLabel(label))));
   const found = await Promise.all((shared.length > 0 ? shared : own).map(async (mask) => {
     const box = await boxOf(series, mask).catch(() => null);

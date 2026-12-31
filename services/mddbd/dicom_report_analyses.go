@@ -20,7 +20,7 @@ func (s *dicomReportSection) note(format string, args ...any) {
 // close adds the marks, or that there are none, and the warnings.
 func (s *dicomReportSection) close(marks, warnings []string) {
 	for _, mark := range marks {
-		s.note("To review, %s", mark)
+		s.note(dicomToReview+"%s", mark)
 	}
 	if len(marks) == 0 {
 		s.note(dicomNothingMarked)
@@ -142,7 +142,7 @@ func (l *dicomMeasures) addBody(b *bodycomp.Body) (bounds []string) {
 // analyses are the sections there are.
 func (r *dicomReport) analyses() []*dicomReportSection {
 	var out []*dicomReportSection
-	for _, s := range []*dicomReportSection{r.Spine, r.Aorta, r.Body, r.Wall, r.Bowel, r.Vessels} {
+	for _, s := range []*dicomReportSection{r.Spine, r.Aorta, r.Body, r.Wall, r.Bowel, r.Vessels, r.Appendix, r.Entheses} {
 		if s != nil {
 			out = append(out, s)
 		}

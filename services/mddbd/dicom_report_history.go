@@ -5,8 +5,10 @@ import (
 	"slices"
 
 	"mddb/internal/aorta"
+	"mddb/internal/appendix"
 	"mddb/internal/bodycomp"
 	"mddb/internal/bowel"
+	"mddb/internal/entheses"
 	"mddb/internal/spine"
 	"mddb/internal/stats"
 	"mddb/internal/storage"
@@ -29,12 +31,14 @@ type dicomAnalysisHistory struct {
 }
 
 var dicomAnalysisHistories = map[string]dicomAnalysisHistory{
-	dicomAnalysisSpine:   {func(v any) *dicomReportSection { return reportSpine(v.(*spine.Spine)) }, spineAtDate, spineBetween, spineTrends},
-	dicomAnalysisAorta:   {func(v any) *dicomReportSection { return reportAorta(v.(*aorta.Aorta)) }, aortaAtDate, aortaBetween, aortaTrends},
-	dicomAnalysisBody:    {func(v any) *dicomReportSection { return reportBody(v.(*bodycomp.Body)) }, bodyAtDate, bodyBetween, bodyTrends},
-	dicomAnalysisWall:    {func(v any) *dicomReportSection { return reportWall(v.(*wall.Wall)) }, wallAtDate, wallBetween, wallTrends},
-	dicomAnalysisBowel:   {func(v any) *dicomReportSection { return reportBowel(v.(*bowel.Bowel)) }, bowelAtDate, bowelBetween, bowelTrends},
-	dicomAnalysisVessels: {func(v any) *dicomReportSection { return reportVessels(v.(*vessels.Vessels)) }, vesselsAtDate, vesselsBetween, vesselsTrends},
+	dicomAnalysisSpine:    {func(v any) *dicomReportSection { return reportSpine(v.(*spine.Spine)) }, spineAtDate, spineBetween, spineTrends},
+	dicomAnalysisAorta:    {func(v any) *dicomReportSection { return reportAorta(v.(*aorta.Aorta)) }, aortaAtDate, aortaBetween, aortaTrends},
+	dicomAnalysisBody:     {func(v any) *dicomReportSection { return reportBody(v.(*bodycomp.Body)) }, bodyAtDate, bodyBetween, bodyTrends},
+	dicomAnalysisWall:     {func(v any) *dicomReportSection { return reportWall(v.(*wall.Wall)) }, wallAtDate, wallBetween, wallTrends},
+	dicomAnalysisBowel:    {func(v any) *dicomReportSection { return reportBowel(v.(*bowel.Bowel)) }, bowelAtDate, bowelBetween, bowelTrends},
+	dicomAnalysisVessels:  {func(v any) *dicomReportSection { return reportVessels(v.(*vessels.Vessels)) }, vesselsAtDate, vesselsBetween, vesselsTrends},
+	dicomAnalysisAppendix: {func(v any) *dicomReportSection { return reportAppendix(v.(*appendix.Appendix)) }, appendixAtDate, appendixBetween, appendixTrends},
+	dicomAnalysisEntheses: {func(v any) *dicomReportSection { return reportEntheses(v.(*entheses.Entheses)) }, enthesesAtDate, enthesesBetween, enthesesTrends},
 }
 
 const (
@@ -51,8 +55,12 @@ func (s *Server) addAnalyses(ctx context.Context, collection string, r *dicomRep
 	if err != nil {
 		return err
 	}
+	decided, err := s.markDecisions(collection, studies)
+	if err != nil {
+		return err
+	}
 	own := &studies[len(studies)-1]
-	for i, slot := range [len(dicomAnalysisKinds)]**dicomReportSection{&r.Spine, &r.Aorta, &r.Body, &r.Wall, &r.Bowel, &r.Vessels} {
+	for i, slot := range [len(dicomAnalysisKinds)]**dicomReportSection{&r.Spine, &r.Aorta, &r.Body, &r.Wall, &r.Bowel, &r.Vessels, &r.Appendix, &r.Entheses} {
 		kind := dicomAnalysisKinds[i]
 		if !slices.ContainsFunc(studies, func(d dicomAnalysedStudy) bool { return d.results[kind] != nil }) {
 			continue
@@ -70,6 +78,7 @@ func (s *Server) addAnalyses(ctx context.Context, collection string, r *dicomRep
 			}
 		}
 		section.OverTime = historyOf(kind, studies, own.date, missed)
+		decided.addTo(section, kind, studies)
 		*slot = section
 	}
 	return ctx.Err()

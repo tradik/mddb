@@ -30,7 +30,7 @@ func drawn(radius Vec, noise float64) spine.Series {
 	random := rand.New(rand.NewPCG(1, 2)) // #nosec G404 -- noise of a drawn picture that is always the same
 	for i := range m.Values {
 		p := Vec{float64(i%side) - 20, float64(i/side%side) - 20, float64(i/side/side) - 20}
-		edge := (1 - math.Sqrt(math.Pow(p[0]/radius[0], 2)+math.Pow(p[1]/radius[1], 2)+math.Pow(p[2]/radius[2], 2))) * min(radius[0], radius[1], radius[2])
+		edge := (1 - trunk.Length(Vec{p[0] / radius[0], p[1] / radius[1], p[2] / radius[2]})) * min(radius[0], radius[1], radius[2])
 		part := max(0, min(1, edge+0.5))
 		m.Values[i] = int16(part*objectHu + (1-part)*tissueHu + noise*random.NormFloat64())
 	}
@@ -154,5 +154,19 @@ func TestWaysGoAroundCorners(t *testing.T) {
 	}
 	if parts := Parts(g, set); len(parts) != 2 {
 		t.Errorf("%d parts", len(parts))
+	}
+}
+
+func TestAShorterWayReplacesALongerOne(t *testing.T) {
+	g := &cells.Grid{NX: 2, NY: 2, NZ: 2, Size: [3]float64{1, 1, 1}}
+	set := make([]bool, g.Count())
+	first, second, last := g.Index(0, 0, 0), g.Index(1, 1, 0), g.Index(1, 1, 1)
+	set[first], set[second], set[last] = true, true, true
+	from := []int32{int32(first), int32(second)} // #nosec G115 -- cells of a grid of eight
+	if ways := Ways(g, set, from); ways[last] != 1 {
+		t.Errorf("the way is %v long", ways[last])
+	}
+	if mm := (&View{}).extent(nil, Vec{1, 0, 0}); mm != 0 {
+		t.Errorf("nothing is %v mm long", mm)
 	}
 }

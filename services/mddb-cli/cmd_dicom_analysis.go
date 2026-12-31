@@ -9,10 +9,9 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// mddb-cli dicom spine, aorta, body, wall, bowel and vessels, and their comparisons: the
-// server measures a whole CT series, and what it measured is printed here as
-// lines with tabs. cmd_dicom_analysis_print.go, cmd_dicom_wall_print.go and
-// cmd_dicom_vessels_print.go write them.
+// mddb-cli dicom spine, aorta, body, wall, bowel, vessels, appendix and
+// entheses, and their comparisons: the server measures a whole CT series, and what it measured is printed here as
+// lines with tabs. The files cmd_dicom_*_print.go write them.
 
 // dicomAnalysisWait is longer than the minute the server allows itself for a
 // series; a comparison may measure two, and an analysis what it needs before it.
@@ -21,7 +20,7 @@ const dicomAnalysisWait = 75 * time.Second
 // dicomAnalysis describes one of them.
 type dicomAnalysis struct {
 	name, short, long string
-	// masks says what --store-masks stores.
+	// masks says what --store-masks stores; empty when there are none to store.
 	masks         string
 	show, compare func(map[string]any)
 	// limits: the comparison has options of its own.
@@ -81,6 +80,21 @@ than the vessel before and behind. Without contrast agent, or with slices more t
 the liver and the spleen give branches their names. The branches were tried out on
 drawn vessels only, not on scans of patients with contrast agent. A comparison needs
 both series at the same phase of the contrast agent.`,
+	},
+	{
+		name: "appendix", short: "Look for the appendix", show: printDicomAppendix, compare: printDicomAppendixChanges, before: 3,
+		long: `Look for the appendix at the caecum in a CT series: its diameter, wall and content,
+dense objects inside, and the fat and fluid around it. The answer begins with how
+sure it is. Without contrast agent or with little fat around the caecum the tube may
+be a vessel or a loop of bowel. The slices may be at most 3 mm apart.`,
+	},
+	{
+		name: "entheses", short: "Look for calcium at the attachments of tendons", show: printDicomEntheses, compare: printDicomEnthesesChanges,
+		long: `Look for calcium where tendons are attached to the pelvis and the upper thigh in a CT
+series, and measure both iliopsoas muscles. CT does not show tears or inflammation
+of tendons, so the answer says nothing about them. Run "dicom vessels" on the same
+series first to tell calcium of the vessels apart. The slices may be at most 3 mm
+apart.`,
 	},
 }
 
@@ -143,7 +157,9 @@ list does not mean that nothing is there.
 	if a.published {
 		cmd.Flags().StringVar(&references, "references", "all", dicomReferencesHelp)
 	}
-	cmd.Flags().BoolVar(&store, "store-masks", false, "Store "+a.masks+" as masks of the series")
+	if a.masks != "" {
+		cmd.Flags().BoolVar(&store, "store-masks", false, "Store "+a.masks+" as masks of the series")
+	}
 	_ = cmd.MarkFlagRequired("collection")
 	return cmd
 }

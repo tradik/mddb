@@ -62,6 +62,7 @@ class ContractTest(unittest.TestCase):
             "a negative size": packed(grid=GRID | {"rows": -1}),
             "too large": packed(grid=GRID | {"rows": 1 << 40}),
             "too short": packed(values=VALUES[1:]),
+            "too long": packed(values=[*VALUES, 1]),
             "cut off": packed()[:-9],
             "no name": packed(jobId=7),
         }.items():

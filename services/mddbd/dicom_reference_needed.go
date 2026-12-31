@@ -5,6 +5,7 @@ import (
 	"context"
 	"slices"
 
+	"mddb/internal/locate"
 	"mddb/internal/reference"
 	"mddb/internal/storage"
 )
@@ -22,10 +23,8 @@ var dicomFactOfReference = map[string]string{
 // for a fact about the patient, by the fact, and the facts that the scan does not
 // state.
 func (s *Server) referencesWaiting(ctx context.Context, collection string, study *storage.Doc, person *dicomPerson) (map[string][]string, []reference.Need, error) {
-	refs, err := s.newReferences(dicomReferenceChoice{}, func() (*dicomPerson, error) { return person, nil })
-	if err != nil {
-		return nil, nil, err
-	}
+	// The patient is known already, which is all that could fail.
+	refs, _ := s.newReferences(dicomReferenceChoice{}, func() (*dicomPerson, error) { return person, nil })
 	ofPatient, ofScan := map[string][]string{}, []reference.Need{}
 	ask := func(scan dicomScanFacts, list []reference.Measurement) {
 		for _, need := range reference.Needed(list, refs.subject, refs.options(scan)) {
@@ -53,11 +52,28 @@ func (s *Server) referencesWaiting(ctx context.Context, collection string, study
 	if err != nil {
 		return nil, nil, cmp.Or(ctx.Err(), errDicomDocumentRead)
 	}
-	for _, mask := range currentOutlines(finishedDicomMasks(masks)) {
+	outlines := currentOutlines(s.finishedMasks(collection, masks))
+	for _, mask := range outlines {
 		at := slices.IndexFunc(series, func(d storage.Doc) bool { return d.Key == mask.SeriesKey })
-		ask(newDicomScanFacts(series[at].Meta), organReferences(dicomOrganOf("", &mask), &mask))
+		scan := newDicomScanFacts(series[at].Meta)
+		ask(scan, organReferences(dicomOrganOf("", &mask), &mask))
+		if isLiver(dicomOrganOf("", &mask)) {
+			ask(scan, liverMeasures(outlines, mask.SeriesKey))
+		}
 	}
 	return ofPatient, ofScan, nil
+}
+
+// liverMeasures are the densities a review measures in a liver, that against the
+// spleen where the scan has one. Which facts they need does not depend on the values.
+func liverMeasures(outlines []dicomMaskInfo, series string) []reference.Measurement {
+	v := &dicomLiverValues{}
+	if slices.ContainsFunc(outlines, func(m dicomMaskInfo) bool {
+		return m.SeriesKey == series && dicomOrganOf("", &m) == string(locate.Spleen)
+	}) {
+		v.LiverMinusSpleenHu = new(0.0)
+	}
+	return v.references()
 }
 
 func withNew(list, more []string) []string {
@@ -73,15 +89,16 @@ func (s *Server) askForAnalyses(ctx context.Context, collection, study string, s
 		return err
 	}
 	for i := range series {
+		one := &series[i]
 		for _, kind := range dicomAnalysisKinds {
-			if made.from[kind] != series[i].Key {
+			if made.from[kind] != one.Key {
 				continue
 			}
-			list, contrast, err := s.analysisMeasurements(ctx, collection, series[i].Key, made.results[kind])
+			list, contrast, err := s.analysisMeasurements(ctx, collection, one.Key, made.results[kind])
 			if err != nil {
 				return err
 			}
-			scan := newDicomScanFacts(series[i].Meta)
+			scan := newDicomScanFacts(one.Meta)
 			if contrast != nil {
 				scan.contrast = contrast
 			}

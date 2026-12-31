@@ -28,7 +28,7 @@ const (
 )
 
 const dicomHistoryDisclaimer = "What is stored and entered about this patient, for a clinician to assess. " +
-	"notAnalysed means that there is no measurement yet; it says nothing about what the scan shows."
+	"Not analysed means that there is no measurement yet; it says nothing about what the scan shows."
 
 type dicomHistoryRequest struct {
 	Collection string `json:"collection"`
@@ -70,6 +70,7 @@ func (s *Server) dicomPatientHistory(ctx context.Context, q *dicomHistoryRequest
 	b.addFollowed(ctx)
 	b.addFocusMasks()
 	b.addDecisions()
+	b.addPlaces()
 	b.addTexts()
 	b.addEvents()
 	b.addCalculations()

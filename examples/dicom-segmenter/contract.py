@@ -79,6 +79,8 @@ def read_volume(body: BinaryIO) -> Volume:
             if voxels > MAX_VOXELS:
                 raise BadRequest("the volume is too large")
             data = unpacked.read(2 * voxels)
+            if unpacked.read(1):  # this also checks the sum at the end
+                raise BadRequest("the volume is longer than its grid")
     except (OSError, EOFError, KeyError, TypeError, json.JSONDecodeError, UnicodeDecodeError) as err:
         raise BadRequest("the volume cannot be read") from err
     if len(data) != 2 * voxels:

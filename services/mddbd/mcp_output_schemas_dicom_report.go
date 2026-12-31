@@ -11,7 +11,8 @@ func outReportMeasures() map[string]interface{} {
 }
 
 func outReportSection() map[string]interface{} {
-	return outObject(outProps{"measures": outReportMeasures(), "references": outReferences(), "overTime": outReportTime(), "notes": outArray(outType("string"))})
+	return outObject(outProps{"measures": outReportMeasures(), "references": outReferences(), "overTime": outReportTime(), "notes": outArray(outType("string")),
+		"decisions": outArray(outObject(outTexts("place", "status", "decidedAt", "decidedBy", "decisionKey")))})
 }
 
 func outReportTime() map[string]interface{} {
@@ -50,7 +51,9 @@ func outDicomReport() map[string]interface{} {
 			outNumbers(dicomMetaPatientWeight, dicomMetaPatientHeight))),
 		"series": outArray(outObject(outAll(outTexts("ref", "key", "kernel", "patientPosition", "contrastStated"),
 			outProps{"contrastSeen": outType("boolean"), "measures": measures}))),
-		"organs": outArray(outObject(outAll(outTexts("organ", "seriesRef", "maskKey", "method"), outNumbers("confidence"), outProps{
+		"organs": outArray(outObject(outAll(outTexts("organ", "seriesRef", "maskKey", "method", "source"), outNumbers("confidence"), outProps{
+			"model": outSegmenterModel(), "otherOutlines": outArray(outObject(outAll(outTexts("maskKey", "label", "source", "reviewStatus", "currentSince"),
+				outProps{"model": outSegmenterModel(), "current": outType("boolean")}))),
 			"located": outType("boolean"), "incomplete": outType("boolean"), "measures": measures, "references": outReferences(), "overTime": overTime, "notes": texts,
 		}))),
 		"notReviewed":     outArray(outObject(outTexts("organ", "reason"))),
@@ -69,6 +72,8 @@ func outDicomReport() map[string]interface{} {
 		"wall":       without(outReportSection(), "references"),
 		"bowel":      without(outReportSection(), "references"),
 		"vessels":    without(outReportSection(), "references"),
+		"appendix":   without(outReportSection(), "references"),
+		"entheses":   without(outReportSection(), "references"),
 		"stoneFacts": outArray(outShort("A dense focus of a kidney as a possible stone: finding, measures, planningFactors, outcomeEstimates with citation, " +
 			"history and the statement to give with them")),
 		"glossary": outArray(outObject(outTexts("term", "meaning"))),

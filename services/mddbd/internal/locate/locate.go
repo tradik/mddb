@@ -1,7 +1,7 @@
-// Package locate finds the liver, the spleen, the kidneys and the gallbladder of
-// an adult in a CT series, without a point given by a person and without a trained model. It
-// says where an organ is and which voxels may belong to it; package segment
-// extracts it from there.
+// Package locate finds organs, muscles and bones of an adult in a CT series of the
+// abdomen, without a point given by a person and without a trained model; Organs
+// lists them. It says where an organ is and which voxels may belong to it; package
+// segment extracts it from there.
 //
 // # Method
 //
@@ -24,7 +24,17 @@
 // underside (gallbladder.go). It is often removed or empty; then there is none
 // to find.
 //
+// Bones and lungs are told from the rest by the values of bone and air, and from
+// each other as sets of cells (part.go): the femoral heads as balls (hips.go), the
+// hip bones and the sacrum cut apart where bone is narrow (pelvisbones.go), the
+// ribs by their distance from the spine (ribs.go) and the lungs from the gas of the
+// bowel (lungs.go). The stomach is found by its gas or its content (stomach.go).
+//
 // # Limits
+//
+// The head of the pancreas, the duodenum, the adrenal glands, the prostate and the
+// uterus are not looked for: without contrast agent they have the density of what
+// they touch, so an outline would not be reliable.
 //
 // The numbers are those of adults with organs in their usual place. A
 // transplanted or missing kidney, situs inversus, an organ much larger or
@@ -34,7 +44,6 @@
 package locate
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"math"
@@ -47,15 +56,34 @@ type Organ string
 
 // The organs.
 const (
-	Liver       Organ = "liver"
-	Spleen      Organ = "spleen"
-	LeftKidney  Organ = "leftKidney"
-	RightKidney Organ = "rightKidney"
-	Gallbladder Organ = "gallbladder"
+	Liver            Organ = "liver"
+	Spleen           Organ = "spleen"
+	LeftKidney       Organ = "leftKidney"
+	RightKidney      Organ = "rightKidney"
+	Gallbladder      Organ = "gallbladder"
+	UrinaryBladder   Organ = "urinaryBladder"
+	LeftPsoas        Organ = "leftPsoas"
+	RightPsoas       Organ = "rightPsoas"
+	Pancreas         Organ = "pancreas"
+	Stomach          Organ = "stomach"
+	LeftHipBone      Organ = "leftHipBone"
+	RightHipBone     Organ = "rightHipBone"
+	Sacrum           Organ = "sacrum"
+	LeftFemoralHead  Organ = "leftFemoralHead"
+	RightFemoralHead Organ = "rightFemoralHead"
+	LeftLung         Organ = "leftLung"
+	RightLung        Organ = "rightLung"
+	LeftRibs         Organ = "leftRibs"
+	RightRibs        Organ = "rightRibs"
 )
 
 // Organs lists them.
-func Organs() []Organ { return []Organ{Liver, Spleen, LeftKidney, RightKidney, Gallbladder} }
+func Organs() []Organ {
+	return []Organ{
+		Liver, Spleen, LeftKidney, RightKidney, Gallbladder, Stomach, Pancreas, UrinaryBladder, LeftPsoas, RightPsoas,
+		LeftLung, RightLung, LeftRibs, RightRibs, LeftHipBone, RightHipBone, Sacrum, LeftFemoralHead, RightFemoralHead,
+	}
+}
 
 // The reasons of a refusal.
 const (
@@ -70,6 +98,9 @@ const (
 	ReasonAmbiguous = "ambiguous"
 	// ReasonNotFound: nothing in the place of the organ looks like it.
 	ReasonNotFound = "notFound"
+	// ReasonNoSpine: the lowest lumbar vertebra, which parts the sacrum from the
+	// spine, is not known.
+	ReasonNoSpine = "noSpine"
 )
 
 // Refusal is the error for a series in which the organ is not found. Confidence
@@ -101,11 +132,22 @@ type Series struct {
 	// patient: x to the left, y to the back, z to the head.
 	RowDirection, ColumnDirection, SliceDirection [3]float64
 	Reader                                        segment.SliceReader
+	// Sacrum is the lower end of the lowest lumbar vertebra, nil when it is not
+	// known. Without it the sacrum is not told from the spine.
+	Sacrum *Endplate
+}
+
+// Endplate is a plane across the spine. Normal points to the head, in the axes of
+// the patient.
+type Endplate struct {
+	Centre segment.Point
+	Normal [3]float64
 }
 
 // Found is where an organ is and how to extract it.
 type Found struct {
-	Seed segment.Voxel
+	// Seeds are voxels of the organ, one in each piece of it.
+	Seeds []segment.Voxel
 	// Min and Max are the values of the organ in Reader, which delivers the
 	// series averaged over about a cell.
 	Min, Max int
@@ -122,50 +164,6 @@ type Found struct {
 
 // ErrOrgan marks an organ the package does not know.
 var ErrOrgan = errors.New("locate: unknown organ")
-
-// Find looks for an organ. The error is a *Refusal when it is not found.
-func Find(ctx context.Context, s Series, organ Organ) (*Found, error) {
-	if _, known := specs[organ]; !known {
-		return nil, ErrOrgan
-	}
-	g, err := newGrid(ctx, s)
-	if err != nil {
-		return nil, err
-	}
-	marks, err := g.findLandmarks()
-	if err != nil {
-		return nil, err
-	}
-	if err := g.smooth(ctx, marks.body); err != nil {
-		return nil, err
-	}
-	w, best, err := g.find(ctx, marks, organ)
-	if err != nil {
-		return nil, err
-	}
-	return w.found(s, best), nil
-}
-
-// find returns the region of an organ and the window it lies in.
-func (g *grid) find(ctx context.Context, marks *landmarks, organ Organ) (*window, *candidate, error) {
-	w := newWindow(g, marks, organ)
-	if w == nil {
-		return nil, nil, refuse(ReasonOutsideRange, "the scan does not reach the place of the organ")
-	}
-	if organ == Gallbladder {
-		liver, region, err := g.find(ctx, marks, Liver)
-		if err != nil {
-			return nil, nil, withoutLiver(err)
-		}
-		w.besideLiver(liver, region)
-	}
-	candidates, err := w.search(ctx)
-	if err != nil {
-		return nil, nil, err
-	}
-	best, err := w.choose(candidates)
-	return w, best, err
-}
 
 // Limits in the choice between candidates.
 const (
@@ -212,7 +210,7 @@ func (w *window) choose(candidates []*candidate) (*candidate, error) {
 func (w *window) partOf(c *candidate) bool {
 	s, o := &c.shape, &w.spec
 	_, _, bottom := w.position(0, 0, float64(-w.z0))
-	_, _, top := w.position(0, 0, float64(len(w.marks.spineX)-1-w.z0))
+	_, _, top := w.position(0, 0, float64(len(w.frame.x)-1-w.z0))
 	return c.checks != nil && c.confidence < likeConfidence && s.cut > cutSurface &&
 		o.centreSide.score(s.side) > 0 && o.centreFront.score(s.front) > 0 &&
 		(bottom > o.centreHeight.b || top < o.centreHeight.c)
@@ -229,20 +227,38 @@ const cutConfidence = 0.7
 
 // found describes the candidate for the extraction.
 func (w *window) found(s Series, c *candidate) *Found {
+	above := w.spec.above
+	if above == 0 {
+		above = 2*c.tolerance + denserHU
+	}
 	f := &Found{
-		Seed: w.source.voxel(w.placeInGrid(c.seed)),
+		Seeds: []segment.Voxel{w.source.voxel(w.placeInGrid(c.seed))},
 		// Halfway to fat, where the surface of an organ lies in averaged
 		// values, and up to vessels a little denser than the organ.
-		Min: int(math.Floor((c.middle + fatValue) / 2)), Max: int(math.Ceil(c.middle + 2*c.tolerance + denserHU)),
+		Min: int(math.Floor((c.middle + fatValue) / 2)), Max: int(math.Ceil(c.middle + above)),
 		Reader: newAverager(s, w.source), Within: w.allowed(s.Dims, c),
-		VolumeMl: c.shape.volumeMl, Confidence: c.confidence, CutOff: c.shape.cut > cutSurface,
+		VolumeMl: c.shape.volumeMl, Confidence: c.confidence, CutOff: c.shape.cut > cutSurface, Checks: c.checks,
 	}
+	// The search smoothed the values, so the one voxel the region starts from can lie
+	// outside the limits by noise.
+	middle := w.SetOf([]int32{int32(c.seed)}) // #nosec G115 -- a grid of a body has far fewer cells than 2^31
+	if w.filled != nil {
+		for _, i := range c.cells {
+			middle[i] = middle[i] || w.filled[i]
+		}
+	}
+	f.Reader = &filledReader{SliceReader: f.Reader, inside: w.voxels(s.Dims, middle), value: int16(c.middle)}
+	return f.judgeEnds()
+}
+
+// judgeEnds adds the check that the scan shows all of the organ.
+func (f *Found) judgeEnds() *Found {
 	whole := Check{Name: completeCheck, Passed: !f.CutOff, Statement: "The scan shows all of the organ."}
 	if f.CutOff {
 		whole.Statement = "The scan ends inside the organ, so its volume is a lower bound."
 		f.Confidence *= cutConfidence
 	}
-	f.Confidence, f.Checks = rounded(f.Confidence), append(c.checks, whole)
+	f.Confidence, f.Checks = rounded(f.Confidence), append(f.Checks, whole)
 	return f
 }
 

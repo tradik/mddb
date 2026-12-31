@@ -34,11 +34,12 @@ async function askAbout(request, novelty, signal) {
  * masks that still exist, the most different first. `selected` is the area
  * that was jumped to and `step(by)` goes on in the list, through `onSelect`.
  * `findSimilar(area)` fills `similar`, and `scoreSet` is the comparison whose
- * scores are drawn on the images, one of `sets`, or empty.
+ * scores are drawn on the images, one of `sets`, or empty. `space` says whose
+ * vectors are compared, empty for those of the server.
  */
-export function useReview({ collection, seriesList, hasNovelty, referenceCollection, references, onSelect }) {
+export function useReview({ collection, seriesList, hasNovelty, space, referenceCollection, references, onSelect }) {
   // Other patients are compared with only when somebody chose the collection for it.
-  const novelty = hasNovelty ? { ...(referenceCollection && { referenceCollection }) } : null;
+  const novelty = hasNovelty ? { ...(space && { space }), ...(referenceCollection && { referenceCollection }) } : null;
   const [answers, setAnswers] = useState({});
   const [at, setAt] = useState(null);
   const [selectedId, setSelected] = useState(null);

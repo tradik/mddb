@@ -25,7 +25,7 @@ type slab struct {
 
 func (s slab) ReadSlice(_ context.Context, index int, dst []int16) error {
 	for i := range dst {
-		dst[i] = int16(index*len(dst) + i)
+		dst[i] = int16((index*len(dst) + i) & 0x7fff)
 	}
 	return s.fail
 }

@@ -27,13 +27,13 @@ const testReferences = `"references":[{"measurement":{"name":"muscleCm2","place"
 	{"entryId":"one","applicable":true,"unit":"cm²","definition":"Muscles in one slice.","notes":["Another scanner."],` + testStudyJSON + `,
 		"percentile":{"value":{"percent":40},"low":{"percent":5,"edge":"below"},"high":{"percent":55}},
 		"range":{"from":100,"to":200,"side":"within"},"cutOffs":[{"value":130,"side":"above","derivedAgainst":"survival"}]},
-	{"entryId":"two","applicable":false,"reasons":["the height is not known","the age is not known"],` + testStudyJSON + `}]}]`
+	{"entryId":"two","applicable":false,"reasons":["height not known","age not known"],` + testStudyJSON + `}]}]`
 
 const testReferencesOut = "published values for muscleCm2, L3\t150 (145 to 156)\n" +
 	"  one\tSmith A 2019, doi:10.1/x\uFFFD\tn = 120, Healthy adults\n    percentile 40, by the error of the measurement below 5 to 55\n" +
 	"    range of the group 100 to 200 cm², the value is within\n    above the published limit of 130 cm², set against survival\n" +
 	"    definition: Muscles in one slice.\n    notes: Another scanner.\n" +
-	"  two\tSmith A 2019, doi:10.1/x\uFFFD\tn = 120, Healthy adults\n    not applicable because the height is not known; the age is not known\nnote: The clinician decides.\n"
+	"  two\tSmith A 2019, doi:10.1/x\uFFFD\tn = 120, Healthy adults\n    not applicable: height not known; age not known\nnote: The clinician decides.\n"
 
 func TestDicomAnalysisPrintsReferences(t *testing.T) {
 	out, asked, err := askDicom(t, 200, `{"body":{},`+testReferences+`}`, "body", testSeries, "-c", "scans", "--references", "one,two")
@@ -54,7 +54,7 @@ func TestDicomReviewPrintsStones(t *testing.T) {
 			"density":{"meanHu":{"value":700}},"skinDistance":{"meanMm":null},"statement":"The clinician decides.",
 			"planningFactors":[{"name":"largestDiameter","relation":"below","references":[10,20],"unit":"mm","withinError":true},{"name":"position","relation":"same","reference":"lower"}],
 			"outcomeEstimates":[`+estimate+`,"estimate":{"percent":78.7,"score":2,"lowPercent":70,"highPercent":85},"lowPercent":41.3,"highPercent":78.7,"notes":["No limits."]},
-				`+estimate+`,"reasons":["the age is not known"]}]}},
+				`+estimate+`,"reasons":["age not known"]}]}},
 		{"centre":{"slice":4,"row":5,"column":6},"stoneFactsReason":"too many"}],`+testReferences+`}`,
 		"review", testMask, "-c", "scans", "--references", "none", "--stone-options", `{"models":[]}`)
 	want := "dense focus\tat 1,2,3\t5 mm\tmaximum 900 HU\tsuggestion stone, confidence 0.8\n" +
@@ -62,7 +62,7 @@ func TestDicomReviewPrintsStones(t *testing.T) {
 		"  beside a mark\tlargestDiameter\tbelow\tmarks 10, 20 mm\twithin the error\n  beside a mark\tposition\tsame\tmarks lower\n" +
 		"  published rate\tA score\tshock waves, stone free\n    78.7 % with a score of 2, 95 % confidence interval 70 to 85, 41.3 to 78.7 % within the errors of the measurements\n" +
 		"    from 133 patients, Tran TY 2015, doi:10.1/y\n    notes: No limits.\n" +
-		"  published rate\tA score\tshock waves, stone free\n    not applicable because the age is not known\n    from 133 patients, Tran TY 2015, doi:10.1/y\n  note: The clinician decides.\n" +
+		"  published rate\tA score\tshock waves, stone free\n    not applicable: age not known\n    from 133 patients, Tran TY 2015, doi:10.1/y\n  note: The clinician decides.\n" +
 		"dense focus\tat 4,5,6\t0 mm\tmaximum 0 HU\tsuggestion , confidence 0\n  not measured as a stone: too many\n" + testReferencesOut
 	if err != nil || out != want {
 		t.Errorf("%q %v", out, err)

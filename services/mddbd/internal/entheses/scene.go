@@ -13,8 +13,9 @@ const (
 	// cellMm is the usual side of the cells.
 	cellMm = 1.0
 	// What is read of a side, from the femoral head: to the outside, to the front
-	// and to the back, down and up, and beyond the middle.
-	outMm, frontMm, backMm, downMm, upMm, acrossMm = 85, 80, 100, 80, 190, 12
+	// and to the back, down and up, and beyond the middle, where the right side looks for
+	// foci on both sides of the symphysis.
+	outMm, frontMm, backMm, downMm, upMm, acrossMm = 95, 80, 100, 80, 190, 30
 	// denseAbove is by how much more than soft tissue a cell is dense at least, and
 	// noises how many times the noise of the scan.
 	denseAbove, noises = 130, 10
@@ -22,13 +23,14 @@ const (
 	denseWithContrast = 350
 	// boneMl is the least volume of a part that is bone.
 	boneMl = 3
+	// brightShare is the part of a bone that is as dense as a focus at least. Vessels
+	// filled with contrast agent are as large, and less dense.
+	brightShare = 0.1
 	// marrowMm closes the spaces in bone.
 	marrowMm = 3
 	// bytesPerCell is what the steps take for every cell.
 	bytesPerCell = 40
 	gasHu        = -300
-	// besideGasMm is how close to gas dense content of the bowel lies.
-	besideGasMm = 4
 )
 
 // scene is one side of the pelvis.
@@ -43,8 +45,10 @@ type scene struct {
 	head    Vec
 	pelvis  *wall.Pelvis
 	vessels []Vessel
-	// soft, noise and denseHu are values of the scan.
-	soft, noise, denseHu float64
+	// soft, noise and denseHu are values of the scan. outlineHu is from when on a cell
+	// belongs to a bone: with contrast agent less than denseHu, at which the thin
+	// outline of a bone falls into pieces.
+	soft, noise, denseHu, outlineHu float64
 	// bone are the cells of the large dense parts, and awayBone their distance
 	// squared.
 	bone     []bool
@@ -74,32 +78,57 @@ func newScene(ctx context.Context, in *Input, g *trunk.Geometry, p *wall.Pelvis,
 	}
 	s := &scene{View: view, opts: opts, side: side, mm: opts.cellMm, out: float64(2*side - 1), head: p.Heads[side], pelvis: p, vessels: in.Vessels, soft: p.MuscleHu}
 	s.noise = s.NoiseHu(s.soft-60, s.soft+60)
+	s.outlineHu = s.soft + max(denseAbove, noises*s.noise)
 	s.denseHu = opts.DenseHu
 	if s.denseHu == 0 {
-		s.denseHu = s.soft + max(denseAbove, noises*s.noise)
+		s.denseHu = s.outlineHu
 		if in.ContrastAgent == nil || *in.ContrastAgent {
 			s.denseHu = max(s.denseHu, denseWithContrast)
 		}
 	}
+	s.outlineHu = min(s.outlineHu, s.denseHu)
 	s.split()
 	return s, ctx.Err()
 }
 
-func (s *scene) split() {
-	dense := make([]bool, len(s.Hu))
+// above marks the cells from a density on.
+func (s *scene) above(least float64) []bool {
+	out := make([]bool, len(s.Hu))
 	for i, hu := range s.Hu {
-		dense[i] = float64(hu) >= s.denseHu
+		out[i] = float64(hu) >= least
 	}
+	return out
+}
+
+// isBone reports whether a part from outlineHu on is a bone, by its size and by how
+// much of it is as dense as calcium.
+func (s *scene) isBone(part []int32) bool {
+	if float64(len(part))*s.Grid.CellVolume() < boneMl*1000 {
+		return false
+	}
+	bright := 0
+	for _, i := range part {
+		if float64(s.Hu[i]) >= s.denseHu {
+			bright++
+		}
+	}
+	return float64(bright) >= brightShare*float64(len(part))
+}
+
+func (s *scene) split() {
 	s.bone = make([]bool, len(s.Hu))
-	for _, part := range closeup.Parts(&s.Grid, dense) {
-		if float64(len(part))*s.Grid.CellVolume() >= boneMl*1000 {
+	for _, part := range closeup.Parts(&s.Grid, s.above(s.outlineHu)) {
+		if s.isBone(part) {
 			for _, i := range part {
 				s.bone[i] = true
 			}
-		} else {
-			s.small = append(s.small, part)
 		}
 	}
+	dense := s.above(s.denseHu)
+	for i, in := range s.bone {
+		dense[i] = dense[i] && !in
+	}
+	s.small = closeup.Parts(&s.Grid, dense)
 	s.awayBone = s.Grid.Distances(s.bone, false)
 	s.filled = s.Grid.Close(s.bone, marrowMm)
 	s.Grid.FillSlices(s.filled)

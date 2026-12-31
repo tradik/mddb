@@ -12,8 +12,10 @@ import (
 	"sync"
 
 	"mddb/internal/aorta"
+	"mddb/internal/appendix"
 	"mddb/internal/bodycomp"
 	"mddb/internal/bowel"
+	"mddb/internal/entheses"
 	json "mddb/internal/jsonx"
 	"mddb/internal/spine"
 	"mddb/internal/storage"
@@ -58,9 +60,11 @@ var dicomAnalysisCodecs = map[string]dicomAnalysisCodec{
 		func(v any) ([]byte, error) { return v.(*bodycomp.Body).Save() },
 		func(data []byte) (any, error) { return bodycomp.Load(data) },
 	},
-	dicomAnalysisWall:    {3, json.Marshal, decodeAnalysis[wall.Wall]},
-	dicomAnalysisBowel:   {1, json.Marshal, decodeAnalysis[bowel.Bowel]},
-	dicomAnalysisVessels: {1, json.Marshal, decodeAnalysis[vessels.Vessels]},
+	dicomAnalysisWall:     {4, json.Marshal, decodeAnalysis[wall.Wall]},
+	dicomAnalysisBowel:    {1, json.Marshal, decodeAnalysis[bowel.Bowel]},
+	dicomAnalysisVessels:  {1, json.Marshal, decodeAnalysis[vessels.Vessels]},
+	dicomAnalysisAppendix: {1, json.Marshal, decodeAnalysis[appendix.Appendix]},
+	dicomAnalysisEntheses: {1, json.Marshal, decodeAnalysis[entheses.Entheses]},
 }
 
 // dicomSavedAnalysis is what is stored. Options is the text a result is found by,

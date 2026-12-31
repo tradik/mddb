@@ -50,6 +50,15 @@ var dicomReportLabels = map[string]string{
 	"vesselCalciumMm3": "volume of calcium in the walls", "vesselFollowedMm": "length that was followed", "vesselOriginMm": "diameter behind the origin",
 	"vesselTypicalMm": "usual diameter", "vesselNarrowestPercent": "diameter at the narrowest place below that before and behind", "vesselCalibreMm": "diameter",
 
+	"appendixDiameterMm": "largest outer diameter", "appendixLengthMm": "length of the tube that was followed", "appendixWallMm": "thickness of the wall of the tube",
+	"appendixFatHu": "density of the fat around the tube", "appendixFatDifferenceHu": "fat around less fat elsewhere",
+	"appendixDenseLongestMm": "longest diameter of the dense object", "appendixDenseHu": "density of the dense object",
+
+	"enthesisPlacesToReview": "places at the attachments of tendons to review", "enthesisLongestMm": "longest diameter of the dense focus", "enthesisVolumeMm3": "volume of the dense focus",
+	"enthesisMeanHu": "density of the dense focus", "enthesisToBoneMm": "distance to the bone", "iliopsoasAreaCm2": "area of the iliopsoas muscle",
+	"iliopsoasMeanHu": "density of the iliopsoas muscle", "iliopsoasAreaDifferenceCm2": "area of the iliopsoas, left less right",
+	"iliopsoasDensityDifferenceHu": "density of the iliopsoas, left less right",
+
 	"ageYears": "age", "bodyMassIndex": "body mass index", "bodySurfaceAreaM2": "body surface area",
 	"organVolumeIndex": "volume over body surface area", "aortaSurfaceIndex": "diameter of the aorta over body surface area",
 	"aortaHeightIndex": "diameter of the aorta over height", "muscleIndex": "area of the muscles over the square of the height",
@@ -70,7 +79,9 @@ var dicomReportLabels = map[string]string{
 	"zClassic": "difference from the mean of the organ in standard deviations", "zOfArea": "difference of averages over 6 mm in robust standard deviations",
 	"surroundMeanHu": "mean density of the tissue next to it", "cnr": "contrast-to-noise ratio", "noveltyScore": "how unlike the compared cubes it is",
 	"liverTissueMeanHu": "mean density of the liver tissue", "spleenMeanHu": "mean density of the spleen", "liverMinusSpleenHu": "liver less spleen",
-	"liverToSpleenRatio": "liver over spleen", "partSpreadHu": "largest difference between the parts of the liver",
+	"pancreasBodyThicknessMm": "thickness of the body of the pancreas", "pancreasTailThicknessMm": "thickness of the tail of the pancreas",
+	"pancreasMinusSpleenHu": "pancreas less spleen",
+	"liverToSpleenRatio":    "liver over spleen", "partSpreadHu": "largest difference between the parts of the liver",
 	"stoneLargestDiameterMm": "largest diameter of the possible stone", "stoneVolumeMm3": "volume of the possible stone",
 	"stoneEllipsoidVolumeMm3": "volume as an ellipsoid", "stoneMeanHu": "mean density of the possible stone", "stoneCoreHu": "density of its core",
 	"stoneMaxHu": "highest density of the possible stone", "skinDistanceMm": "distance to the skin", "skinDistanceSpreadMm": "difference of the three distances to the skin",

@@ -29,7 +29,7 @@ func TestDicomTimelineListsMasks(t *testing.T) {
 		t.Fatalf("%s", rec.Body.String())
 	}
 	want := dicomTimelineMask{Key: serKey + "/masks/box", Label: "Box", Method: "regionGrow", VoxelCount: mskBoxVoxels, VolumeMm3: new(96.0),
-		MeanHu: serDense, ReviewStatus: "candidate", HuMin: new(400), HuMax: new(600), OpeningRadius: new(0), SizeMm: []float64{4, 3, 8}}
+		MeanHu: serDense, ReviewStatus: "candidate", HuMin: new(400), HuMax: new(600), OpeningRadius: new(0), SizeMm: []float64{4, 3, 8}, Source: dicomSourceSeeds, Current: true}
 	if u := series[0].Masks[0].Uncertainty; u["volumeMm3"] == nil || u["volumeMm3"].PlusMinus <= 0 {
 		t.Errorf("the error of the volume: %+v", u)
 	}

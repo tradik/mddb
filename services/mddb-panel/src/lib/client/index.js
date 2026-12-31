@@ -20,10 +20,12 @@ import { placementMethods } from './placement'; // GO-052
 import { trainingMethods } from './training';
 import { dicomMethods } from './dicom';
 import { dicomMaskMethods } from './dicom-masks';
+import { dicomAttachmentMethods } from './dicom-attachments';
 import { dicomDescribeMethods } from './dicom-describe';
 import { dicomExplainMethods } from './dicom-explain';
 import { dicomHistoryMethods } from './dicom-history';
 import { dicomReportMethods } from './dicom-report';
+import { dicomSegmenterMethods } from './dicom-segmenter';
 import { dicomSystemMethods } from './dicom-systems';
 import { dicomImportMethods } from './dicom-import';
 import { dicomRegionMethods } from './dicom-region';
@@ -46,10 +48,12 @@ export const adminMethods = {
   ...trainingMethods,
   ...dicomMethods,
   ...dicomMaskMethods,
+  ...dicomAttachmentMethods,
   ...dicomDescribeMethods,
   ...dicomExplainMethods,
   ...dicomHistoryMethods,
   ...dicomReportMethods,
+  ...dicomSegmenterMethods,
   ...dicomSystemMethods,
   ...dicomImportMethods,
   ...dicomRegionMethods,

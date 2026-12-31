@@ -15,7 +15,7 @@ export default function EntriesSection({ station }) {
     <section aria-label="Notes and results" className="space-y-2">
       <h3 className={heading}>Notes and results for {study.studyDate}</h3>
       {own.length === 0 && !entries.error && <p className="text-xs text-ink-soft">None is entered for this study.</p>}
-      <LinkedEntries entries={own} />
+      <LinkedEntries collection={station.collection} entries={own} />
       <ErrorNote error={entries.error} onRetry={() => void entries.load()} />
       <AddEntry station={station} belongs={{ study: study.key }} />
     </section>

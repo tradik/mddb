@@ -116,6 +116,12 @@ func dicomHistoryWords(kind string, m map[string]any) string {
 			words = append(words, printable(text))
 		}
 	}
+	place := asMap(m["place"])
+	for _, field := range []string{"analysis", "name", "state"} {
+		if text := asString(place[field]); text != "" {
+			words = append(words, printable(text))
+		}
+	}
 	for _, item := range asList(m["explanations"]) {
 		x := asMap(item)
 		words = append(words, printable(asString(x["name"]))+" "+dicomShare(x))

@@ -105,7 +105,7 @@ func (s *Server) extractFocus(ctx context.Context, req *dicomSegmentRequest, mem
 		return nil, err
 	}
 	kind := dicomReviewKind(dicomOrganOf(req.Focus.Organ, &parent.dicomMaskInfo))
-	if kind == review.Other {
+	if !kind.HasFoci() {
 		return nil, dicomInvalid("dense foci are looked for in a kidney or a gallbladder: say with focus.organ if the mask shows one")
 	}
 	n := &dicomNewMask{label: req.Label, slug: req.slug, method: dicomMaskOfFocus}

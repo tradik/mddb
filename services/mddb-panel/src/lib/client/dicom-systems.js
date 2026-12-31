@@ -1,8 +1,8 @@
 /**
- * The spine, the aorta, the build of the trunk, the abdominal wall, the bowel and the blood vessels, measured by the server in a
+ * The spine, the aorta, the build of the trunk, the abdominal wall, the bowel, the blood vessels, the appendix and the attachments of tendons, measured by the server in a
  * CT series (module `dicom`). `references` of the first three is false to leave
  * out the published values beside the measurements. With `storeMasks` it also keeps the outlines as
- * masks, which needs write access. The spine is best asked for first: the
+ * masks, which needs write access; the last two have no outlines. The spine is best asked for first: the
  * server uses it for the others. A comparison takes the keys of two series
  * of one subject, the earlier one first.
  */
@@ -33,10 +33,16 @@ export const dicomSystemMethods = {
   getDicomBowel: measure('bowel'),
   /** `{ vessels, organsUsed, spineUsed, masks, disclaimer }`: the branches of the aorta, the vena cava and the portal system, as far as contrast agent shows them. */
   getDicomVessels: measure('vessels'),
+  /** `{ appendix, bowelUsed, spineUsed, disclaimer }`: a thin tube from the caecum, what it holds and what lies around it. */
+  getDicomAppendix: measure('appendix'),
+  /** `{ entheses, vesselsUsed, disclaimer }`: dense foci at attachments of tendons around the pelvis, and both iliopsoas muscles. */
+  getDicomEntheses: measure('entheses'),
   compareDicomSpine: compare('spine'),
   compareDicomAorta: compare('aorta'),
   compareDicomBody: compare('body'),
   compareDicomWall: compare('wall'),
   compareDicomBowel: compare('bowel'),
   compareDicomVessels: compare('vessels'),
+  compareDicomAppendix: compare('appendix'),
+  compareDicomEntheses: compare('entheses'),
 };

@@ -31,13 +31,16 @@ type mapping struct {
 	factor, axis [3]int
 	reversed     [3]bool
 	dims         [3]int // of the series: slices, rows, columns
+	// start is the first voxel of the grid along x, y and z, counted in the
+	// direction of the patient.
+	start [3]int
 }
 
 // voxel is the one in the middle of a cell.
 func (m *mapping) voxel(x, y, z int) segment.Voxel {
 	var at [3]int
 	for i, cell := range [3]int{x, y, z} {
-		index := cell*m.factor[i] + m.factor[i]/2
+		index := m.start[i] + cell*m.factor[i] + m.factor[i]/2
 		if m.reversed[i] {
 			index = m.dims[m.axis[i]] - 1 - index
 		}
@@ -47,7 +50,7 @@ func (m *mapping) voxel(x, y, z int) segment.Voxel {
 }
 
 // cells lists for every index along an axis of the series the cell it is in, -1
-// for the voxels at the far end that fill no cell.
+// for the voxels at the far end that fill no cell and those before the grid.
 func (m *mapping) cells(patientAxis, count int) []int {
 	out := make([]int, m.dims[m.axis[patientAxis]])
 	for i := range out {
@@ -55,8 +58,9 @@ func (m *mapping) cells(patientAxis, count int) []int {
 		if m.reversed[patientAxis] {
 			index = len(out) - 1 - i
 		}
-		if out[i] = index / m.factor[patientAxis]; out[i] >= count {
-			out[i] = -1
+		out[i] = -1
+		if cell := (index - m.start[patientAxis]) / m.factor[patientAxis]; index >= m.start[patientAxis] && cell < count {
+			out[i] = cell
 		}
 	}
 	return out
@@ -64,7 +68,7 @@ func (m *mapping) cells(patientAxis, count int) []int {
 
 // newMapping finds the axis of the series that runs closest to each axis of the
 // patient.
-func newMapping(s Series) (mapping, [3]int, [3]float64, error) {
+func newMapping(s Series, mm float64) (mapping, [3]int, [3]float64, error) {
 	m := mapping{dims: [3]int{s.Dims.Slices, s.Dims.Rows, s.Dims.Columns}}
 	directions := [3][3]float64{s.SliceDirection, s.ColumnDirection, s.RowDirection}
 	spacing := [3]float64{s.Spacing.Slice, s.Spacing.Row, s.Spacing.Column}
@@ -83,7 +87,7 @@ func newMapping(s Series) (mapping, [3]int, [3]float64, error) {
 		}
 		taken[best] = true
 		m.axis[patient], m.reversed[patient] = best, directions[best][patient] < 0
-		m.factor[patient] = max(1, int(math.Round(cellMm/spacing[best])))
+		m.factor[patient] = max(1, int(math.Round(mm/spacing[best])))
 		counts[patient] = m.dims[best] / m.factor[patient]
 		size[patient] = float64(m.factor[patient]) * spacing[best]
 	}
@@ -98,30 +102,69 @@ func newMapping(s Series) (mapping, [3]int, [3]float64, error) {
 // minCells is the smallest side of a grid worth looking at.
 const minCells = 8
 
-// bytesPerCell is what Find holds for every cell at most: the values, their
-// sums, some sets, two distances and a list of cells.
-const bytesPerCell = 32
+const (
+	// bytesPerCell is what the search holds for every cell at most: the values, raw
+	// and smoothed, their sums, some sets, two distances and a list of cells.
+	bytesPerCell = 34
+	// keptPerCell is what stays of that while bones are parted in smaller cells,
+	// bytesPerBoneCell what each of those takes: values, owners, sets, costs,
+	// distances and the cells in the queue.
+	keptPerCell, bytesPerBoneCell = 10, 28
+)
 
-// GridBytes is the memory Find needs at most for a series, the voxels it reads
+// GridBytes is the memory a Finder needs at most for a series, the voxels it reads
 // included.
 func GridBytes(dims segment.Dims, spacing segment.Spacing) int64 {
+	// Bones are searched in a part of the body, of which the pelvis is the larger.
+	pelvis := float64(crestMost + pelvisDown + pelvisUp + 2*cellMm)
+	cells := cellCount(dims, spacing, cellMm, math.Inf(1))
+	return max(cells*bytesPerCell, cells*keptPerCell+cellCount(dims, spacing, boneMm, pelvis)*bytesPerBoneCell) + 2*int64(dims.Rows)*int64(dims.Columns)
+}
+
+// cellCount is how many cells of about mm there are in most mm along the slices.
+func cellCount(dims segment.Dims, spacing segment.Spacing, mm, most float64) int64 {
 	total := int64(1)
-	for _, axis := range [3][2]float64{{float64(dims.Slices), spacing.Slice}, {float64(dims.Rows), spacing.Row}, {float64(dims.Columns), spacing.Column}} {
-		factor := 1.0
+	for i, axis := range [3][2]float64{{float64(dims.Slices), spacing.Slice}, {float64(dims.Rows), spacing.Row}, {float64(dims.Columns), spacing.Column}} {
+		factor, count := 1.0, axis[0]
 		if axis[1] > 0 {
-			factor = max(1, math.Round(cellMm/axis[1]))
+			factor = max(1, math.Round(mm/axis[1]))
+			if i == 0 {
+				count = min(count, math.Ceil(most/axis[1]))
+			}
 		}
-		total *= int64(axis[0] / factor)
+		total *= int64(count / factor)
 	}
-	return total*bytesPerCell + 2*int64(dims.Rows)*int64(dims.Columns)
+	return total
 }
 
 // newGrid averages the voxels of every cell.
 func newGrid(ctx context.Context, s Series) (*grid, error) {
-	m, counts, size, err := newMapping(s)
+	m, counts, size, err := newMapping(s, cellMm)
 	if err != nil {
 		return nil, err
 	}
+	return readGrid(ctx, s, m, counts, size)
+}
+
+// fineMm is about the side of a cell where thin structures are searched.
+const fineMm = 1.25
+
+// finer reads a box of the grid, from one cell to another, both included, in
+// cells of about mm. It refuses a box that does not reach into the scan.
+func (g *grid) finer(ctx context.Context, s Series, from, to [3]int, mm float64) (*grid, error) {
+	m, counts, size, _ := newMapping(s, mm) // it was possible with larger cells
+	for i, side := range [3]int{g.NX, g.NY, g.NZ} {
+		first, last := max(0, from[i])*g.source.factor[i], (min(side-1, to[i])+1)*g.source.factor[i]
+		m.start[i], counts[i] = first, (last-first)/m.factor[i]
+		if counts[i] < 1 {
+			return nil, refuse(ReasonOutsideRange, "the scan does not reach the place of the organ")
+		}
+	}
+	return readGrid(ctx, s, m, counts, size)
+}
+
+// readGrid averages the voxels of the cells of a mapping.
+func readGrid(ctx context.Context, s Series, m mapping, counts [3]int, size [3]float64) (*grid, error) {
 	g := &grid{Grid: cells.Grid{NX: counts[0], NY: counts[1], NZ: counts[2], Size: size}, source: m}
 	g.values = make([]int16, g.NX*g.NY*g.NZ)
 	sums := make([]int32, len(g.values))
@@ -130,8 +173,8 @@ func newGrid(ctx context.Context, s Series) (*grid, error) {
 	var strides [3][]int
 	for patient, stride := range [3]int{1, g.NX, g.NX * g.NY} {
 		cells := m.cells(patient, counts[patient])
-		for i := range cells {
-			cells[i] *= stride
+		for i, cell := range cells {
+			cells[i] = max(-1, cell*stride)
 		}
 		strides[m.axis[patient]] = cells
 	}
@@ -205,3 +248,19 @@ func median(v *[27]int16) int16 {
 	}
 	return v[len(v)/2]
 }
+
+// mmOf is the place of a cell along an axis of the patient in mm from the first
+// voxel; the same in every grid of a series.
+func (g *grid) mmOf(axis int, cell float64) float64 {
+	voxel := g.voxelSize(axis)
+	return (float64(g.source.start[axis]) + (cell+0.5)*float64(g.source.factor[axis])) * voxel
+}
+
+// cellAt is the inverse of mmOf.
+func (g *grid) cellAt(axis int, mm float64) float64 {
+	voxel := g.voxelSize(axis)
+	return (mm/voxel-float64(g.source.start[axis]))/float64(g.source.factor[axis]) - 0.5
+}
+
+// voxelSize is the side of a voxel along an axis of the patient.
+func (g *grid) voxelSize(axis int) float64 { return g.Size[axis] / float64(g.source.factor[axis]) }

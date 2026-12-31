@@ -59,7 +59,6 @@ func Analyse(ctx context.Context, in Input, opts Options) (*Entheses, error) {
 		return nil, fmt.Errorf("entheses: %w", err)
 	}
 	pelvis, ok := wall.FindPelvis(planes)
-	planes = nil // no longer needed beside the sides
 	if !ok {
 		out.because(ReasonNoPelvis, "Both hip joints, the pubic bones and the iliac spines have to be in the scan, and the femoral heads must be of bone.")
 		return out, ctx.Err()
@@ -197,6 +196,7 @@ func limits() []string {
 	return []string{
 		"A list without foci does not mean that the tendons are healthy.",
 		"A focus near a site can also lie in a bursa, a muscle, a vessel or the capsule of the hip joint.",
+		"Dense tissue inside the outline of a bone, or 30 mm long or longer and running along a bone, is taken for bone and not listed.",
 		"Calcium that touches the bone looks like an outgrowth of the bone, and an outgrowth looks like calcium that touches it.",
 		"The sites are found by their usual position against the femoral head. They were not validated in patients.",
 		"The confidences are those of the algorithm. They are no probabilities.",

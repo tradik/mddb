@@ -19,13 +19,13 @@ func printed(t *testing.T, answer string, want string, args ...string) {
 
 func TestDicomWallPrintsItsPlaces(t *testing.T) {
 	printed(t, `{"wall":{"assessedShare":0.875,"midline":{"assessable":true,"widest":{"value":20,"unit":"mm","uncertainty":{"plusMinus":3}}},
-		"groin":{"assessable":true,"left":{"calibreMm":{"value":12,"unit":"mm"}}},"hiatus":{"assessable":false,"reason":"No vertebrae."},
+		"groin":{"assessable":true,"left":{"calibreMm":{"value":12,"unit":"mm"}},"right":{"calibreMm":null,"reason":"nothing found"}},"hiatus":{"assessable":false,"reason":"No vertebrae."},
 		"placesToReview":[{"kind":"possibleWallDefect","location":"midline","level":"L4","centre":{"voxel":{"slice":30,"row":20.4,"column":31}},
 			"measurements":{"volumeMl":{"value":4,"unit":"ml"},"openingWidthMm":{"value":15,"unit":"mm"}},"reasons":["It is\u001b open."],"confidence":0.6}],
 		"unclearPlaces":[{}],"notAssessed":[{"fromClock":2,"toClock":3.5,"fromZMm":10,"toZMm":60,"reason":"Beyond the field."}],"warnings":["w"],"limits":["l"]},
 		"masks":[{"place":0,"key":"k"}],"disclaimer":"No diagnosis."}`,
 		"looked at\t88 % of the front and side wall\nlargest distance between the rectus muscles\t20 +/- 3 mm\nthickest structure in the left groin\t12 mm\n"+
-			"thickest structure in the right groin\t-\nheight above the opening of the diaphragm\tnot assessed: No vertebrae.\n"+
+			"thickest structure in the right groin\tnot measured: nothing found\nheight above the opening of the diaphragm\tnot assessed: No vertebrae.\n"+
 			"to review\tmidline L4\tpossibleWallDefect\tat 30,20,31\n  openingWidthMm\t15 mm\n  volumeMl\t4 ml\n  It is\uFFFD open.\n  clarity in the pictures 0.6 of 1, no probability\n"+
 			"places where the wall cannot be followed\t1\nnot assessed\t2.0 to 3.5 o'clock seen from the feet\t50 mm of height\tBeyond the field.\nmask\tplace 1\tk\nwarning: w\nlimit: l\nNo diagnosis.\n",
 		"wall", testSeries)
@@ -91,8 +91,8 @@ func TestDicomWallComparisons(t *testing.T) {
 	printed(t, dates+`{"contents":{"gasMl":`+change+`},"fluidMl":`+change+`},"denseMl":`+change+`}},"gasOutsideBowelMl":`+change+`},"levels":`+change+`,"notJudged":"another position"},
 		"widest":[{"class":"largeBowelLike","calibreMm":`+change+`}},{"class":"smallBowelLike","calibreMm":null}],"outpouchings":[{"quadrant":"lowerLeft","count":`+change+`}}],
 		"calibreChanges":[{"status":"onlyAfter"},{"status":"both","calibreRatio":`+change+`}}],"limits":["l"]}}`,
-		first+"gas\t2 to 5 ml\tchange 3\tdiffers from hour to hour\nfluid below gas\t2 to 5 ml\tchange 3\tdiffers from hour to hour\nstool and contrast agent\t2 to 5 ml\tchange 3\tdiffers from hour to hour\n"+
-			"gas outside bowel\t2 to 5 ml\tchange 3\tdiffers from hour to hour\ngas-fluid levels\t2 to 5 \tchange 3\tnot judged: another position\nwidest calibre largeBowelLike\t2 to 5 mm\tchange 3\tdiffers from hour to hour\n"+
+		first+"gas\t2 to 5 ml\tchange 3\tlarger than its error, differs from hour to hour\nfluid below gas\t2 to 5 ml\tchange 3\tlarger than its error, differs from hour to hour\nstool and contrast agent\t2 to 5 ml\tchange 3\tlarger than its error, differs from hour to hour\n"+
+			"gas outside bowel\t2 to 5 ml\tchange 3\tlarger than its error, differs from hour to hour\ngas-fluid levels\t2 to 5 \tchange 3\tnot judged: another position\nwidest calibre largeBowelLike\t2 to 5 mm\tchange 3\tlarger than its error, differs from hour to hour\n"+
 			"outpouchings lowerLeft\t2 to 5 \tchange 3\tlarger than its error\nabrupt change of the calibre\tat the later date only\nabrupt change of the calibre\tat both dates\n"+
 			"  wide over narrow side\t2 to 5 \tchange 3\tlarger than its error\nlimit: l\n", "bowel-compare", testSeries, testLater)
 

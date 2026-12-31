@@ -8,7 +8,7 @@ func limits() []string {
 		"Herniated spinal discs are not covered. The contrast of soft tissue in the spinal canal is too low for this method; they are read in the images.",
 		"Hernias inside the abdomen are not covered.",
 		"The scan was made at rest. A defect that opens only when the person strains or stands can be missed.",
-		"A protrusion of fat without a visible border cannot be told from the subcutaneous fat. Such places are in unclearPlaces.",
+		"A protrusion of fat without a visible border cannot be told from the subcutaneous fat. Such places are listed apart as unclear.",
 		"The back wall is not looked at: behind 3:30 and 8:30 on the clock there are natural gaps between the muscles.",
 		"The distance between the rectus muscles is too small where bowel lies on the thin layer between them and looks like muscle, and too large where a tendinous band makes a muscle thin.",
 		"An empty list does not mean that there is no hernia.",
@@ -36,7 +36,7 @@ func (a *analysis) warn() {
 		cut, arms = cut || a.CutMm(z) > 0, arms || a.ArmsCm2[z] > 0
 	}
 	if cut {
-		say("The body reaches beyond the scanned field. The missing parts of the wall are in notAssessed.")
+		say("The body reaches beyond the scanned field. The missing parts of the wall are listed as not assessed.")
 	}
 	if arms {
 		say("Arms or objects lie beside the trunk. They were left out, and the outline may be wrong where they touch it.")
@@ -48,13 +48,16 @@ func (a *analysis) warn() {
 		say("Slices of %.1f mm are thick for this measurement. Openings smaller than two slices can be missed.", a.sliceMm)
 	}
 	if w.AssessedShare < wellAssessed {
-		say("%.0f %% of the wall between the heights fromZMm and toZMm was looked at.", 100*w.AssessedShare)
+		say("%.0f %% of the wall between the lowest and the highest assessed level was looked at.", 100*w.AssessedShare)
 	}
 	switch {
 	case w.Umbilicus == nil:
 		say("The umbilicus was not found, so places in the midline are not named by it.")
 	case !w.Umbilicus.Certain:
 		say("The umbilicus is doubtful, and so are the names and distances taken from it.")
+		if why := w.Umbilicus.Reason; why != "" {
+			say("Its hollow is shallow: %s.", why)
+		}
 	}
 	if w.Xiphoid != nil && !w.Xiphoid.Certain {
 		say("The lower end of the sternum is doubtful, and so are the distances from it.")

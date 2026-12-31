@@ -8,7 +8,9 @@ import FactField from './FactField';
 
 /** What does not change with time, or only once. Everything typed is saved together, and an emptied field deletes its fact. */
 export function SingleFacts({ groups, onSave, onRemove }) {
-  const [typed, setTyped] = useState(() => Object.fromEntries(groups.map(({ kind, entered }) => [kind.fact, typedOf(entered)])));
+  /** Only what was typed, by fact, so that what is loaded meanwhile shows in the other fields. */
+  const [edits, setEdits] = useState({});
+  const typed = Object.fromEntries(groups.map(({ kind, entered }) => [kind.fact, edits[kind.fact] ?? typedOf(entered)]));
   const { busy, error, run } = useAction();
   const changed = groups.filter(({ kind, entered }) => JSON.stringify(typed[kind.fact]) !== JSON.stringify(typedOf(entered)));
   const submit = (event) => {
@@ -17,13 +19,15 @@ export function SingleFacts({ groups, onSave, onRemove }) {
       const facts = changed.map(({ kind }) => factOf(kind, typed[kind.fact])).filter(Boolean);
       for (const { entered } of changed.filter(({ kind }) => typed[kind.fact].text === '')) await onRemove(entered);
       if (facts.length > 0) await onSave(facts);
+      // What was typed during the save stays.
+      setEdits((now) => Object.fromEntries(Object.entries(now).filter(([fact, value]) => value !== edits[fact])));
     });
   };
   return (
     <form onSubmit={submit} aria-label="About the patient" className="space-y-3">
       {groups.map(({ kind, entered, stated }) => (
         <div key={kind.fact}>
-          <FactField kind={kind} typed={typed[kind.fact]} onChange={(next) => setTyped((all) => ({ ...all, [kind.fact]: next }))} />
+          <FactField kind={kind} typed={typed[kind.fact]} onChange={(next) => setEdits((all) => ({ ...all, [kind.fact]: next }))} />
           {stated && <p className="mt-0.5 text-xs text-ink-soft">The study states: {factText(stated, kind.unit)}.{entered ? '' : ' It is used as long as nothing is entered.'}</p>}
         </div>
       ))}
@@ -41,7 +45,8 @@ export function DatedFact({ group: { kind, entries }, readOnly, onSave, onRemove
     event.preventDefault();
     void run(async () => {
       await onSave([factOf(kind, typed)]);
-      setTyped(typedOf());
+      // A value typed during the save stays.
+      setTyped((now) => (now === typed ? typedOf() : now));
     });
   };
   return (

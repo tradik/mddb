@@ -18,7 +18,7 @@ func outputWallCases() map[string][]outputCase {
 		return func() { undoResults(); undoTrunk() }
 	}
 	cases := map[string][]outputCase{}
-	for _, tool := range []string{"dicom_wall", "dicom_bowel", "dicom_vessels"} {
+	for _, tool := range []string{"dicom_wall", "dicom_bowel", "dicom_vessels", "dicom_appendix", "dicom_entheses"} {
 		for _, key := range []string{trunkBefore, trunkAfter} {
 			cases[tool] = append(cases[tool], outputCase{name: "all fields of " + key, args: map[string]any{"collection": "docs", "key": key, "full": true}, prepare: prepare})
 		}
@@ -27,7 +27,11 @@ func outputWallCases() map[string][]outputCase {
 	cases["dicom_vessels"] = append(cases["dicom_vessels"], outputCase{name: "without contrast agent", args: map[string]any{
 		"collection": "docs", "key": trunkAfter, "options": map[string]any{"maxSliceMm": plainVessels},
 	}, prepare: prepare})
-	cases["dicom_report"] = []outputCase{{name: "wall, bowel and vessels", args: map[string]any{"collection": "docs", "study": "dicom/72", "deidentify": false, "measureMissing": true}, prepare: prepare}}
+	cases["dicom_report"] = []outputCase{{name: "wall, bowel, vessels, appendix and attachments", args: map[string]any{"collection": "docs", "study": "dicom/72", "deidentify": false, "measureMissing": true}, prepare: func(t *testing.T, s *Server) func() {
+		undo := prepare(t, s)
+		decidedPlace(t, s)
+		return undo
+	}}}
 	return cases
 }
 
@@ -158,7 +162,7 @@ func TestBowelOverTime(t *testing.T) {
 // The short forms name all that was not looked at, and hold no outlines.
 func TestDicomWallToolsAnswerInShort(t *testing.T) {
 	s := bellyServer(t)
-	for _, tool := range []string{"dicom_wall", "dicom_bowel", "dicom_vessels"} {
+	for _, tool := range []string{"dicom_wall", "dicom_bowel", "dicom_vessels", "dicom_appendix", "dicom_entheses"} {
 		short, full := anaTool(t, s, tool, map[string]any{"key": bellyAfter}), anaTool(t, s, tool, map[string]any{"key": bellyAfter, "full": true})
 		if text := string(mustJSON(short)); len(text) > 12<<10 || short["full"] != nil || full["full"] == nil || strings.Contains(text, `"contour"`) || strings.Contains(text, `"centreline"`) {
 			t.Errorf("%s: %d bytes in short", tool, len(text))

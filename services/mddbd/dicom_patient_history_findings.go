@@ -144,13 +144,9 @@ func (b *dicomHistoryBuilder) addDecisions() {
 			ref = b.newFinding(dicomDecisionKinds[kind], "").Ref
 		}
 		f := b.finding(ref)
-		status := "rejected"
-		if made.confirmed {
-			status = "confirmed"
-		}
 		entry := b.add(dicomHistoryEntry{
 			Type: dicomEntryDecision, Ref: fmt.Sprintf("decision%d", i+1),
-			Decision: &dicomHistoryDecision{Key: made.key, Status: status, StudyRef: b.refOf(seriesKey), FindingRef: ref, DecidedBy: made.by},
+			Decision: &dicomHistoryDecision{Key: made.key, Status: made.status(), StudyRef: b.refOf(seriesKey), FindingRef: ref, DecidedBy: made.by},
 		}, made.at[:len("2006-01-02")])
 		f.DecisionRefs, f.keys = append(f.DecisionRefs, entry.Ref), append(f.keys, made.key)
 	}

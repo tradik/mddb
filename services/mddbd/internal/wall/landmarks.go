@@ -109,16 +109,54 @@ func (a *analysis) umbilicus() {
 	for i := range s.hollow {
 		s.hollow[i] = a.nearNavel([]int32{int32(i)}) //nolint:gosec // G115: a sheet has less than 2^31 places
 	}
+	middle := a.rectusMiddle(best.z)
+	aside := func(p navelPlace) float64 { return math.Abs(float64(p.x)-middle) * s.widthOf(p.x, p.z) }
+	// A fold of the skin beside the midline is no second umbilicus.
 	second := slices.ContainsFunc(places, func(p navelPlace) bool {
 		off := math.Hypot(float64(p.x-best.x)*s.grid.Size[0], float64(p.z-best.z)*s.grid.Size[2])
-		return off > otherNavel && p.less >= rivalNavel*best.less
+		return off > otherNavel && aside(p) <= besideMiddle && p.less >= rivalNavel*best.less
 	})
 	checks := []Check{
 		{checkStandsOut, best.less >= clearNavel},
-		{checkMiddle, math.Abs(float64(best.x-arcRays))*s.widthOf(best.x, best.z) <= besideMiddle},
+		{checkMiddle, aside(best) <= besideMiddle},
 		{checkOnlyOne, !second},
 	}
 	checks = a.atUsualLevel(checks, s.height(best.z), navelLevels)
 	w.Umbilicus = &Umbilicus{Centre: locate(a.Geometry, s.place(best.x, s.edge[s.at(best.x, best.z)], best.z)), DepthMm: round1(best.depth), Checks: checks}
 	w.Umbilicus.Certain, w.Umbilicus.Confidence = judged(checks)
+	if !checks[0].Passed && a.lyingOnTheFront() {
+		w.Umbilicus.Reason = reasonFlatNavel
+	}
+}
+
+const reasonFlatNavel = "the patient lay on the front, which flattens the hollow of the umbilicus"
+
+// middleRows is how far in mm above and below the umbilicus the rectus muscles show
+// where the middle is.
+const middleRows = 40
+
+// rectusMiddle is the column halfway between the rectus muscles near a row. The middle
+// of the body, which it falls back to, is no landmark: the abdomen of a patient on the
+// front or the side moves over.
+func (a *analysis) rectusMiddle(z int) float64 {
+	s, reach := a.sheet, int(middleRows/a.sheet.grid.Size[2])
+	var all []float64
+	for row := max(0, z-reach); row <= min(s.grid.NZ-1, z+reach); row++ {
+		if g, ok := s.widthAt(row, a.tones.at(layerPart)); ok {
+			all = append(all, float64(g.from+g.to)/2)
+		}
+	}
+	if len(all) < leastRows {
+		return arcRays
+	}
+	slices.Sort(all)
+	return all[len(all)/2]
+}
+
+// lyingOnTheFront reads it off the pictures: the last row of a slice is next to the
+// table.
+func (a *analysis) lyingOnTheFront() bool {
+	const most = -0.7 // of the length of a step, for a patient turned to the side a little
+	step := a.Steps[1]
+	return step[1] < most*math.Hypot(math.Hypot(step[0], step[1]), step[2])
 }

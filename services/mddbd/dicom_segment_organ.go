@@ -5,6 +5,8 @@ import (
 	"errors"
 	"net/http"
 	"slices"
+
+	"mddb/internal/storage"
 )
 
 // Outlining an organ by name: the server finds it (dicom_locate.go), or with
@@ -52,10 +54,13 @@ func (s *Server) segmentOrgan(ctx context.Context, req *dicomSegmentRequest, mem
 		fallback = why
 	}
 	var found *dicomNewMask
-	err := s.readDicomSeries(ctx, req.Collection, req.Key, func(series *dicomSeries) (err error) {
-		found, err = series.locate(ctx, req, memory)
-		return err
-	})
+	err := s.findSacrum(ctx, req)
+	if err == nil {
+		err = s.readDicomSeries(ctx, req.Collection, req.Key, func(series *dicomSeries) (err error) {
+			found, err = series.locate(ctx, req, memory)
+			return err
+		})
+	}
 	var answer *dicomMaskAnswer
 	if err == nil {
 		answer, err = s.storedDicomMask(ctx, req.Collection, req.Key, found)
@@ -124,18 +129,19 @@ func (s *Server) describeStoredMask(ctx context.Context, collection, key string,
 		dicomMadeByModel: *mask.Made, organ: mask.Organ, confidence: mask.Confidence, incomplete: mask.Incomplete,
 	}}
 	err = s.readDicomSeries(ctx, collection, mask.SeriesKey, func(d *dicomSeries) error {
-		if err := mask.checkSeries(d.manifest); err != nil {
-			return err
+		err := mask.checkSeries(d.manifest)
+		if err == nil {
+			err = memory.reserve(ctx, d.splitBytes(1), errDicomMasksTooLarge)
 		}
-		if err := memory.reserve(ctx, d.splitBytes(1), errDicomMasksTooLarge); err != nil {
-			return err
+		if err == nil {
+			err = d.measureMask(ctx, n)
 		}
-		return d.measureMask(ctx, n)
+		return err
 	})
-	if err != nil {
-		return nil, err
+	var series *storage.Doc
+	if err == nil {
+		series, err = s.loadDicomSeriesDoc(ctx, collection, mask.SeriesKey)
 	}
-	series, err := s.loadDicomSeriesDoc(ctx, collection, mask.SeriesKey)
 	if err != nil {
 		return nil, err
 	}

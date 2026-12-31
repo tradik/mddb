@@ -9,8 +9,8 @@ func limits() []string {
 		"Collapsed bowel, and bowel filled with fluid only, cannot be followed or measured.",
 		"Without contrast agent in the bowel only the parts filled with gas, or with stool that holds gas, are followed.",
 		"Changes of the wall, inflammation, polyps and tumours are not assessed. They need contrast agent and a reader; CT colonography is an examination of its own.",
-		"The classes of large and small bowel are coarse. They rest on position, calibre, folds and content, which classBasis names.",
-		"The wall of a distended loop is often thinner than the scan resolves. A round pocket of gas without a visible wall is therefore listed in gasUnclear and not as gas outside bowel.",
+		"The classes of large and small bowel are coarse. They rest on position, calibre, folds and content, and each part says on which of these.",
+		"The wall of a distended loop is often thinner than the scan resolves. A round pocket of gas without a visible wall is therefore listed as unclear gas and not as gas outside bowel.",
 		"In parts filled with stool the lumen is outlined by the bubbles in it, so calibres there are too small and outpouchings are not looked for.",
 		"The marks the measurements are compared with are common starting points and no validated cut-offs.",
 	}

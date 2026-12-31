@@ -31,7 +31,7 @@ func outputOrgans(t *testing.T, s *Server) func() {
 	t.Helper()
 	features, config := s.Features, s.Dicom
 	switchModules(t, s, FeatureDicom)
-	s.Dicom.AllowNoAuth, s.Dicom.McpIdentifiers = true, true
+	s.Dicom.AllowNoAuth, s.Dicom.McpIdentifiers, s.Dicom.McpSegmenter = true, true, true
 	undo := func() { s.Features, s.Dicom = features, config }
 	if _, err := s.loadDocByRef("docs", outputLiver, dicomDocumentLang); err == nil {
 		return undo
@@ -51,7 +51,7 @@ func outputOrgans(t *testing.T, s *Server) func() {
 	demStudy(t, s, "dicom/"+revFirst+"/1", "S1", "M", "50-54")
 	phaOrgan(t, s, regLater, locate.RightKidney)
 	seen := revAsk(t, s, regLater, second, "").DenseFoci[0]
-	expDecide(t, s, "focus-left-kidney"+centrePlace(seen.Centre), "confirmed")
+	decPut(t, s, "alice", "/v1/add", regLater+"/findings/focus-left-kidney"+centrePlace(seen.Centre), "confirmed", "")
 	outputStudy(t, s, revSecond, "S1")
 	revStore(t, s, outputFilled, "2024-07-10", phantom.Plain(), 400, [3]float64{})
 	// The liver of two others.
@@ -140,6 +140,11 @@ func outputOrganCases() map[string][]outputCase {
 			of("enhanced liver", map[string]any{"key": outputEnhanced, "mask": outputEnhanced + dicomMasksOf + "liver"}),
 			of("no filter", map[string]any{"key": outputLiver, "mask": outputLiverMask, "reference": outputLiverMask,
 				"novelty": map[string]any{"referenceCollection": "docs", "matchDemographics": false}}),
+			of("taken for a pancreas", map[string]any{"key": outputEnhanced, "mask": outputEnhanced + dicomMasksOf + "liver", "organ": string(locate.Pancreas)}),
+		},
+		"dicom_organs": {
+			of("some found", map[string]any{"key": outputLiver, "organs": []any{string(locate.Liver), string(locate.LeftLung), string(locate.LeftFemoralHead)}}),
+			of("in place of a model", map[string]any{"key": outputLiver, "organs": []any{string(locate.Spleen)}, "prefer": dicomSourceSegmenter}),
 		},
 		"dicom_segment": {of("organ", map[string]any{"key": outputLiver, "organ": string(locate.Liver)}), of("focus", outputFocus())},
 		"dicom_compare": {of("organ", outputCompared("Left kidney")), of("focus", outputCompared("Left kidney focus 1")),

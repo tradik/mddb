@@ -18,6 +18,8 @@ type candidate struct {
 	shape                   shape
 	checks                  []Check
 	confidence              float64
+	// leak stands for the one that is measured when it is not nil.
+	leak *float64
 }
 
 const (

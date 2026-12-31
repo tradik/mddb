@@ -80,6 +80,27 @@ describe('the facts', () => {
     expect(screen.queryByRole('dialog', { name: 'Patient card of subject-1' })).toBeNull();
   });
 
+  test('what is typed while a save runs stays', async () => {
+    let release;
+    await openPatient({ answers: { setDicomFacts: () => new Promise((resolve) => { release = resolve; }) } });
+    const weight = within(dialog().getByRole('region', { name: 'Weight' }));
+    await type('Weight, kg', '84', weight);
+    await type('Taken on', '2025-08-01', weight);
+    await submit(weight.getByLabelText('Weight, kg').closest('form'));
+    await type('Weight, kg', '85', weight);
+    await act(async () => release({}));
+    await settle(4);
+    expect(weight.getByLabelText('Weight, kg').value).toBe('85');
+    const about = within(dialog().getByRole('form', { name: 'About the patient' }));
+    await type('Year of birth', '1972', about);
+    await submit(dialog().getByRole('form', { name: 'About the patient' }));
+    await type('Does the patient smoke?', 'former', about);
+    await act(async () => release({}));
+    await settle(4);
+    expect(about.getByLabelText('Does the patient smoke?').value).toBe('former');
+    expect(about.getByLabelText('Year of birth').value).toBe('1970');
+  });
+
   test('an account that may only read sees them as text', async () => {
     await openPatient({ readOnly: true });
     expect(dialog().getByText('Your account can read these facts but not enter them.')).toBeTruthy();

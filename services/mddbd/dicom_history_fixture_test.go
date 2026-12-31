@@ -80,6 +80,9 @@ func outputHistory(t *testing.T, s *Server) func() {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if _, err := s.dicomAttachmentAdd(ctx, &dicomAttachmentAddRequest{Collection: "docs", Event: made.Key, Name: "of Dr Who.pdf", kind: dicomTypePDF, data: []byte(attPDF)}); err != nil {
+			t.Fatal(err)
+		}
 		note := &dicomEventAddRequest{Collection: "docs", SubjectID: "S1", dicomEventFields: dicomEventFields{Date: "2025-04", Kind: "note", Event: made.Key, Organ: "leftKidney", Note: "seen by Dr Who"}}
 		if _, err := s.dicomEventAdd(ctx, note); err != nil {
 			t.Fatal(err)
@@ -127,6 +130,33 @@ func outputTrunkFacts(t *testing.T, s *Server) func() {
 	return undo
 }
 
+// outputOld is a series of a subject whose weight was only taken years from it.
+const outputOld = "dicom/78/1"
+
+func outputOldWeight(t *testing.T, s *Server) func() {
+	t.Helper()
+	undo := outputTrunk(t, s)
+	if _, err := s.loadDocByRef("docs", outputOld, dicomDocumentLang); err == nil {
+		return undo
+	}
+	drawnTrunk{fat: 15, plain: true}.store(t, s, outputOld, "2022-01-05", "S9")
+	trunkStudy(t, s, outputOld, "2022-01-05", "S9", "")
+	trunkStudy(t, s, "dicom/79/1", "2023-01-05", "S9", "90")
+	outputFacts(t, s, "S9", `{"fact":"patientWeightKg","date":"2020-01-02","value":77.5}`)
+	return undo
+}
+
+// outputPlaces has a decision about a place in the abdominal wall.
+func outputPlaces(t *testing.T, s *Server) func() {
+	t.Helper()
+	undoTrunk, undoResults := outputTrunk(t, s), fullResults(t, drawnTrunk{fat: 15}.series().header.Cols)
+	decidedPlace(t, s)
+	if _, err := s.dicomWall(t.Context(), &dicomWallRequest{dicomAnalysisTarget: dicomAnalysisTarget{"docs", trunkAfter}}); err != nil {
+		t.Fatal(err)
+	}
+	return func() { undoResults(); undoTrunk() }
+}
+
 func outputHistoryCases() map[string][]outputCase {
 	of := func(name string, args map[string]any) outputCase {
 		args["collection"] = "docs"
@@ -138,13 +168,17 @@ func outputHistoryCases() map[string][]outputCase {
 	return map[string][]outputCase{
 		"dicom_history": {of("all", map[string]any{"subjectId": "S1", "deidentify": false}), of("without identification", map[string]any{"subjectId": "S1"}),
 			of("cut off", map[string]any{"subjectId": "of " + outputLiver}),
-			{name: "analyses", args: map[string]any{"collection": "docs", "subjectId": "S7"}, prepare: outputTrunkFacts, slow: true}},
+			{name: "analyses", args: map[string]any{"collection": "docs", "subjectId": "S7"}, prepare: outputTrunkFacts, slow: true},
+			{name: "decisions about places", args: map[string]any{"collection": "docs", "subjectId": "S7", "deidentify": false}, prepare: outputPlaces, slow: true},
+			{name: "an old weight", args: map[string]any{"collection": "docs", "subjectId": "S9"}, prepare: outputOldWeight, slow: true}},
+		"dicom_body": {{name: "an old weight", args: map[string]any{"collection": "docs", "key": outputOld}, prepare: outputOldWeight, slow: true}},
 		"dicom_hypotheses": {
 			of("calculated", map[string]any{"subjectId": "S1", "focus": focus, "text": true, "deidentify": false, "settings": map[string]any{"factors": factors}}),
 			of("needs input", map[string]any{"subjectId": "S1", "focus": focus}),
 		},
 		"dicom_report": {of("calculation", map[string]any{"study": expStudy, "deidentify": false}),
-			{name: "facts", args: map[string]any{"collection": "docs", "study": "dicom/72", "deidentify": false}, prepare: outputTrunkFacts, slow: true}},
+			{name: "facts", args: map[string]any{"collection": "docs", "study": "dicom/72", "deidentify": false}, prepare: outputTrunkFacts, slow: true},
+			{name: "an old weight", args: map[string]any{"collection": "docs", "study": "dicom/78", "deidentify": false}, prepare: outputOldWeight, slow: true}},
 	}
 }
 

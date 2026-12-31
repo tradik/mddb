@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { aortaChanges, aortaMatchText } from '../lib/aorta';
+import { appendixChanges } from '../lib/appendix';
 import { bodyChanges, bodyMatchText, statedRows } from '../lib/body';
 import { HOURLY_NOTE, bowelChanges } from '../lib/bowel';
+import { enthesesChanges } from '../lib/entheses';
 import { levelChanges, spineMatchText } from '../lib/spine';
 import { useSystemChange } from '../lib/use-system-change';
 import { vesselChanges } from '../lib/vessels';
@@ -49,9 +51,12 @@ function AortaChange({ data: { comparison, beforeDate, afterDate }, isBrief, onG
   );
 }
 
+/** The changes that bodyChanges gives, as rows of a table. */
+const plainRows = (list) => list.map(({ name, before, after, change, isWithin, note }) => ({ id: name, cells: [name, before, after, change], isMuted: isWithin, note }));
+
 function BodyChange({ data: { comparison, sideBySide, beforeDate, afterDate } }) {
   const heads = ['Measure', beforeDate, afterDate, 'Change'];
-  const rows = (list) => bodyChanges(list).map(({ name, before, after, change, isWithin, note }) => ({ id: name, cells: [name, before, after, change], isMuted: isWithin, note }));
+  const rows = (list) => plainRows(bodyChanges(list));
   const stated = statedRows(sideBySide);
   return (
     <>
@@ -79,11 +84,10 @@ function WallChange({ data: { comparison, beforeDate, afterDate } }) {
 function BowelChange({ data: { comparison, beforeDate, afterDate } }) {
   const heads = ['Measure', beforeDate, afterDate, 'Change'];
   const { hourly, lasting, alone } = bowelChanges(comparison);
-  const rows = (list) => list.map(({ name, before, after, change, isWithin, note }) => ({ id: name, cells: [name, before, after, change], isMuted: isWithin, note }));
   return (
     <>
-      {lasting.length > 0 && <Table caption="Compared between the dates" heads={heads} rows={rows(lasting)} />}
-      <Table caption="Differs from hour to hour" heads={heads} rows={rows(hourly)} />
+      {lasting.length > 0 && <Table caption="Compared between the dates" heads={heads} rows={plainRows(lasting)} />}
+      <Table caption="Differs from hour to hour" heads={heads} rows={plainRows(hourly)} />
       <Notes texts={[...alone, HOURLY_NOTE, alignedText(comparison), ...comparison.warnings, ...comparison.limits]} />
     </>
   );
@@ -101,7 +105,31 @@ function VesselsChange({ data: { comparison, beforeDate, afterDate } }) {
   );
 }
 
-const CHANGES = { spine: SpineChange, aorta: AortaChange, body: BodyChange, wall: WallChange, bowel: BowelChange, vessels: VesselsChange };
+function AppendixChange({ data: { comparison, beforeDate, afterDate } }) {
+  const { statement, rows, texts } = appendixChanges(comparison);
+  return (
+    <>
+      <p className="text-sm">{statement}</p>
+      {rows.length > 0 && <Table caption="The tube on both dates" heads={['Measure', beforeDate, afterDate, 'Change']} rows={plainRows(rows)} />}
+      <Notes texts={texts} />
+    </>
+  );
+}
+
+function EnthesesChange({ data: { comparison, beforeDate, afterDate } }) {
+  const heads = ['Measure', beforeDate, afterDate, 'Change'];
+  const { foci, muscles, texts } = enthesesChanges(comparison);
+  return (
+    <>
+      {foci.length === 0 && <p className="text-sm">No dense focus was found on either date. That does not mean that nothing is there.</p>}
+      {foci.map(({ id, title, rows, note }) => (note ? <p key={id} className="text-sm">{title}: <span className="text-ink-soft">{note}</span></p> : <Table key={id} caption={title} heads={heads} rows={plainRows(rows)} />))}
+      {muscles.length > 0 && <Table caption="The muscle that bends the hip" heads={heads} rows={plainRows(muscles)} />}
+      <Notes texts={texts} />
+    </>
+  );
+}
+
+const CHANGES = { spine: SpineChange, aorta: AortaChange, body: BodyChange, wall: WallChange, bowel: BowelChange, vessels: VesselsChange, appendix: AppendixChange, entheses: EnthesesChange };
 
 /** What changed in a system from one series to a later one. With `isBrief` only the whole and the marked parts. */
 export function Change({ station, id, before, after, isBrief, onGoTo }) {

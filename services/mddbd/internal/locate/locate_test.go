@@ -26,7 +26,7 @@ func TestFindEveryOrganHoweverThePatientLies(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			s := scan(c.body, c.how, c.inPlane, c.slice)
-			for _, organ := range Organs() {
+			for _, organ := range soft {
 				f, err := Find(t.Context(), s, organ)
 				if err != nil {
 					t.Errorf("%s: %v", organ, err)

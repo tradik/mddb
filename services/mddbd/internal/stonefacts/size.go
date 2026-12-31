@@ -1,10 +1,12 @@
 package stonefacts
 
 import (
+	"cmp"
 	"math"
 
 	"mddb/internal/bodycomp/measured"
 	"mddb/internal/bodycomp/trunk"
+	"mddb/internal/stats"
 )
 
 // What a source of error accounts for.
@@ -14,6 +16,7 @@ const (
 	basisThin      = "voxels at the edge of a small focus that hold little of it"
 	basisDiameters = "the errors of the three diameters"
 	basisSurface   = "the outline moved by a quarter of a voxel"
+	basisOutline   = "half of the voxels at the edge"
 	basisNoise     = "the noise of the scan and the number of voxels"
 	basisPartial   = "voxels at the edge that hold tissue as well"
 	basisAccuracy  = "agreement of the density scale between scans"
@@ -46,8 +49,22 @@ func (n *neighbourhood) thin() bool {
 	return n.extent(n.axes()[2]) < reliableVoxels*n.coarsest()
 }
 
-// size measures the outline.
-func (n *neighbourhood) size() Size {
+// asReviewed is a value of a review, whose bound is rounded up and is therefore not
+// worked out again from its parts.
+func asReviewed(value float64, u *stats.Uncertainty, voxel string) measured.Value {
+	basis := map[string]string{stats.SourceVoxel: voxel, stats.SourceThreshold: basisThreshold}
+	sources := make([]measured.Source, len(u.Basis))
+	for i, t := range u.Basis {
+		sources[i] = measured.Even(cmp.Or(basis[t.Source], t.Source), t.PlusMinus)
+	}
+	v := measured.New(value, 1, sources...)
+	v.Uncertainty.Low, v.Uncertainty.High = measured.Rounded(v.Value-u.PlusMinus, 1), measured.Rounded(v.Value+u.PlusMinus, 1)
+	return v.NotBelow(0)
+}
+
+// size measures the outline. The volume and the largest diameter are those of the
+// review, when there was one.
+func (n *neighbourhood) size(reviewed *Reviewed) Size {
 	now, less, more := n.at(n.edge), n.at(n.edge+n.step), n.at(n.edge-n.step)
 	// How a measure changes when the threshold moves.
 	threshold := func(of func(*region) float64) measured.Source {
@@ -93,8 +110,13 @@ func (n *neighbourhood) size() Size {
 	}
 	s.Patient = Axes{along(Vec{1, 0, 0}), along(Vec{0, 1, 0}), along(Vec{0, 0, 1})}
 	surface := n.surface()
-	quarter := (n.resolution(Vec{1, 0, 0}) + n.resolution(Vec{0, 1, 0}) + n.resolution(Vec{0, 0, 1})) / 3 / 4
-	s.VolumeMm3 = measured.New(n.volume(), 1, measured.Even(basisSurface, surface*quarter), threshold((*region).volume)).NotBelow(0)
+	if reviewed != nil {
+		s.VolumeMm3 = asReviewed(reviewed.VolumeMm3, reviewed.VolumeError, basisOutline)
+		s.LargestDiameterMm = asReviewed(reviewed.LargestDiameterMm, reviewed.DiameterError, basisVoxel)
+	} else {
+		quarter := (n.resolution(Vec{1, 0, 0}) + n.resolution(Vec{0, 1, 0}) + n.resolution(Vec{0, 0, 1})) / 3 / 4
+		s.VolumeMm3 = measured.New(n.volume(), 1, measured.Even(basisSurface, surface*quarter), threshold((*region).volume)).NotBelow(0)
+	}
 	s.EllipsoidVolumeMm3 = ellipsoid(s.Patient)
 	if s.Voxels < enoughForShape {
 		s.SphericityReason = "the focus has fewer than 30 voxels"

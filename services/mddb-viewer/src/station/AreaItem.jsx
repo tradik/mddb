@@ -36,7 +36,7 @@ export default function AreaItem({ station, area, number }) {
           {stored && <span className="text-xs font-medium text-info">{decisionText(area, stored.reviewStatus)}, by a clinician</span>}
         </span>
       </button>
-      {linked.length > 0 && <div className="mt-1 ml-7"><LinkedEntries entries={linked} /></div>}
+      {linked.length > 0 && <div className="mt-1 ml-7"><LinkedEntries collection={station.collection} entries={linked} /></div>}
       {isSelected && (
         <div className="mt-2 space-y-2 text-xs">
           {studies.length > 1 && !overTime.isOpen && <button type="button" className={button} onClick={() => station.showOverTime(area)}><TrendingUp {...icon} /> The same place on every date</button>}

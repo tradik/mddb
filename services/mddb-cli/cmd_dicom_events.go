@@ -19,7 +19,7 @@ func newDicomEventsCmd() *cobra.Command {
 		Use:   "events",
 		Short: "List, add and remove the clinical events of a subject",
 	}
-	cmd.AddCommand(newDicomEventsListCmd(), newDicomEventsAddCmd(), newDicomEntryRemoveCmd("event", "dicom events remove"))
+	cmd.AddCommand(newDicomEventsListCmd(), newDicomEventsAddCmd(), newDicomEntryRemoveCmd("event", "events remove", dicomEventExample))
 	return cmd
 }
 
@@ -139,23 +139,34 @@ func dicomEntryBody(cmd *cobra.Command, collection, subject string) map[string]a
 	return body
 }
 
-// newDicomEntryRemoveCmd removes an event, or a result, which is one too.
-func newDicomEntryRemoveCmd(what, command string) *cobra.Command {
+const dicomEventExample = "dicom/events/0123456789abcdef"
+
+// newDicomEntryRemoveCmd removes what a clinician entered: an event, or a result,
+// which is one too, a fact, or an attachment. command is the group with the verb.
+func newDicomEntryRemoveCmd(what, command, example string) *cobra.Command {
 	var collection string
+	group, verb, _ := strings.Cut(command, " ")
+	route := group
+	if group == "results" {
+		route = "events"
+	}
+	long := "Remove one " + what + " with all its earlier versions. The list prints the key."
+	if group == "attachments" {
+		long = "Remove one attachment. The event stays. \"dicom events list\" prints the key."
+	}
 	cmd := &cobra.Command{
-		Use:   "remove <key> --collection <name>",
-		Short: "Remove one " + what + " and its earlier versions",
-		Long: "Remove one " + what + " with all its earlier versions. The list prints the key.\n\n" +
-			"  mddb-cli " + command + " dicom/events/0123456789abcdef -c scans",
+		Use:          verb + " <key> --collection <name>",
+		Short:        "Remove one " + what,
+		Long:         long + "\n\n  mddb-cli dicom " + command + " " + example + " -c scans",
 		Args:         cobra.ExactArgs(1),
 		SilenceUsage: true,
 		RunE: func(_ *cobra.Command, args []string) error {
-			return dicomAnswer("/v1/dicom/events/delete", map[string]any{"collection": collection, "key": args[0]}, func(a map[string]any) {
+			return dicomAnswer("/v1/dicom/"+route+"/delete", map[string]any{"collection": collection, "key": args[0]}, func(a map[string]any) {
 				fmt.Println("removed", printable(asString(a["deleted"])))
 			})
 		},
 	}
-	cmd.Flags().StringVarP(&collection, "collection", "c", "", "Collection of the event (required)")
+	cmd.Flags().StringVarP(&collection, "collection", "c", "", "Collection of the "+what+" (required)")
 	_ = cmd.MarkFlagRequired("collection")
 	return cmd
 }
@@ -184,6 +195,9 @@ func printDicomEvents(a map[string]any) {
 	for _, item := range asList(a["events"]) {
 		e := asMap(item)
 		printDicomEvent(e)
+		for _, file := range asList(e["attachments"]) {
+			fmt.Println("  attached:\t" + dicomAttachmentLine(asMap(file)))
+		}
 		for _, version := range asList(e["versions"]) {
 			fmt.Println("  earlier:\t" + dicomEventLine(asMap(version)))
 		}

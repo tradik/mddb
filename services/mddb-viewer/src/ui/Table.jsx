@@ -13,7 +13,7 @@ export default function Table({ caption, heads, rows, className = '' }) {
   return (
     <table className={`w-full text-left text-xs ${className}`}>
       <caption className="pb-1 text-left text-sm font-semibold">{caption}</caption>
-      <thead className="text-ink-soft"><tr>{heads.map((head) => <th key={head} scope="col" className={`${cell} font-normal`}>{head}</th>)}</tr></thead>
+      <thead className="text-ink-soft"><tr>{heads.map((head, at) => <th key={`${at} ${head}`} scope="col" className={`${cell} font-normal`}>{head}</th>)}</tr></thead>
       <tbody>
         {rows.map(({ id, cells: [name, ...values], isMarked, isMuted, isCurrent, note, onPick }) => (
           <tr key={id} className={`border-t border-line ${isMuted ? 'text-ink-soft' : ''} ${isCurrent ? 'bg-lifted' : ''}`}>
@@ -22,7 +22,7 @@ export default function Table({ caption, heads, rows, className = '' }) {
               {isMarked && <span className="ml-1.5 inline-flex items-center gap-1 font-semibold text-warn"><Flag className="h-3 w-3" aria-hidden="true" /> To review</span>}
               {note && <span className="block whitespace-normal font-normal text-ink-soft">{note}</span>}
             </th>
-            {values.map((value, at) => <td key={heads[at + 1]} className={isWords(value) ? 'min-w-40 print:min-w-0 py-1 pr-3 align-top text-ink-soft' : `${cell} font-mono`}>{value}</td>)}
+            {values.map((value, at) => <td key={`${at} ${heads[at + 1]}`} className={isWords(value) ? 'min-w-40 print:min-w-0 py-1 pr-3 align-top text-ink-soft' : `${cell} font-mono`}>{value}</td>)}
           </tr>
         ))}
       </tbody>

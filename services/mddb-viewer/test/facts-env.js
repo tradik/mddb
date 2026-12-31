@@ -23,12 +23,12 @@ export const NEEDED = [
   { ...HEIGHT, unlocks: ['muscleIndex'], studies: [{ key: 'dicom/s1', studyDate: '2025-01-10' }] }, { ...REMOVED, unlocks: [] },
 ];
 
-const height = { name: 'patientHeightM', kind: 'stated', source: 'clinician', value: 1.8, unit: 'm', daysFromStudy: -9 };
+const height = { name: 'patientHeightM', kind: 'stated', source: 'clinician', value: 1.8, unit: 'm', measuredDaysFromStudy: -9 };
 const derived = (name, value, unit, input, patch) => ({ name, value, unit, formula: 'a / b', inputs: [height, ...(input ? [{ kind: 'measured', ...input }] : [])], ...patch });
 export const reportedPatient = {
   facts: [
-    { fact: 'patientSex', answer: 'F', source: 'dicom' }, { fact: 'patientBirthYear', value: 1970, source: 'clinician' }, { fact: 'patientHeightM', value: 1.8, unit: 'm', source: 'clinician', daysFromStudy: -9, statedInFiles: { fact: 'patientHeightM', value: 1.79 } },
-    { fact: 'patientWeightKg', value: 82.5, unit: 'kg', source: 'clinician', daysFromStudy: 3 }, { fact: 'gallbladderRemoved', answer: 'yes', year: 2010, source: 'clinician' }, { fact: 'singleKidney', answer: 'no', source: 'clinician' }, { fact: 'smoking', answer: 'former', source: 'clinician' },
+    { fact: 'patientSex', answer: 'F', source: 'dicom' }, { fact: 'patientBirthYear', value: 1970, source: 'clinician' }, { fact: 'patientHeightM', value: 1.8, unit: 'm', source: 'clinician', measuredDaysFromStudy: -9, statedInFiles: { fact: 'patientHeightM', value: 1.79 } },
+    { fact: 'patientWeightKg', value: 82.5, unit: 'kg', source: 'clinician', measuredDaysFromStudy: 3 }, { fact: 'gallbladderRemoved', answer: 'yes', year: 2010, source: 'clinician' }, { fact: 'singleKidney', answer: 'no', source: 'clinician' }, { fact: 'smoking', answer: 'former', source: 'clinician' },
   ],
   derived: [
     { name: 'ageYears', value: 55, unit: 'years', uncertainty: errorOf(1), formula: 'year of the study - year of birth', inputs: [{ name: 'patientBirthYear', kind: 'stated', source: 'clinician', value: 1970 }] },

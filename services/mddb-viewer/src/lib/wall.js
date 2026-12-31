@@ -87,7 +87,8 @@ export function midlineNotes({ midline: { assessable, standardPlaces = [] }, opt
 /** The distance of the rectus muscles, the groins and the opening of the diaphragm: `{ title, rows, reason }`. */
 export function wallTables({ midline, groin, hiatus, options }) {
   const referenceMm = options?.midlineReferenceMm;
-  const side = (name, value) => [row(`${name}, thickest structure`, value.calibreMm), row(`${name}, all structures`, value.volumeMl)];
+  const thickest = (name, { calibreMm, reason = '' }) => (calibreMm ? row(name, calibreMm) : { name, value: 'not measured', from: plainEnd(reason) });
+  const side = (name, value) => [thickest(`${name}, thickest structure`, value), row(`${name}, all structures`, value.volumeMl)];
   const part = (title, { assessable, reason }, rows) => ({ title, reason: assessable ? null : notAssessed(title, plainEnd(reason)), rows: assessable ? rows() : [] });
   const { aboveReference = [], standardPlaces = [] } = midline;
   return [
@@ -107,11 +108,12 @@ function clockText(clock) {
 
 /** What was not looked at, and what limits the rest. It stands on the page whether or not a place is listed. */
 export function wallNotes(wall) {
-  const { assessedShare, notAssessed: arcs, stomaLike, warnings, limits } = wall;
+  const { assessedShare, notAssessed: arcs, stomaLike, umbilicus, warnings, limits } = wall;
   return [
     ...midlineNotes(wall),
     `${formatValue(Math.round(assessedShare * PERCENT))} % of the front and the sides of the abdominal wall was looked at.`,
     ...arcs.map(({ fromClock, toClock, fromZMm, toZMm, reason }) => `Not looked at from ${clockText(fromClock)} to ${clockText(toClock)} on a clock seen from the feet, over ${formatValue(Math.round(toZMm - fromZMm))} mm of height: ${plainEnd(reason)}.`),
+    ...(umbilicus?.reason ? [`The place of the umbilicus: ${plainEnd(umbilicus.reason)}.`] : []),
     ...(stomaLike.length > 0 ? [`Contents with gas reach the skin through the wall at ${stomaLike.length} ${stomaLike.length === 1 ? 'place' : 'places'}, as at a stoma.`] : []),
     ...[...warnings, ...limits].map((text) => text.replace('in unclearPlaces', 'in the list of places where the wall cannot be followed')),
   ];

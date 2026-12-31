@@ -11,7 +11,7 @@ func TestDicomFactsShow(t *testing.T) {
 		{"source":"clinician","fact":"spleenRemoved","answer":"yes","year":2015},
 		{"source":"dicom","studyKey":"dicom/1","fact":"patientSex","answer":"F"}]}`
 	out, asked, err := getDicom(t, 200, answer, "facts", "show", "-c", "scans", "--subject", "case-17", "--versions")
-	want := "patientHeightM\t1.65 m\t2024-05-01\tclinician\n" +
+	want := "patientHeightM\t1.65 m\t2024-05-01\tclinician\tdicom/facts/1\n" +
 		"  earlier:\tpatientHeightM\t1.6 m\t2024-05-01\n" +
 		"spleenRemoved\tyes\t2015\tclinician\n" +
 		"patientSex\tF\tdicom dicom/1\n"

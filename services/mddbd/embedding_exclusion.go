@@ -33,8 +33,8 @@ const (
 	dicomKindFact = "dicomFact"
 	// dicomKindAttachment is a file added to an event (dicom_attachments.go).
 	dicomKindAttachment = "dicomAttachment"
-	// dicomKindAnalysis is a result of measuring the spine, the aorta, the body, the wall, the bowel or the vessels
-	// in a series (dicom_analysis_saved.go).
+	// dicomKindAnalysis is a result of measuring the spine, the aorta, the body, the wall, the bowel, the vessels,
+	// the appendix or the attachments of tendons in a series (dicom_analysis_saved.go).
 	dicomKindAnalysis = "dicomAnalysis"
 	// dicomKindFile is the text the dcm converter made of one file, stored as
 	// an ordinary document (a mail attachment, a synced source).

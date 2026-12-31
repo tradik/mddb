@@ -1,6 +1,7 @@
 // Package review measures what a person may want to look at inside a structure
 // that is marked in a CT series: parts whose density differs from the rest of
-// it, and small dense foci in a kidney or the gallbladder.
+// it, and small dense foci in a kidney, the gallbladder, the urinary bladder or
+// the pancreas.
 //
 // It is arithmetic on the values of the scan with fixed rules. The same input
 // gives the same output. What it finds are candidates for a person who knows
@@ -32,7 +33,19 @@ const (
 	Kidney
 	// Gallbladder is filled with fluid.
 	Gallbladder
+	// Bladder is the urinary bladder, filled with fluid too.
+	Bladder
+	// Pancreas is solid, and calcium lies in it or in the artery along it.
+	Pancreas
+	// Uneven has parts of any density by nature: a bone, a lung, the stomach.
+	Uneven
 )
+
+// HasFoci reports whether small dense foci mean something in the structure.
+func (k Kind) HasFoci() bool { return k == Kidney || k == Gallbladder || k == Bladder || k == Pancreas }
+
+// HasCandidates reports whether a part of another density does.
+func (k Kind) HasCandidates() bool { return k != Uneven }
 
 // Structure is a marked structure with the values around it.
 type Structure struct {
@@ -61,7 +74,7 @@ type Structure struct {
 const cellMm = 2
 
 // closeMm is the radius that fills the hollow of a kidney, wallCloseMm the one
-// that takes a stone at the wall into a gallbladder.
+// that takes a stone at the wall into a sac of fluid.
 const (
 	closeMm     = 14
 	wallCloseMm = 6
@@ -109,7 +122,7 @@ func New(ctx context.Context, kind Kind, frame *register.Frame, mask *segment.Ma
 	switch kind {
 	case Kidney:
 		s.solid = s.grid.Close(s.inside, closeMm)
-	case Gallbladder:
+	case Gallbladder, Bladder:
 		s.solid = s.grid.Close(s.inside, wallCloseMm)
 	default:
 		s.solid = slices.Clone(s.inside)

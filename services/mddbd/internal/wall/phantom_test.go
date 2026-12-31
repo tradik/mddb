@@ -53,6 +53,10 @@ type phantom struct {
 	holes   []hole
 	// navel is the height of an umbilicus, 0 for none.
 	navel float64
+	// navelFat is the fat over it when that is more than 5 mm.
+	navelFat float64
+	// aside is how far the midline lies to the left of the middle of the body.
+	aside float64
 	// vessel draws a vessel through the muscles.
 	vessel bool
 	scar   bool
@@ -132,8 +136,8 @@ func (p *phantom) value(at Vec) float64 {
 		return drawnMuscle
 	}
 	for _, navel := range []float64{p.navel, p.secondNavel} { // the skin comes down to the layer
-		if off := math.Hypot(x, z-navel); navel > 0 && y < 0 && off < 14 {
-			skin -= (p.fat - 5) * min(1, (14-off)/7)
+		if off := math.Hypot(x-p.aside, z-navel); navel > 0 && y < 0 && off < 14 {
+			skin -= (p.fat - max(5, p.navelFat)) * min(1, (14-off)/7)
 		}
 	}
 	angle := math.Atan2(sin, cos)
@@ -172,7 +176,7 @@ func (p *phantom) value(at Vec) float64 {
 	}
 	thick := muscleThick
 	switch {
-	case y < 0 && math.Abs(x) < p.apart(z)/2:
+	case y < 0 && math.Abs(x-p.aside) < p.apart(z)/2:
 		thick = alba
 	case y > 40:
 		thick = 35
