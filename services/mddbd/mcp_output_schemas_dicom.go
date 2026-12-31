@@ -1,7 +1,9 @@
 package main
 
+import "mddb/internal/imgcompare"
+
 // Output schemas of the imaging tools that answer with data. The Go types are
-// dicomTimelineResponse, dicomMeasureResponse and imgcompare.Result;
+// dicomTimelineResponse, dicomMeasureResponse, dicomMaskAnswer and imgcompare.Result;
 // TestDicomSchemasMatchTheAnswerTypes keeps names and nesting in step.
 
 type outProps = map[string]interface{}
@@ -19,6 +21,9 @@ func outSame(typeName string, names []string) outProps {
 	return props
 }
 
+// outEnum declares a text that has one of the given values.
+func outEnum(values ...string) outProps { return outProps{"type": "string", "enum": values} }
+
 // outAll merges property groups.
 func outAll(groups ...outProps) outProps {
 	props := outProps{}
@@ -31,9 +36,14 @@ func outAll(groups ...outProps) outProps {
 func outDicomTimeline() map[string]interface{} {
 	numbers := outArray(outType("number"))
 	finding := outAll(outTexts("key", "source", "reviewStatus", "text"), outIntegers("sliceIndex"))
+	mask := outAll(outTexts("key", "label", "method", "reviewStatus"), outIntegers("voxelCount"),
+		outNumbers("volumeMm3", "meanHu"), outIntegers("huMin", "huMax", "openingRadius"), outProps{"stale": outType("boolean")})
+	indexes := outArray(outType("integer"))
+	description := outAll(outTexts("key", "text", "model", "language", "orientation", "reviewStatus", "disclaimer"), outIntegers("createdAt"),
+		outProps{"sliceIndexes": indexes, "window": outObject(outNumbers("center", "width")), "stale": outType("boolean")})
 	series := outAll(
 		outTexts("key", "seriesInstanceUid", "modality", "bodyPart", "description", "frameOfReferenceUid", "kernel",
-			"contrast", "burnedIn", "importState"),
+			"contrast", "burnedIn", "recognizable", "importState"),
 		outIntegers("sliceCount"),
 		outNumbers("sliceThickness", "coverageMm", "kvp"),
 		outProps{
@@ -41,6 +51,8 @@ func outDicomTimeline() map[string]interface{} {
 			"calibrated": outType("boolean"), "hasPixels": outType("boolean"),
 			"geometryIssues": outArray(outType("string")),
 			"findings":       outArray(outObject(finding)),
+			"masks":          outArray(outObject(mask)),
+			"descriptions":   outArray(outObject(description)),
 		})
 	study := outAll(outTexts("key", "studyInstanceUid", "studyDate", "modality", "bodyPart", "description"),
 		outProps{"series": outArray(outObject(series))})
@@ -56,14 +68,29 @@ func outDicomMeasure() map[string]interface{} {
 		"percentiles": outObject(outNumbers("p1", "p5", "p25", "p50", "p75", "p95", "p99")),
 	})
 	interval := outAll(outNumbers("min", "max", "fraction", "volumeMm3"), outIntegers("voxels"))
+	mask := outAll(outTexts("key", "label", "method", "reviewStatus"), outIntegers("voxelCount"), outNumbers("volumeMm3"))
 	return outObject(outAll(outTexts("key", "studyDate", "modality", "unit"), outIntegers("voxels", "padding"),
 		outNumbers("voxelVolumeMm3"), outProps{
 			"calibrated":     outType("boolean"),
 			"slices":         indices,
 			"box":            outObject(outProps{"rows": indices, "columns": indices}),
+			"mask":           outObject(mask),
 			"statistics":     outObject(statistics),
 			"intervals":      outArray(outObject(interval)),
 			"geometryIssues": outArray(outType("string")),
+		}))
+}
+
+func outDicomSegment() map[string]interface{} {
+	indices := outObject(outIntegers("start", "end"))
+	report := outAll(outIntegers("min", "max", "voxels", "surfaceVoxels", "borderVoxels", "removedComponents", "removedVoxels"),
+		outNumbers("borderFraction"),
+		outSame("boolean", []string{"limitReached", "workLimitReached", "removedLimited", "paddingExcluded"}))
+	return outObject(outAll(outTexts("collection", "key", "seriesKey", "studyDate", "label", "method", "reviewStatus"),
+		outIntegers("voxelCount", "minHu", "maxHu"), outNumbers("volumeMm3", "meanHu", "sdHu"), outProps{
+			"bounds":  outObject(outProps{"slices": indices, "rows": indices, "columns": indices}),
+			"report":  outObject(report),
+			"caveats": outArray(outType("string")),
 		}))
 }
 
@@ -78,7 +105,8 @@ func outDicomCompare() map[string]interface{} {
 	change := outObject(outAll(point, outNumbers("value", "difference", "percent")))
 	reasons := outArray(outObject(outTexts("code", "statement")))
 	check := outAll(outTexts("code", "outcome", "reference", "value", "unit", "statement"), outNumbers("difference", "limit"))
-	measure := outAll(outTexts("measure", "kind", "basis", "statement"), outNumbers("value"), rule, outProps{
+	measure := outAll(outTexts("measure", "basis", "statement"), outNumbers("value"), rule, outProps{
+		"kind":     outEnum(imgcompare.KindFraction, imgcompare.KindVolume, imgcompare.KindScalar),
 		"interval": outObject(outNumbers("min", "max")), "previous": change, "fromBaseline": change,
 		"reviewCandidate": outType("boolean"), "suppressedBy": texts,
 	})

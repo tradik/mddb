@@ -4,9 +4,11 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"maps"
 	"mddb/internal/automationlog"
 	"mddb/internal/binlog"
 	"mddb/internal/boltx"
+	"reflect"
 	"strings"
 	"sync"
 	"time"
@@ -26,6 +28,11 @@ type AutomationRule struct {
 	Enabled   bool   `json:"enabled"`
 	CreatedAt int64  `json:"createdAt"`
 	UpdatedAt int64  `json:"updatedAt"`
+
+	// Origin is originMCP when an MCP client made the rule or chose where it
+	// sends to; empty for an operator's, and for one from before 2.19.16.
+	// Documents such a rule sends have no patient identifiers.
+	Origin string `json:"origin,omitempty"`
 
 	// Webhook fields (type=webhook)
 	URL     string            `json:"url,omitempty"`
@@ -210,6 +217,8 @@ func (am *AutomationManager) Update(id string, update AutomationRule) (*Automati
 		return nil, err
 	}
 
+	update.Origin = updatedOrigin(existing, &update)
+
 	if update.Type == "webhook" && update.Method == "" {
 		update.Method = "POST"
 	}
@@ -239,6 +248,17 @@ func (am *AutomationManager) Update(id string, update AutomationRule) (*Automati
 
 	out := update.redacted()
 	return &out, nil
+}
+
+// updatedOrigin is the origin of a rule after an update, whose own says who
+// asked for it. Where an MCP client chose stays marked; an operator's rule
+// becomes the client's only when the update sends to another place.
+func updatedOrigin(existing, update *AutomationRule) string {
+	if existing.Origin != "" || existing.URL == update.URL && existing.WebhookID == update.WebhookID &&
+		maps.Equal(existing.Headers, update.Headers) && reflect.DeepEqual(existing.Backup, update.Backup) {
+		return existing.Origin
+	}
+	return update.Origin
 }
 
 // Delete removes an automation rule by ID.

@@ -68,7 +68,8 @@ func TestAliasInBodyBehindTheGate(t *testing.T) {
 		{"another collection, labelled as a form", formType, `{"collection":"secret"}`, http.StatusForbidden},
 		{"no collection", jsonType, `{"limit":1}`, http.StatusForbidden},
 		{"no body", "", ``, http.StatusForbidden},
-		{"multipart", "multipart/form-data; boundary=x", `{"collection":"docs"}`, http.StatusForbidden},
+		{"JSON labelled as multipart", "multipart/form-data; boundary=x", `{"collection":"mine"}`, http.StatusOK},
+		{"an alias and trailing data", jsonType, `{"collection":"mine"} x`, http.StatusBadRequest},
 	} {
 		rec := postBody(h, "/v1/search", tc.contentType, tc.body)
 		if rec.Code != tc.want {
@@ -96,8 +97,8 @@ func TestAliasInFormLabelledWrite(t *testing.T) {
 	}
 }
 
-// Only a caller without the permission sees the gate's 400; the others get the
-// handler's own, and a route that always touches fixed collections stays 403.
+// The gate answers 400 to everyone; a missing permission it can already tell
+// (a collection in the query, a route with fixed collections) stays 403.
 func TestUndecodableBodyAnswers(t *testing.T) {
 	s, h := aliasGateServer(t)
 	if rec := postBody(h, "/v1/memory/recall", formType, `query=x`); rec.Code != http.StatusForbidden {
@@ -107,13 +108,13 @@ func TestUndecodableBodyAnswers(t *testing.T) {
 		t.Errorf("a refused collection in the query: %d", rec.Code)
 	}
 	rec := postBody(h, "/v1/search", formType, `collection=docs`)
-	if rec.Header().Get("Content-Type") != jsonType || rec.Body.String() != `{"error":"the request body is not a JSON object"}` {
+	if rec.Header().Get("Content-Type") != jsonType || rec.Body.String() != `{"error":"the request body must be a single JSON object"}` {
 		t.Errorf("the gate's 400: %s %s", rec.Header().Get("Content-Type"), rec.Body.String())
 	}
 	mux := http.NewServeMux()
 	s.registerRoutes(mux, true)
 	if rec := postBody(asUser(root, mux), "/v1/search", formType, `collection=docs`); rec.Code != http.StatusBadRequest {
-		t.Errorf("the handler's own answer: %d", rec.Code)
+		t.Errorf("an administrator: %d", rec.Code)
 	}
 	anonymous := httptest.NewRecorder()
 	mux.ServeHTTP(anonymous, httptest.NewRequest(http.MethodPost, "/v1/search", strings.NewReader("x=1")))

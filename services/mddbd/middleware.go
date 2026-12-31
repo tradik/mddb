@@ -119,6 +119,10 @@ func (a *auditResponseWriter) Write(b []byte) (int, error) {
 	return a.ResponseWriter.Write(b)
 }
 
+// Unwrap lets http.ResponseController reach the connection, so a handler can
+// lift its deadlines with auditing on too.
+func (a *auditResponseWriter) Unwrap() http.ResponseWriter { return a.ResponseWriter }
+
 // effectiveMode returns the per-protocol mode if set, otherwise falls back to the global mode.
 func effectiveMode(global, perProtocol AccessMode) AccessMode {
 	if perProtocol != "" {

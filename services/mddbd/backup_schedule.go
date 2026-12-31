@@ -58,7 +58,11 @@ func (s *Server) runScheduledBackup(rule AutomationRule, now time.Time) (backupO
 	}
 	s.announceJob(SSEJobStarted, job)
 
-	out, err := s.takeBackup(rule.Backup, rule.Backup.name(now), job)
+	var out backupOutcome
+	err := s.checkMCPBackup(&rule)
+	if err == nil {
+		out, err = s.takeBackup(rule.Backup, rule.Backup.name(now), job)
+	}
 	if out.where != "" {
 		s.Metrics.SetGauge(backupSuccessGauge,
 			"Unix time of the last scheduled backup stored and verified, per automation rule.",

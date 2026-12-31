@@ -20483,11 +20483,15 @@ func (*ListFeaturesRequest) Descriptor() ([]byte, []int) {
 }
 
 type ListFeaturesResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Features      []*FeatureProto        `protobuf:"bytes,1,rep,name=features,proto3" json:"features,omitempty"`
-	Version       uint64                 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"` // grows on every switch
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Features []*FeatureProto        `protobuf:"bytes,1,rep,name=features,proto3" json:"features,omitempty"`
+	Version  uint64                 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"` // grows on every switch
+	// (v2.19.16+) values of the metadata key "kind" whose documents a client must
+	// not send to a model provider: exclude them from a search with
+	// filter {"kind": {none_of: [...]}}. Empty when the operator allows it.
+	ProviderExcludedKinds []string `protobuf:"bytes,3,rep,name=provider_excluded_kinds,json=providerExcludedKinds,proto3" json:"provider_excluded_kinds,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *ListFeaturesResponse) Reset() {
@@ -20532,6 +20536,13 @@ func (x *ListFeaturesResponse) GetVersion() uint64 {
 		return x.Version
 	}
 	return 0
+}
+
+func (x *ListFeaturesResponse) GetProviderExcludedKinds() []string {
+	if x != nil {
+		return x.ProviderExcludedKinds
+	}
+	return nil
 }
 
 type SetFeatureRequest struct {
@@ -26768,10 +26779,11 @@ const file_mddb_proto_rawDesc = "" +
 	" \x01(\tR\tupdatedBy\x12\x14\n" +
 	"\x05title\x18\v \x01(\tR\x05title\x12\x18\n" +
 	"\asummary\x18\f \x01(\tR\asummary\"\x15\n" +
-	"\x13ListFeaturesRequest\"`\n" +
+	"\x13ListFeaturesRequest\"\x98\x01\n" +
 	"\x14ListFeaturesResponse\x12.\n" +
 	"\bfeatures\x18\x01 \x03(\v2\x12.mddb.FeatureProtoR\bfeatures\x12\x18\n" +
-	"\aversion\x18\x02 \x01(\x04R\aversion\"A\n" +
+	"\aversion\x18\x02 \x01(\x04R\aversion\x126\n" +
+	"\x17provider_excluded_kinds\x18\x03 \x03(\tR\x15providerExcludedKinds\"A\n" +
 	"\x11SetFeatureRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
 	"\aenabled\x18\x02 \x01(\bR\aenabled\"\\\n" +

@@ -92,6 +92,9 @@ func TestEmbeddingWorkerStopDropsParkTimer(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("releaseParked blocked after Stop")
 	}
+	if w.parkTimer != nil {
+		t.Fatal("a release after Stop started the recheck timer again")
+	}
 }
 
 // budgetServer is a reindex server whose collection may embed one chunk a day.

@@ -142,6 +142,9 @@ func (a *AliasManager) set(alias, collection string, exists func(string) bool) e
 	if collection == "" {
 		return errors.New("collection is required")
 	}
+	if err := checkNewCollection(collection); err != nil {
+		return err
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if _, isAlias := a.m[collection]; isAlias {

@@ -30,6 +30,7 @@ func (c *DirectClient) CreateAutomation(ctx context.Context, rule AutomationRule
 	if c.server.AutomationManager == nil {
 		return nil, errors.New(automationNotInitialized)
 	}
+	rule.Origin = originMCP
 	return c.server.AutomationManager.Create(rule)
 }
 
@@ -50,6 +51,7 @@ func (c *DirectClient) UpdateAutomation(ctx context.Context, id string, rule Aut
 	if c.server.AutomationManager == nil {
 		return nil, errors.New(automationNotInitialized)
 	}
+	rule.Origin = originMCP
 	return c.server.AutomationManager.Update(id, rule)
 }
 
@@ -139,7 +141,7 @@ func (c *DirectClient) ListRevisions(ctx context.Context, collection, key, lang 
 
 // RestoreRevision restores a document to a previous revision via the direct client.
 func (c *DirectClient) RestoreRevision(ctx context.Context, collection, key, lang string, timestamp int64) (*MCPDocument, error) {
-	doc, err := c.server.restoreRevision(collection, key, lang, timestamp)
+	doc, err := c.server.restoreRevision(ctx, collection, key, lang, timestamp)
 	if err != nil {
 		return nil, err
 	}
@@ -317,10 +319,20 @@ func (c *DirectClient) crossSearch(ctx context.Context, req *MCPCrossSearchReque
 func (req *MCPCrossSearchRequest) validateCross() error {
 	for _, validate := range []func() error{req.GroupBy.Validate, req.ValidateIndexWait, req.ValidatePassageOptions,
 		func() error { return validCrossSearchType(req.SearchType) }, req.ValidatePlanOptions, req.ValidateFeedback,
-		req.ValidateRerank} {
+		req.ValidateRerank, req.validateSource} {
 		if err := validate(); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// validateSource refuses a role as the source: it is one document of one
+// collection, and the access gate has checked the role's collections instead of
+// a collection with that name (R-08).
+func (req *MCPCrossSearchRequest) validateSource() error {
+	if isRoleTarget(req.SourceCollection) {
+		return errors.New("the source collection must be a single collection, not a role")
 	}
 	return nil
 }

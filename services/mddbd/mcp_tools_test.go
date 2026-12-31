@@ -28,9 +28,9 @@ func dispatchedToolNames(t *testing.T) map[string]bool {
 	}
 	body := string(src)
 
-	start := strings.Index(body, "func (s *MCPToolServer) mcpCallTool(")
+	start := strings.Index(body, "func (s *MCPToolServer) dispatchTool(")
 	if start < 0 {
-		t.Fatal("mcpCallTool not found — this guard is stale")
+		t.Fatal("dispatchTool not found — this guard is stale")
 	}
 	// The dispatcher ends at the next top-level func.
 	end := strings.Index(body[start+1:], "\nfunc ")
@@ -44,7 +44,7 @@ func dispatchedToolNames(t *testing.T) map[string]bool {
 		names[m[1]] = true
 	}
 	if len(names) == 0 {
-		t.Fatal("found no case labels in mcpCallTool — the guard regex is stale")
+		t.Fatal("found no case labels in dispatchTool — the guard regex is stale")
 	}
 	return names
 }

@@ -29,6 +29,7 @@ type fakeReranker struct {
 	code  atomic.Int64 // non-zero: answer with this status
 	body  atomic.Value // string: answer with this body instead of scoring
 	docs  atomic.Int64 // documents in the last request
+	texts atomic.Value // []string: those documents
 	// overlap scores by the query words a passage holds instead of
 	// "golden": a stand-in with no model, for measuring the plumbing.
 	overlap atomic.Bool
@@ -57,6 +58,7 @@ func newFakeReranker(t *testing.T) *fakeReranker {
 		}
 		_ = json.NewDecoder(r.Body).Decode(&req)
 		f.docs.Store(int64(len(req.Documents)))
+		f.texts.Store(req.Documents)
 		type entry struct {
 			Index int     `json:"index"`
 			Score float64 `json:"relevance_score"`
@@ -69,6 +71,12 @@ func newFakeReranker(t *testing.T) *fakeReranker {
 	}))
 	t.Cleanup(f.Close)
 	return f
+}
+
+// received is the passages of the last request.
+func (f *fakeReranker) received() []string {
+	texts, _ := f.texts.Load().([]string)
+	return texts
 }
 
 // score is a passage's relevance to query under the server's rule.

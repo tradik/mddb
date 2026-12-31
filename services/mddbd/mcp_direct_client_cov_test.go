@@ -198,6 +198,14 @@ func TestCovCSearchSkipsExpiredAndDanglingDocuments(t *testing.T) {
 	}
 }
 
+func TestCovCSearchRefusesAnUnknownFormat(t *testing.T) {
+	c, _ := covCServer(t)
+	req := &MCPSearchRequest{Collection: "docs", PassageOptions: PassageOptions{Format: "pages"}}
+	if _, err := c.Search(context.Background(), req); err == nil || !strings.Contains(err.Error(), "format must be") {
+		t.Fatalf("format pages: %v", err)
+	}
+}
+
 func TestCovCSearchFailsOnADamagedDocument(t *testing.T) {
 	for _, filter := range []map[string][]string{nil, {"tag": {"t"}}} {
 		c, s := covCServer(t)
@@ -288,7 +296,14 @@ func TestCovCBackupNamesTheFileWhenNoneIsGiven(t *testing.T) {
 
 func TestCovCRestoreRefusesAPathOutsideTheBackupDirectory(t *testing.T) {
 	c, _ := covCServer(t)
-	t.Setenv("MDDB_BACKUP_DIR", t.TempDir())
+	dir := t.TempDir()
+	t.Setenv("MDDB_BACKUP_DIR", dir)
+	if err := os.WriteFile(filepath.Join(dir, "broken.db"), []byte("no database"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Restore(context.Background(), &MCPRestoreRequest{From: "broken.db"}); err == nil {
+		t.Fatal("a file that is no database was restored")
+	}
 	if _, err := c.Restore(context.Background(), &MCPRestoreRequest{From: "../../outside.db"}); err == nil {
 		t.Fatal("restore from outside the backup directory was accepted")
 	}

@@ -26,7 +26,7 @@ func TestBulkIngestManager_StopCancelsQueuedJobs(t *testing.T) {
 	if cap(m.queue) != 64 {
 		t.Fatalf("default queue cap %d, want 64", cap(m.queue))
 	}
-	job, err := m.Submit("c", []*proto.BatchDocument{protoBatchDoc("a")}, "")
+	job, err := m.Submit(t.Context(), "c", []*proto.BatchDocument{protoBatchDoc("a")}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestBulkIngestManager_ProcessEdges(t *testing.T) {
 
 	// A job with no record, and a cancelled one, are skipped untouched.
 	m.process(bulkWorkItem{jobID: "missing", collection: "c", docs: []*proto.BatchDocument{protoBatchDoc("a")}})
-	cancelled, err := m.Submit("c", []*proto.BatchDocument{protoBatchDoc("a")}, "")
+	cancelled, err := m.Submit(t.Context(), "c", []*proto.BatchDocument{protoBatchDoc("a")}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func TestBulkIngestManager_ProcessEdges(t *testing.T) {
 
 	// Every document invalid: the batch errors and the job fails.
 	bad := []*proto.BatchDocument{{Lang: "en", ContentMd: "no key"}}
-	job, err := m.Submit("c", bad, "")
+	job, err := m.Submit(t.Context(), "c", bad, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestBulkIngestManager_ProcessEdges(t *testing.T) {
 	// The callback URL only proves process hands the job to fireCallback;
 	// a malformed one returns at once (TestBulkIngestManager_FireCallback
 	// covers delivery).
-	mixed, err := m.Submit("c", []*proto.BatchDocument{protoBatchDoc("ok"), bad[0]}, "http://%%%/broken")
+	mixed, err := m.Submit(t.Context(), "c", []*proto.BatchDocument{protoBatchDoc("ok"), bad[0]}, "http://%%%/broken")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestBulkIngestManager_StatusHelpers(t *testing.T) {
 	}
 
 	// An explicit completion time is kept as given.
-	job, err := m.Submit("c", []*proto.BatchDocument{protoBatchDoc("a")}, "")
+	job, err := m.Submit(t.Context(), "c", []*proto.BatchDocument{protoBatchDoc("a")}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +148,7 @@ func TestBulkIngestManager_StatusHelpers(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.DB = ro
-	if _, err := m.Submit("c", []*proto.BatchDocument{protoBatchDoc("b")}, ""); err == nil {
+	if _, err := m.Submit(t.Context(), "c", []*proto.BatchDocument{protoBatchDoc("b")}, ""); err == nil {
 		t.Fatal("submit stored a job in a read-only database")
 	}
 	if err := m.transitionStatus(job.ID, BulkJobFailed, "x", 0); err == nil {

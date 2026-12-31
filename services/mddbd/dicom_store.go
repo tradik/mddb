@@ -17,6 +17,7 @@ import (
 //
 //	vol|collection|docID|m                  manifest (JSON)
 //	vol|collection|docID|p|{sopHash}|{band} one band of a slice
+//	msk|collection|docID|{bits}|{slice}     one slice of a mask (dicom_mask_store.go)
 //
 // The bucket is a collection bucket: it moves with the collection, is in
 // every backup, replicates through the binlog and goes when the document or
@@ -36,6 +37,9 @@ var (
 	errVolumeNotFound = errors.New("no stored pixels")
 	// errVolumeIncomplete: the manifest lists a chunk that is not stored.
 	errVolumeIncomplete = errors.New("stored pixels are incomplete")
+	// errVolumeCorrupt: the stored pixels are not those that were written, or
+	// belong to another series.
+	errVolumeCorrupt = errors.New("stored pixels are damaged")
 	// errVolumeSliceRange: the series has no slice with that index.
 	errVolumeSliceRange = errors.New("slice index out of range")
 	// errVolumeChanged: the slices are not those the caller worked from.
@@ -68,28 +72,38 @@ func isVolumeSuffix(suffix []byte) bool {
 	return err == nil
 }
 
-// deleteVolume removes the stored pixels of a document, if it has any. Every
-// document delete calls it, so it writes only when there is something to
-// remove.
+// deleteVolume removes the stored pixels of a document, if it has any, also
+// from memory.
 func (s *Server) deleteVolume(collection, docID string) {
-	prefix := volumeRef{collection, docID}.key("")
-	found := false
-	err := s.DBViewC(collection, func(tx *bolt.Tx) error {
-		found = len(prefixedKeys(tx.Bucket(bucketVolumes), prefix, isVolumeSuffix)) > 0
-		return nil
-	})
-	if err == nil && found {
-		err = s.updateLogged(collection, func(tx *bolt.Tx, bo *binlog.BinlogOps) error {
-			return deletePrefixedKeys(tx, bo, bucketVolumes, prefix, isVolumeSuffix)
-		})
-	}
-	if err != nil {
+	if err := s.deleteVolumeValues(collection, volumeRef{collection, docID}.key(""), isVolumeSuffix); err != nil {
 		slog.Warn("removing the stored pixels of a deleted document failed", "collection", collection, "err", err)
 	}
+	dicomVolumes.forget(string(volumeRef{collection, docID}.key("")))
 }
 
-// deleteCollectionVolumes removes a collection's stored pixels inside the
-// collection delete's transaction, recording each deletion for followers.
+// deleteVolumeValues removes the values whose key is prefix and a suffix that
+// match accepts. Every document delete calls it, so it writes only when there
+// is something to remove.
+func (s *Server) deleteVolumeValues(collection string, prefix []byte, match func(suffix []byte) bool) error {
+	found := false
+	err := s.DBViewC(collection, func(tx *bolt.Tx) error {
+		found = len(prefixedKeys(tx.Bucket(bucketVolumes), prefix, match)) > 0
+		return nil
+	})
+	if err != nil || !found {
+		return err
+	}
+	return s.updateLogged(collection, func(tx *bolt.Tx, bo *binlog.BinlogOps) error {
+		return deletePrefixedKeys(tx, bo, bucketVolumes, prefix, match)
+	})
+}
+
+// deleteCollectionVolumes removes a collection's stored pixels and masks
+// inside the collection delete's transaction, recording each deletion for
+// followers.
 func deleteCollectionVolumes(tx *bolt.Tx, collection string, bo *binlog.BinlogOps) error {
-	return deletePrefixedKeys(tx, bo, bucketVolumes, volumeCollectionPrefix(collection), anySuffix)
+	if err := deletePrefixedKeys(tx, bo, bucketVolumes, volumeCollectionPrefix(collection), anySuffix); err != nil {
+		return err
+	}
+	return deletePrefixedKeys(tx, bo, bucketVolumes, maskCollectionPrefix(collection), anySuffix)
 }

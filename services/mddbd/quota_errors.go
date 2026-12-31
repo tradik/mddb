@@ -132,6 +132,12 @@ func grpcError(code codes.Code, err error) error {
 	if asReadOnlyError(err) != nil { // AGT-005
 		code = codes.PermissionDenied
 	}
+	if errors.Is(err, errCollectionName) {
+		code = codes.InvalidArgument
+	}
+	if asOwnedError(err) != nil { // the imaging module owns the key
+		code = codes.FailedPrecondition
+	}
 	if errors.Is(err, ErrSearchBusy) || asTenantLimitError(err) != nil { // GO-053, GO-054
 		code = codes.ResourceExhausted
 	}

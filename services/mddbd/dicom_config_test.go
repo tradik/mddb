@@ -16,7 +16,7 @@ func TestDicomConfigDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.PseudonymKey != nil || c.KeepIdentifiers || c.KeepDescriptions || c.AllowNoAuth || c.Embed ||
+	if c.PseudonymKey != nil || c.KeepIdentifiers || c.McpIdentifiers || c.KeepDescriptions || c.AllowNoAuth || c.Embed || c.Describe ||
 		c.BurnedIn != dicomBurnedInFlagged || c.MaxUploadBytes != 1<<30 || c.MaxSeriesBytes != 1<<30 {
 		t.Errorf("defaults: %#v, %+v", c, c)
 	}
@@ -25,13 +25,13 @@ func TestDicomConfigDefaults(t *testing.T) {
 func TestDicomConfigReadsEverySetting(t *testing.T) {
 	key := strings.Repeat("k", 32)
 	c, err := parseDicomConfig(dicomEnv(map[string]string{
-		dicomPseudonymKeyEnv: key, dicomKeepIdentifiersEnv: "true", dicomKeepDescriptionsEnv: "TRUE", dicomBurnedInEnv: "Strict",
-		dicomAllowNoAuthEnv: "true", dicomMaxUploadBytesEnv: "10", dicomMaxSeriesBytesEnv: "20", dicomEmbedEnv: "true",
+		dicomPseudonymKeyEnv: key, dicomKeepIdentifiersEnv: "true", dicomMcpIdentifiersEnv: "true", dicomKeepDescriptionsEnv: "TRUE", dicomBurnedInEnv: "Strict",
+		dicomAllowNoAuthEnv: "true", dicomMaxUploadBytesEnv: "10", dicomMaxSeriesBytesEnv: "20", dicomEmbedEnv: "true", dicomDescribeEnv: "true",
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(c.PseudonymKey) != key || !c.KeepIdentifiers || !c.KeepDescriptions || !c.AllowNoAuth || !c.Embed ||
+	if string(c.PseudonymKey) != key || !c.KeepIdentifiers || !c.McpIdentifiers || !c.KeepDescriptions || !c.AllowNoAuth || !c.Embed || !c.Describe ||
 		c.BurnedIn != dicomBurnedInStrict || c.MaxUploadBytes != 10 || c.MaxSeriesBytes != 20 {
 		t.Error("a setting was not read")
 	}
@@ -44,7 +44,7 @@ func TestDicomConfigReadsEverySetting(t *testing.T) {
 
 func TestDicomConfigRefusesInvalidSettings(t *testing.T) {
 	_, err := parseDicomConfig(dicomEnv(map[string]string{
-		dicomPseudonymKeyEnv: "tooShortSecret", dicomBurnedInEnv: "maybe", dicomAllowNoAuthEnv: "1",
+		dicomPseudonymKeyEnv: "tooShortSecret", dicomBurnedInEnv: "maybe", dicomAllowNoAuthEnv: "1", dicomMcpIdentifiersEnv: "yes", dicomDescribeEnv: "on",
 		dicomMaxUploadBytesEnv: "1GB", dicomMaxSeriesBytesEnv: "0",
 	}))
 	if err == nil {
@@ -52,7 +52,7 @@ func TestDicomConfigRefusesInvalidSettings(t *testing.T) {
 	}
 	for _, want := range []string{
 		"MDDB_DICOM_PSEUDONYM_KEY must be at least 32 bytes long", "MDDB_DICOM_BURNED_IN must be flagged, strict or allow",
-		"MDDB_DICOM_ALLOW_NO_AUTH must be true or false", "MDDB_DICOM_MAX_UPLOAD_BYTES must be a positive number of bytes",
+		"MDDB_DICOM_MCP_IDENTIFIERS must be true or false", "MDDB_DICOM_DESCRIBE must be true or false", "MDDB_DICOM_ALLOW_NO_AUTH must be true or false", "MDDB_DICOM_MAX_UPLOAD_BYTES must be a positive number of bytes",
 		"MDDB_DICOM_MAX_SERIES_BYTES must be a positive number of bytes",
 	} {
 		if !strings.Contains(err.Error(), want) {

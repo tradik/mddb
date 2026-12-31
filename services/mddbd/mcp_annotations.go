@@ -100,6 +100,7 @@ var mcpToolAnnotations = map[string]*MCPToolAnnotations{
 	"dicom_image":    readOnly(),
 	"dicom_measure":  readOnly(),
 	"dicom_compare":  readOnly(),
+	"dicom_segment":  writeIdempotent(),
 
 	// --- Write, idempotent (upserts) ---
 	"add_document":          writeIdempotent(),

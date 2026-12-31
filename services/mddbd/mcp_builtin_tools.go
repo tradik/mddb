@@ -54,6 +54,7 @@ func mcpBuiltinTools() []MCPTool {
 	t = append(t, mcpChatLogTools()...)
 	t = append(t, syncRefreshTool()) // INT-023
 	t = append(t, mcpDicomTools()...)
+	t = append(t, mcpDicomSegmentTool())
 	return append(t, mcpWhereTools()...)
 }
 

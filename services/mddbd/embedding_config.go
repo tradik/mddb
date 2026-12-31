@@ -32,28 +32,33 @@ type EmbeddingConfig struct {
 	// kind, so a reranking model is configured the way an embedding model is
 	// and a stored default overrides the environment for both.
 	Kind string `json:"kind,omitempty"`
-	// TimeoutMs and MaxCandidates apply to a rerank configuration only.
+	// TimeoutMs applies to rerank and describe, MaxCandidates to rerank only.
 	TimeoutMs     int `json:"timeoutMs,omitempty"`
 	MaxCandidates int `json:"maxCandidates,omitempty"`
 }
 
-// ConfigKindRerank marks a stored configuration of a reranking model.
-const ConfigKindRerank = "rerank"
+const (
+	// ConfigKindRerank marks a stored configuration of a reranking model.
+	ConfigKindRerank = "rerank"
+	// ConfigKindDescribe marks that of the model that gets medical images
+	// (dicom_describe_model.go).
+	ConfigKindDescribe = "describe"
+)
 
 // kindOf is a configuration's kind with the legacy empty value named.
 func kindOf(c *EmbeddingConfig) string {
-	if c.Kind == ConfigKindRerank {
-		return ConfigKindRerank
+	if c.Kind == ConfigKindRerank || c.Kind == ConfigKindDescribe {
+		return c.Kind
 	}
 	return ""
 }
 
-// public is the configuration as a response carries it. A rerank key is
-// never returned (RAG-011): the panel shows whether one is set, and an
-// update without a key keeps the stored one. Embedding configurations keep
-// their documented behaviour.
+// public is the configuration as a response carries it. The key of a rerank or
+// describe configuration is never returned (RAG-011): the panel shows whether
+// one is set, and an update without a key keeps the stored one. Embedding
+// configurations keep their documented behaviour.
 func (c *EmbeddingConfig) public() *EmbeddingConfig {
-	if kindOf(c) != ConfigKindRerank {
+	if kindOf(c) == "" {
 		return c
 	}
 	out := *c
@@ -66,16 +71,16 @@ func validateModelConfig(c *EmbeddingConfig) error {
 	switch c.Kind {
 	case "", "embedding":
 		c.Kind = ""
-	case ConfigKindRerank:
+	case ConfigKindRerank, ConfigKindDescribe:
 		if c.Provider != rerank.ProviderHTTP {
-			return errors.New("a rerank provider must be 'http'")
+			return fmt.Errorf("a %s provider must be 'http'", c.Kind)
 		}
 		if c.APIURL == "" {
-			return errors.New("a rerank configuration needs apiUrl")
+			return fmt.Errorf("a %s configuration needs apiUrl", c.Kind)
 		}
 		return nil
 	default:
-		return errors.New("kind must be 'embedding' or 'rerank'")
+		return errors.New("kind must be 'embedding', 'rerank' or 'describe'")
 	}
 	if !validEmbeddingProviders[c.Provider] {
 		return errors.New(invalidEmbeddingProvider)
@@ -288,8 +293,9 @@ func (s *Server) handleListEmbeddingConfigs(w http.ResponseWriter, r *http.Reque
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	// ?kind=rerank lists the reranking models (RAG-011); without it the list
-	// is the embedding models it always was.
+	// ?kind=rerank lists the reranking models (RAG-011), ?kind=describe the
+	// describing ones; without it the list is the embedding models it always
+	// was.
 	kind := r.URL.Query().Get("kind")
 	if kind == "embedding" {
 		kind = ""
@@ -383,7 +389,7 @@ func (s *Server) handleUpdateEmbeddingConfig(w http.ResponseWriter, r *http.Requ
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	s.keepStoredRerankKey(&config)
+	s.keepStoredKey(&config)
 
 	if err := s.SaveEmbeddingConfig(&config); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -469,9 +475,11 @@ func (s *Server) handleSetDefaultEmbeddingConfig(w http.ResponseWriter, r *http.
 	}
 
 	// Reinitialize the model of this kind with the new default config
-	if kindOf(config) == ConfigKindRerank {
+	switch kindOf(config) {
+	case ConfigKindRerank:
 		s.InitializeRerankFromConfig(config)
-	} else {
+	case ConfigKindDescribe: // read for every request
+	default:
 		s.InitializeEmbeddingFromConfig(config)
 	}
 

@@ -53,11 +53,11 @@ func (s *Server) rerankConfigured() *rerankSetup {
 	return s.reranker.Load()
 }
 
-// keepStoredRerankKey keeps a rerank configuration's stored key when an
-// update leaves it out: responses never carry the key, so a client that
+// keepStoredKey keeps the stored key of a rerank or describe configuration when
+// an update leaves it out: responses never carry the key, so a client that
 // saves what it read sends none.
-func (s *Server) keepStoredRerankKey(cfg *EmbeddingConfig) {
-	if kindOf(cfg) != ConfigKindRerank || cfg.APIKey != "" {
+func (s *Server) keepStoredKey(cfg *EmbeddingConfig) {
+	if kindOf(cfg) == "" || cfg.APIKey != "" {
 		return
 	}
 	if old, err := s.GetEmbeddingConfig(cfg.ID); err == nil {

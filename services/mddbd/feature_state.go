@@ -30,7 +30,13 @@ type FeatureState struct {
 // featureList is the body of GET /v1/features.
 type featureList struct {
 	Features []FeatureState `json:"features"`
-	Version  uint64         `json:"version"`
+	// ProviderExcludedKinds (2.19.16): documents with one of these values of
+	// meta.kind must not be sent to a model provider.
+	ProviderExcludedKinds []string `json:"providerExcludedKinds,omitempty"`
+	// DicomDescribe (2.19.16) says that POST /v1/dicom/describe can be used;
+	// absent when it cannot.
+	DicomDescribe bool   `json:"dicomDescribe,omitempty"`
+	Version       uint64 `json:"version"`
 }
 
 // Enabled reports whether a module works now. A name outside the registry is

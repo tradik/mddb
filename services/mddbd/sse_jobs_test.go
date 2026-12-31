@@ -225,7 +225,7 @@ func TestJobLifecycleReachesSSEClients(t *testing.T) {
 	_, drain := collectSSE(s.SSEHub, "", "")
 
 	docs := []*proto.BatchDocument{protoBatchDoc("a"), protoBatchDoc("b"), protoBatchDoc("c")}
-	job, err := m.Submit("watched", docs, "")
+	job, err := m.Submit(t.Context(), "watched", docs, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -279,7 +279,7 @@ func TestJobLifecycleRespectsTheJobFilter(t *testing.T) {
 
 	_, drainOther := collectSSE(s.SSEHub, "", "some-other-job")
 
-	job, err := m.Submit("watched", []*proto.BatchDocument{protoBatchDoc("a")}, "")
+	job, err := m.Submit(t.Context(), "watched", []*proto.BatchDocument{protoBatchDoc("a")}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

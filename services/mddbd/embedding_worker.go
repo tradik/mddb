@@ -10,6 +10,7 @@ import (
 	"mddb/internal/fairq"
 	"mddb/internal/metrics"
 	"mddb/internal/pending"
+	"mddb/internal/storage"
 	"mddb/internal/tracing"
 	vec "mddb/internal/vector"
 	"strings"
@@ -294,12 +295,12 @@ func (w *EmbeddingWorker) processChunks(job EmbeddingJob) jobOutcome {
 			if embedErr == nil {
 				break
 			}
-			slog.Warn("embedding attempt failed", "attempt", attempt+1, "collection", job.Collection, "docID", job.DocID, "i", i, "err", embedErr)
+			slog.Warn("embedding attempt failed", "attempt", attempt+1, "collection", job.Collection, "docRef", storage.KeyRef(job.DocID), "i", i, "err", embedErr)
 			time.Sleep(time.Duration(attempt+1) * embeddingRetryDelay)
 		}
 
 		if embedErr != nil {
-			slog.Error("embedding failed after all attempts", "collection", job.Collection, "docID", job.DocID, "i", i, "err", embedErr)
+			slog.Error("embedding failed after all attempts", "collection", job.Collection, "docRef", storage.KeyRef(job.DocID), "i", i, "err", embedErr)
 			if w.metrics != nil {
 				w.metrics.IncOp("embedding", "error")
 			}
@@ -315,7 +316,7 @@ func (w *EmbeddingWorker) processChunks(job EmbeddingJob) jobOutcome {
 
 	if reusedCount > 0 {
 		slog.Debug("reused unchanged chunk embeddings",
-			"collection", job.Collection, "docID", job.DocID,
+			"collection", job.Collection, "docRef", storage.KeyRef(job.DocID),
 			"reused", reusedCount, "embedded", len(chunks)-reusedCount)
 	}
 
@@ -324,14 +325,14 @@ func (w *EmbeddingWorker) processChunks(job EmbeddingJob) jobOutcome {
 	// as embedded and rank in searches with nothing behind them (#331).
 	if checker, ok := w.indexer.(documentChecker); ok && !checker.DocumentExists(job.Collection, job.DocID) {
 		slog.Debug("document deleted while it was being embedded; vectors discarded",
-			"collection", job.Collection, "docID", job.DocID)
+			"collection", job.Collection, "docRef", storage.KeyRef(job.DocID))
 		return jobDone
 	}
 
 	// Store all chunks in BoltDB
 	noteEmbeddingProvenance(w.vectorStore, job.Collection, w.provider)
 	if err := w.vectorStore.PutChunks(job.Collection, job.DocID, chunkEmbeddings, w.provider.Model(), contentHash); err != nil {
-		slog.Error("failed to store embedding", "collection", job.Collection, "docID", job.DocID, "err", err)
+		slog.Error("failed to store embedding", "collection", job.Collection, "docRef", storage.KeyRef(job.DocID), "err", err)
 		return jobFailed
 	}
 
@@ -346,7 +347,7 @@ func (w *EmbeddingWorker) processChunks(job EmbeddingJob) jobOutcome {
 			// often an embedding model changed under a collection that was
 			// not reindexed (#252). The chunk is stored and unsearchable.
 			slog.Warn("embedded chunk refused by the vector index; it will not be searchable until reindexed",
-				"collection", job.Collection, "chunk", chunkKey, "err", err)
+				"collection", job.Collection, "docRef", storage.KeyRef(job.DocID), "chunk", ce.ChunkIndex, "err", err)
 			if w.metrics != nil {
 				w.metrics.IncOp("embedding", "index_refused")
 			}

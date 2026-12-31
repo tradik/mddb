@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"mddb/internal/fairq"
+	"mddb/internal/storage"
 )
 
 // The embedding worker's queue (GO-054).
@@ -104,7 +105,7 @@ func (w *EmbeddingWorker) dropJob(job EmbeddingJob) bool {
 		w.metrics.IncOp("embedding", "dropped")
 	}
 	slog.Warn("embedding job dropped — this document will have no vector until it is reindexed",
-		"collection", job.Collection, "docID", job.DocID,
+		"collection", job.Collection, "docRef", storage.KeyRef(job.DocID),
 		"queueSizePerTenant", w.queue.PerKey(), "parkMax", w.parkMax, "droppedTotal", w.dropped.Load())
 	return false
 }
@@ -186,11 +187,17 @@ func (w *EmbeddingWorker) scheduleLocked(d time.Duration) {
 // releaseParked puts the parked jobs back on the queue whose collection has
 // budget again and whose tenant has room, and schedules another look for the
 // rest: soon for jobs waiting for room, at midnight UTC or within
-// budgetRecheckInterval for jobs waiting for a budget.
+// budgetRecheckInterval for jobs waiting for a budget. After Stop it does
+// nothing.
 func (w *EmbeddingWorker) releaseParked() {
 	w.parkMu.Lock()
 	defer w.parkMu.Unlock()
 	w.parkTimer = nil
+	select {
+	case <-w.stopCh:
+		return // Stop abandoned the parked jobs; no further look is planned
+	default:
+	}
 	var still []EmbeddingJob
 	recheck := time.Duration(0)
 	for _, job := range w.parked {

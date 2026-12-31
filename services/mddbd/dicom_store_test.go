@@ -19,7 +19,7 @@ import (
 // across z.
 func volumeHeader(rows, cols int) volume.Manifest {
 	return volume.Manifest{
-		Modality: "CT", Rows: rows, Cols: cols, BitsStored: 16, PhotometricInterpretation: "MONOCHROME2",
+		SubjectId: "S1", Modality: "CT", Rows: rows, Cols: cols, BitsStored: 16, PhotometricInterpretation: "MONOCHROME2",
 		Geometry: &volume.Geometry{RowDirection: volume.Vector{1, 0, 0}, ColDirection: volume.Vector{0, 1, 0}, SliceNormal: volume.Vector{0, 0, 1}},
 	}
 }

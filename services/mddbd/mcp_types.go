@@ -637,6 +637,8 @@ type MCPWebhook struct {
 	Events     []string `json:"events"`
 	Collection string   `json:"collection,omitempty"`
 	CreatedAt  int64    `json:"createdAt"`
+	// Origin is "mcp" for a webhook registered over MCP.
+	Origin string `json:"origin,omitempty"`
 }
 
 // MCPRegisterWebhookRequest represents request to register a webhook.

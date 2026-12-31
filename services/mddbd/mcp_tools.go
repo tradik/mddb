@@ -45,7 +45,11 @@ func (s *MCPToolServer) mcpCallTool(ctx context.Context, name string, args map[s
 		return "", err
 	}
 	defer release()
+	return s.withoutIdentifiers(ctx, name, args)
+}
 
+// dispatchTool runs the tool of a call that was let in.
+func (s *MCPToolServer) dispatchTool(ctx context.Context, name string, args map[string]interface{}) (string, error) {
 	switch name {
 	case "add_document":
 		return s.toolAddDocument(ctx, args)
@@ -272,6 +276,8 @@ func (s *MCPToolServer) mcpCallTool(ctx context.Context, name string, args map[s
 		return s.toolDicomMeasure(ctx, args)
 	case "dicom_compare":
 		return s.toolDicomCompare(ctx, args)
+	case "dicom_segment":
+		return s.toolDicomSegment(ctx, args)
 	// WordPress publishing tools
 	case "wordpress_publish":
 		return s.toolWordPressPublish(ctx, args)
@@ -338,6 +344,7 @@ func (s *MCPToolServer) gateServerRules(ctx context.Context, srv *Server, name s
 	}
 	// SEC-019: the tool's rule, on the collections the aliases resolved to.
 	if err := srv.authorizeTool(ctx, name, args); err != nil {
+		srv.auditDicomToolRefusal(ctx, name, args, err)
 		return err
 	}
 	// #333: writes wait while the freelist is rebuilt; reads do not.

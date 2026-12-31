@@ -152,8 +152,8 @@ func (g *GRPCServer) Add(ctx context.Context, req *proto.AddRequest) (*proto.Doc
 	}
 
 	// Schema validation (opt-in)
-	if err := g.server.SchemaManager.Validate(req.Collection, meta); err != nil {
-		return nil, status.Error(codes.InvalidArgument, err.Error())
+	if err := g.server.checkMetaSchema(req.Collection, req.Key, req.Lang, meta); err != nil {
+		return nil, grpcError(codes.InvalidArgument, err)
 	}
 
 	// Single write path: full pipeline (meta index in-tx, revisions + trim,

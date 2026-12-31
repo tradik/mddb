@@ -53,7 +53,8 @@ type imageRefresh struct {
 }
 
 // run brings an image document's vector in line with its bytes. jobParked
-// means the budget is spent and nothing was called.
+// means the budget is spent and nothing was called. An error does not name the
+// document: the worker logs it.
 func (r imageRefresh) run(ctx context.Context, collection, docID string, force bool) (jobOutcome, error) {
 	ie, ok := embedding.ImageEmbedderOf(r.provider)
 	if !ok {
@@ -65,7 +66,7 @@ func (r imageRefresh) run(ctx context.Context, collection, docID string, force b
 	}
 	mime, w, h, err := validateImage(data)
 	if err != nil {
-		return jobFailed, fmt.Errorf("image %s: %w", docID, err)
+		return jobFailed, err
 	}
 	hash := vec.ContentHash(string(data))
 	if rec := r.store.GetImage(collection, docID); !force && rec != nil && rec.ContentHash == hash && rec.Model == ie.ImageModel() {
@@ -79,16 +80,16 @@ func (r imageRefresh) run(ctx context.Context, collection, docID string, force b
 	}
 	vector, err := r.embed(ctx, ie, collection, embedding.Image{Data: data, MimeType: mime}, int64(w*h/imagePixelsPerToken+1))
 	if err != nil {
-		return jobFailed, fmt.Errorf("image %s: %w", docID, err)
+		return jobFailed, err
 	}
 	if r.exists != nil && !r.exists() {
 		return jobDone, nil // deleted while it was embedded (#331)
 	}
 	if err := r.store.PutImage(collection, docID, vector, ie.ImageModel(), hash); err != nil {
-		return jobFailed, fmt.Errorf("image %s: store: %w", docID, err)
+		return jobFailed, fmt.Errorf("store: %w", err)
 	}
 	if err := r.index.IndexImage(collection, docID, vector); err != nil {
-		return jobFailed, fmt.Errorf("image %s: index: %w", docID, err)
+		return jobFailed, fmt.Errorf("index: %w", err)
 	}
 	return jobDone, nil
 }
@@ -126,7 +127,7 @@ func (w *EmbeddingWorker) processImage(job EmbeddingJob) jobOutcome {
 	}
 	out, err := r.run(context.Background(), job.Collection, job.DocID, false)
 	if err != nil {
-		slog.Error("image embedding failed", "collection", job.Collection, "docID", job.DocID, "err", err)
+		slog.Error("image embedding failed", "collection", job.Collection, "docRef", storage.KeyRef(job.DocID), "err", err)
 		if w.metrics != nil {
 			w.metrics.IncOp("embedding", "error")
 		}
@@ -141,7 +142,7 @@ func (s *Server) reindexImage(ctx context.Context, collection, docID string, for
 	out, err := r.run(ctx, collection, docID, force)
 	switch {
 	case err != nil:
-		res.Errors = append(res.Errors, err.Error())
+		res.Errors = append(res.Errors, fmt.Sprintf("image %s: %v", docID, err))
 	case out == jobParked:
 		res.Errors = append(res.Errors, fmt.Sprintf("image %s: embedding budget exhausted", docID))
 	}

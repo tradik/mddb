@@ -155,7 +155,7 @@ func (s *Server) authorizeKeyScope(ctx context.Context, tool string, rule access
 	if rule.class != accessCollection || !k.limited() || len(rule.fixed) > 0 {
 		return nil // the memory tools confine a limited key to its namespace
 	}
-	colls := s.expandCollections(s.resolveScopeNames(names))
+	colls := s.namedCollections(rule, s.resolveScopeNames(names))
 	if len(colls) == 0 {
 		colls = s.expandCollections(rule.fallback)
 	}

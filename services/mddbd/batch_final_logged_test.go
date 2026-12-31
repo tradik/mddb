@@ -74,7 +74,7 @@ func TestFinalBatchDocumentThatCannotBeEncoded(t *testing.T) {
 	s, cleanup := newHandlerTestServer(t)
 	defer cleanup()
 	fbp := NewFinalBatchProcessor(s, 1)
-	p := fbp.processDocumentFast("c", &proto.BatchDocument{Key: "k", Lang: "en", ContentMd: "\xff\xfe"}, nil, 1)
+	p := fbp.processDocumentFast(t.Context(), "c", &proto.BatchDocument{Key: "k", Lang: "en", ContentMd: "\xff\xfe"}, nil, 1)
 	if p.Error == nil {
 		t.Fatal("encoded a document that is not valid UTF-8")
 	}

@@ -45,7 +45,7 @@ func (s *Server) runFTSSearch(req HybridSearchRequest) ([]fts.FTSResult, error) 
 // the metadata pre-filter, intersected with the request's own ID restriction.
 // A nil set means unrestricted; none reports a restriction nothing passes.
 func (s *Server) hybridFTSAllowed(req HybridSearchRequest) (allowed map[string]bool, none bool) {
-	if ids, active := s.allowedDocIDs(req.Collection, req.FilterMeta, req.Filter); active {
+	if ids, active := s.searchDocIDs(req.Collection, req.FilterMeta, req.Filter); active {
 		if len(ids) == 0 {
 			return nil, true
 		}

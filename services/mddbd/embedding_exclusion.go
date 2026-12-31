@@ -19,18 +19,32 @@ const (
 	dicomKindStudy   = "dicomStudy"
 	dicomKindSeries  = "dicomSeries"
 	dicomKindFinding = "dicomFinding"
+	dicomKindMask    = "dicomMask"
+	// dicomKindDescription is what a language model wrote about images of a
+	// series (dicom_describe.go).
+	dicomKindDescription = "dicomDescription"
 	// dicomKindFile is the text the dcm converter made of one file, stored as
 	// an ordinary document (a mail attachment, a synced source).
 	dicomKindFile = "dicomFile"
 )
 
-var dicomKinds = []string{dicomKindStudy, dicomKindSeries, dicomKindFinding, dicomKindFile}
+var dicomKinds = []string{dicomKindStudy, dicomKindSeries, dicomKindFinding, dicomKindMask, dicomKindDescription, dicomKindFile}
+
+// providerExcludedKinds are the values of meta.kind whose documents may not be
+// sent to a provider, none when the operator allows it. ListFeatures and
+// GET /v1/features give it to clients that send what they find to a model:
+// mddb-chat leaves these documents out of its searches.
+func (s *Server) providerExcludedKinds() []string {
+	if s.Dicom.Embed {
+		return nil
+	}
+	return dicomKinds
+}
 
 // mayEmbed reports whether a document may be sent to the embedding provider.
 func (s *Server) mayEmbed(doc *storage.Doc) bool {
-	return s.Dicom.Embed || !slices.ContainsFunc(doc.Meta[metaKind], func(kind string) bool {
-		return slices.Contains(dicomKinds, kind)
-	})
+	excluded := s.providerExcludedKinds()
+	return !slices.ContainsFunc(doc.Meta[metaKind], func(kind string) bool { return slices.Contains(excluded, kind) })
 }
 
 // embeddingInput is what of a document is embedded.

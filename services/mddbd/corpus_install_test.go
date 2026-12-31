@@ -13,6 +13,7 @@ import (
 
 	json "mddb/internal/jsonx"
 	"mddb/internal/migrate"
+	"mddb/internal/storage"
 
 	bolt "go.etcd.io/bbolt"
 )
@@ -63,19 +64,19 @@ func TestCheckPackFileRefusals(t *testing.T) {
 			return putKeys(string(migrate.Bucket), "version")(tx)
 		}, "storage format"},
 		{"server data", func(tx *bolt.Tx) error { _ = docs(tx); return putKeys("users", "admin")(tx) }, `bucket "users"`},
-		{"another collection's key", putKeys("docs", "doc|docs|1", "doc|other|2"), "doc|other|2"},
+		{"another collection's key", putKeys("docs", "doc|docs|1", "doc|other|2"), storage.KeyRef("doc|other|2")},
 		{"a nested bucket", func(tx *bolt.Tx) error {
 			b, _ := tx.CreateBucketIfNotExists([]byte("docs"))
 			_ = b.Put([]byte("doc|docs|1"), []byte("v"))
 			_, err := b.CreateBucket([]byte("doc|docs|nested"))
 			return err
-		}, "doc|docs|nested"},
+		}, storage.KeyRef("doc|docs|nested")},
 		{"documents missing", putKeys("fts", "fts|docs|term|1"), "holds 0 documents"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			err := checkPackFile(packBolt(t, tc.fill), m.parts()[0], []byte("docs"))
-			if !errors.Is(err, errCorpusInvalid) || !strings.Contains(err.Error(), tc.want) {
+			if !errors.Is(err, errCorpusInvalid) || !strings.Contains(err.Error(), tc.want) || strings.Contains(err.Error(), "doc|") {
 				t.Fatalf("err = %v, want %q", err, tc.want)
 			}
 		})
@@ -265,7 +266,8 @@ func TestInstallRefusesAFileWithAnotherCollectionsKeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.installCorpus(bytes.NewReader(rawPack(t, data, nil))); !errors.Is(err, errCorpusInvalid) || !strings.Contains(err.Error(), "victim") {
+	if _, err := s.installCorpus(bytes.NewReader(rawPack(t, data, nil))); !errors.Is(err, errCorpusInvalid) ||
+		!strings.Contains(err.Error(), `the file of "docs" holds an entry of bucket docs`) || strings.Contains(err.Error(), "victim") {
 		t.Fatalf("err = %v", err)
 	}
 	if s.collectionHasData("victim") {

@@ -110,7 +110,7 @@ func (s *Server) reindexCollectionFTS(collection string) (ftsReindexResult, erro
 	for _, d := range docs {
 		if err := s.indexDocumentFTS(collection, d, true); err != nil {
 			res.Failed++
-			slog.Warn("FTS reindex failed", "collection", collection, "docID", d.ID, "err", err)
+			slog.Warn("FTS reindex failed", "collection", collection, "docRef", storage.KeyRef(d.ID), "err", err)
 			continue
 		}
 		res.Reindexed++

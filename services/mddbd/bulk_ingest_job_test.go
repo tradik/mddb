@@ -70,7 +70,7 @@ func TestBulkIngestManager_SubmitAndProcess(t *testing.T) {
 		{Key: "b", Lang: "en", ContentMd: "# Hello B"},
 		{Key: "c", Lang: "en", ContentMd: "# Hello C"},
 	}
-	job, err := m.Submit("testcol", docs, "")
+	job, err := m.Submit(t.Context(), "testcol", docs, "")
 	if err != nil {
 		t.Fatalf("submit: %v", err)
 	}
@@ -101,10 +101,10 @@ func TestBulkIngestManager_SubmitValidation(t *testing.T) {
 	m.Start()
 	defer m.Stop()
 
-	if _, err := m.Submit("", []*proto.BatchDocument{{Key: "x"}}, ""); err == nil {
+	if _, err := m.Submit(t.Context(), "", []*proto.BatchDocument{{Key: "x"}}, ""); err == nil {
 		t.Error("expected error for empty collection")
 	}
-	if _, err := m.Submit("c", nil, ""); err == nil {
+	if _, err := m.Submit(t.Context(), "c", nil, ""); err == nil {
 		t.Error("expected error for empty documents")
 	}
 }
@@ -117,9 +117,9 @@ func TestBulkIngestManager_List(t *testing.T) {
 	m.Start()
 	defer m.Stop()
 
-	j1, _ := m.Submit("one", []*proto.BatchDocument{{Key: "a", ContentMd: "A"}}, "")
+	j1, _ := m.Submit(t.Context(), "one", []*proto.BatchDocument{{Key: "a", ContentMd: "A"}}, "")
 	time.Sleep(2 * time.Millisecond) // ensure distinct SubmittedAt
-	j2, _ := m.Submit("two", []*proto.BatchDocument{{Key: "b", ContentMd: "B"}}, "")
+	j2, _ := m.Submit(t.Context(), "two", []*proto.BatchDocument{{Key: "b", ContentMd: "B"}}, "")
 	waitForStatus(t, m, j1.ID, 2*time.Second, BulkJobCompleted, BulkJobFailed)
 	waitForStatus(t, m, j2.ID, 2*time.Second, BulkJobCompleted, BulkJobFailed)
 
@@ -149,7 +149,7 @@ func TestBulkIngestManager_CancelPendingOnly(t *testing.T) {
 	m := NewBulkIngestManager(s, 2)
 	// Deliberately do NOT call Start — jobs remain queued.
 
-	job, err := m.Submit("c", []*proto.BatchDocument{{Key: "a", ContentMd: "A"}}, "")
+	job, err := m.Submit(t.Context(), "c", []*proto.BatchDocument{{Key: "a", ContentMd: "A"}}, "")
 	if err != nil {
 		t.Fatalf("submit: %v", err)
 	}
@@ -174,11 +174,11 @@ func TestBulkIngestManager_QueueFull(t *testing.T) {
 	// Worker not started → queue fills up.
 	m := NewBulkIngestManager(s, 1)
 
-	_, err := m.Submit("c", []*proto.BatchDocument{{Key: "a", ContentMd: "A"}}, "")
+	_, err := m.Submit(t.Context(), "c", []*proto.BatchDocument{{Key: "a", ContentMd: "A"}}, "")
 	if err != nil {
 		t.Fatalf("first submit: %v", err)
 	}
-	_, err = m.Submit("c", []*proto.BatchDocument{{Key: "b", ContentMd: "B"}}, "")
+	_, err = m.Submit(t.Context(), "c", []*proto.BatchDocument{{Key: "b", ContentMd: "B"}}, "")
 	if err == nil {
 		t.Error("expected queue full error on second submit")
 	}
@@ -233,7 +233,7 @@ func TestBulkIngestManager_ConcurrentSubmits(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			job, err := m.Submit("c", []*proto.BatchDocument{
+			job, err := m.Submit(t.Context(), "c", []*proto.BatchDocument{
 				{Key: keyFromIndex(i), Lang: "en", ContentMd: "content"},
 			}, "")
 			if err == nil {
@@ -305,7 +305,7 @@ func TestBulkIngestManager_CallbackFires(t *testing.T) {
 	m.Start()
 	defer m.Stop()
 
-	job, err := m.Submit("c", []*proto.BatchDocument{protoBatchDoc("a")}, ts.URL)
+	job, err := m.Submit(t.Context(), "c", []*proto.BatchDocument{protoBatchDoc("a")}, ts.URL)
 	if err != nil {
 		t.Fatalf("submit: %v", err)
 	}
@@ -330,7 +330,7 @@ func TestBulkIngestManager_CallbackBadURL(t *testing.T) {
 
 	// Deliberately malformed URL — fireCallback should log-and-continue, not
 	// panic; job status must still reach a terminal state.
-	job, err := m.Submit("c", []*proto.BatchDocument{protoBatchDoc("a")}, "http://%%%/broken")
+	job, err := m.Submit(t.Context(), "c", []*proto.BatchDocument{protoBatchDoc("a")}, "http://%%%/broken")
 	if err != nil {
 		t.Fatalf("submit: %v", err)
 	}

@@ -169,6 +169,15 @@ fn documents(state: &FakeState) -> impl Iterator<Item = (Option<proto::Document>
         let document = (!key.is_empty()).then(|| proto::Document {
             key: key.clone(),
             content_md: content.clone(),
+            meta: state
+                .kinds
+                .get(key)
+                .map(|kind| {
+                    let values = vec![kind.clone()];
+                    ("kind".to_string(), proto::MetaValues { values })
+                })
+                .into_iter()
+                .collect(),
             ..Default::default()
         });
         (document, *score)

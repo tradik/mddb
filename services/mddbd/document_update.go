@@ -104,8 +104,8 @@ func (s *Server) updateDocument(collection, key, lang string, p DocPatch) (stora
 	if p.empty() {
 		return storage.Doc{}, errors.New("no fields to update")
 	}
-	if p.HasMeta && s.SchemaManager != nil {
-		if err := s.SchemaManager.Validate(collection, p.Meta); err != nil {
+	if p.HasMeta {
+		if err := s.checkMetaSchema(collection, key, lang, p.Meta); err != nil {
 			return storage.Doc{}, err
 		}
 	}
@@ -129,6 +129,9 @@ func (s *Server) updateDocument(collection, key, lang string, p DocPatch) (stora
 			return err
 		}
 		doc := applyPatch(*existing, p, now)
+		if doc.Meta, err = ownedMeta(existing.Meta, doc.Meta); err != nil {
+			return err
+		}
 		EnrichCodeSymbolsWith(&doc, s.codeIncludePaths(collection))
 		buf, err := marshalAndEncrypt(&doc, collection)
 		if err != nil {

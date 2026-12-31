@@ -167,7 +167,7 @@ func (s *Server) vectorHalf(ctx context.Context, req HybridSearchRequest) ([]vec
 		algo = "flat"
 	}
 	searchTopK := OversampledTopK(req.TopK, s.ResolveOversample(req.Collection, req.Oversample), 20)
-	allowedIDs, filtered := s.allowedDocIDs(req.Collection, req.FilterMeta, req.Filter)
+	allowedIDs, filtered := s.searchDocIDs(req.Collection, req.FilterMeta, req.Filter)
 	ps, err := s.planSearch(planRequest{Collection: req.Collection, Algorithm: algo, Filtered: filtered,
 		Allowed: allowedIDs, SearchTopK: searchTopK, LatencyTargetMs: req.LatencyTargetMs})
 	if err != nil {

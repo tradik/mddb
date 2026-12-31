@@ -85,7 +85,7 @@ func esStatusOf(err error) (int, string) {
 		return http.StatusForbidden, "cluster_block_exception"
 	case errors.Is(err, errNotFound):
 		return http.StatusNotFound, esErrorType(http.StatusNotFound)
-	case errors.As(err, &conflict):
+	case errors.As(err, &conflict), asOwnedError(err) != nil:
 		return http.StatusConflict, esErrorType(http.StatusConflict)
 	default:
 		return http.StatusBadRequest, esErrorType(http.StatusBadRequest)

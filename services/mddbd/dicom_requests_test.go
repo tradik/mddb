@@ -90,10 +90,10 @@ func TestDicomSurfaceRequest(t *testing.T) {
 	if err != nil || q.MaxTriangles != 5000 || q.Box != box {
 		t.Errorf("%+v, %v", q, err)
 	}
-	const order, triangles, six = "huMin must not exceed huMax", "maxTriangles must be 1000 to 5000000", "box must be six integers"
+	const order, triangles, six = "huMin must not exceed huMax", "maxTriangles must be 1000 to 1000000", "box must be six integers"
 	for query, want := range map[string]string{
 		"huMin=1": "huMin and huMax are required", "huMin=2&huMax=1": order, "huMin=-32769&huMax=1": order, "huMin=1&huMax=32768": order,
-		"huMin=1&huMax=2&maxTriangles=999": triangles, "huMin=1&huMax=2&maxTriangles=5000001": triangles,
+		"huMin=1&huMax=2&maxTriangles=999": triangles, "huMin=1&huMax=2&maxTriangles=1000001": triangles,
 		"huMin=1&huMax=2&box=1,2,3": six, "huMin=1&huMax=2&box=1,2,3,4,5,x": six,
 		"huMin=1&huMax=2&box=0,4001,0,1,0,1":  "box slices must satisfy 0 <= start < end <= 4000",
 		"huMin=1&huMax=2&box=0,1,5,5,0,1":     "box rows must satisfy",

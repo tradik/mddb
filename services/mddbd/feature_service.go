@@ -24,7 +24,9 @@ func (s *Server) featureEnabled(name string) bool { return s.Features.Enabled(na
 
 // FeaturesList describes every module, with the store's version.
 func (s *Server) FeaturesList() featureList {
-	return featureList{Features: s.Features.List(), Version: s.Features.Version()}
+	_, describeErr := s.describingModel()
+	return featureList{Features: s.Features.List(), Version: s.Features.Version(), ProviderExcludedKinds: s.providerExcludedKinds(),
+		DicomDescribe: describeErr == nil}
 }
 
 // SetFeature switches a module on or off, recording who did it, and returns

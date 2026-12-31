@@ -43,7 +43,7 @@ var pinnedKeyScopeTable = map[string][]string{
 	// Writes of the collections named.
 	"0100001011": {"add_document", "add_documents_batch", "add_eval_query", "add_stopwords", "add_synonym",
 		"bulk_ingest_submit", "create_curation_rule", "delete_collection", "delete_document", "delete_documents_batch",
-		"delete_schema", "delete_stopwords", "delete_synonym", "delete_where", "fts_reindex", "import_url",
+		"delete_schema", "delete_stopwords", "delete_synonym", "delete_where", "dicom_segment", "fts_reindex", "import_url",
 		"ingest_documents", "register_webhook", "restore_revision", "set_collection_config", "set_schema", "set_ttl",
 		"set_ttl_where", "truncate_revisions", "update_document", "update_where", "upload_file", "vector_reindex",
 		"wordpress_publish"},

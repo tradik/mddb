@@ -3,6 +3,7 @@ use tonic::transport::Channel;
 
 use crate::config::MddbConfig;
 use crate::error::AppError;
+use crate::grpc::exclusion;
 
 pub mod proto {
     tonic::include_proto!("mddb");
@@ -18,6 +19,9 @@ pub struct MddbClient {
     /// has no config, which is worth remembering too — otherwise every search
     /// on an unconfigured collection asks again.
     config_cache: std::collections::HashMap<String, Option<proto::CollectionConfigProto>>,
+    /// The kinds of document mddbd wants kept from a model provider, once it
+    /// has named any (see `exclusion.rs`).
+    pub(super) excluded_kinds: Vec<String>,
 }
 
 impl MddbClient {
@@ -31,6 +35,7 @@ impl MddbClient {
             config,
             auth_token: None,
             config_cache: std::collections::HashMap::new(),
+            excluded_kinds: Vec::new(),
         };
 
         this.login().await?;
@@ -94,17 +99,19 @@ impl MddbClient {
     }
 
     /// Search documents using hybrid search (FTS + vector)
-    pub async fn hybrid_search(
+    async fn hybrid_search(
         &mut self,
         query: &str,
         collection: &str,
         top_k: u32,
+        excluded_kinds: &[String],
     ) -> Result<Vec<SearchResult>, AppError> {
         let request = proto::HybridSearchRequest {
             collection: collection.to_string(),
             query: query.to_string(),
             top_k: top_k as i32,
             include_content: true,
+            filter: exclusion::filter(excluded_kinds),
             ..Default::default()
         };
 
@@ -119,7 +126,9 @@ impl MddbClient {
             .results
             .into_iter()
             .filter_map(|r| {
-                let doc = r.document?;
+                let doc = r
+                    .document
+                    .filter(|d| exclusion::may_leave(d, excluded_kinds))?;
                 Some(SearchResult {
                     key: doc.key,
                     content: doc.content_md,
@@ -132,16 +141,18 @@ impl MddbClient {
     }
 
     /// Search documents using full-text search
-    pub async fn fts_search(
+    async fn fts_search(
         &mut self,
         query: &str,
         collection: &str,
         top_k: u32,
+        excluded_kinds: &[String],
     ) -> Result<Vec<SearchResult>, AppError> {
         let request = proto::FtsRequest {
             collection: collection.to_string(),
             query: query.to_string(),
             limit: top_k as i32,
+            filter: exclusion::filter(excluded_kinds),
             ..Default::default()
         };
 
@@ -156,7 +167,9 @@ impl MddbClient {
             .results
             .into_iter()
             .filter_map(|r| {
-                let doc = r.document?;
+                let doc = r
+                    .document
+                    .filter(|d| exclusion::may_leave(d, excluded_kinds))?;
                 Some(SearchResult {
                     key: doc.key,
                     content: doc.content_md,
@@ -169,17 +182,19 @@ impl MddbClient {
     }
 
     /// Search documents using vector/semantic search
-    pub async fn vector_search(
+    async fn vector_search(
         &mut self,
         query: &str,
         collection: &str,
         top_k: u32,
+        excluded_kinds: &[String],
     ) -> Result<Vec<SearchResult>, AppError> {
         let request = proto::VectorSearchRequest {
             query: query.to_string(),
             collection: collection.to_string(),
             top_k: top_k as i32,
             include_content: true,
+            filter: exclusion::filter(excluded_kinds),
             ..Default::default()
         };
 
@@ -194,7 +209,9 @@ impl MddbClient {
             .results
             .into_iter()
             .filter_map(|r| {
-                let doc = r.document?;
+                let doc = r
+                    .document
+                    .filter(|d| exclusion::may_leave(d, excluded_kinds))?;
                 Some(SearchResult {
                     key: doc.key,
                     content: doc.content_md,
@@ -285,10 +302,20 @@ impl MddbClient {
                 .unwrap_or_else(|| crate::config::FALLBACK_SEARCH_TYPE.to_string())
         });
 
+        // What is found goes to the model, so the search leaves out what mddbd
+        // says must not. Without that answer there is no search.
+        let excluded = self.provider_excluded_kinds().await?;
+
         match search_type.as_str() {
-            "hybrid" => self.hybrid_search(query, collection, top_k).await,
-            "vector" => self.vector_search(query, collection, top_k).await,
-            "fts" => self.fts_search(query, collection, top_k).await,
+            "hybrid" => {
+                self.hybrid_search(query, collection, top_k, &excluded)
+                    .await
+            }
+            "vector" => {
+                self.vector_search(query, collection, top_k, &excluded)
+                    .await
+            }
+            "fts" => self.fts_search(query, collection, top_k, &excluded).await,
             other => Err(AppError::Internal(format!("unknown search type: {other}"))),
         }
     }

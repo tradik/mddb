@@ -64,6 +64,8 @@ type bulkWorkItem struct {
 	jobID      string
 	collection string
 	docs       []*proto.BatchDocument
+	// identityLocked: a guarded MCP call submitted the job.
+	identityLocked bool
 }
 
 // BulkIngestManager owns the job store and the single worker that drains
@@ -123,9 +125,12 @@ func (m *BulkIngestManager) Stop() {
 // Submit accepts a new bulk ingest job. The job is persisted with status
 // pending, its payload is queued, and the job ID is returned immediately.
 // Returns an error if the queue is full (caller should retry with backoff).
-func (m *BulkIngestManager) Submit(collection string, docs []*proto.BatchDocument, callbackURL string) (*BulkIngestJob, error) {
+func (m *BulkIngestManager) Submit(ctx context.Context, collection string, docs []*proto.BatchDocument, callbackURL string) (*BulkIngestJob, error) {
 	if collection == "" {
 		return nil, fmt.Errorf("missing collection")
+	}
+	if err := checkNewCollection(collection); err != nil {
+		return nil, err
 	}
 	if len(docs) == 0 {
 		return nil, fmt.Errorf("no documents to ingest")
@@ -142,7 +147,7 @@ func (m *BulkIngestManager) Submit(collection string, docs []*proto.BatchDocumen
 		return nil, err
 	}
 	select {
-	case m.queue <- bulkWorkItem{jobID: job.ID, collection: collection, docs: docs}:
+	case m.queue <- bulkWorkItem{jobID: job.ID, collection: collection, docs: docs, identityLocked: identityLocked(ctx)}:
 		return job, nil
 	default:
 		// Queue full — record failure so the caller sees consistent status.
@@ -245,6 +250,9 @@ func (m *BulkIngestManager) process(item bulkWorkItem) {
 	m.publishJobEvent(SSEJobStarted, job)
 
 	ctx := context.Background()
+	if item.identityLocked {
+		ctx = (&identifierGuard{}).lockIdentity(ctx)
+	}
 	for i := 0; i < len(item.docs); i += bulkJobChunkSize {
 		end := i + bulkJobChunkSize
 		if end > len(item.docs) {

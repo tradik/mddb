@@ -17,7 +17,7 @@ func (c *DirectClient) RegisterWebhook(ctx context.Context, req *MCPRegisterWebh
 	if c.server.WebhookManager == nil {
 		return nil, errors.New("webhooks not initialized")
 	}
-	wh, err := c.server.WebhookManager.Register(req.URL, req.Events, req.Collection)
+	wh, err := c.server.WebhookManager.RegisterFrom(originMCP, req.URL, req.Events, req.Collection)
 	if err != nil {
 		return nil, err
 	}
@@ -27,6 +27,7 @@ func (c *DirectClient) RegisterWebhook(ctx context.Context, req *MCPRegisterWebh
 		Events:     wh.Events,
 		Collection: wh.Collection,
 		CreatedAt:  wh.CreatedAt,
+		Origin:     wh.Origin,
 	}, nil
 }
 
@@ -120,8 +121,15 @@ func (c *DirectClient) ValidateDocument(ctx context.Context, req *MCPValidateReq
 func (c *DirectClient) UpdateDocument(ctx context.Context, req *MCPUpdateDocumentRequest) (*MCPDocument, error) {
 	// The shared update (INT-021): this copy used to skip the metadata
 	// index, the revision history, the binlog and the post-write hooks.
+	meta := req.Meta
+	if meta != nil {
+		var err error
+		if meta, err = c.server.lockedMeta(ctx, req.Collection, req.Key, req.Lang, meta); err != nil {
+			return nil, err
+		}
+	}
 	saved, err := c.server.updateDocument(req.Collection, req.Key, req.Lang, DocPatch{
-		Meta: req.Meta, HasMeta: req.Meta != nil, Content: req.ContentMD, TTL: req.TTL,
+		Meta: meta, HasMeta: req.Meta != nil, Content: req.ContentMD, TTL: req.TTL,
 		ExpectedRevision: req.ExpectedRevision,
 	})
 	if err != nil {

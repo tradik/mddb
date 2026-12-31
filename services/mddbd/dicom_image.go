@@ -1,57 +1,41 @@
 package main
 
 import (
-	"bytes"
 	"cmp"
 	"context"
 	"image"
-	"image/png"
 	"net/http"
-	"strconv"
 
-	"mddb/internal/volume"
+	"mddb/internal/dicom"
 )
 
-// GET /v1/dicom/image and the dicom_image tool: one slice, drawn with a
-// window, as a PNG.
-
-const (
-	dicomImageDefaultSize = 1024
-	dicomImageMinSize     = 16
-	dicomImageMaxSize     = 2048
-	// dicomMaxWindow bounds the window's numbers, far beyond any 16-bit value.
-	dicomMaxWindow = 1e7
-)
-
-// dicomImageRequest names a slice and how to draw it. The tool's arguments
-// decode into it, the REST route reads a query string.
-type dicomImageRequest struct {
-	Collection string `json:"collection"`
-	Key        string `json:"key"`
-	// Index is the slice, counted from 0 in the order of the manifest.
-	Index int `json:"index"`
-	// Center and Width are the window; both or neither. Without one, the
-	// window stored with the series.
-	Center *float64 `json:"center"`
-	Width  *float64 `json:"width"`
-	// MaxSize is the longest side in pixels; a smaller image is not enlarged.
-	MaxSize int `json:"maxSize"`
-}
+// GET /v1/dicom/image and the dicom_image tool: one slice, or a coronal or
+// sagittal image through all of them (dicom_plane.go), drawn with a window.
+// dicom_image_answer.go sends it.
 
 // dicomImageResult is a drawn slice and what a reader has to know about it.
 type dicomImageResult struct {
 	Image *image.Gray
 	Info  dicomImageInfo
+	// RecognizableDeclared: a file of the series says that a person can be
+	// recognized, see dicomBurnedInPolicy.checkRecognizable.
+	RecognizableDeclared bool
+	// png is Image as a REST answer sends it, see dicomImagePNG.
+	png []byte
 }
 
 // dicomImageInfo describes a drawn slice: the headers of the REST answer, the
 // text of the tool's.
 type dicomImageInfo struct {
-	Key        string `json:"key"`
-	StudyDate  string `json:"studyDate"`
-	Modality   string `json:"modality"`
-	Index      int    `json:"index"`
-	SliceCount int    `json:"sliceCount"`
+	Key       string `json:"key"`
+	StudyDate string `json:"studyDate"`
+	Modality  string `json:"modality"`
+	Plane     string `json:"plane"`
+	Index     int    `json:"index"`
+	// IndexCount is the number of images in this plane, SliceCount that of the
+	// stored slices.
+	IndexCount int `json:"indexCount"`
+	SliceCount int `json:"sliceCount"`
 	// Rows and Columns are the size of the source image.
 	Rows    int `json:"rows"`
 	Columns int `json:"columns"`
@@ -61,102 +45,122 @@ type dicomImageInfo struct {
 	WindowWidth  float64 `json:"windowWidth"`
 	Unit         string  `json:"unit"`
 	// SlicePositionMm is the place along the slice normal; absent when the
-	// source gives none.
+	// source gives none, and for a plane through all slices.
 	SlicePositionMm *float64 `json:"slicePositionMm,omitempty"`
-	// BurnedIn is yes, no or unknown, as stored with the series.
+	// PixelWidthMm and PixelHeightMm are the size of a pixel of the image as it
+	// is sent; absent when the source gives none in the patient.
+	PixelWidthMm  float64 `json:"pixelWidthMm,omitempty"`
+	PixelHeightMm float64 `json:"pixelHeightMm,omitempty"`
+	// The pixel x, y of the image, counted from 0, shows the voxel VoxelOrigin +
+	// x·VoxelStepX + y·VoxelStepY.
+	VoxelOrigin dicomVoxelPoint `json:"voxelOrigin"`
+	VoxelStepX  dicomVoxelPoint `json:"voxelStepX"`
+	VoxelStepY  dicomVoxelPoint `json:"voxelStepY"`
+	// BurnedIn is yes, no or unknown, as stored with the slice, or with all of
+	// them when the image goes through all.
 	BurnedIn string `json:"burnedIn"`
-}
-
-func (q *dicomImageRequest) validate() error {
-	if err := checkDicomSeries(q.Collection, q.Key); err != nil {
-		return err
-	}
-	if q.Index < 0 || q.Index >= volume.MaxSlices {
-		return dicomInvalid("index must be 0 to %d", volume.MaxSlices-1)
-	}
-	if (q.Center == nil) != (q.Width == nil) {
-		return dicomInvalid("center and width must be given together")
-	}
-	if q.Center != nil {
-		if c, w := *q.Center, *q.Width; !(c >= -dicomMaxWindow && c <= dicomMaxWindow && w >= 1 && w <= dicomMaxWindow) {
-			return dicomInvalid("center and width must be finite numbers, and width at least 1")
-		}
-	}
-	q.MaxSize = cmp.Or(q.MaxSize, dicomImageDefaultSize)
-	if q.MaxSize < dicomImageMinSize || q.MaxSize > dicomImageMaxSize {
-		return dicomInvalid("maxSize must be %d to %d", dicomImageMinSize, dicomImageMaxSize)
-	}
-	return nil
+	// Recognizable is yes, no or unknown: whether a person could be recognized
+	// from the images of the series.
+	Recognizable string `json:"recognizable"`
+	// Mask is outline, or none when the mask does not reach this slice. It and
+	// MaskLabel are absent when no mask was asked for.
+	Mask      string `json:"mask,omitempty"`
+	MaskLabel string `json:"maskLabel,omitempty"`
 }
 
 func (s *Server) handleDicomImage(w http.ResponseWriter, r *http.Request) {
 	serveDicom(s, w, r, dicomEndpoint[*dicomImageRequest, *dicomImageResult]{
-		method: http.MethodGet, decode: decodeDicomImage, run: s.dicomImage, write: s.writeDicomImage,
+		method: http.MethodGet, decode: decodeDicomImage, run: s.dicomImagePNG, write: s.writeDicomImage,
 	})
 }
 
-func decodeDicomImage(r *http.Request) (*dicomImageRequest, error) {
-	q := dicomQuery{values: r.URL.Query()}
-	req := &dicomImageRequest{
-		Collection: q.values.Get("collection"), Key: q.values.Get("key"),
-		Center: q.number("center"), Width: q.number("width"),
-	}
-	if n := q.integer("index"); n != nil {
-		req.Index = *n
-	}
-	if n := q.integer("maxSize"); n != nil {
-		req.MaxSize = *n
-	}
-	return req, q.err
-}
-
-// dicomImageHeaders are the headers of a REST image, which a page of another
-// origin may read only when the answer exposes them.
-const dicomImageHeaders = "X-Dicom-Index, X-Dicom-Slice-Count, X-Dicom-Rows, X-Dicom-Columns, X-Dicom-Window-Center, " +
-	"X-Dicom-Window-Width, X-Dicom-Unit, X-Dicom-Slice-Position-Mm, X-Dicom-Burned-In, X-Dicom-Warning"
-
-// writeDicomImage writes the PNG. REST serves an image whatever its burned-in
-// state: the headers carry the state and the warning for the reader.
-func (s *Server) writeDicomImage(w http.ResponseWriter, res *dicomImageResult) error {
-	data, err := encodeDicomPNG(res.Image)
+// dicomImage draws the image a validated request names. It reports the
+// burned-in state the manifest has for its slices; the callers apply the policy.
+func (s *Server) dicomImage(ctx context.Context, req *dicomImageRequest) (*dicomImageResult, error) {
+	mask, err := s.seriesMask(ctx, req.Collection, req.Key, req.Mask)
 	if err != nil {
-		return err
-	}
-	h, info := w.Header(), res.Info
-	number := func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
-	h.Set(headerContentType, "image/png")
-	h.Set("X-Content-Type-Options", "nosniff")
-	h.Add("Access-Control-Expose-Headers", dicomImageHeaders)
-	h.Set("X-Dicom-Index", strconv.Itoa(info.Index))
-	h.Set("X-Dicom-Slice-Count", strconv.Itoa(info.SliceCount))
-	h.Set("X-Dicom-Rows", strconv.Itoa(info.Rows))
-	h.Set("X-Dicom-Columns", strconv.Itoa(info.Columns))
-	h.Set("X-Dicom-Window-Center", number(info.WindowCenter))
-	h.Set("X-Dicom-Window-Width", number(info.WindowWidth))
-	h.Set("X-Dicom-Unit", info.Unit)
-	if info.SlicePositionMm != nil {
-		h.Set("X-Dicom-Slice-Position-Mm", number(*info.SlicePositionMm))
-	}
-	decision := s.Dicom.BurnedIn.decide(info.BurnedIn)
-	h.Set("X-Dicom-Burned-In", decision.State)
-	if decision.Warning != "" {
-		h.Set("X-Dicom-Warning", decision.Warning)
-	}
-	_, _ = w.Write(data) // #nosec G705 -- a PNG this server encoded, sent as image/png with nosniff
-	return nil
-}
-
-// encodeDicomPNG encodes a drawn slice, for REST and MCP alike.
-func encodeDicomPNG(img *image.Gray) ([]byte, error) {
-	var out bytes.Buffer
-	if err := png.Encode(&out, img); err != nil {
 		return nil, err
 	}
-	return out.Bytes(), nil
+	if req.Plane != "" && req.Plane != dicomAxial {
+		var res *dicomImageResult
+		err = s.readDicomSeries(ctx, req.Collection, req.Key, func(series *dicomSeries) (err error) {
+			res, err = series.planeImage(ctx, req, mask)
+			return err
+		})
+		return res, err
+	}
+	series, err := s.openDicomSeries(ctx, req.Collection, req.Key)
+	if err != nil {
+		return nil, err
+	}
+	res, err := series.sliceImage(req, mask)
+	return res, dicomSeriesError(err)
 }
 
-// dicomImage draws the slice a validated request names. It reports the
-// burned-in state as stored; the callers apply the policy.
-func (s *Server) dicomImage(_ context.Context, _ *dicomImageRequest) (*dicomImageResult, error) {
-	return nil, errDicomNotImplemented
+// sliceImage draws a stored slice.
+func (d *dicomSeries) sliceImage(req *dicomImageRequest, mask *dicomMask) (*dicomImageResult, error) {
+	m := d.manifest
+	if err := mask.fits(m); err != nil {
+		return nil, err
+	}
+	in, err := d.instance(req.Index, dicomRange{End: m.Rows}, dicomRange{End: m.Cols})
+	if err != nil {
+		return nil, err
+	}
+	res, err := d.draw(req, in, dicomAxial, d.axialGrid(req.Index))
+	if err != nil {
+		return nil, err
+	}
+	res.Info.BurnedIn = sliceBurnedIn(&m.Slices[req.Index])
+	if m.Geometry != nil {
+		res.Info.SlicePositionMm = &m.Slices[req.Index].Position
+	}
+	if mask != nil {
+		res.Info.MaskLabel = mask.Label
+		res.Info.Mask = drawMaskOutline(res.Image, mask.Mask, req.Index)
+	}
+	return res, nil
+}
+
+// planeImage draws a coronal or sagittal image.
+func (d *dicomSeries) planeImage(ctx context.Context, req *dicomImageRequest, mask *dicomMask) (*dicomImageResult, error) {
+	if err := mask.fits(d.manifest); err != nil {
+		return nil, err
+	}
+	grid, err := d.reformatGrid(req.Plane, req.Index)
+	if err != nil {
+		return nil, err
+	}
+	in, err := d.planeInstance(ctx, grid)
+	if err != nil {
+		return nil, err
+	}
+	res, err := d.draw(req, in, req.Plane, grid)
+	if err != nil {
+		return nil, err
+	}
+	res.Info.BurnedIn = slicesBurnedIn(d.manifest.Slices)
+	if mask != nil {
+		res.Info.MaskLabel = mask.Label
+		res.Info.Mask = drawPlaneMaskOutline(res.Image, mask.Mask, grid.scaled(res.Image.Rect.Size()))
+	}
+	return res, nil
+}
+
+// draw draws in, whose pixels lie on grid, in the size and with the window of
+// the request, and describes the image as far as all planes have it in common.
+func (d *dicomSeries) draw(req *dicomImageRequest, in *dicom.Instance, plane string, grid dicomPlaneGrid) (*dicomImageResult, error) {
+	window, windowErr := req.window(in)
+	img, err := in.Render(dicom.RenderOptions{Window: &window, MaxEdge: req.MaxSize})
+	if err = cmp.Or(windowErr, err); err != nil {
+		return nil, err
+	}
+	m := d.manifest
+	grid = grid.scaled(img.Rect.Size())
+	return &dicomImageResult{Image: img, RecognizableDeclared: m.RecognizableDeclared, Info: dicomImageInfo{
+		Key: d.key, StudyDate: d.studyDate, Modality: d.modality, Plane: plane, Index: req.Index, IndexCount: grid.count,
+		SliceCount: len(m.Slices), Rows: m.Rows, Columns: m.Cols, WindowCenter: window.Center, WindowWidth: window.Width,
+		Unit: d.unit(), Recognizable: volumeRecognizable(m), PixelWidthMm: grid.widthMm, PixelHeightMm: grid.heightMm,
+		VoxelOrigin: grid.origin, VoxelStepX: grid.stepX, VoxelStepY: grid.stepY,
+	}}, nil
 }

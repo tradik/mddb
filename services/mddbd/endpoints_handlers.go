@@ -245,7 +245,7 @@ func (s *Server) handleEndpoints(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if s.featureEnabled(FeatureDicom) {
-		for _, tool := range mcpDicomTools() {
+		for _, tool := range append(mcpDicomTools(), mcpDicomSegmentTool()) {
 			mcpTools = append(mcpTools, MCPTool{Name: tool.Name, Description: tool.Description})
 		}
 	}
@@ -438,6 +438,9 @@ func (s *Server) httpEndpointCatalogue(authEnabled bool) []HTTPEndpoint {
 			HTTPEndpoint{Method: "GET", Path: "/v1/dicom/image", Description: "One slice of a series as a PNG image", RequiresAuth: authEnabled},
 			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/measure", Description: "Value statistics and volumes per value range of a series", RequiresAuth: authEnabled},
 			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/compare", Description: "Measured differences between one subject's series across dates", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/segment", Description: "Grow a region from seed voxels and store it as a mask of the series", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/mask", Description: "Store the masks of a label volume made elsewhere (multipart form)", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/describe", Description: "Send slices of a series as images to the configured language model and store its description", RequiresAuth: authEnabled},
 			HTTPEndpoint{Method: "GET", Path: "/v1/dicom/surface", Description: "Surface around a value range of a series (binary glTF)", RequiresAuth: authEnabled},
 		)
 	}

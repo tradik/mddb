@@ -171,7 +171,7 @@ func (s *Server) handleRevisionRestore(w http.ResponseWriter, r *http.Request) {
 		s.Metrics.IncOp("revision_restore", req.Collection)
 	}
 
-	doc, err := s.restoreRevision(req.Collection, req.Key, req.Lang, req.Timestamp)
+	doc, err := s.restoreRevision(r.Context(), req.Collection, req.Key, req.Lang, req.Timestamp)
 	if err != nil {
 		bad(w, err)
 		return

@@ -118,7 +118,7 @@ func TestAWriteWithoutATTLKeepsTheDocument(t *testing.T) {
 			return err
 		},
 		"restore of a revision": func(s *Server) error {
-			_, err := s.restoreRevision("c", "k", "en", firstRevision(s))
+			_, err := s.restoreRevision(t.Context(), "c", "k", "en", firstRevision(s))
 			return err
 		},
 		"delete and add": func(s *Server) error {

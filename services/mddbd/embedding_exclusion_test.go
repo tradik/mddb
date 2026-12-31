@@ -29,7 +29,7 @@ func TestMayEmbed(t *testing.T) {
 		want  bool
 	}{
 		{nil, true}, {[]string{"doc"}, true}, {[]string{kindImage}, true},
-		{[]string{"dicomStudy"}, false}, {[]string{"dicomSeries"}, false}, {[]string{"dicomFinding"}, false}, {[]string{"dicomFile"}, false},
+		{[]string{"dicomStudy"}, false}, {[]string{"dicomSeries"}, false}, {[]string{"dicomFinding"}, false}, {[]string{"dicomFile"}, false}, {[]string{"dicomMask"}, false}, {[]string{"dicomDescription"}, false},
 		{[]string{kindImage, "dicomFinding"}, false},
 	} {
 		doc := &storage.Doc{ContentMD: "x", Meta: map[string][]string{metaKind: tc.kinds}}
@@ -85,6 +85,9 @@ func TestDicomDocumentsAreNotEmbedded(t *testing.T) {
 				t.Fatal(err)
 			}
 		},
+		"module": func(t *testing.T, s *Server, kind string) {
+			addTestDoc(t, s, "c", "k", "en", "red", map[string][]string{metaKind: {kind}})
+		},
 		"reindex": func(t *testing.T, s *Server, kind string) {
 			worker := s.EmbeddingWorker
 			s.EmbeddingWorker = nil
@@ -101,7 +104,12 @@ func TestDicomDocumentsAreNotEmbedded(t *testing.T) {
 			kind  string
 			embed bool
 			want  bool
-		}{{dicomKindFinding, false, false}, {dicomKindStudy, false, false}, {dicomKindSeries, true, true}, {"note", false, true}} {
+		}{{dicomKindFinding, false, false}, {dicomKindStudy, false, false}, {dicomKindSeries, true, true}, {dicomKindMask, false, false}, {dicomKindDescription, false, false}, {dicomKindFile, false, false}, {dicomKindFinding, true, true}, {"note", false, true}} {
+			// Only the module writes its own kinds; the ways that start from a
+			// document it wrote take them too.
+			if hasKind(map[string][]string{metaKind: {tc.kind}}, dicomModuleKinds) && !slices.Contains([]string{"module", "update", "reindex"}, name) {
+				continue
+			}
 			t.Run(fmt.Sprintf("%s/%s/embed=%v", name, tc.kind, tc.embed), func(t *testing.T) {
 				s, p := embedServer(t, tc.embed)
 				write(t, s, tc.kind)

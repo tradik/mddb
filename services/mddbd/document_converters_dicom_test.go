@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	json "mddb/internal/jsonx"
+
+	"mddb/internal/dicom"
 )
 
 // dicomElement is one element of a synthetic DICOM file.
@@ -155,11 +157,12 @@ func TestDicomToMarkdown(t *testing.T) {
 
 	s.Dicom.KeepDescriptions, s.Dicom.KeepIdentifiers = false, true
 	text = convert(ctElements()...)
-	allOf(t, "with identifiers", text, "- **Patient name:** Dr TEST Q PHANTOM\n", "- **Patient ID:** SECRET-4711\n", "- **Birth date:** 1970-01-02\n")
-	noneOf(t, "with identifiers", text, "WORDS", "2.25.", "9001", "NOWHERE")
+	noneOf(t, "with identifiers", text, "PHANTOM", "SECRET", "1970", "WORDS", "2.25.", "9001", "NOWHERE")
 
-	text = convert(dicomElement{0x0010, 0x0010, "PN", "=IDEOGRAM"})
-	allOf(t, "an ideographic name", text, "- **Patient name:** IDEOGRAM\n", "- **Has pixel data:** no")
+	allOf(t, "without pixels", convert(dicomElement{0x0010, 0x0010, "PN", "=IDEOGRAM"}), "- **Has pixel data:** no")
+	if name := dicomPersonName(dicom.PersonName{Ideographic: "IDEOGRAM"}); name != "IDEOGRAM" {
+		t.Errorf("an ideographic name: %q", name)
+	}
 
 	// A spacing at the detector is no anatomical size.
 	text = convert(dicomElement{0x0008, 0x0060, "CS", "DX"}, dicomElement{0x0018, 0x1164, "DS", `0.1\0.1`})

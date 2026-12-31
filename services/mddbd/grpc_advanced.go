@@ -511,7 +511,7 @@ func (g *GRPCServer) SetCollectionConfig(ctx context.Context, req *proto.SetColl
 	}
 
 	if err := g.server.CollectionManager.Set(req.Collection, cfg); err != nil {
-		return nil, status.Error(codes.Internal, err.Error())
+		return nil, grpcError(codes.Internal, err) // INVALID_ARGUMENT for a reserved name
 	}
 	return &proto.SetCollectionConfigResponse{Status: "ok", Collection: req.Collection}, nil
 }
@@ -801,12 +801,12 @@ func (g *GRPCServer) RestoreRevision(ctx context.Context, req *proto.RestoreRevi
 		}
 	}
 
-	doc, err := g.server.restoreRevision(req.Collection, req.Key, req.Lang, req.Timestamp)
+	doc, err := g.server.restoreRevision(ctx, req.Collection, req.Key, req.Lang, req.Timestamp)
 	if errors.Is(err, errNotFound) {
 		return nil, status.Error(codes.NotFound, err.Error())
 	}
 	if err != nil {
-		return nil, status.Error(codes.Internal, err.Error())
+		return nil, grpcError(codes.Internal, err)
 	}
 
 	return docToProto(&doc), nil

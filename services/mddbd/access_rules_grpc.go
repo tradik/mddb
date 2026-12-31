@@ -38,7 +38,7 @@ var grpcAccessRules = map[string]accessRule{
 	"/mddb.MDDB/VectorSearch":      ruleRead,
 	"/mddb.MDDB/HybridSearch":      ruleRead,
 	"/mddb.MDDB/FTS":               ruleRead,
-	"/mddb.MDDB/CrossSearch":       ruleRead,
+	"/mddb.MDDB/CrossSearch":       ruleCross,
 	"/mddb.MDDB/FindDuplicates":    ruleRead,
 	"/mddb.MDDB/GeoSearch":         ruleRead,
 	"/mddb.MDDB/GeoWithin":         ruleRead,

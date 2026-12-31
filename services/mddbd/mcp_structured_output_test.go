@@ -232,6 +232,8 @@ func outputSchemaCases() map[string][]outputCase {
 	}
 	group := map[string]any{"key": "category", "per_group": 1}
 	return map[string][]outputCase{
+		"dicom_timeline": cmpTimelineCases(),
+		"dicom_compare":  cmpCompareCases(),
 		"get_stats": {
 			{name: "stats", args: map[string]any{}},
 			{name: "empty", args: map[string]any{}, empty: true},
@@ -320,14 +322,20 @@ func outputSchemaCases() map[string][]outputCase {
 			{name: "no-match", args: q(map[string]any{"query": "zzqx", "threshold": 0.99})},
 			{name: "empty-collection", args: map[string]any{"collection": "nothing", "query": "pump"}},
 		},
+		"dicom_segment": mskSegmentCases(),
+		"dicom_measure": {
+			{name: "series", args: map[string]any{"collection": "gold", "key": serKey}, prepare: serPrepareCT},
+			{name: "part", args: map[string]any{"collection": "gold", "key": serKey, "slices": map[string]any{"start": 1, "end": 2},
+				"intervals": []any{map[string]any{"min": 0, "max": 2000}}}, prepare: serPrepareCT},
+			{name: "mask", args: map[string]any{"collection": "gold", "key": serKey, "mask": serKey + "/masks/box"},
+				prepare: func(t *testing.T, s *Server) func() {
+					restore := serPrepareCT(t, s)
+					mskStored(t, s, "gold", serKey, "Box")
+					return restore
+				}},
+		},
 	}
 }
-
-// outputSchemaStubs are the tools whose functions are still stubs, so there is
-// no answer to check yet. Delete an entry with its stub and add its calls to
-// outputSchemaCases. Until then TestDicomSchemasMatchTheAnswerTypes holds
-// their schemas to the Go types they answer with.
-var outputSchemaStubs = map[string]bool{"dicom_timeline": true, "dicom_measure": true, "dicom_compare": true}
 
 // structuredGold is the golden collection plus a document with metadata, so
 // facets and group_by have a key to work on.
@@ -455,9 +463,6 @@ func TestMCPOutputSchemas_StructuredContent(t *testing.T) {
 	}
 	for _, name := range withSchema {
 		calls := cases[name]
-		if outputSchemaStubs[name] {
-			continue
-		}
 		if len(calls) == 0 {
 			t.Errorf("%s declares an outputSchema and has no case in outputSchemaCases", name)
 			continue

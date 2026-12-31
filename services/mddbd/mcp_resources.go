@@ -59,11 +59,16 @@ func (s *MCPToolServer) readResource(ctx context.Context, uri string) (string, e
 		}
 	}
 
+	guard := s.collectionsGuard([]string{strings.SplitN(mcpResourcePath(parsed), "/", 2)[0]})
+	if err := guard.checkQuery(resourceArgs(parsed)); err != nil {
+		return "", err
+	}
+
 	switch parsed.Scheme {
 	case "mddb":
 		return s.readMDDBResource(ctx, parsed)
 	case "mddb-search":
-		return s.readSearchResource(ctx, parsed)
+		return guard.answer(s.readSearchResource(ctx, parsed))
 	default:
 		return "", fmt.Errorf("unsupported uri scheme: %s", parsed.Scheme)
 	}

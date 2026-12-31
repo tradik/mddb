@@ -166,7 +166,9 @@ func (bu *BatchUpdater) processDocument(collection string, updateDoc *proto.Upda
 	}
 	effectiveMeta := existing.Meta
 	if len(meta) > 0 {
-		effectiveMeta = meta
+		if effectiveMeta, result.Error = ownedMeta(existing.Meta, meta); result.Error != nil {
+			return result
+		}
 	}
 
 	doc := storage.Doc{
@@ -230,7 +232,11 @@ func (bu *BatchUpdater) commitUpdate(collection string, updated []*UpdatedDoc, n
 			resp.Errors = append(resp.Errors, fmt.Sprintf("%s/%s: %v", u.Key, u.Lang, err))
 		}
 
+		owned := newOwnedCheck(tx, bu.server.BucketNames.IdxMeta, collection)
 		for _, u := range updated {
+			if u.Error == nil {
+				u.Error = owned.check(u.DocID, u.Doc.Meta)
+			}
 			if u.Error != nil {
 				if u.Error.Error() == "document not found" {
 					resp.NotFound++

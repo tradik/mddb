@@ -84,8 +84,8 @@ func TestRequestCollectionsReadsQueryAndBody(t *testing.T) {
 
 	form := httptest.NewRequest(http.MethodPost, "/v1/x", strings.NewReader(`{"collection":"c"}`))
 	form.Header.Set("Content-Type", "multipart/form-data; boundary=x")
-	if names, _ := requestCollections(form); len(names) != 0 {
-		t.Errorf("a non-JSON body was read: %v", names)
+	if names, err := requestCollections(form); err != nil || strings.Join(names, ",") != "c" {
+		t.Errorf("a JSON body labelled multipart: names = %v, %v, want c", names, err)
 	}
 
 	// curl -d sends a JSON body as application/x-www-form-urlencoded, and the
@@ -303,11 +303,11 @@ func TestJobRoutesCheckTheJobsCollection(t *testing.T) {
 	s := accessServer(t)
 	s.BulkIngest = NewBulkIngestManager(s, 8)
 	oneDoc := []*proto.BatchDocument{{Key: "k", Lang: "en", ContentMd: "x"}}
-	mine, err := s.BulkIngest.Submit("docs", oneDoc, "")
+	mine, err := s.BulkIngest.Submit(t.Context(), "docs", oneDoc, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	theirs, err := s.BulkIngest.Submit("secret", oneDoc, "")
+	theirs, err := s.BulkIngest.Submit(t.Context(), "secret", oneDoc, "")
 	if err != nil {
 		t.Fatal(err)
 	}

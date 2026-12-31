@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"strings"
 )
 
@@ -64,7 +66,30 @@ type accessRule struct {
 	// fallback are the collections used when the request names none (the
 	// reference tools default to every reference collection).
 	fallback []string
+	// serverWide marks an entry point that acts on the whole server — every
+	// collection, the fallback ones, or data shared by all — when it finds no
+	// collection where it looks. A collection named elsewhere in the request
+	// does not narrow it then: the permission is needed on all of them.
+	serverWide collectionSource
+	// roles marks an entry point that takes "role:<role>" for the collections
+	// holding the role. Everywhere else such a name is what the handler takes
+	// it for: the name of a collection, and one nobody but an administrator may
+	// use.
+	roles bool
 }
+
+// collectionSource is where an entry point reads its collection.
+type collectionSource uint8
+
+const (
+	// collectionInQuery is the "collection" parameter of the query string.
+	collectionInQuery collectionSource = iota + 1
+	// collectionInBody is the "collection" field of the JSON body, or of an
+	// MCP tool's arguments.
+	collectionInBody
+	// collectionInList is the "collections" list of an MCP tool's arguments.
+	collectionInList
+)
 
 // Rule shorthands the tables are written in.
 var (
@@ -74,6 +99,8 @@ var (
 	ruleHandler       = accessRule{class: accessHandler}
 	ruleRead          = accessRule{class: accessCollection, op: PermRead}
 	ruleWrite         = accessRule{class: accessCollection, op: PermWrite}
+	// ruleCross reads the named collections, "role:" targets among them.
+	ruleCross = accessRule{class: accessCollection, op: PermRead, roles: true}
 	// ruleListing reads the named collection, or every collection of the
 	// caller's tenant when none is named.
 	ruleListing = accessRule{class: accessCollection, op: PermRead, tenantFiltered: true}
@@ -125,7 +152,7 @@ func (s *Server) authorize(ctx context.Context, rule accessRule, names []string)
 	if rule.all {
 		names = nil
 	}
-	colls := s.expandCollections(append(append([]string(nil), names...), rule.fixed...))
+	colls := s.namedCollections(rule, append(append([]string(nil), names...), rule.fixed...))
 	if len(colls) == 0 {
 		colls = s.expandCollections(rule.fallback)
 	}
@@ -145,8 +172,30 @@ func (s *Server) authorize(ctx context.Context, rule accessRule, names []string)
 	return nil
 }
 
+// namedCollections are the collections a request's names stand for under the
+// rule. Where the rule takes roles, "role:<role>" is the collections that hold
+// it, none when no collection does: the other names are then checked for
+// themselves, and a request with no other names something on every collection.
+// Under other rules such a name stays as it is, and only an administrator may
+// use it (R-08).
+func (s *Server) namedCollections(rule accessRule, names []string) []string {
+	out := make([]string, 0, len(names))
+	for _, n := range names {
+		switch {
+		case n == "":
+		case rule.roles && isRoleTarget(n):
+			out = append(out, s.expandTargets([]string{n})...)
+		default:
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
 // expandCollections drops empty names and turns a "role:<role>" target into
-// the collections that hold the role, the way cross-collection search does.
+// the collections that hold the role, the way cross-collection search does. It
+// is for names the server or an administrator chose (a rule's fallback, a key's
+// scope); the names of a request go through namedCollections.
 func (s *Server) expandCollections(names []string) []string {
 	out := make([]string, 0, len(names))
 	for _, n := range names {
@@ -162,26 +211,66 @@ func (s *Server) expandCollections(names []string) []string {
 }
 
 // collectionsFromArgs reads the collection fields of a decoded request — an
-// MCP tool's arguments, a GraphQL argument map — in both spellings: the same
-// fields alias resolution rewrites.
+// MCP tool's arguments — in both spellings: the same fields alias resolution
+// rewrites, in any case, since a tool may decode its arguments into a struct.
 func collectionsFromArgs(args map[string]any) []string {
 	var out []string
-	for _, f := range aliasStringFields {
-		if v, ok := args[f].(string); ok {
-			out = append(out, v)
-		}
-	}
-	for _, f := range aliasListFields {
-		switch list := args[f].(type) {
-		case []any:
-			for _, item := range list {
-				if v, ok := item.(string); ok {
-					out = append(out, v)
-				}
-			}
-		case []string:
-			out = append(out, list...)
+	for _, field := range slices.Sorted(maps.Keys(args)) {
+		if isCollectionField(field) {
+			out = append(out, namesIn(args[field])...)
 		}
 	}
 	return out
+}
+
+// namesIn is the names in the value of a collection field: a string, or the
+// strings of a list. A value of another type names nothing: no decoder reads a
+// collection from it.
+func namesIn(value any) []string {
+	switch v := value.(type) {
+	case string:
+		if v != "" {
+			return []string{v}
+		}
+	case []string:
+		return v
+	case []any:
+		var out []string
+		for _, item := range v {
+			if name, ok := item.(string); ok {
+				out = append(out, name)
+			}
+		}
+		return out
+	}
+	return nil
+}
+
+// toolRequestNames are the collections an MCP tool's arguments name, and whether
+// the tool finds one where it looks.
+func toolRequestNames(args map[string]any) requestNames {
+	collection, _ := args["collection"].(string)
+	_, isList := args["collections"].([]any)
+	return requestNames{all: collectionsFromArgs(args), body: collection != "",
+		list: isList && len(namesIn(args["collections"])) > 0}
+}
+
+// requestNames are the collections a request names, and where.
+type requestNames struct {
+	all []string
+	// query, body and list report whether an entry point reading its
+	// collection from there finds one (see collectionSource).
+	query, body, list bool
+}
+
+// heldTo is what a request is authorized for under the rule: the collections
+// it names, or none — every collection, or the rule's fallback — when the
+// entry point finds no collection where it looks.
+func (r accessRule) heldTo(named requestNames) []string {
+	if r.serverWide == collectionInQuery && !named.query ||
+		r.serverWide == collectionInBody && !named.body ||
+		r.serverWide == collectionInList && !named.list {
+		return nil
+	}
+	return named.all
 }

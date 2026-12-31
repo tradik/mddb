@@ -1263,10 +1263,11 @@ func (s *Server) wrapHTTPHandler(mux *http.ServeMux, authEnabled bool, panelMode
 	handler = withShapeSurface(handler)
 	// SEC-005: cap request body size globally so a single oversized JSON body
 	// can't OOM the process. Upload/import endpoints legitimately stream large
-	// files and manage their own limits, so they are exempt.
+	// files and manage their own limits, so they are exempt, and so is the
+	// import of masks (dicom_mask_upload.go).
 	handler = withMaxBody(
 		int64(envconf.Int("MDDB_MAX_BODY_BYTES", 32<<20)), // 32MB default
-		map[string]bool{"/v1/upload": true, "/v1/import-wiki": true},
+		map[string]bool{"/v1/upload": true, "/v1/import-wiki": true, "/v1/dicom/mask": true},
 		handler,
 	)
 	handler = s.Metrics.Middleware(handler)

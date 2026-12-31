@@ -66,7 +66,7 @@ const (
 var configKeys = map[string]configClass{
 	// Secrets: whether set, never what.
 	"MDDB_AUTH_ADMIN_PASSWORD": cfgSecret, "MDDB_AUTH_ADMIN_USERNAME": cfgSecret, "MDDB_AUTH_JWT_SECRET": cfgSecret,
-	"MDDB_EMBEDDING_API_KEY": cfgSecret, "MDDB_RERANK_API_KEY": cfgSecret, "MDDB_ENCRYPTION_KEY": cfgSecret, "MDDB_ENCRYPTION_KEYS_PREVIOUS": cfgSecret,
+	"MDDB_EMBEDDING_API_KEY": cfgSecret, "MDDB_RERANK_API_KEY": cfgSecret, "MDDB_DESCRIBE_API_KEY": cfgSecret, "MDDB_ENCRYPTION_KEY": cfgSecret, "MDDB_ENCRYPTION_KEYS_PREVIOUS": cfgSecret,
 	"MDDB_ENCRYPTION_KEY_ID": cfgSecret, "MDDB_MCP_API_KEYS": cfgSecret, "MDDB_MCP_OAUTH_SECRET": cfgSecret,
 	"MDDB_REPLICATION_SECRET": cfgSecret, "MDDB_OTEL_HEADERS": cfgSecret, "MDDB_AUDIT_EXPORT_WEBHOOK_HEADER": cfgSecret,
 	"MDDB_DICOM_PSEUDONYM_KEY": cfgSecret,
@@ -116,9 +116,9 @@ var configKeys = map[string]configClass{
 	"MDDB_PLACEMENT_GROUPS": cfgPublic, "MDDB_PLACEMENT_ROUTE": cfgPublic, "MDDB_PLACEMENT_REFRESH": cfgPublic,
 	"MDDB_PLACEMENT_DROP_GRACE": cfgPublic, "MDDB_PLACEMENT_FENCE_TIMEOUT": cfgPublic,
 	// Medical imaging: switches, a policy and limits.
-	"MDDB_DICOM_KEEP_IDENTIFIERS": cfgPublic, "MDDB_DICOM_KEEP_DESCRIPTIONS": cfgPublic, "MDDB_DICOM_BURNED_IN": cfgPublic,
+	"MDDB_DICOM_KEEP_IDENTIFIERS": cfgPublic, "MDDB_DICOM_MCP_IDENTIFIERS": cfgPublic, "MDDB_DICOM_KEEP_DESCRIPTIONS": cfgPublic, "MDDB_DICOM_BURNED_IN": cfgPublic,
 	"MDDB_DICOM_ALLOW_NO_AUTH": cfgPublic, "MDDB_DICOM_MAX_UPLOAD_BYTES": cfgPublic,
-	"MDDB_DICOM_MAX_SERIES_BYTES": cfgPublic, "MDDB_DICOM_EMBED": cfgPublic,
+	"MDDB_DICOM_MAX_SERIES_BYTES": cfgPublic, "MDDB_DICOM_EMBED": cfgPublic, "MDDB_DICOM_DESCRIBE": cfgPublic,
 	"MDDB_BINLOG_ENABLED": cfgPublic, "MDDB_BINLOG_SYNC": cfgPublic, "MDDB_BINLOG_MAX_SIZE": cfgPublic,
 	"MDDB_BINLOG_HARD_MAX_SIZE": cfgPublic, "MDDB_BINLOG_MAX_AGE": cfgPublic, "MDDB_REPLICATION_TLS": cfgPublic,
 	"MDDB_CHAT_PROMPT_MAX_BYTES": cfgPublic, "MDDB_CHAT_RETENTION_DAYS": cfgPublic, "MDDB_CHAT_GAP_SCORE": cfgPublic, "MDDB_CHAT_SKILL_MAX_BYTES": cfgPublic, "MDDB_CLIENT_IP_HEADER": cfgPublic, "MDDB_CODE_MAX_SYMBOLS": cfgPublic, "MDDB_CODE_MAX_FACTS": cfgPublic,
@@ -128,6 +128,7 @@ var configKeys = map[string]configClass{
 	"MDDB_EMBEDDING_CACHE_SIZE": cfgPublic, "MDDB_EMBEDDING_CACHE_TTL": cfgPublic,
 	"MDDB_RERANK_PROVIDER": cfgPublic, "MDDB_RERANK_API_URL": cfgPublic, "MDDB_RERANK_MODEL": cfgPublic,
 	"MDDB_RERANK_TIMEOUT_MS": cfgPublic, "MDDB_RERANK_MAX_CANDIDATES": cfgPublic, "MDDB_RERANK_CACHE_SIZE": cfgPublic,
+	"MDDB_DESCRIBE_API_URL": cfgPublic, "MDDB_DESCRIBE_MODEL": cfgPublic, "MDDB_DESCRIBE_TIMEOUT_MS": cfgPublic,
 	"MDDB_WEBSEARCH_COLLECTIONS":   cfgPublic, // #449: collection names
 	"MDDB_EMBEDDING_CHUNK_ENABLED": cfgPublic, "MDDB_EMBEDDING_CHUNK_MODE": cfgPublic,
 	"MDDB_EMBEDDING_CHUNK_SIZE": cfgPublic, "MDDB_EMBEDDING_DIMENSIONS": cfgPublic,

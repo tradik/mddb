@@ -1,8 +1,11 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
+
+	"mddb/internal/volume"
 )
 
 // Burned-in annotation: identifying text that is part of the picture itself,
@@ -24,7 +27,10 @@ const (
 	dicomBurnedInAllow dicomBurnedInPolicy = "allow"
 )
 
-// The states of a series, as its document stores them (dicom.Flag.String).
+// The states of an image or a series (dicom.Flag.String). The manifest of the
+// pixels holds the state of every slice, and what is decided about an image is
+// decided from it. The burnedIn metadata of the document is information for
+// search and the timeline: whoever may write the document can change it.
 const (
 	dicomBurnedInYes     = "yes"
 	dicomBurnedInNo      = "no"
@@ -35,6 +41,32 @@ const (
 	dicomBurnedInYesWarning     = "The source marks this image as containing burned-in text, which may identify a person."
 	dicomBurnedInUnknownWarning = "The source does not say whether this image contains burned-in text, which may identify a person."
 )
+
+// combineBurnedIn is the state of two groups of images together: yes if either
+// is marked, no only if both are declared free of text.
+func combineBurnedIn(a, b string) string {
+	switch {
+	case a == dicomBurnedInYes || b == dicomBurnedInYes:
+		return dicomBurnedInYes
+	case a == dicomBurnedInNo && b == dicomBurnedInNo:
+		return dicomBurnedInNo
+	}
+	return dicomBurnedInUnknown
+}
+
+// sliceBurnedIn is the state of one stored slice.
+func sliceBurnedIn(slice *volume.Slice) string {
+	return cmp.Or(slice.BurnedIn, dicomBurnedInUnknown)
+}
+
+// slicesBurnedIn is the state of stored slices, at least one, together.
+func slicesBurnedIn(stored []volume.Slice) string {
+	state := sliceBurnedIn(&stored[0])
+	for i := range stored[1:] {
+		state = combineBurnedIn(state, sliceBurnedIn(&stored[i+1]))
+	}
+	return state
+}
 
 func parseDicomBurnedInPolicy(value string) (dicomBurnedInPolicy, error) {
 	switch p := dicomBurnedInPolicy(strings.ToLower(value)); p {

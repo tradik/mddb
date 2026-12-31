@@ -132,7 +132,7 @@ func TestSemanticFactsBatchAndBulkIngestKeepThem(t *testing.T) {
 	})
 	wantAllFacts(t, getDocMeta(t, s, factsCollection, "svc/run.go"))
 
-	job, err := s.BulkIngest.Submit(factsCollection, []*proto.BatchDocument{{
+	job, err := s.BulkIngest.Submit(t.Context(), factsCollection, []*proto.BatchDocument{{
 		Key: "svc/bulk.go", Lang: "en", ContentMd: factsContent,
 		Meta: toProtoMeta(factsDoc(factsContent)),
 	}}, "")

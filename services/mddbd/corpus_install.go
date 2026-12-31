@@ -14,6 +14,7 @@ import (
 	"mddb/internal/boltx"
 	"mddb/internal/envconf"
 	"mddb/internal/migrate"
+	"mddb/internal/storage"
 
 	bolt "go.etcd.io/bbolt"
 )
@@ -180,7 +181,8 @@ func checkPackBucket(name []byte, b *bolt.Bucket, collection string) error {
 	}
 	return b.ForEach(func(k, v []byte) error {
 		if c, ok := keyCollection(string(name), k); v == nil || !ok || c != collection {
-			return fmt.Errorf("the file of %q holds key %q of bucket %s, which is not that collection's", collection, k, name)
+			return fmt.Errorf("the file of %q holds an entry of bucket %s that is not that collection's (key reference %s)",
+				collection, name, storage.KeyRef(string(k)))
 		}
 		return nil
 	})

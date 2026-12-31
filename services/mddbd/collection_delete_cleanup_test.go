@@ -52,10 +52,13 @@ func TestDeleteCollection_CleanUpIsBestEffort(t *testing.T) {
 	nestBucket(t, s, "c", "vectors", []byte("vec|c|nested"))
 	s.Backends = NewBackendRegistry(failingDeleteBackend{NewMemoryBackend()})
 
+	logged := captureLog(t)
 	n, err := s.deleteCollection("c")
 	if err != nil || n != 1 {
 		t.Fatalf("deleted %d (%v), want 1 and no error", n, err)
 	}
+	allOf(t, "the log", logged.String(), "docRef="+storage.KeyRef(doc.ID))
+	noneOf(t, "the log", logged.String(), doc.ID)
 }
 
 func TestDeleteCollection_TransactionFailures(t *testing.T) {

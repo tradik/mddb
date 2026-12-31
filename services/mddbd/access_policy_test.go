@@ -279,6 +279,7 @@ func TestMCPGateAppliesEveryRule(t *testing.T) {
 			args := map[string]any{}
 			if c.coll != "" {
 				args["collection"] = c.coll
+				args["collections"] = []any{c.coll} // where the reference tools look
 			}
 			ctx := context.WithValue(context.Background(), authContextKey, c.who)
 			err := s.authorizeTool(ctx, tool, args)

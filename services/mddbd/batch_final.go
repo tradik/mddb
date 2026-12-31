@@ -123,7 +123,7 @@ func (fbp *FinalBatchProcessor) parallelMarshal(ctx context.Context, collection 
 					processed[idx] = &ProcessedDoc{Doc: storage.Doc{Key: batchDocs[idx].Key}, Error: err}
 					continue
 				}
-				processed[idx] = fbp.processDocumentFast(collection, batchDocs[idx], existingMap, now)
+				processed[idx] = fbp.processDocumentFast(ctx, collection, batchDocs[idx], existingMap, now)
 			}
 		}()
 	}
@@ -139,7 +139,7 @@ func (fbp *FinalBatchProcessor) parallelMarshal(ctx context.Context, collection 
 }
 
 // processDocumentFast processes document without DB access
-func (fbp *FinalBatchProcessor) processDocumentFast(collection string, batchDoc *proto.BatchDocument, existingMap map[string][]byte, now int64) *ProcessedDoc {
+func (fbp *FinalBatchProcessor) processDocumentFast(ctx context.Context, collection string, batchDoc *proto.BatchDocument, existingMap map[string][]byte, now int64) *ProcessedDoc {
 	result := &ProcessedDoc{}
 
 	if batchDoc.Key == "" || batchDoc.Lang == "" {
@@ -151,15 +151,6 @@ func (fbp *FinalBatchProcessor) processDocumentFast(collection string, batchDoc 
 	meta := make(map[string][]string, len(batchDoc.Meta))
 	for k, v := range batchDoc.Meta {
 		meta[k] = v.Values
-	}
-	result.Meta = meta
-
-	// GO-003: schema validation (opt-in) — the batch path previously skipped it.
-	if fbp.server.SchemaManager != nil {
-		if err := fbp.server.SchemaManager.Validate(collection, meta); err != nil {
-			result.Error = err
-			return result
-		}
 	}
 
 	docID := genID(collection, batchDoc.Key, batchDoc.Lang)
@@ -175,6 +166,11 @@ func (fbp *FinalBatchProcessor) processDocumentFast(collection string, batchDoc 
 			result.Existing = *existingDoc
 		}
 	}
+
+	if meta, result.Error = fbp.server.batchMeta(ctx, collection, &result.Existing, meta); result.Error != nil {
+		return result
+	}
+	result.Meta = meta
 
 	if added == 0 {
 		added = now

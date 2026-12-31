@@ -129,7 +129,7 @@ func TestLifecycleLeavesNoGoroutinesBehind(t *testing.T) {
 		s.BulkIngest.Start()
 
 		// Exercise it, so the workers are not merely started but used.
-		if _, err := s.BulkIngest.Submit("lifecycle", nil, ""); err == nil {
+		if _, err := s.BulkIngest.Submit(t.Context(), "lifecycle", nil, ""); err == nil {
 			t.Error("an empty submission should be rejected")
 		}
 

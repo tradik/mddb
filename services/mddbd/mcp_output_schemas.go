@@ -249,4 +249,5 @@ var mcpToolOutputSchemas = map[string]map[string]interface{}{
 	"dicom_timeline": outDicomTimeline(),
 	"dicom_measure":  outDicomMeasure(),
 	"dicom_compare":  outDicomCompare(),
+	"dicom_segment":  outDicomSegment(),
 }

@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"time"
 
 	"mddb/internal/fts"
+	"mddb/internal/storage"
 	"mddb/internal/temporal"
 	"mddb/internal/tracing"
 	proto "mddb/proto"
@@ -126,18 +128,18 @@ func (s *Server) processBatchWithTTLs(ctx context.Context, collection string, pr
 	now := time.Now().Unix()
 
 	var resp *proto.AddBatchResponse
-	var processed []*ProcessedDoc
+	var all, processed []*ProcessedDoc
 	var err error
 
 	if s.UseExtreme && s.finalBatchProcessor != nil {
 		// FinalBatchProcessor: single read tx → parallel marshal → single write tx
 		existingMap := s.finalBatchProcessor.batchReadAll(collection, protoDocs)
-		all := s.finalBatchProcessor.parallelMarshal(ctx, collection, protoDocs, existingMap, now)
+		all = s.finalBatchProcessor.parallelMarshal(ctx, collection, protoDocs, existingMap, now)
 		applyIngestTTLs(collection, ttls, all, now)
 		resp, processed, err = s.finalBatchProcessor.commitBatch(collection, all, now)
 	} else {
 		bp := NewBatchProcessor(s, 8)
-		all := bp.parallelProcess(ctx, collection, protoDocs, now)
+		all = bp.parallelProcess(ctx, collection, protoDocs, now)
 		applyIngestTTLs(collection, ttls, all, now)
 		resp, processed, err = bp.commitBatch(collection, all, now)
 	}
@@ -147,6 +149,9 @@ func (s *Server) processBatchWithTTLs(ctx context.Context, collection string, pr
 
 	if resp.Failed == safeInt32(len(protoDocs)) && len(resp.Errors) > 0 {
 		err = fmt.Errorf("all documents failed: %s", resp.Errors[0])
+		if i := slices.IndexFunc(all, func(p *ProcessedDoc) bool { return asOwnedError(p.Error) != nil }); i >= 0 {
+			err = fmt.Errorf("all documents failed: %s: %w", all[i].Doc.Key, all[i].Error) // answered with 409
+		}
 	}
 
 	// `processed` is now the set of durably-committed docs, so the caller's
@@ -241,7 +246,7 @@ func (s *Server) firePostBatchHooks(collection string, processed []*ProcessedDoc
 				event = "doc.added"
 			}
 			if s.WebhookManager != nil {
-				s.WebhookManager.Fire(event, collection, p.Doc.Key, p.Doc.Lang, &p.Doc)
+				s.WebhookManager.FireDocument(event, collection, &p.Doc, s.docForMCP(&p.Doc))
 			}
 			if s.SSEHub != nil {
 				s.SSEHub.BroadcastWithAuth(event, collection, p.Doc.Key, p.Doc.Lang, s.AuthManager)
@@ -289,7 +294,7 @@ func (s *Server) indexBatchFTS(collection string, batch []fts.BulkDoc) {
 	}
 	for _, d := range batch {
 		if err := s.FTSIndex.IndexDocs(collection, []fts.BulkDoc{d}); err != nil {
-			slog.Warn("FTS indexing failed", "collection", collection, "docID", d.DocID, "err", err)
+			slog.Warn("FTS indexing failed", "collection", collection, "docRef", storage.KeyRef(d.DocID), "err", err)
 		}
 	}
 }

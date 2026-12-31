@@ -319,7 +319,7 @@ func (s *Server) handleVectorSearch(w http.ResponseWriter, r *http.Request) {
 	// RAG-011: with model reranking the search fetches the model's pool.
 	rr := s.newRerankRun(req.Collection, req.Query, req.Rerank, req.Explain)
 	searchTopK := OversampledTopK(rr.pool(topK), s.ResolveOversample(req.Collection, req.Oversample), 20)
-	allowedIDs, filtered := s.allowedDocIDs(req.Collection, req.FilterMeta, req.Filter)
+	allowedIDs, filtered := s.searchDocIDs(req.Collection, req.FilterMeta, req.Filter)
 	if req.QueryImage != "" { // RAG-010: search the image vectors with an image
 		s.respondImageQuery(w, r, req, topK, allowedIDs, filtered, includeContent, waited)
 		return

@@ -51,17 +51,20 @@ func (am *AuthManager) HTTPMiddleware(next http.Handler) http.Handler {
 		}
 
 		apiKey, token := requestCredentials(r)
+		answer := &auditResponseWriter{ResponseWriter: w, status: http.StatusOK}
 
 		// If no bearer token, try API key
 		if token == "" && apiKey != "" {
 			var ok bool
-			if token, r, ok = am.apiKeySession(w, r, apiKey); !ok {
+			if token, r, ok = am.apiKeySession(answer, r, apiKey); !ok {
+				am.server.auditDicomRefusal(r, r.URL.Query()["collection"], answer.status)
 				return
 			}
 		}
 
-		claims, ok := am.sessionClaims(w, r, token)
+		claims, ok := am.sessionClaims(answer, r, token)
 		if !ok {
+			am.server.auditDicomRefusal(r, r.URL.Query()["collection"], answer.status)
 			return
 		}
 

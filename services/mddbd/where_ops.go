@@ -53,6 +53,10 @@ type WhereRequest struct {
 	Meta map[string][]string `json:"meta,omitempty"`
 	// TTL is seconds from now for setTTLWhere; 0 removes the expiry.
 	TTL *int64 `json:"ttl,omitempty"`
+
+	// identityLocked: the request comes from a guarded MCP call, see
+	// keepIdentifiers.
+	identityLocked bool
 }
 
 // WhereResult reports what a call matched and did.
@@ -118,11 +122,9 @@ func (s *Server) RunWhere(op WhereOp, req WhereRequest) (*WhereResult, error) {
 		if doc == nil {
 			continue
 		}
-		if !req.DryRun {
-			if err := s.applyWhere(op, req, doc); err != nil {
-				res.Errors = append(res.Errors, doc.Key+": "+err.Error())
-				continue
-			}
+		if err := s.applyWhere(op, req, doc); err != nil {
+			res.Errors = append(res.Errors, doc.Key+": "+err.Error())
+			continue
 		}
 		res.Affected++
 		if len(res.Sample) < whereSampleSize {
@@ -144,8 +146,12 @@ func (s *Server) whereDoc(collection, id string) *storage.Doc {
 	return doc
 }
 
-// applyWhere runs one document through the single-document write path.
+// applyWhere runs one document through the single-document write path. A dry
+// run writes nothing and only reports an update the imaging module refuses.
 func (s *Server) applyWhere(op WhereOp, req WhereRequest, doc *storage.Doc) error {
+	if req.DryRun && op != WhereUpdate {
+		return nil
+	}
 	switch op {
 	case WhereDelete:
 		return s.deleteDocumentInternal(req.Collection, doc.Key, doc.Lang)
@@ -155,6 +161,13 @@ func (s *Server) applyWhere(op WhereOp, req WhereRequest, doc *storage.Doc) erro
 			merged = map[string][]string{}
 		}
 		maps.Copy(merged, req.Meta)
+		if req.identityLocked {
+			merged = keepIdentifiers(doc.Meta, merged)
+		}
+		if req.DryRun {
+			_, err := ownedMeta(doc.Meta, merged)
+			return err
+		}
 		_, err := s.updateDocument(req.Collection, doc.Key, doc.Lang, DocPatch{HasMeta: true, Meta: merged})
 		return err
 	default: // WhereSetTTL

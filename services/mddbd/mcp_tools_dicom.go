@@ -20,10 +20,14 @@ import (
 // (TestDicomImageFitsAnMCPMessage).
 const dicomMCPImageMaxSize = 1536
 
+// dicomMaskMeaning keeps a client from taking a mask for more than it is.
+const dicomMaskMeaning = "A mask is a region grown from a caller's seed or imported, a candidate for review and not a recognised organ."
+
 // mcpDicomTools are the tools of the toolset.
 func mcpDicomTools() []MCPTool {
 	collection := mcpProp("string", "Collection that holds the imported studies")
 	series := mcpProp("string", "Series key from dicom_timeline")
+	mask := mcpProp("string", "Key of a mask of this series, from dicom_timeline")
 	rows := mcpDicomRange("Rows", volume.MaxDimension)
 	columns := mcpDicomRange("Columns", volume.MaxDimension)
 	slices := mcpDicomRange("Slices", volume.MaxSlices)
@@ -38,7 +42,7 @@ func mcpDicomTools() []MCPTool {
 		{
 			Name: "dicom_timeline",
 			Description: "List one subject's CT and X-ray studies by date, oldest first, with their series, technical data and " +
-				"findings. Start here: the other imaging tools take the series keys it returns.",
+				"findings and masks. Start here: the other imaging tools take the series keys it returns.",
 			InputSchema: mcpObjectSchema(map[string]interface{}{
 				"collection": collection,
 				"subjectId":  mcpProp("string", "The subject's ID"),
@@ -48,32 +52,37 @@ func mcpDicomTools() []MCPTool {
 		},
 		{
 			Name: "dicom_image",
-			Description: "Look at one slice of a series: a PNG image, with a text saying which slice and window it shows. " +
-				"Images that the source marks as containing burned-in text may be refused.",
+			Description: "Look at one slice of a series, or with plane at a coronal or sagittal image through all slices: a PNG image, " +
+				"with a text saying what it shows. With mask, its outline is drawn on the image. " + dicomMaskMeaning + " Images that the source marks as containing " +
+				"burned-in text or a recognizable person may be refused.",
 			InputSchema: mcpObjectSchema(map[string]interface{}{
 				"collection": collection,
 				"key":        series,
-				"index": map[string]interface{}{"type": "integer", "minimum": 0, "maximum": volume.MaxSlices - 1,
-					"description": "Slice, counted from 0 (default 0)"},
+				"plane": map[string]interface{}{"type": "string", "enum": []string{dicomAxial, dicomCoronal, dicomSagittal},
+					"description": "Plane of the image (default axial, the stored slices); the others need regular axial slices"},
+				"index": map[string]interface{}{"type": "integer", "minimum": 0, "maximum": volume.MaxDimension - 1,
+					"description": "Image in that plane, counted from 0 (default 0): slice for axial, row for coronal and column for sagittal, the reverse for a patient lying on the side"},
 				"center": mcpProp("number", "Window center, together with width; default the window of the series"),
 				"width":  map[string]interface{}{"type": "number", "minimum": 1, "description": "Window width"},
 				"maxSize": map[string]interface{}{"type": "integer", "minimum": dicomImageMinSize, "maximum": dicomMCPImageMaxSize,
 					"description": "Longest side in pixels (default 1024); a smaller image is not enlarged"},
+				"mask": mask,
 			}, "collection", "key"),
 		},
 		{
 			Name: "dicom_measure",
 			Description: "Measure the values of a series or a part of it: minimum, maximum, mean, percentiles, histogram, and " +
-				"voxel count and volume in mm³ per value range.",
+				"voxel count and volume in mm³ per value range. With mask, only the voxels of that mask. " + dicomMaskMeaning,
 			InputSchema: mcpObjectSchema(map[string]interface{}{
-				"collection": collection, "key": series, "slices": slices, "box": box, "intervals": intervals,
+				"collection": collection, "key": series, "slices": slices, "box": box, "mask": mask, "intervals": intervals,
 			}, "collection", "key"),
 		},
 		{
 			Name: "dicom_compare",
 			Description: "Compare one subject's series across dates: per date the values, the change against the previous date and " +
 				"the baseline, what limits the comparison, and candidates for human review. Give subjectId, bodyPart and " +
-				"modality, or series.",
+				"modality, or series. With label, the masks of that label are compared: volume, mean value and shares of the value " +
+				"ranges. " + dicomMaskMeaning,
 			InputSchema: mcpObjectSchema(map[string]interface{}{
 				"collection": collection,
 				"subjectId":  mcpProp("string", "The subject's ID"),
@@ -81,6 +90,7 @@ func mcpDicomTools() []MCPTool {
 				"modality":   mcpProp("string", "Modality, e.g. CT"),
 				"series": map[string]interface{}{"type": "array", "minItems": 2, "maxItems": dicomMaxComparedSeries,
 					"items": map[string]interface{}{"type": "string"}, "description": "Series keys, instead of the subject"},
+				"label":     mcpProp("string", "Compare the masks with exactly this label, one per series, instead of whole series; not with regions"),
 				"baseline":  mcpProp("string", "Series key or study date (YYYY-MM-DD) to compare against; default the first usable one"),
 				"intervals": intervals,
 				"regions": map[string]interface{}{"type": "array", "maxItems": dicomMaxComparedSeries,
@@ -113,17 +123,18 @@ func mcpDicomRange(what string, size int) map[string]interface{} {
 }
 
 // callDicomTool decodes the arguments into req and runs the endpoint's
-// function on the in-process server.
+// function on the in-process server. The call is recorded in the audit log.
 func callDicomTool[Req dicomRequest, Resp any](ctx context.Context, s *MCPToolServer, args map[string]interface{}, req Req,
-	run func(*Server, context.Context, Req) (Resp, error)) (Resp, error) {
-	var none Resp
+	run func(*Server, context.Context, Req) (Resp, error)) (resp Resp, err error) {
 	dc, isDirect := s.client.(*DirectClient)
 	if !isDirect || dc.server == nil {
-		return none, errors.New("imaging tools require direct (in-process) MCP mode")
+		return resp, errors.New("imaging tools require direct (in-process) MCP mode")
 	}
+	ctx, note := withDicomSubjectNote(ctx)
+	defer func() { dc.server.auditDicomTool(ctx, req.action(), req.collectionName(), note.subject(), err) }()
 	data, _ := json.Marshal(args)
 	if err := json.Unmarshal(data, req); err != nil {
-		return none, dicomInvalid("the arguments do not match the tool's input schema")
+		return resp, dicomInvalid("the arguments do not match the tool's input schema")
 	}
 	return runDicom(ctx, dc.server, req, func(ctx context.Context, req Req) (Resp, error) { return run(dc.server, ctx, req) })
 }
@@ -163,7 +174,7 @@ func (s *MCPToolServer) toolDicomImage(ctx context.Context, args map[string]inte
 	return callDicomTool(ctx, s, args, &dicomToolImageRequest{}, (*Server).dicomToolImage)
 }
 
-// dicomToolImage draws the slice, applies the burned-in policy, attaches the
+// dicomToolImage draws the slice, applies the policy, attaches the
 // PNG and returns the text that goes with it.
 func (s *Server) dicomToolImage(ctx context.Context, req *dicomToolImageRequest) (string, error) {
 	res, err := s.dicomImage(ctx, &req.dicomImageRequest)
@@ -175,6 +186,9 @@ func (s *Server) dicomToolImage(ctx context.Context, req *dicomToolImageRequest)
 
 func (s *Server) attachDicomImage(ctx context.Context, res *dicomImageResult) (string, error) {
 	decision := s.Dicom.BurnedIn.decide(res.Info.BurnedIn)
+	if err := s.Dicom.BurnedIn.checkRecognizable(res.RecognizableDeclared); err != nil {
+		return "", err
+	}
 	if decision.Refused {
 		return "", dicomErrorf(http.StatusForbidden, "%s The server does not give such images to MCP clients (%s).",
 			decision.Warning, dicomBurnedInEnv)
@@ -191,5 +205,5 @@ func (s *Server) attachDicomImage(ctx context.Context, res *dicomImageResult) (s
 		dicomImageInfo
 
 		Warning string `json:"warning,omitempty"`
-	}{res.Info, decision.Warning}, nil)
+	}{res.Info, joinDicomWarnings(decision.Warning, recognizableWarning(res.Info.Recognizable))}, nil)
 }

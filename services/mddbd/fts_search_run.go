@@ -112,7 +112,7 @@ func resolveFTSMode(mode, query string) string {
 func (r *ftsRun) preFilter() bool {
 	filter, docRanges := rangeMetaAsFilter(r.req.Filter, r.req.RangeMeta)
 	r.docRanges = docRanges
-	ids, active := r.s.allowedDocIDs(r.req.Collection, r.req.FilterMeta, filter)
+	ids, active := r.s.searchDocIDs(r.req.Collection, r.req.FilterMeta, filter)
 	if !active {
 		return true
 	}

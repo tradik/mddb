@@ -18,7 +18,7 @@ import (
 func submitOneDoc(t *testing.T, s *Server, collection, key string) string {
 	t.Helper()
 	doc := &proto.BatchDocument{Key: key, Lang: "en", ContentMd: "# " + key}
-	job, err := s.BulkIngest.Submit(collection, []*proto.BatchDocument{doc}, "")
+	job, err := s.BulkIngest.Submit(t.Context(), collection, []*proto.BatchDocument{doc}, "")
 	if err != nil {
 		t.Fatalf("submit: %v", err)
 	}

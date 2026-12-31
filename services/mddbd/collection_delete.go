@@ -96,7 +96,7 @@ func (s *Server) deleteCollection(collection string) (int, error) {
 		if err := deleteCollectionImageBytes(tx, collection, &bo); err != nil {
 			return err
 		}
-		// The stored pixels of its image series.
+		// The stored pixels of its image series, and their masks.
 		if err := deleteCollectionVolumes(tx, collection, &bo); err != nil {
 			return err
 		}
@@ -123,7 +123,7 @@ func (s *Server) cleanUpDeletedCollection(collection string, docs []deletedDocRe
 		ids = append(ids, d.id)
 		if err := s.deleteDocPayload(collection, d.id); err != nil {
 			slog.Warn("deleting a document body from the collection's backend failed",
-				"collection", collection, "docID", d.id, "err", err)
+				"collection", collection, "docRef", storage.KeyRef(d.id), "err", err)
 		}
 		if s.TTLManager != nil {
 			_ = s.TTLManager.Remove(collection, d.id)
@@ -138,6 +138,7 @@ func (s *Server) cleanUpDeletedCollection(collection string, docs []deletedDocRe
 		}
 	}
 	s.dropCollectionVectors(collection)
+	dicomVolumes.forget(string(volumeCollectionPrefix(collection)))
 
 	if s.GeoIndex != nil {
 		s.GeoIndex.Clear(collection)

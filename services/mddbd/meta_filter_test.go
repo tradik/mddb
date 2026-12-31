@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"maps"
 	"reflect"
 	"sort"
 	"strings"
@@ -166,6 +167,34 @@ func TestMetaFilter_FilterMetaUnchangedAndANDed(t *testing.T) {
 	}
 	if got := s.getDocIDsByMeta("code", nil); len(got) != 0 {
 		t.Fatalf("getDocIDsByMeta(nil) = %v", got)
+	}
+}
+
+// A filter that excludes nothing is no restriction for a search; any other one
+// allows exactly what allowedDocIDs does.
+func TestSearchDocIDs(t *testing.T) {
+	s, cleanup := newHandlerTestServer(t)
+	defer cleanup()
+	seedFilterDocs(t, s)
+	for _, f := range []string{`{"kind":{"not":["dicomStudy"]}}`, `{"kind":{"not":["dicomStudy"]},"nokey":{"not":["x"]}}`} {
+		if ids, active := s.searchDocIDs("code", nil, parseFilter(t, f)); active || ids != nil {
+			t.Errorf("%s: %v", f, ids)
+		}
+	}
+	for _, f := range []string{`{"kind":{"not":["test"]}}`, `{"kind":{"not":["none"]},"path":{"prefix":"internal/"}}`,
+		`{"kind":{"not":["none"],"exists":true}}`, `{"kind":{"not":["none"],"in":["test"]}}`} {
+		ids, active := s.searchDocIDs("code", nil, parseFilter(t, f))
+		want, _ := s.allowedDocIDs("code", nil, parseFilter(t, f))
+		if !active || len(ids) == 0 || !maps.Equal(ids, want) {
+			t.Errorf("%s: %v, want %v", f, ids, want)
+		}
+	}
+	if ids, active := s.searchDocIDs("code", map[string][]string{"kind": {"none"}}, nil); !active || len(ids) != 0 {
+		t.Errorf("nothing has the value: %v %t", ids, active)
+	}
+	closeStorage(t, s, "code")
+	if ids, active := s.searchDocIDs("code", nil, parseFilter(t, `{"kind":{"not":["dicomStudy"]}}`)); !active || len(ids) != 0 {
+		t.Errorf("an unreadable index restricts nothing: %v %t", ids, active)
 	}
 }
 

@@ -43,6 +43,10 @@ type docWrite struct {
 	saveRevision          bool
 	cond                  writeCondition
 	now                   int64
+	// dicomModule: the imaging module writes one of its own documents, so
+	// ownedMeta does not apply. Only dicomImport.putDocument sets it; no
+	// request is decoded into a docWrite.
+	dicomModule bool
 }
 
 // docWriteResult is what a write transaction stored.
@@ -91,13 +95,14 @@ func (s *Server) validateDocWrite(collection, key, lang string, meta map[string]
 	if collection == "" || key == "" || lang == "" {
 		return errors.New("missing required field: collection, key and lang are required")
 	}
+	if err := checkNewCollection(collection); err != nil {
+		return err
+	}
 	if err := cond.validate(); err != nil {
 		return err
 	}
-	if s.SchemaManager != nil {
-		if err := s.SchemaManager.Validate(collection, meta); err != nil {
-			return err
-		}
+	if err := s.checkMetaSchema(collection, key, lang, meta); err != nil {
+		return err
 	}
 	// GO-036: refuse text protobuf cannot store, here for the same reason as
 	// the schema check above — every transport goes through this function, and
@@ -125,6 +130,12 @@ func (s *Server) putDocTx(tx *bolt.Tx, bo *binlog.BinlogOps, w docWrite) (docWri
 	}
 	if err := w.cond.check(&existing, w.now); err != nil {
 		return docWriteResult{}, err
+	}
+	if !w.dicomModule {
+		var err error
+		if w.meta, err = ownedMeta(existing.Meta, w.meta); err != nil {
+			return docWriteResult{}, err
+		}
 	}
 	res := docWriteResult{doc: s.newDocVersion(w, docID, existing.AddedAt), isNew: existing.AddedAt == 0}
 	buf, err := marshalAndEncrypt(&res.doc, w.collection)

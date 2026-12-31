@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"mddb/internal/embedding"
+	"mddb/internal/storage"
 	vec "mddb/internal/vector"
 )
 
@@ -41,7 +42,8 @@ type summaryRefresh struct {
 
 // run brings a document's summary vector in line with its summary: embeds a
 // new or changed one (every one with force), removes one the document no
-// longer has. jobParked means the budget is spent and nothing was called.
+// longer has. jobParked means the budget is spent and nothing was called. An
+// error does not name the document: the worker logs it.
 func (r summaryRefresh) run(ctx context.Context, collection, docID, summary string, force bool) (jobOutcome, error) {
 	if summary == "" {
 		if r.index.HasSummary(collection, docID) {
@@ -62,16 +64,16 @@ func (r summaryRefresh) run(ctx context.Context, collection, docID, summary stri
 	}
 	vector, err := r.embed(ctx, collection, summary)
 	if err != nil {
-		return jobFailed, fmt.Errorf("summary of %s: %w", docID, err)
+		return jobFailed, err
 	}
 	if r.exists != nil && !r.exists() {
 		return jobDone, nil // deleted while it was embedded (#331)
 	}
 	if err := r.store.PutSummary(collection, docID, vector, r.provider.Model(), hash); err != nil {
-		return jobFailed, fmt.Errorf("summary of %s: store: %w", docID, err)
+		return jobFailed, fmt.Errorf("store: %w", err)
 	}
 	if err := r.index.IndexSummary(collection, docID, vector); err != nil {
-		return jobFailed, fmt.Errorf("summary of %s: index: %w", docID, err)
+		return jobFailed, fmt.Errorf("index: %w", err)
 	}
 	return jobDone, nil
 }
@@ -109,7 +111,7 @@ func (w *EmbeddingWorker) processSummary(job EmbeddingJob) jobOutcome {
 	}
 	out, err := r.run(context.Background(), job.Collection, job.DocID, job.Summary, false)
 	if err != nil {
-		slog.Error("summary embedding failed", "collection", job.Collection, "docID", job.DocID, "err", err)
+		slog.Error("summary embedding failed", "collection", job.Collection, "docRef", storage.KeyRef(job.DocID), "err", err)
 		if w.metrics != nil {
 			w.metrics.IncOp("embedding", "error")
 		}
@@ -124,7 +126,7 @@ func (s *Server) reindexSummary(ctx context.Context, collection, docID, summary 
 	out, err := r.run(ctx, collection, docID, summary, force)
 	switch {
 	case err != nil:
-		res.Errors = append(res.Errors, err.Error())
+		res.Errors = append(res.Errors, fmt.Sprintf("summary of %s: %v", docID, err))
 	case out == jobParked:
 		res.Errors = append(res.Errors, fmt.Sprintf("summary of %s: embedding budget exhausted", docID))
 	}

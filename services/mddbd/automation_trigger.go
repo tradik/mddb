@@ -146,6 +146,9 @@ func (am *AutomationManager) evaluateSingleTrigger(trigger *AutomationRule, doc 
 		return
 	}
 
+	if webhook.Origin == originMCP || trigger.Origin == originMCP {
+		doc = am.server.docForMCP(doc) // for the body and the variables of the URL and headers
+	}
 	go fireAutomationWebhook(webhook, trigger, doc, trigger.Collection, score, sentimentScore, am.logStore)
 }
 

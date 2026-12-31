@@ -96,7 +96,7 @@ func (bp *BatchProcessor) parallelProcess(ctx context.Context, collection string
 					processed[idx] = &ProcessedDoc{Doc: storage.Doc{Key: batchDocs[idx].Key}, Error: err}
 					continue
 				}
-				processed[idx] = bp.processDocument(collection, batchDocs[idx], now)
+				processed[idx] = bp.processDocument(ctx, collection, batchDocs[idx], now)
 			}
 		}()
 	}
@@ -114,7 +114,7 @@ func (bp *BatchProcessor) parallelProcess(ctx context.Context, collection string
 }
 
 // processDocument processes a single document (validation, conversion, marshaling)
-func (bp *BatchProcessor) processDocument(collection string, batchDoc *proto.BatchDocument, now int64) *ProcessedDoc {
+func (bp *BatchProcessor) processDocument(ctx context.Context, collection string, batchDoc *proto.BatchDocument, now int64) *ProcessedDoc {
 	// The key is set first so an error reported for this document names it.
 	result := &ProcessedDoc{Doc: storage.Doc{Key: batchDoc.Key}}
 
@@ -128,15 +128,6 @@ func (bp *BatchProcessor) processDocument(collection string, batchDoc *proto.Bat
 	meta := make(map[string][]string)
 	for k, v := range batchDoc.Meta {
 		meta[k] = v.Values
-	}
-	result.Meta = meta
-
-	// GO-003: schema validation (opt-in) — the batch path previously skipped it.
-	if bp.server.SchemaManager != nil {
-		if err := bp.server.SchemaManager.Validate(collection, meta); err != nil {
-			result.Error = err
-			return result
-		}
 	}
 
 	// Generate ID
@@ -164,6 +155,10 @@ func (bp *BatchProcessor) processDocument(collection string, batchDoc *proto.Bat
 	}
 
 	result.Existing = existing
+	if meta, result.Error = bp.server.batchMeta(ctx, collection, &existing, meta); result.Error != nil {
+		return result
+	}
+	result.Meta = meta
 
 	// Prepare document
 	added := existing.AddedAt
@@ -193,12 +188,30 @@ func (bp *BatchProcessor) processDocument(collection string, batchDoc *proto.Bat
 	return result
 }
 
+// batchMeta is the metadata a batch stores for one document in place of
+// existing, or the reason it may not be stored.
+func (s *Server) batchMeta(ctx context.Context, collection string, existing *storage.Doc, meta map[string][]string) (map[string][]string, error) {
+	if identityLocked(ctx) {
+		meta = keepIdentifiers(existing.Meta, meta)
+	}
+	meta, err := ownedMeta(existing.Meta, meta)
+	if err != nil {
+		return nil, err
+	}
+	// GO-003: schema validation (opt-in) — the batch path previously skipped it.
+	return meta, s.checkKeptMeta(collection, existing.Meta, meta)
+}
+
 // commitBatch commits all processed documents in a single transaction and
 // returns the response plus the docs that were durably committed (so the
 // caller can run the shared post-write pipeline on exactly those). The error
-// is a quota refusal (GO-043), which refuses the whole batch; any other
-// failure is reported per document in the response.
+// is a quota refusal (GO-043) or a reserved collection name (R-08), which
+// refuse the whole batch; any other failure is reported per document in the
+// response.
 func (bp *BatchProcessor) commitBatch(collection string, processed []*ProcessedDoc, now int64) (*proto.AddBatchResponse, []*ProcessedDoc, error) {
+	if err := checkNewCollection(collection); err != nil {
+		return nil, nil, err
+	}
 	resp := &proto.AddBatchResponse{}
 	committed := make([]*ProcessedDoc, 0, len(processed))
 
@@ -212,7 +225,11 @@ func (bp *BatchProcessor) commitBatch(collection string, processed []*ProcessedD
 		if err := bp.server.checkWriteQuota(tx, collection, docQuotaWrites(collection, processed)); err != nil {
 			return err
 		}
+		owned := newOwnedCheck(tx, bp.server.BucketNames.IdxMeta, collection)
 		for _, p := range processed {
+			if p.Error == nil {
+				p.Error = owned.check(p.DocID, p.Doc.Meta)
+			}
 			if p.Error == nil {
 				p.Error = bp.server.writeBatchDoc(tx, &bo, collection, p, now)
 			}

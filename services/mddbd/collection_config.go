@@ -224,6 +224,9 @@ func (cm *CollectionManager) Get(collection string) (*CollectionConfig, bool) {
 // not part of a config write: the stored one is kept (SRCH-019), and so are
 // the read-only flag and the corpus pack it came from (AGT-005).
 func (cm *CollectionManager) Set(collection string, cfg *CollectionConfig) error {
+	if err := checkNewCollection(collection); err != nil {
+		return err
+	}
 	cfg.ReadOnly, cfg.Corpus = false, nil
 	if stored, found := cm.Get(collection); found {
 		cfg.EvalSet = stored.EvalSet

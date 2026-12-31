@@ -45,6 +45,7 @@ var httpFeatureRoutes = map[string]string{
 	"/v1/training/jobs": FeatureModelTraining, "/v1/training/jobs/": FeatureModelTraining,
 	"/v1/dicom/timeline": FeatureDicom, "/v1/dicom/image": FeatureDicom, "/v1/dicom/measure": FeatureDicom,
 	"/v1/dicom/compare": FeatureDicom, "/v1/dicom/surface": FeatureDicom,
+	"/v1/dicom/segment": FeatureDicom, "/v1/dicom/mask": FeatureDicom, "/v1/dicom/describe": FeatureDicom,
 }
 
 // routeFeature is the module of a route pattern, "" for core.

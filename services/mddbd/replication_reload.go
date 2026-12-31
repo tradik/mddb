@@ -27,6 +27,8 @@ func (ra *ReplicationApplier) refresh(entries []*binlog.BinlogEntry) {
 			ra.applyVector(entry)
 		case "docs":
 			ra.invalidateDocCache(entry)
+		case string(bucketVolumes):
+			forgetReplicatedVolume(entry.Key)
 		case "geo":
 			ra.applyGeo(entry)
 		default:

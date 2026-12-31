@@ -171,7 +171,8 @@ func closeTestServer(s *Server) {
 // against pre-existing data.
 func addTestDoc(t testing.TB, s *Server, coll, key, lang, content string, meta map[string][]string) storage.Doc {
 	t.Helper()
-	doc, _, err := s.addDocument(coll, key, lang, meta, content, 0, true)
+	// A document of the imaging module is written as the module writes it.
+	doc, _, err := s.addDocumentIf(docWrite{collection: coll, key: key, lang: lang, meta: meta, contentMD: content, saveRevision: true, dicomModule: hasKind(meta, dicomModuleKinds)})
 	if err != nil {
 		t.Fatalf("addTestDoc(%s/%s/%s): %v", coll, key, lang, err)
 	}

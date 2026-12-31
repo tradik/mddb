@@ -74,6 +74,7 @@ func (s *Server) automationCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rule.LastResult = nil // read from the log, never stored
+	rule.Origin = ""      // recorded by the server
 	created, err := s.AutomationManager.Create(rule)
 	if err != nil {
 		bad(w, err)
@@ -139,7 +140,7 @@ func (s *Server) automationUpdate(w http.ResponseWriter, r *http.Request, id str
 		bad(w, err)
 		return
 	}
-	update.LastResult = nil
+	update.LastResult, update.Origin = nil, ""
 	s.Metrics.IncOp("automation_update", id)
 	updated, err := s.AutomationManager.Update(id, update)
 	if err != nil {

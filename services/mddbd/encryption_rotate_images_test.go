@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 
 	bolt "go.etcd.io/bbolt"
@@ -176,7 +177,9 @@ func TestRotationReportsFailures(t *testing.T) {
 	if err := s.DBUpdateC("c", func(tx *bolt.Tx) error { return tx.DeleteBucket([]byte("rev")) }); err != nil {
 		t.Fatal(err)
 	}
-	if job := run(context.Background()); job.Status != RotationCompleted || job.Errors != 1 || job.LastError == "" {
+	if job := run(context.Background()); job.Status != RotationCompleted || job.Errors != 1 ||
+		!strings.Contains(job.LastError, `bucket images of collection "c"`) || !strings.Contains(job.LastError, storage.KeyRef(string(imageBytesKey("c", "a")))) ||
+		strings.Contains(job.LastError, string(imageBytesKey("c", "a"))) {
 		t.Errorf("an entry sealed with an unknown key: %+v", job)
 	}
 	cancelled, cancel := context.WithCancel(context.Background())

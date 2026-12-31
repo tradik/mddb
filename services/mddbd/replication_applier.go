@@ -186,8 +186,8 @@ func (ra *ReplicationApplier) applyVector(entry *binlog.BinlogEntry) {
 		return
 	}
 
-	// Parse key: vec|collection|docID
-	parts := vector.SplitKey(entry.Key)
+	// Parse key: vec|collection|docID, where the document ID holds '|' itself.
+	parts := strings.SplitN(string(entry.Key), "|", 3)
 	if len(parts) < 3 {
 		return
 	}
@@ -209,7 +209,7 @@ func (ra *ReplicationApplier) applyVector(entry *binlog.BinlogEntry) {
 			// provider returned empty (#252). The follower refuses it the way
 			// the leader now would, and says which document needs reindexing.
 			slog.Warn("Replication applier refused a vector the index cannot hold",
-				"collection", collection, "docID", docID, "err", err)
+				"collection", collection, "docRef", storage.KeyRef(vector.BaseDocID(docID)), "err", err)
 		}
 	case binlog.BinlogDelete:
 		(serverIndexes{ra.server}).Remove(collection, docID)

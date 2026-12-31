@@ -670,6 +670,11 @@ func (am *AuthManager) CheckPermission(ctx context.Context, collection string, o
 	if claims.Admin {
 		return nil
 	}
+	// R-08: no grant covers a "role:" name, "*" included. Where roles are
+	// meant, the collections that hold one are checked in its place.
+	if isRoleTarget(collection) {
+		return ErrForbidden
+	}
 
 	am.mu.RLock()
 	defer am.mu.RUnlock()

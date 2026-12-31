@@ -56,7 +56,7 @@ func (s *Server) handleBulkIngestSubmit(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 
-	job, err := s.BulkIngest.Submit(req.Collection, docs, req.CallbackURL)
+	job, err := s.BulkIngest.Submit(r.Context(), req.Collection, docs, req.CallbackURL)
 	if err != nil {
 		bad(w, err)
 		return

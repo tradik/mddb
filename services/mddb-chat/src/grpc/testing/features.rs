@@ -21,6 +21,16 @@ impl FakeMddbd {
     pub fn set_features(&self, features: FakeFeatures) {
         self.state().features = features;
     }
+
+    /// Every module on, and these kinds kept from model providers.
+    pub fn exclude_kinds(&self, kinds: &[&str]) {
+        let mut state = self.state();
+        state.features = FakeFeatures::List {
+            chat: true,
+            chat_external_mcp: false,
+        };
+        state.excluded_kinds = kinds.iter().map(|k| k.to_string()).collect();
+    }
 }
 
 fn feature(name: &str, enabled: bool) -> proto::FeatureProto {
@@ -48,6 +58,7 @@ pub(super) fn list_features(
                 feature("vector", true),
             ],
             version: 1,
+            provider_excluded_kinds: state.excluded_kinds.clone(),
         }),
     }
 }

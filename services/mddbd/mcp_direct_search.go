@@ -93,6 +93,9 @@ func (c *DirectClient) ImportURL(ctx context.Context, req *MCPImportURLRequest) 
 		mergedMeta[k] = v
 	}
 
+	if mergedMeta, err = c.server.lockedMeta(ctx, req.Collection, key, req.Lang, mergedMeta); err != nil {
+		return nil, err
+	}
 	saved, _, err := c.server.addDocument(req.Collection, key, req.Lang, mergedMeta, body, req.TTL, true)
 	if err != nil {
 		return nil, err

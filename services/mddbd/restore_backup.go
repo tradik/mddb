@@ -186,6 +186,7 @@ func (s *Server) rebuildInMemoryState() {
 	}
 
 	s.clearReadCaches()
+	dicomVolumes.forget("")
 
 	slog.Info("in-memory state rebuilt after database swap")
 }

@@ -2823,6 +2823,10 @@ message ListFeaturesRequest {}
 message ListFeaturesResponse {
   repeated FeatureProto features = 1;
   uint64 version = 2;                            // grows on every switch
+  // (v2.19.16+) values of the metadata key "kind" whose documents a client must
+  // not send to a model provider: exclude them from a search with
+  // filter {"kind": {none_of: [...]}}. Empty when the operator allows it.
+  repeated string provider_excluded_kinds = 3;
 }
 
 message SetFeatureRequest {

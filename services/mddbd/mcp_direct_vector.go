@@ -70,7 +70,7 @@ func (c *DirectClient) vectorSearch(ctx context.Context, req *MCPVectorSearchReq
 	r.topK = r.rerank.pool(r.topK)
 	// Oversample for chunk deduplication (SRCH-005).
 	r.searchTopK = OversampledTopK(r.topK, s.ResolveOversample(req.Collection, req.Oversample), 20)
-	r.allowed, r.filtered = s.allowedDocIDs(req.Collection, req.FilterMeta, req.Filter)
+	r.allowed, r.filtered = s.searchDocIDs(req.Collection, req.FilterMeta, req.Filter)
 	if req.QueryImage != "" { // RAG-010: search the image vectors with an image
 		return s.mcpImageQuery(ctx, req, final, r.allowed, r.filtered, r.includeContent, r.waited)
 	}

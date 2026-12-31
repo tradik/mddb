@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"net/http"
 
@@ -22,6 +23,9 @@ type dicomCompareRequest struct {
 	BodyPart   string   `json:"bodyPart,omitempty"`
 	Modality   string   `json:"modality,omitempty"`
 	Series     []string `json:"series,omitempty"`
+	// Label compares the masks with this label instead of whole series, one
+	// mask per series (dicom_compare_masks.go).
+	Label string `json:"label,omitempty"`
 	// Baseline is a series key or a study date (YYYY-MM-DD); empty means the
 	// first usable series. One that names no selected series is an error.
 	Baseline string `json:"baseline,omitempty"`
@@ -47,7 +51,7 @@ func (q *dicomCompareRequest) validate() error {
 	if q.Collection == "" {
 		return dicomInvalid("missing collection")
 	}
-	if err := q.checkSelection(); err != nil {
+	if err := cmp.Or(q.checkSelection(), q.checkLabel()); err != nil {
 		return err
 	}
 	if err := checkDicomText("baseline", q.Baseline, dicomMaxKeyLength, false); err != nil {
@@ -114,6 +118,9 @@ func checkDicomKeys(name string, keys []string) error {
 }
 
 func (s *Server) handleDicomCompare(w http.ResponseWriter, r *http.Request) {
+	// Reading many series can take longer than the server's write timeout. The
+	// work ends with the request's context when the client goes away.
+	liftWriteDeadline(w, r)
 	serveDicom(s, w, r, dicomEndpoint[*dicomCompareRequest, *imgcompare.Result]{
 		method: http.MethodPost, decode: decodeDicomCompare, run: s.dicomCompare, write: writeDicomJSON[*imgcompare.Result],
 	})
@@ -126,6 +133,37 @@ func decodeDicomCompare(r *http.Request) (*dicomCompareRequest, error) {
 
 // dicomCompare measures the selected series of a validated request and
 // compares them.
-func (s *Server) dicomCompare(_ context.Context, _ *dicomCompareRequest) (*imgcompare.Result, error) {
-	return nil, errDicomNotImplemented
+func (s *Server) dicomCompare(ctx context.Context, q *dicomCompareRequest) (*imgcompare.Result, error) {
+	selected, err := s.selectDicomSeries(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	if err := selected.applyRegions(q.Regions); err != nil {
+		return nil, err
+	}
+	measure, values, reference := s.measureDicomSeries, imgcompare.ValuesBoth, dicomCaveatReference
+	if q.Label != "" {
+		if err := selected.useMasks(q.Baseline); err != nil {
+			return nil, err
+		}
+		measure, values, reference = s.measureDicomMasks, imgcompare.ValuesFraction, dicomCaveatMaskReference
+	}
+	if err := measure(ctx, q.Collection, selected.series, newDicomCountRanges(q.Intervals)); err != nil {
+		return nil, err
+	}
+	points := make([]imgcompare.Series, len(selected.series))
+	for i, c := range selected.series {
+		points[i] = c.point
+	}
+	result := imgcompare.Compare(points, imgcompare.Options{
+		Baseline: selected.baseline, MinChangePercent: *q.MinChangePercent, Intervals: q.Intervals, Values: values,
+	})
+	if result.Summary.ValuesCompared {
+		result.Summary.Caveats = append(result.Summary.Caveats, reference)
+	}
+	if q.Label != "" {
+		selected.caveats = append(selected.caveats, selected.maskCaveats(result.Points)...)
+	}
+	result.Summary.Caveats = append(result.Summary.Caveats, selected.caveats...)
+	return &result, nil
 }

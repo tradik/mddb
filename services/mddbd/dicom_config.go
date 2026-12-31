@@ -13,12 +13,14 @@ import (
 const (
 	dicomPseudonymKeyEnv     = "MDDB_DICOM_PSEUDONYM_KEY" // #nosec G101 -- the variable's name, not a key
 	dicomKeepIdentifiersEnv  = "MDDB_DICOM_KEEP_IDENTIFIERS"
+	dicomMcpIdentifiersEnv   = "MDDB_DICOM_MCP_IDENTIFIERS"
 	dicomKeepDescriptionsEnv = "MDDB_DICOM_KEEP_DESCRIPTIONS"
 	dicomBurnedInEnv         = "MDDB_DICOM_BURNED_IN"
 	dicomAllowNoAuthEnv      = "MDDB_DICOM_ALLOW_NO_AUTH"
 	dicomMaxUploadBytesEnv   = "MDDB_DICOM_MAX_UPLOAD_BYTES"
 	dicomMaxSeriesBytesEnv   = "MDDB_DICOM_MAX_SERIES_BYTES"
 	dicomEmbedEnv            = "MDDB_DICOM_EMBED"
+	dicomDescribeEnv         = "MDDB_DICOM_DESCRIBE"
 )
 
 const (
@@ -37,6 +39,9 @@ type dicomConfig struct {
 	// KeepDescriptions the free-text descriptions.
 	KeepIdentifiers  bool
 	KeepDescriptions bool
+	// McpIdentifiers shows the stored identifiers to MCP clients too
+	// (mcp_identifiers.go).
+	McpIdentifiers bool
 	// BurnedIn decides which images an MCP client gets (dicom_burnedin.go).
 	BurnedIn dicomBurnedInPolicy
 	// AllowNoAuth serves the module on a server without authentication.
@@ -47,6 +52,9 @@ type dicomConfig struct {
 	MaxSeriesBytes int64
 	// Embed lets DICOM documents go to the embedding provider.
 	Embed bool
+	// Describe lets a signed-in user send images of a series to the describing
+	// model (dicom_describe.go).
+	Describe bool
 }
 
 // String keeps the key out of anything that formats a dicomConfig, or a
@@ -89,7 +97,8 @@ func parseDicomConfig(getenv func(string) string) (dicomConfig, error) {
 	}
 	for name, target := range map[string]*bool{
 		dicomKeepIdentifiersEnv: &c.KeepIdentifiers, dicomKeepDescriptionsEnv: &c.KeepDescriptions,
-		dicomAllowNoAuthEnv: &c.AllowNoAuth, dicomEmbedEnv: &c.Embed,
+		dicomAllowNoAuthEnv: &c.AllowNoAuth, dicomEmbedEnv: &c.Embed, dicomMcpIdentifiersEnv: &c.McpIdentifiers,
+		dicomDescribeEnv: &c.Describe,
 	} {
 		errs = append(errs, dicomBoolSetting(name, getenv(name), target))
 	}

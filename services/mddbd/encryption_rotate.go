@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"mddb/internal/audit"
 	"mddb/internal/encryption"
+	"mddb/internal/storage"
 	"sync"
 	"time"
 
@@ -368,13 +369,15 @@ func (rm *RotationManager) processOne(bucket string, key []byte) (bool, error) {
 		return false, nil
 	}
 
+	var sealed []byte
 	pt, err := rm.encryptor.Decrypt(val)
-	if err != nil {
-		return false, fmt.Errorf("decrypt %s/%s: %w", bucket, string(key), err)
+	if err == nil {
+		sealed, err = rm.encryptor.EncryptAlways(pt)
 	}
-	sealed, err := rm.encryptor.EncryptAlways(pt)
 	if err != nil {
-		return false, fmt.Errorf("seal %s/%s: %w", bucket, string(key), err)
+		// The job's lastError is served over the API: no key in it.
+		return false, fmt.Errorf("an entry in bucket %s of collection %q (key reference %s): %w",
+			bucket, coll, storage.KeyRef(string(key)), err)
 	}
 	return rm.replaceSealed(coll, bucket, key, val, sealed)
 }

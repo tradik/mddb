@@ -134,7 +134,7 @@ func TestCodeEndpointsRefusals(t *testing.T) {
 		{"write without read", `{"collection":"repo","name":"Run","query":"run"}`, "X-API-Key", writer,
 			codeEndpointResult{http.StatusForbidden, "application/json", `{"error":"forbidden"}`}},
 		{"a form body", `collection=repo&name=Run&query=run`, "X-API-Key", reader,
-			codeEndpointResult{http.StatusBadRequest, jsonType, `{"error":"the request body is not a JSON object"}`}},
+			codeEndpointResult{http.StatusBadRequest, jsonType, `{"error":"the request body must be a single JSON object"}`}},
 	}
 	for _, path := range []string{"/v1/symbol", "/v1/fts"} {
 		for _, tc := range cases {

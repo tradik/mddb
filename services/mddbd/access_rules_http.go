@@ -3,8 +3,11 @@ package main
 // httpAccessRules classifies every HTTP route pattern the server registers,
 // on the API listener and the MCP listener (SEC-019). The gate applies the
 // rule before the handler runs; the collection is read from the query string
-// (collection, collections) and from a JSON body (collection,
-// sourceCollection, collections, targetCollections), all of them checked.
+// (collection, collections) and from the JSON body (collection,
+// sourceCollection, collections, targetCollections), all of them checked. On
+// a collection rule the body is a single JSON object whatever its
+// Content-Type says; a route that takes a file or another format is
+// ruleHandler and authorizes the collection itself.
 //
 // TestEveryHTTPRouteIsClassified fails when a registered pattern is missing
 // here, and a missing pattern is refused at run time while auth is on.
@@ -70,7 +73,7 @@ var httpAccessRules = map[string]accessRule{
 	"/v1/fts":                ruleRead,
 	"/v1/vector-search":      ruleRead,
 	"/v1/hybrid-search":      ruleRead,
-	"/v1/cross-search":       ruleRead, // sourceCollection and every target
+	"/v1/cross-search":       ruleCross, // sourceCollection and every target
 	"/v1/autocomplete":       ruleRead,
 	"/v1/code-graph":         ruleRead,
 	"/v1/symbol":             ruleRead,
@@ -86,8 +89,8 @@ var httpAccessRules = map[string]accessRule{
 	"/v1/temporal/query":     ruleRead,
 	"/v1/temporal/hot":       ruleRead,
 	"/v1/temporal/histogram": ruleRead,
-	"/v1/spell-suggest":      ruleRead,
-	"/v1/spell-cleanup":      ruleRead,
+	"/v1/spell-suggest":      {class: accessCollection, op: PermRead, serverWide: collectionInBody}, // none named: the shared dictionary
+	"/v1/spell-cleanup":      {class: accessCollection, op: PermRead, serverWide: collectionInBody},
 
 	// Medical imaging (module dicom): the collection is in the query string
 	// of a GET and in the body of a POST.
@@ -96,11 +99,14 @@ var httpAccessRules = map[string]accessRule{
 	"/v1/dicom/measure":  ruleRead,
 	"/v1/dicom/compare":  ruleRead,
 	"/v1/dicom/surface":  ruleRead,
+	"/v1/dicom/segment":  ruleWrite,
+	"/v1/dicom/describe": ruleWrite,
 
 	// Collection settings: GET reads, the other methods write.
-	"/v1/synonyms":          ruleReadWrite,
-	"/v1/stopwords":         ruleReadWrite,
-	"/v1/spell-dictionary":  ruleReadWrite,
+	"/v1/synonyms":  ruleReadWrite,
+	"/v1/stopwords": ruleReadWrite,
+	"/v1/spell-dictionary": {class: accessCollection, op: PermWrite, serverWide: collectionInBody,
+		methods: map[string]accessRule{"GET": {class: accessCollection, op: PermRead, serverWide: collectionInQuery}}},
 	"/v1/collection-config": ruleReadWrite,
 	// INT-023: refreshes the sync rules writing to the collection named in
 	// the body, never another rule.
@@ -118,13 +124,14 @@ var httpAccessRules = map[string]accessRule{
 	"/v1/vector-stats":       ruleAllListing,
 	"/v1/collection-configs": ruleAllListing,
 	"/v1/corpus":             ruleAllListing,
-	"/v1/storage":            ruleListing, // ?collection narrows it
-	"/v1/indexing-status":    ruleRead,    // no collection: the server's queue
-	"/v1/bulk-ingest-jobs":   ruleRead,    // no collection: every job
-	"/v1/geo-stats":          ruleAllRead,
-	"/v1/schema/list":        ruleAllRead,
-	"/v1/gain":               ruleAllRead,
-	"/v1/webhooks": {class: accessCollection, op: PermWrite, // POST registers on its collection ("*" when none)
+	"/v1/storage": {class: accessCollection, op: PermRead, tenantFiltered: true,
+		serverWide: collectionInQuery}, // ?collection narrows it
+	"/v1/indexing-status":  {class: accessCollection, op: PermRead, serverWide: collectionInQuery}, // no collection: the server's queue
+	"/v1/bulk-ingest-jobs": {class: accessCollection, op: PermRead, serverWide: collectionInQuery}, // no collection: every job
+	"/v1/geo-stats":        ruleAllRead,
+	"/v1/schema/list":      ruleAllRead,
+	"/v1/gain":             ruleAllRead,
+	"/v1/webhooks": {class: accessCollection, op: PermWrite, serverWide: collectionInBody, // POST registers on its collection ("*" when none)
 		methods: map[string]accessRule{"GET": ruleAdmin}}, // the list shows every hook's URL
 	"/v1/webhooks/delete": ruleAllWrite,
 
@@ -139,6 +146,7 @@ var httpAccessRules = map[string]accessRule{
 	// Authorized in the handler, which alone knows the collection.
 	"/v1/upload":               ruleHandler, // multipart form field
 	"/v1/import-wiki":          ruleHandler, // multipart form field
+	"/v1/dicom/mask":           ruleHandler, // multipart form field
 	"/v1/bulk-ingest-job/":     ruleHandler, // the job's collection
 	"/v1/vector-reindex/jobs":  ruleHandler, // the jobs' collections
 	"/v1/vector-reindex/jobs/": ruleHandler,

@@ -5,9 +5,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"strings"
-
-	json "mddb/internal/jsonx"
 )
 
 // The HTTP side of the access gate (SEC-019): every route is registered
@@ -56,38 +53,35 @@ func (s *Server) httpGate(pattern string, next http.Handler) http.Handler {
 			return
 		}
 		rule := base.forMethod(r.Method)
-		var names []string
+		var named requestNames
+		var bodyErr error
 		if rule.class == accessCollection && !rule.all {
-			var err error
-			if names, err = requestCollections(r); err != nil {
-				writeBodyError(w, err)
+			named, bodyErr = readRequestNames(r)
+			if bodyErr != nil && !errors.Is(bodyErr, errBodyNotObject) {
+				writeBodyError(w, bodyErr)
 				return
 			}
 		}
-		if err := s.authorize(r.Context(), rule, names); err != nil {
-			if errors.Is(err, ErrForbidden) && refusedForItsBody(r, rule, names) {
-				writeAPIError(w, http.StatusBadRequest, "the request body is not a JSON object")
-				return
-			}
+		err := s.authorize(r.Context(), rule, rule.heldTo(named))
+		if bodyErr != nil && (err == nil || refusedForItsBody(err, rule, named)) {
+			writeBodyError(w, bodyErr)
+			return
+		}
+		if err != nil {
 			writeAccessDenied(w, err)
+			s.auditDicomRefusal(r, named.all, deniedStatus(err))
 			return
 		}
 		s.serveAdmitted(w, r, rule, next)
 	})
 }
 
-// refusedForItsBody reports whether a denied request names no collection only
-// because its body cannot be decoded (a form, broken JSON): the handler could
-// not have served it either, and "forbidden" would send the caller looking
-// for a missing permission. The request is refused all the same.
-func refusedForItsBody(r *http.Request, rule accessRule, names []string) bool {
-	if rule.class != accessCollection || rule.all || len(rule.fixed) > 0 ||
-		strings.Join(names, "") != "" || !hasDecodableBody(r) {
-		return false
-	}
-	raw, _ := io.ReadAll(r.Body) // requestCollections left it in memory
-	var body map[string]json.RawMessage
-	return len(bytes.TrimSpace(raw)) > 0 && json.Unmarshal(raw, &body) != nil
+// refusedForItsBody reports whether a request whose body cannot be read is
+// denied only because it names no collection: "forbidden" would send the
+// caller looking for a missing permission. The request is refused all the
+// same.
+func refusedForItsBody(err error, rule accessRule, named requestNames) bool {
+	return errors.Is(err, ErrForbidden) && len(rule.fixed) == 0 && len(named.all) == 0
 }
 
 // serveAdmitted runs an authorized collection request through the tenant's
@@ -109,49 +103,53 @@ func (s *Server) serveAdmitted(w http.ResponseWriter, r *http.Request, rule acce
 	next.ServeHTTP(w, r.WithContext(ctx))
 }
 
-// hasDecodableBody reports whether r has a body a handler may decode as JSON.
-//
-// The Content-Type does not decide it, as it does not for the handlers:
-// `curl -d '{…}'` sends JSON labelled application/x-www-form-urlencoded. Only
-// multipart bodies (file uploads) are left out; their handlers resolve and
-// check the collection themselves.
-func hasDecodableBody(r *http.Request) bool {
-	return r.Body != nil && r.Body != http.NoBody &&
-		!strings.HasPrefix(strings.ToLower(r.Header.Get(headerContentType)), "multipart/")
-}
+// hasBody reports whether r has a body a handler may decode. The Content-Type
+// does not decide it, as it does not for the handlers: `curl -d '{…}'` sends
+// JSON labelled application/x-www-form-urlencoded, and a JSON body labelled
+// multipart/x is decoded all the same (S-01).
+func hasBody(r *http.Request) bool { return r.Body != nil && r.Body != http.NoBody }
 
-// requestCollections reads the collections a request names, from the query
-// string and from a JSON body, which it leaves for the handler to read again.
-// The body is already capped by withMaxBody (MDDB_MAX_BODY_BYTES).
-func requestCollections(r *http.Request) ([]string, error) {
+// readRequestNames reads the collections a request names, from the query
+// string and from the body, which it leaves for the handler to read again.
+// The body is already capped by withMaxBody (MDDB_MAX_BODY_BYTES). A body
+// that is not a single JSON object is errBodyNotObject, next to the names of
+// the query.
+func readRequestNames(r *http.Request) (requestNames, error) {
 	q := r.URL.Query()
-	names := append(append([]string(nil), q["collection"]...), q["collections"]...)
-	if !hasDecodableBody(r) {
-		return names, nil
+	named := requestNames{query: q.Get("collection") != ""}
+	for _, name := range append(append([]string(nil), q["collection"]...), q["collections"]...) {
+		if name != "" {
+			named.all = append(named.all, name)
+		}
+	}
+	if !hasBody(r) {
+		return named, nil
 	}
 	raw, err := io.ReadAll(r.Body)
 	_ = r.Body.Close()
 	r.Body = io.NopCloser(bytes.NewReader(raw))
 	if err != nil {
-		return nil, err
+		return named, err
 	}
-	var body struct {
-		Collection        string   `json:"collection"`
-		SourceCollection  string   `json:"sourceCollection"`
-		Collections       []string `json:"collections"`
-		TargetCollections []string `json:"targetCollections"`
-	}
-	// A body that is not a JSON object names no collection; the handler
-	// judges it. Fields of another type are left out the same way.
-	_ = json.Unmarshal(raw, &body)
-	names = append(names, body.Collection, body.SourceCollection)
-	names = append(names, body.Collections...)
-	return append(names, body.TargetCollections...), nil
+	body, err := readBodyCollections(raw)
+	named.all = append(named.all, body.names...)
+	named.body = body.collection
+	return named, err
+}
+
+// requestCollections is the collections a request names, wherever it does.
+func requestCollections(r *http.Request) ([]string, error) {
+	named, err := readRequestNames(r)
+	return named.all, err
 }
 
 // writeBodyError answers a body that could not be read: 413 over the cap,
 // 400 otherwise.
 func writeBodyError(w http.ResponseWriter, err error) {
+	if errors.Is(err, errBodyNotObject) {
+		writeAPIError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	w.Header().Set(headerContentType, "application/json")
 	var tooLarge *http.MaxBytesError
 	if errors.As(err, &tooLarge) {
@@ -167,13 +165,20 @@ func writeBodyError(w http.ResponseWriter, err error) {
 // the permission.
 func writeAccessDenied(w http.ResponseWriter, err error) {
 	w.Header().Set(headerContentType, "application/json")
+	w.WriteHeader(deniedStatus(err))
 	if errors.Is(err, ErrUnauthorized) {
-		w.WriteHeader(http.StatusUnauthorized)
 		_, _ = w.Write([]byte(`{"error":"unauthorized"}`))
 		return
 	}
-	w.WriteHeader(http.StatusForbidden)
 	_, _ = w.Write([]byte(`{"error":"forbidden"}`))
+}
+
+// deniedStatus is the status a refusal is answered with.
+func deniedStatus(err error) int {
+	if errors.Is(err, ErrUnauthorized) {
+		return http.StatusUnauthorized
+	}
+	return http.StatusForbidden
 }
 
 // allowed applies a rule inside a handler that authorizes itself

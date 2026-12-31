@@ -25,6 +25,8 @@ const (
 // a test can lower it.
 var uploadBodyLimit int64 = maxUploadSizeLimit * 10
 
+var errUploadFields = errors.New("missing required fields: collection, lang")
+
 // UploadResponse is the JSON response for a single uploaded file.
 type UploadResponse struct {
 	Key       string      `json:"key"`
@@ -47,6 +49,10 @@ type UploadBatchResponse struct {
 	Failed  int              `json:"failed"`
 	Errors  []string         `json:"errors,omitempty"`
 	Results []UploadResponse `json:"results,omitempty"`
+
+	// What was imported from DICOM files (module dicom). Added and Updated
+	// count each of its series, Failed each file and series that was refused.
+	*dicomImportResult
 }
 
 // handleUpload handles POST /v1/upload (multipart/form-data).
@@ -66,43 +72,48 @@ type UploadBatchResponse struct {
 //
 // Supported file types: see supportedFormatsHint (document_convert.go).
 // Default (md/txt) is stored as-is; others are converted to markdown.
+//
+// With the dicom module on, DICOM files and ZIPs that hold them, recognised by
+// content, go to the import (dicom_import.go) before the other files. They
+// take the fields subjectId and bodyPart; lang, key and maxSize do not apply.
 func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-
-	// Cap the body before anything reads it. The FormValue("maxSize") below
-	// parses the whole multipart body, so a cap applied after it (as this
-	// handler used to) wrapped a body that had already been read to the end:
-	// an upload of any size reached the multipart temp files on disk.
-	r.Body = http.MaxBytesReader(w, r.Body, uploadBodyLimit)
-
-	// Determine max upload size
-	maxSize := int64(defaultMaxUploadSize)
-	if v := r.FormValue("maxSize"); v != "" {
-		if n, err := strconv.ParseInt(v, 10, 64); err == nil && n > 0 {
-			maxSize = n
-		}
-	}
-	if maxSize > maxUploadSizeLimit {
-		maxSize = maxUploadSizeLimit
-	}
-
-	if err := r.ParseMultipartForm(maxSize); err != nil { // #nosec G120 -- bounded by http.MaxBytesReader above
-		bad(w, fmt.Errorf("parse multipart: %w", err))
-		return
-	}
+	release := noRelease
 	defer func() {
 		if r.MultipartForm != nil {
 			_ = r.MultipartForm.RemoveAll()
 		}
+		release() // the disk has its space back
 	}()
+	dicomOn := s.featureEnabled(FeatureDicom)
+	resp := UploadBatchResponse{}
+	if dicomOn {
+		answer := &auditResponseWriter{ResponseWriter: w, status: http.StatusOK}
+		w = answer
+		// While the files are still there: they say whether they are DICOM.
+		defer func() { s.auditDicomUpload(r, resp.dicomImportResult, answer.status) }()
+	}
+
+	if s.uploadsTakeDicom() {
+		admitted, err := s.admitUpload(r)
+		if err != nil {
+			writeUploadRefusal(w, err)
+			return
+		}
+		release = admitted
+	}
+	maxSize, parsed := s.parseUploadForm(w, r)
+	if !parsed {
+		return
+	}
 
 	collection := s.Aliases.Resolve(r.FormValue("collection")) // GO-044: multipart bodies skip the alias middleware
 	lang := r.FormValue("lang")
-	if collection == "" || lang == "" {
-		bad(w, errors.New("missing required fields: collection, lang"))
+	if collection == "" || lang == "" && !dicomOn {
+		bad(w, errUploadFields)
 		return
 	}
 
@@ -145,16 +156,23 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Collect files from both "file" and "files[]" field names
-	var files []*multipart.FileHeader
-	for _, name := range []string{"file", "files[]", "files"} {
-		if fhs, found := r.MultipartForm.File[name]; found {
-			files = append(files, fhs...)
-		}
-	}
-
+	files := uploadedFiles(r.MultipartForm)
 	if len(files) == 0 {
 		bad(w, errors.New("no files uploaded; use field name 'file' or 'files[]'"))
+		return
+	}
+
+	files, dicomParts := s.splitDicomUploads(files)
+	if len(files) > 0 && lang == "" {
+		bad(w, errUploadFields)
+		return
+	}
+	if len(dicomParts) > 0 && !s.uploadDicom(w, r, collection, meta, ttl, dicomParts, &resp) {
+		return
+	}
+	if len(files) == 0 {
+		s.Metrics.IncOp("upload")
+		ok(w, resp)
 		return
 	}
 
@@ -168,12 +186,17 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		images.Local = localFiles(assets)
 	}
 	if len(files) == 0 {
-		bad(w, errors.New("only image files were uploaded; they are stored in a collection of type images"))
-		return
+		err := errors.New("only image files were uploaded; they are stored in a collection of type images")
+		if len(dicomParts) == 0 {
+			bad(w, err)
+			return
+		}
+		resp.Failed++
+		resp.Errors = append(resp.Errors, err.Error())
 	}
 
 	// Single file → simple response; multiple → batch response
-	if len(files) == 1 {
+	if len(files) == 1 && len(dicomParts) == 0 {
 		res, err := s.processUploadedFile(r.Context(), files[0], collection, lang, keyOverride, meta, ttl, maxSize, resolved.TextOnly, images)
 		if err != nil {
 			bad(w, err)
@@ -185,7 +208,6 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Multi-file upload
-	resp := UploadBatchResponse{}
 	for _, fh := range files {
 		res, err := s.processUploadedFile(r.Context(), fh, collection, lang, "", meta, ttl, maxSize, resolved.TextOnly, images)
 		if err != nil {
@@ -196,12 +218,62 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		resp.Results = append(resp.Results, *res)
 		resp.Added++ // simplified: treats all as adds
 	}
-	if len(resp.Errors) == 0 {
-		resp.Errors = nil
-	}
 
 	s.Metrics.IncOp("upload")
 	ok(w, resp)
+}
+
+// uploadedFiles collects the files of the field names clients use.
+func uploadedFiles(form *multipart.Form) (files []*multipart.FileHeader) {
+	for _, name := range []string{"file", "files[]", "files"} {
+		files = append(files, form.File[name]...)
+	}
+	return files
+}
+
+// parseUploadForm reads the multipart form and returns the size limit of one
+// file. When it reports false it has answered the request.
+func (s *Server) parseUploadForm(w http.ResponseWriter, r *http.Request) (maxSize int64, ok bool) {
+	// Cap the body before anything reads it. The FormValue("maxSize") below
+	// parses the whole multipart body, so a cap applied after it (as this
+	// handler used to) wrapped a body that had already been read to the end:
+	// an upload of any size reached the multipart temp files on disk.
+	bodyLimit, err := s.openUploadBody(w, r)
+	if err != nil {
+		writeUploadRefusal(w, err)
+		return 0, false
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, bodyLimit)
+
+	// Determine max upload size
+	maxSize = defaultMaxUploadSize
+	if v := r.FormValue("maxSize"); v != "" {
+		if n, err := strconv.ParseInt(v, 10, 64); err == nil && n > 0 {
+			maxSize = n
+		}
+	}
+	if maxSize > maxUploadSizeLimit {
+		maxSize = maxUploadSizeLimit
+	}
+
+	if err := r.ParseMultipartForm(maxSize); err != nil { // #nosec G120 -- bounded by http.MaxBytesReader above
+		var tooLarge *http.MaxBytesError
+		if bodyLimit != uploadBodyLimit && errors.As(err, &tooLarge) {
+			message := fmt.Sprintf("the upload is too large: more than %d bytes", bodyLimit)
+			if bodyLimit == uploadUnnamedLimit {
+				message += " without a collection: send the field collection before the files, or collection in the query"
+			}
+			writeAPIError(w, http.StatusRequestEntityTooLarge, message)
+			return 0, false
+		}
+		if errors.Is(err, errUploadTooSlow) {
+			writeAPIError(w, http.StatusRequestTimeout, errUploadTooSlow.Error())
+			return 0, false
+		}
+		bad(w, fmt.Errorf("parse multipart: %w", err))
+		return 0, false
+	}
+	return maxSize, true
 }
 
 // processUploadedFile reads a single multipart file, converts to markdown if needed,
@@ -277,7 +349,7 @@ func uploadDocMeta(baseMeta map[string][]string, conv conversion, filename strin
 func (s *Server) storeUploadedDocs(collection, lang string, ttl int64, docs []convertedDoc) (*UploadResponse, error) {
 	var res *UploadResponse
 	for _, d := range docs {
-		if err := s.SchemaManager.Validate(collection, d.Meta); err != nil {
+		if err := s.checkMetaSchema(collection, d.Key, lang, d.Meta); err != nil {
 			return res, fmt.Errorf("%s: %w", d.Key, err)
 		}
 		var saved storage.Doc

@@ -38,7 +38,7 @@ func (s *Server) handleAdd(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if err := s.SchemaManager.Validate(req.Collection, req.Meta); err != nil {
+	if err := s.checkMetaSchema(req.Collection, req.Key, req.Lang, req.Meta); err != nil {
 		bad(w, err)
 		return
 	}
@@ -371,6 +371,9 @@ func bad(w http.ResponseWriter, err error) {
 	}
 	// GO-054: a tenant's rate or concurrency limit is 429 wherever it surfaces.
 	if writeTenantLimit(w, err) {
+		return
+	}
+	if writeOwnedRefusal(w, err) { // 409: metadata the imaging module owns
 		return
 	}
 	// DOC-018: a request for something that does not exist is not a bad

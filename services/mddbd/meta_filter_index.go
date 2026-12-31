@@ -194,6 +194,39 @@ func (s *Server) allowedDocIDs(collection string, filterMeta map[string][]string
 	return ids, true
 }
 
+// searchDocIDs is allowedDocIDs for a ranked search, which costs nothing extra
+// without a restriction: a filter that only excludes values no document has is
+// none. A client that always excludes some documents, as mddb-chat does, would
+// otherwise list a whole collection for each search and lose the vector graph.
+func (s *Server) searchDocIDs(collection string, filterMeta map[string][]string, filter MetaFilter) (ids map[string]bool, active bool) {
+	if s.excludesNothing(collection, mergeFilters(filterMeta, filter)) {
+		return nil, false
+	}
+	return s.allowedDocIDs(collection, filterMeta, filter)
+}
+
+// excludesNothing reports whether f has only "not" conditions and no document
+// has any of their values.
+func (s *Server) excludesNothing(collection string, f MetaFilter) bool {
+	for _, c := range f {
+		if len(c.Not) == 0 || c.hasValuePredicate() || c.Exists != nil {
+			return false
+		}
+	}
+	nothing := false
+	_ = s.DBViewC(collection, func(tx *bolt.Tx) error {
+		bIdx := tx.Bucket([]byte("idxmeta"))
+		for key, c := range f {
+			if len(valueMatches(bIdx, collection, key, MetaCondition{In: c.Not, hasIn: true})) > 0 {
+				return nil
+			}
+		}
+		nothing = true
+		return nil
+	})
+	return nothing
+}
+
 // sortedIDs returns the set's members in a stable order, so a filtered walk
 // loads documents in the same order on every call.
 func sortedIDs(set map[string]bool) []string {

@@ -17,7 +17,7 @@ import (
 // ListFeatures describes every module, as GET /v1/features.
 func (g *GRPCServer) ListFeatures(_ context.Context, _ *proto.ListFeaturesRequest) (*proto.ListFeaturesResponse, error) {
 	list := g.server.FeaturesList()
-	out := &proto.ListFeaturesResponse{Features: make([]*proto.FeatureProto, 0, len(list.Features)), Version: list.Version}
+	out := &proto.ListFeaturesResponse{Features: make([]*proto.FeatureProto, 0, len(list.Features)), Version: list.Version, ProviderExcludedKinds: list.ProviderExcludedKinds}
 	for _, st := range list.Features {
 		out.Features = append(out.Features, featureToProto(st))
 	}

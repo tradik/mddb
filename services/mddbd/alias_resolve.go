@@ -48,8 +48,8 @@ func (a *AliasManager) resolveAliasArgs(args map[string]interface{}) bool {
 }
 
 // withAliases resolves aliases in an HTTP request's query string and JSON
-// body. Multipart uploads are left alone: their handlers resolve the form
-// field themselves.
+// body, whatever the Content-Type says. An upload is no JSON object and passes
+// as it is: its handler resolves the form field itself.
 func (s *Server) withAliases(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !s.Aliases.active() || keepsAliasNames(r.URL.Path) {
@@ -63,7 +63,7 @@ func (s *Server) withAliases(next http.Handler) http.Handler {
 				r.URL.RawQuery = q.Encode()
 			}
 		}
-		if hasDecodableBody(r) {
+		if hasBody(r) {
 			s.resolveAliasBody(r)
 		}
 		next.ServeHTTP(w, r)
@@ -119,7 +119,8 @@ func (a *AliasManager) resolveAliasJSON(raw []byte) (resolved []byte, ok bool) {
 	var body map[string]interface{}
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
-	if dec.Decode(&body) != nil || !a.resolveAliasArgs(body) {
+	// A body with more than one value is left for the access gate to refuse.
+	if !json.Valid(raw) || dec.Decode(&body) != nil || !a.resolveAliasArgs(body) {
 		return nil, false
 	}
 	resolved, _ = json.Marshal(body) // it decoded, so it encodes

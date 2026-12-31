@@ -20,8 +20,8 @@ const formatDicom = "dcm"
 const (
 	// dicomHeadBytes is how much of a file isDicomFile looks at.
 	dicomHeadBytes = 4 << 10
-	// dicomTextMaxBytes bounds the header, inflated, of a file read for its
-	// text; the pixels are not read.
+	// dicomTextMaxBytes bounds the header of a file read for its text, and
+	// dicomHeaderMaxInflated that of a deflated one; the pixels are not read.
 	dicomTextMaxBytes = 64 << 20
 )
 
@@ -63,24 +63,21 @@ func isDicomFailure(err error) bool {
 }
 
 // dicomToMarkdown describes a DICOM file by its technical attributes.
-// Identifying attributes and free-text descriptions are left out unless the
-// configuration keeps them; UIDs always are.
+// Identifying attributes and UIDs are always left out, free-text descriptions
+// unless the configuration keeps them.
 func (s *Server) dicomToMarkdown(data []byte) (string, conversionSignals, error) {
 	if err := s.dicomGuard(); err != nil {
 		return "", conversionSignals{}, err
 	}
 	in, err := dicom.Parse(bytes.NewReader(data), dicom.Options{
 		Pixels: dicom.StopBeforePixels,
-		Limits: dicom.Limits{MaxBytes: dicomTextMaxBytes},
+		Limits: dicom.Limits{MaxBytes: dicomTextMaxBytes, MaxInflatedBytes: dicomHeaderMaxInflated},
 	})
 	if err != nil {
 		return "", conversionSignals{}, err // names offsets and tags, no values
 	}
 	var t dicomText
 	t.b.WriteString("# DICOM image\n\nGenerated from the file's header; the pixels were not read.\n\n")
-	if s.Dicom.KeepIdentifiers {
-		t.identity(&in.Identity)
-	}
 	if s.Dicom.KeepDescriptions {
 		t.line("Study description", in.Tech.StudyDescription)
 		t.line("Series description", in.Tech.SeriesDescription)
@@ -95,12 +92,22 @@ func (s *Server) dicomToMarkdown(data []byte) (string, conversionSignals, error)
 // value.
 type dicomText struct{ b strings.Builder }
 
-// line adds an attribute. The value comes from the file, so it is kept to one
-// line.
+// line adds a value the server composed, or a text that is kept as it is
+// written, such as a description. Even so it is one line of bounded length.
 func (t *dicomText) line(label, value string) {
-	if value = strings.Join(strings.Fields(value), " "); value != "" {
+	if value = clipDicomText(value, dicomMaxDescription); value != "" {
 		t.b.WriteString("- **" + label + ":** " + value + "\n")
 	}
+}
+
+// attribute adds a short free text of the file.
+func (t *dicomText) attribute(label, value string) {
+	t.line(label, clipDicomText(value, dicomMaxAttribute))
+}
+
+// codes adds code strings; what is no valid code is left out.
+func (t *dicomText) codes(label string, codes ...string) {
+	t.attribute(label, strings.Join(dicomCodes(codes), ", "))
 }
 
 func (t *dicomText) number(label string, v *float64, unit string) {
@@ -115,39 +122,38 @@ func (t *dicomText) count(label string, v *int, unit string) {
 	}
 }
 
-func (t *dicomText) identity(id *dicom.Identity) {
-	n := id.PatientName
+// dicomPersonName is a name as it is written, in Latin letters if the file has
+// them.
+func dicomPersonName(n dicom.PersonName) string {
 	name := strings.Join([]string{n.Prefix, n.Given, n.Middle, n.Family, n.Suffix}, " ")
 	if strings.TrimSpace(name) == "" {
 		name = n.Ideographic
 	}
-	t.line("Patient name", name)
-	t.line("Patient ID", id.PatientID)
-	t.line("Birth date", id.PatientBirthDate)
+	return strings.Join(strings.Fields(name), " ")
 }
 
 // acquisition describes how the image was made.
 func (t *dicomText) acquisition(tech *dicom.Technical) {
-	t.line("Modality", tech.Modality)
-	t.line("Body part", tech.BodyPartExamined)
+	t.codes("Modality", tech.Modality)
+	t.codes("Body part", tech.BodyPartExamined)
 	t.line("Study date", tech.StudyDate)
-	t.line("Image type", strings.Join(tech.ImageType, ", "))
-	t.line("Manufacturer", tech.Manufacturer)
-	t.line("Model", tech.ManufacturerModelName)
+	t.codes("Image type", tech.ImageType...)
+	t.attribute("Manufacturer", tech.Manufacturer)
+	t.attribute("Model", tech.ManufacturerModelName)
 	t.count("Series number", tech.SeriesNumber, "")
 	t.count("Instance number", tech.InstanceNumber, "")
 	t.number("Slice thickness", tech.SliceThickness, "mm")
 	t.number("Spacing between slices", tech.SpacingBetweenSlices, "mm")
-	t.line("Convolution kernel", strings.Join(tech.ConvolutionKernel, ", "))
+	t.line("Convolution kernel", strings.Join(dicomKernels(tech.ConvolutionKernel), ", "))
 	t.number("Tube voltage", tech.KVP, "kV")
 	t.count("Tube current", tech.XRayTubeCurrent, "mA")
 	t.count("Exposure time", tech.ExposureTime, "ms")
 	t.count("Exposure", tech.Exposure, "mAs")
 	t.line("Contrast agent", tech.ContrastUsed.String())
-	t.line("Patient position", tech.PatientPosition)
-	t.line("View position", tech.ViewPosition)
-	t.line("Laterality", tech.Laterality)
-	t.line("Image laterality", tech.ImageLaterality)
+	t.codes("Patient position", tech.PatientPosition)
+	t.codes("View position", tech.ViewPosition)
+	t.codes("Laterality", tech.Laterality)
+	t.codes("Image laterality", tech.ImageLaterality)
 }
 
 // dicomSpacingNotes says what a pixel spacing measures: only one that holds
@@ -167,8 +173,8 @@ func (t *dicomText) image(tech *dicom.Technical) {
 		t.line("Pixel spacing (row, column)", dicomNumber(spacing[0])+", "+dicomNumber(spacing[1])+" mm, "+dicomSpacingNotes[basis])
 	}
 	t.count("Bits stored", tech.BitsStored, "")
-	t.line("Photometric interpretation", tech.PhotometricInterpretation)
-	unit := tech.RescaleType
+	t.codes("Photometric interpretation", tech.PhotometricInterpretation)
+	unit := dicomCode(tech.RescaleType)
 	if tech.IsHounsfield() {
 		unit = "Hounsfield units"
 	}

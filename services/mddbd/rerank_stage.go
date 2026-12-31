@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"context"
+	"slices"
 	"time"
 
 	"mddb/internal/rerank"
@@ -21,6 +22,12 @@ import (
 // cut, or the window of a document where the query's words meet. That keeps a
 // call's size bounded by candidates × maxRerankChars whatever the documents
 // weigh.
+//
+// A document that may not be embedded (Server.mayEmbed) is not sent to this
+// provider either. It keeps its place in the results, and the documents the
+// model did order take the places between: the search's rank is the only
+// thing known about it, and any other place would claim a comparison that was
+// never made.
 //
 // The stage can only reorder. A timeout, a provider error, an answer it
 // cannot use or a spent budget leave the search's own order in place and say
@@ -47,7 +54,9 @@ type rerankRun struct {
 	candidates int
 	topN       int
 	explain    bool
-	result     RerankResult
+	// maySend reports whether a document's text may go to the provider.
+	maySend func(*storage.Doc) bool
+	result  RerankResult
 }
 
 // newRerankRun resolves a search's rerank options against the collection's
@@ -58,7 +67,7 @@ func (s *Server) newRerankRun(collection, query string, o *RerankOptions, explai
 		return nil
 	}
 	r := &rerankRun{setup: s.rerankConfigured(), collection: collection, query: query, topN: opts.TopN,
-		explain: explain || opts.Explain}
+		explain: explain || opts.Explain, maySend: s.mayEmbed}
 	if r.setup != nil {
 		r.candidates = min(cmp.Or(opts.Candidates, r.setup.maxCandidates), r.setup.maxCandidates)
 		r.candidates, _ = s.CapLimit(collection, r.candidates, 0) // never fetch past the server's cap
@@ -113,9 +122,10 @@ func (r *rerankRun) Result() RerankResult {
 
 // textFor is the passage the model reads for a hit: the chunk the search cut,
 // else the window of the document where the query's words (or the matched
-// terms) meet. "" when the run is inactive, so callers can ask unconditionally.
+// terms) meet. "" when the run is inactive, so callers can ask
+// unconditionally, and for a document that may not be sent.
 func (r *rerankRun) textFor(collection string, doc *storage.Doc, chunk string, terms []string) string {
-	if !r.active() {
+	if !r.active() || !r.maySend(doc) {
 		return ""
 	}
 	if chunk == "" {
@@ -137,8 +147,10 @@ type rerankAccess[T any] struct {
 }
 
 // rerankItems orders items' first r.candidates by the model and returns the
-// list with the rest after them, ranks renumbered. On any failure it returns
-// items unchanged and records why.
+// list with the rest after them, ranks renumbered. A candidate without text
+// is not sent and stays where it is; without any other there is nothing to
+// order and no call. On any failure it returns items unchanged and records
+// why.
 func rerankItems[T any](ctx context.Context, s *Server, r *rerankRun, items []T, acc rerankAccess[T]) []T {
 	if r == nil {
 		return items
@@ -149,32 +161,35 @@ func rerankItems[T any](ctx context.Context, s *Server, r *rerankRun, items []T,
 		r.skip(s, reason)
 		return items
 	}
-	if n == 0 {
-		return items
-	}
 	// Sized by the candidates in hand, not by the requested pool size.
 	texts := make([]string, 0, min(len(items), rerank.MaxCandidatesCeiling))
+	var sent []int // the place in items of each text
 	for i := range cands {
-		texts = append(texts, acc.text(&cands[i]))
+		if text := acc.text(&cands[i]); text != "" {
+			texts, sent = append(texts, text), append(sent, i)
+		}
+	}
+	if len(sent) == 0 {
+		return items
 	}
 	usage := &rerank.Usage{}
 	start := time.Now()
 	sp := s.Tracer.Stage(ctx, spanSearchRerank) // OPS-024
 	scored, err := r.setup.provider.Rerank(rerank.WithUsage(ctx, usage), r.query, texts, 0)
-	sp.SetInt("mddb.candidates", n)
+	sp.SetInt("mddb.candidates", len(sent))
 	sp.End()
-	rerankCharge(s, r, usage, cands, acc, texts)
+	rerankCharge(s, r, usage, items, sent, acc, texts)
 	if err != nil {
 		r.skip(s, rerank.Reason(err))
 		return items
 	}
 	s.Metrics.IncOp("rerank", "applied")
-	r.result.Rerank = &RerankReport{Model: r.setup.provider.Model(), Candidates: n, Cached: int(usage.Cached()),
+	r.result.Rerank = &RerankReport{Model: r.setup.provider.Model(), Candidates: len(sent), Cached: int(usage.Cached()),
 		DurationMs: float64(time.Since(start).Microseconds()) / 1000}
 	if r.explain {
-		r.result.Rerank.Moves = rerankMoves(r, cands, acc, scored)
+		r.result.Rerank.Moves = rerankMoves(r, items, sent, acc, scored)
 	}
-	out := reorder(items, n, scored)
+	out := reorder(items, sent, scored)
 	if acc.setRank != nil {
 		for i := range out {
 			acc.setRank(&out[i], i+1)
@@ -220,13 +235,13 @@ func rerankPrecheck[T any](s *Server, r *rerankRun, cands []T, acc rerankAccess[
 // rerankCharge counts a call against each collection whose candidates it
 // carried: one call, and the estimated tokens of the query and of that
 // collection's passages. A call the cache answered in full costs nothing.
-func rerankCharge[T any](s *Server, r *rerankRun, usage *rerank.Usage, cands []T, acc rerankAccess[T], texts []string) {
+func rerankCharge[T any](s *Server, r *rerankRun, usage *rerank.Usage, items []T, sent []int, acc rerankAccess[T], texts []string) {
 	if usage.Calls() == 0 {
 		return
 	}
 	tokens := map[string]int64{}
-	for i := range cands {
-		c := rerankCollection(r, acc, &cands[i])
+	for i, place := range sent {
+		c := rerankCollection(r, acc, &items[place])
 		if _, seen := tokens[c]; !seen {
 			tokens[c] = estimateTokens(r.query)
 		}
@@ -238,11 +253,11 @@ func rerankCharge[T any](s *Server, r *rerankRun, usage *rerank.Usage, cands []T
 }
 
 // rerankMoves reports each candidate's rank before and after, in the new order.
-func rerankMoves[T any](r *rerankRun, cands []T, acc rerankAccess[T], scored []rerank.Scored) []RerankMove {
+func rerankMoves[T any](r *rerankRun, items []T, sent []int, acc rerankAccess[T], scored []rerank.Scored) []RerankMove {
 	moves := make([]RerankMove, 0, len(scored))
 	for after, sc := range scored {
-		it := &cands[sc.Index]
-		m := RerankMove{ID: acc.id(it), Before: sc.Index + 1, After: after + 1, Score: sc.Score}
+		it := &items[sent[sc.Index]]
+		m := RerankMove{ID: acc.id(it), Before: sent[sc.Index] + 1, After: sent[after] + 1, Score: sc.Score}
 		if acc.collection != nil {
 			m.Collection = rerankCollection(r, acc, it)
 		}
@@ -268,22 +283,25 @@ func rerankPoolSize(available, requested int) int {
 	return n
 }
 
-// reorder puts the scored candidates first, best first, then candidates the
-// model did not score in their old order, then the items beyond the pool.
-// Indexes come from a validated answer: in range, each once.
-func reorder[T any](items []T, n int, scored []rerank.Scored) []T {
-	n = rerankPoolSize(len(items), n)
-	out := make([]T, 0, len(items))
-	// One flag per result in hand; only the first n are consulted.
+// reorder fills the places in sent with the items that were there: the scored
+// ones first, best first, then those the model did not score, in their old
+// order. Every other item stays where it is. Indexes come from a validated
+// answer: in range of sent, each once.
+func reorder[T any](items []T, sent []int, scored []rerank.Scored) []T {
+	order := make([]int, 0, len(items)) // indexes into sent
 	placed := make([]bool, len(items))
 	for _, sc := range scored {
 		placed[sc.Index] = true
-		out = append(out, items[sc.Index])
+		order = append(order, sc.Index)
 	}
-	for i := 0; i < n; i++ {
+	for i := range sent {
 		if !placed[i] {
-			out = append(out, items[i])
+			order = append(order, i)
 		}
 	}
-	return append(out, items[n:]...)
+	out := slices.Clone(items)
+	for i, from := range order {
+		out[sent[i]] = items[sent[from]]
+	}
+	return out
 }

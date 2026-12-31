@@ -27,7 +27,7 @@ func (s *MCPToolServer) resolveBulkManager() (*BulkIngestManager, error) {
 // toolBulkIngestSubmit queues a long-running bulk ingest job and returns the
 // job record. The client should poll bulk_ingest_status or pass callback_url
 // to be notified on completion.
-func (s *MCPToolServer) toolBulkIngestSubmit(_ context.Context, args map[string]interface{}) (string, error) {
+func (s *MCPToolServer) toolBulkIngestSubmit(ctx context.Context, args map[string]interface{}) (string, error) {
 	mgr, err := s.resolveBulkManager()
 	if err != nil {
 		return "", err
@@ -56,7 +56,7 @@ func (s *MCPToolServer) toolBulkIngestSubmit(_ context.Context, args map[string]
 		})
 	}
 
-	job, err := mgr.Submit(collection, docs, mcpGetString(args, "callback_url"))
+	job, err := mgr.Submit(ctx, collection, docs, mcpGetString(args, "callback_url"))
 	if err != nil {
 		return "", err
 	}

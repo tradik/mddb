@@ -162,6 +162,9 @@ func (s *Server) registerRoutes(m routeMux, authEnabled bool) {
 	mux.HandleFunc("/v1/dicom/measure", s.handleDicomMeasure)
 	mux.HandleFunc("/v1/dicom/compare", s.handleDicomCompare)
 	mux.HandleFunc("/v1/dicom/surface", s.handleDicomSurface)
+	mux.HandleFunc("/v1/dicom/segment", s.guardWrite(s.handleDicomSegment))
+	mux.HandleFunc("/v1/dicom/mask", s.guardWrite(s.handleDicomMask))
+	mux.HandleFunc("/v1/dicom/describe", s.guardWrite(s.handleDicomDescribe))
 	mux.HandleFunc("/v1/curation", s.handleCuration)
 	mux.HandleFunc("/v1/events", s.handleSSE)
 	// Memory RAG endpoints

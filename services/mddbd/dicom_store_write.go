@@ -41,7 +41,7 @@ type volumeChunk struct {
 
 // newVolumeWriter starts storing slices for a series document. header holds
 // what is known before the first slice: the size and value format, spacing and
-// geometry; BandRows and Slices are set here. When the document has pixels
+// geometry; BandRows, Slices and SeriesDocId are set here. When the document has pixels
 // already, the new slices are merged with them, and a header they cannot be
 // merged with is refused (volume.ErrMergeMismatch) before anything is written.
 func (s *Server) newVolumeWriter(collection, docID string, header volume.Manifest) (*volumeWriter, error) {
@@ -49,7 +49,7 @@ func (s *Server) newVolumeWriter(collection, docID string, header volume.Manifes
 	if header.BandRows, _, err = volume.Plan(header.Rows, header.Cols); err != nil {
 		return nil, err
 	}
-	header.Slices = nil
+	header.Slices, header.SeriesDocId = nil, docID
 	stored, err := s.openVolume(collection, docID)
 	switch {
 	case errors.Is(err, errVolumeNotFound):
@@ -166,8 +166,8 @@ func (w *volumeWriter) finish() (volume.Manifest, error) {
 // returns errVolumeChanged and leaves the stored manifest as it is.
 func (s *Server) putVolumeStatistics(collection, docID string, m volume.Manifest) error {
 	_, err := s.updateVolumeManifest(volumeRef{collection, docID}, func(stored volume.Manifest, err error) (volume.Manifest, error) {
-		if err == nil && !slices.Equal(stored.Slices, m.Slices) {
-			err = errVolumeChanged
+		if err == nil {
+			err = checkSameSlices(&m, &stored)
 		}
 		stored.Statistics, stored.Window = m.Statistics, m.Window
 		return stored, err
@@ -198,6 +198,7 @@ func (s *Server) updateVolumeManifest(ref volumeRef, change func(volume.Manifest
 	if err != nil {
 		return volume.Manifest{}, err
 	}
+	dicomVolumes.forget(string(ref.key("")))
 	return m, nil
 }
 

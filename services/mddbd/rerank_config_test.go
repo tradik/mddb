@@ -8,6 +8,7 @@ import (
 
 	json "mddb/internal/jsonx"
 	"mddb/internal/rerank"
+	"mddb/internal/storage"
 )
 
 // RAG-011: a reranking model is configured where embedding models are — the
@@ -130,11 +131,11 @@ func TestRerankConfig_Validation(t *testing.T) {
 	if s.rerankConfigured() != nil {
 		t.Fatal("an unusable configuration was installed")
 	}
-	// keepStoredRerankKey: a missing configuration, and an embedding one, are left alone.
+	// keepStoredKey: a missing configuration, and an embedding one, are left alone.
 	cfg := &EmbeddingConfig{ID: "missing", Kind: ConfigKindRerank}
-	s.keepStoredRerankKey(cfg)
+	s.keepStoredKey(cfg)
 	e := &EmbeddingConfig{ID: "e", APIKey: ""}
-	s.keepStoredRerankKey(e)
+	s.keepStoredKey(e)
 	if cfg.APIKey != "" || e.APIKey != "" {
 		t.Fatal("a key appeared")
 	}
@@ -157,10 +158,15 @@ func TestRerankStage_Units(t *testing.T) {
 	}
 	// An answer that leaves candidates out keeps them, in their old order,
 	// after the scored ones; items beyond the pool follow.
-	got := reorder([]string{"a", "b", "c", "d"}, 3, []rerank.Scored{{Index: 2, Score: 1}})
+	got := reorder([]string{"a", "b", "c", "d"}, []int{0, 1, 2}, []rerank.Scored{{Index: 2, Score: 1}})
 	if strings.Join(got, "") != "cabd" {
 		t.Fatalf("reorder: %v", got)
 	}
+	// An item that was not sent keeps its place among the others.
+	if got := reorder([]string{"a", "x", "b", "c"}, []int{0, 2, 3}, []rerank.Scored{{Index: 2}, {Index: 1}}); strings.Join(got, "") != "cxba" {
+		t.Fatalf("reorder around an item: %v", got)
+	}
+	r.maySend = func(*storage.Doc) bool { return true }
 	long := strings.Repeat("é", maxRerankChars+10)
 	if out := r.textFor("c", nil, long, nil); len([]rune(out)) != maxRerankChars {
 		t.Fatalf("truncate: %d", len([]rune(out)))
@@ -180,3 +186,36 @@ func TestRerankStage_Units(t *testing.T) {
 }
 
 func boolPtrRR(b bool) *bool { return &b }
+
+// The model that gets images is configured the same way, under a kind of its own:
+// its key never comes back out, and it is no default of another kind.
+func TestDescribeConfigIsKeptApart(t *testing.T) {
+	s, cleanup := newHandlerTestServer(t)
+	defer cleanup()
+	const fields = `"name":"Eyes","kind":"describe","provider":"http","model":"eyes","apiUrl":"http://127.0.0.1:1"`
+	call := func(h http.HandlerFunc, method, path, body string, status int) string {
+		t.Helper()
+		rec := covEmbDo(h, method, path, body)
+		if rec.Code != status || strings.Contains(rec.Body.String(), "secret") {
+			t.Errorf("%s %s: %d %s", method, path, rec.Code, rec.Body)
+		}
+		return rec.Body.String()
+	}
+	call(s.handleEmbeddingConfigs, http.MethodPost, "/v1/embedding-configs", `{"id":"d1","apiKey":"secret",`+fields+`}`, http.StatusCreated)
+	call(s.handleSetDefaultEmbeddingConfig, http.MethodPost, "/v1/embedding-configs/set-default", `{"id":"d1"}`, http.StatusOK)
+	call(s.handleEmbeddingConfigDetail, http.MethodPut, "/v1/embedding-configs/d1", `{"isDefault":true,`+fields+`}`, http.StatusOK)
+	call(s.handleEmbeddingConfigDetail, http.MethodGet, "/v1/embedding-configs/d1", "", http.StatusOK)
+	if c, err := s.defaultModelConfig(ConfigKindDescribe); err != nil || c.APIKey != "secret" {
+		t.Errorf("%+v %v", c, err)
+	}
+	for query, want := range map[string]bool{"": false, "?kind=rerank": false, "?kind=describe": true} {
+		if got := strings.Contains(call(s.handleEmbeddingConfigs, http.MethodGet, "/v1/embedding-configs"+query, "", http.StatusOK), `"d1"`); got != want {
+			t.Errorf("%q lists it: %t", query, got)
+		}
+	}
+	if _, err := s.GetDefaultEmbeddingConfig(); err == nil || s.Embedding != nil || s.rerankConfigured() != nil {
+		t.Error("it became the model of another kind")
+	}
+	call(s.handleEmbeddingConfigs, http.MethodPost, "/v1/embedding-configs", `{"id":"d2","name":"x","kind":"describe","provider":"openai","model":"m"}`, http.StatusBadRequest)
+	call(s.handleEmbeddingConfigs, http.MethodPost, "/v1/embedding-configs", `{"id":"d2","name":"x","kind":"describe","provider":"http","model":"m"}`, http.StatusBadRequest)
+}

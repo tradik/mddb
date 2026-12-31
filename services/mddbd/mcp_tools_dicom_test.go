@@ -96,8 +96,9 @@ func TestDicomToolSchemasMatchTheRequests(t *testing.T) {
 	requests := map[string]any{
 		"dicom_timeline": dicomTimelineRequest{}, "dicom_image": dicomImageRequest{},
 		"dicom_measure": dicomMeasureRequest{}, "dicom_compare": dicomCompareRequest{},
+		"dicom_segment": dicomSegmentRequest{},
 	}
-	for _, tool := range mcpDicomTools() {
+	for _, tool := range append(mcpDicomTools(), mcpDicomSegmentTool()) {
 		var names []string
 		for name := range tool.InputSchema["properties"].(map[string]any) {
 			names = append(names, name)
@@ -154,6 +155,7 @@ func typeMismatches(path string, schema map[string]any, t reflect.Type) []string
 func TestDicomSchemasMatchTheAnswerTypes(t *testing.T) {
 	for tool, answer := range map[string]any{
 		"dicom_timeline": dicomTimelineResponse{}, "dicom_measure": dicomMeasureResponse{}, "dicom_compare": imgcompare.Result{},
+		"dicom_segment": dicomMaskAnswer{},
 	} {
 		if bad := typeMismatches(tool, mcpToolOutputSchemas[tool], reflect.TypeOf(answer)); len(bad) > 0 {
 			t.Errorf("%s:\n  %s", tool, strings.Join(bad, "\n  "))
@@ -201,7 +203,9 @@ func TestDicomOpenAPIMatchesTheGoTypes(t *testing.T) {
 	all := spec.Components.Schemas
 	for name, v := range map[string]any{
 		"DicomTimeline": dicomTimelineResponse{}, "DicomMeasurement": dicomMeasureResponse{}, "DicomComparison": imgcompare.Result{},
-		"DicomMeasureRequest": dicomMeasureRequest{}, "DicomCompareRequest": dicomCompareRequest{}, "DicomSurfaceExtras": mesh.Meta{},
+		"DicomMeasureRequest": dicomMeasureRequest{}, "DicomCompareRequest": dicomCompareRequest{}, "DicomSurfaceExtras": mesh.Extras{},
+		"DicomSegmentRequest": dicomSegmentRequest{}, "DicomMask": dicomMaskAnswer{}, "DicomMaskImport": dicomMaskImportResponse{},
+		"DicomDescribeRequest": dicomDescribeRequest{},
 	} {
 		schema := expandSpecSchema(all, map[string]any{"$ref": name})
 		if bad := typeMismatches(name, schema, reflect.TypeOf(v)); len(bad) > 0 {

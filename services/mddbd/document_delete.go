@@ -150,11 +150,12 @@ func deleteMetaIndex(bIdx *bolt.Bucket, bo *binlog.BinlogOps, collection, docID 
 
 // dropDocumentVectors removes a deleted document's vectors: the legacy key,
 // every chunk key, the summary vector (RAG-009) and the image (RAG-010); and
-// the stored pixels of an image series.
+// the stored pixels of an image series or the bits of a mask.
 func (s *Server) dropDocumentVectors(collection, docID string) {
 	s.dropDocumentSummary(collection, docID)
 	s.dropDocumentImage(collection, docID) // RAG-010: its bytes and image vector
 	s.deleteVolume(collection, docID)
+	s.deleteMask(collection, docID)
 	if s.VectorStore == nil {
 		return
 	}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -11,13 +12,18 @@ import (
 	json "mddb/internal/jsonx"
 )
 
-// dicomRoutes are the module's routes with a request each one accepts.
-var dicomRoutes = []struct{ method, path, query, body string }{
-	{http.MethodGet, "/v1/dicom/timeline", "?collection=docs&subjectId=S1", ""},
-	{http.MethodGet, "/v1/dicom/image", "?collection=docs&key=dicom/1/2", ""},
-	{http.MethodPost, "/v1/dicom/measure", "", `{"collection":"docs","key":"dicom/1/2"}`},
-	{http.MethodPost, "/v1/dicom/compare", "", `{"collection":"docs","subjectId":"S1","bodyPart":"PART-A","modality":"CT"}`},
-	{http.MethodGet, "/v1/dicom/surface", "?collection=docs&key=dicom/1/2&huMin=300&huMax=3071", ""},
+// dicomRoutes are the module's routes with a request each one accepts. An empty
+// contentType stands for JSON.
+var dicomRoutes = []struct{ method, path, query, body, contentType string }{
+	{http.MethodGet, "/v1/dicom/timeline", "?collection=docs&subjectId=S1", "", ""},
+	{http.MethodGet, "/v1/dicom/image", "?collection=docs&key=dicom/1/2", "", ""},
+	{http.MethodPost, "/v1/dicom/measure", "", `{"collection":"docs","key":"dicom/1/2"}`, ""},
+	{http.MethodPost, "/v1/dicom/compare", "", `{"collection":"docs","subjectId":"S1","bodyPart":"PART-A","modality":"CT"}`, ""},
+	{http.MethodGet, "/v1/dicom/surface", "?collection=docs&key=dicom/1/2&huMin=300&huMax=3071", "", ""},
+	{http.MethodPost, "/v1/dicom/segment", "",
+		`{"collection":"docs","key":"dicom/1/2","label":"box","seeds":[{"slice":0,"row":0,"column":0}],"tolerance":10}`, ""},
+	{http.MethodPost, "/v1/dicom/mask", "", mskForm("docs", "dicom/1/2", `{"1":"box"}`, "x"), mskFormType},
+	{http.MethodPost, "/v1/dicom/describe", "", `{"collection":"docs","key":"dicom/1/2"}`, ""},
 }
 
 // dicomToolArgs are arguments every imaging tool accepts.
@@ -26,6 +32,8 @@ var dicomToolArgs = map[string]map[string]any{
 	"dicom_image":    {"collection": "docs", "key": "dicom/1/2"},
 	"dicom_measure":  {"collection": "docs", "key": "dicom/1/2"},
 	"dicom_compare":  {"collection": "docs", "series": []any{"dicom/1/2", "dicom/3/4"}},
+	"dicom_segment": {"collection": "docs", "key": "dicom/1/2", "label": "box",
+		"seeds": []any{map[string]any{"slice": 0, "row": 0, "column": 0}}, "tolerance": 10},
 }
 
 // dicomTestServer is a server with authentication and the module on.
@@ -133,14 +141,16 @@ func postToolCall(t *testing.T, m *MCPHTTPServer, tool string, args map[string]a
 // A caller reads only the collections it may read, on both surfaces.
 func TestDicomReadsOnlyPermittedCollections(t *testing.T) {
 	s := dicomTestServer(t)
+	s.Dicom.Describe = true
 	alice := &JWTClaims{Username: "alice"} // reads docs only
 	for _, r := range dicomRoutes {
-		target := r.path + strings.ReplaceAll(r.query, "=docs", "=secret")
-		rec := owuiCall(s, alice, r.method, target, strings.NewReader(strings.ReplaceAll(r.body, `"docs"`, `"secret"`)), nil)
+		headers := map[string]string{"Content-Type": cmp.Or(r.contentType, "application/json")}
+		target, body := r.path+strings.ReplaceAll(r.query, "docs", "secret"), strings.ReplaceAll(r.body, "docs", "secret")
+		rec := owuiCall(s, alice, r.method, target, strings.NewReader(body), headers)
 		if rec.Code != http.StatusForbidden || rec.Body.String() != `{"error":"forbidden"}` {
 			t.Errorf("%s on another collection: %d %s", r.path, rec.Code, rec.Body.String())
 		}
-		if rec := owuiCall(s, alice, r.method, r.path+r.query, strings.NewReader(r.body), nil); rec.Code == http.StatusForbidden {
+		if rec := owuiCall(s, alice, r.method, r.path+r.query, strings.NewReader(r.body), headers); rec.Code == http.StatusForbidden {
 			t.Errorf("%s on alice's own collection: %s", r.path, rec.Body.String())
 		}
 	}
@@ -155,6 +165,10 @@ func TestDicomReadsOnlyPermittedCollections(t *testing.T) {
 type fakeDicomRequest struct{ err error }
 
 func (f fakeDicomRequest) validate() error { return f.err }
+
+func (f fakeDicomRequest) collectionName() string { return "docs" }
+
+func (f fakeDicomRequest) action() string { return "fake" }
 
 // fakeDicomEndpoint runs a function in place of a module's.
 func fakeDicomEndpoint(req fakeDicomRequest, run func(context.Context, fakeDicomRequest) (string, error)) dicomEndpoint[fakeDicomRequest, string] {

@@ -48,7 +48,7 @@ var mcpToolAccessRules = map[string]accessRule{
 	"semantic_search":     ruleRead,
 	"full_text_search":    ruleRead,
 	"hybrid_search":       ruleRead,
-	"cross_search":        ruleRead,
+	"cross_search":        ruleCross,
 	"autocomplete":        ruleRead,
 	"aggregate":           ruleRead,
 	"classify_document":   ruleRead,
@@ -57,17 +57,18 @@ var mcpToolAccessRules = map[string]accessRule{
 	"code_symbol":         ruleRead,
 	"code_search":         ruleRead,
 	"search_advisor":      ruleRead,
-	"get_indexing_status": ruleRead,
+	"get_indexing_status": {class: accessCollection, op: PermRead, serverWide: collectionInBody}, // none named: the server's queue
 	"geo_search":          ruleRead,
 	"geo_within":          ruleRead,
 	"geo_polygon":         ruleRead,
 	"run_eval":            ruleRead,
 	"add_eval_query":      ruleWrite,
-	"bulk_ingest_list":    ruleRead, // none named: every job
+	"bulk_ingest_list":    {class: accessCollection, op: PermRead, serverWide: collectionInBody}, // none named: every job
 	"dicom_timeline":      ruleRead,
 	"dicom_image":         ruleRead,
 	"dicom_measure":       ruleRead,
 	"dicom_compare":       ruleRead,
+	"dicom_segment":       ruleWrite,
 
 	// Reference collections, every one of them unless some are named.
 	"reference_search":       referenceRule,
@@ -89,8 +90,8 @@ var mcpToolAccessRules = map[string]accessRule{
 	"delete_stopwords":      ruleWrite,
 	"get_collection_config": ruleRead,
 	"set_collection_config": ruleWrite,
-	"register_webhook":      ruleWrite, // its collection, "*" when none
-	"list_curation_rules":   ruleRead,  // none named: every rule
+	"register_webhook":      {class: accessCollection, op: PermWrite, serverWide: collectionInBody}, // its collection, "*" when none
+	"list_curation_rules":   {class: accessCollection, op: PermRead, serverWide: collectionInBody},  // none named: every rule
 	"create_curation_rule":  ruleWrite,
 
 	// Every collection at once (none of these filters by tenant), or a job,
@@ -160,7 +161,8 @@ var mcpToolAccessRules = map[string]accessRule{
 }
 
 // referenceRule reads the named collections, or every reference collection.
-var referenceRule = accessRule{class: accessCollection, op: PermRead, fallback: []string{rolePrefix + CodeRoleReference}}
+var referenceRule = accessRule{class: accessCollection, op: PermRead, fallback: []string{rolePrefix + CodeRoleReference},
+	serverWide: collectionInList, roles: true}
 
 // authorizeTool applies a tool's rule to its arguments. A custom tool passes
 // here and is gated as the action it calls, in the same context — so under
@@ -174,7 +176,7 @@ func (s *Server) authorizeTool(ctx context.Context, name string, args map[string
 			return nil // a custom tool, or an unknown one the dispatcher refuses
 		}
 	}
-	return s.authorizeMCP(ctx, name, rule, collectionsFromArgs(args))
+	return s.authorizeMCP(ctx, name, rule, rule.heldTo(toolRequestNames(args)))
 }
 
 // authorizeResource applies the rule of a resource URI: a document or a

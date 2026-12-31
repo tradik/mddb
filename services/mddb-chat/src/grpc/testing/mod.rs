@@ -50,6 +50,10 @@ pub(super) struct FakeState {
     /// What every search returns: key, content, score. An empty key is a hit
     /// without a document.
     pub hits: Vec<(String, String, f32)>,
+    /// The `kind` of a hit's document, by key.
+    pub kinds: HashMap<String, String>,
+    /// What `ListFeatures` names as kept from model providers.
+    pub excluded_kinds: Vec<String>,
     /// When set, every gRPC call fails with this code.
     pub failing: Option<tonic::Code>,
     pub login: Login,
@@ -81,6 +85,8 @@ impl FakeMddbd {
             prompts: HashMap::new(),
             collections: HashMap::new(),
             hits: Vec::new(),
+            kinds: HashMap::new(),
+            excluded_kinds: Vec::new(),
             failing: None,
             login: Login::Token("fake-token".to_string()),
             features: FakeFeatures::Unimplemented,
@@ -178,6 +184,11 @@ impl FakeMddbd {
             .iter()
             .map(|(key, content, score)| (key.to_string(), content.to_string(), *score))
             .collect();
+    }
+
+    /// Gives the document of the hit `key` a `kind`.
+    pub fn set_kind(&self, key: &str, kind: &str) {
+        self.state().kinds.insert(key.to_string(), kind.to_string());
     }
 
     pub fn fail_with(&self, code: Option<tonic::Code>) {

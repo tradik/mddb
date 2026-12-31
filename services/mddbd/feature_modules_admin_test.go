@@ -181,3 +181,10 @@ func TestSwitchedOffFTSTuningStillExpandsSynonyms(t *testing.T) {
 		t.Errorf("stored synonyms still expand a query while the module is off: %d %s", rec.Code, rec.Body.String())
 	}
 }
+
+// Replication and health belong to no module.
+func TestRPCFeatureOfOtherServices(t *testing.T) {
+	if got := rpcFeature("/grpc.health.v1.Health/Check"); got != "" {
+		t.Errorf("a health check is part of %q", got)
+	}
+}
