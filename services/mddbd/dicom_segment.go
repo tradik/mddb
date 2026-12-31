@@ -14,6 +14,7 @@ import (
 )
 
 // POST /v1/dicom/segment and the dicom_segment tool: grow a region from seeds,
+// find an organ (dicom_locate.go) or take a dense focus (dicom_focus.go),
 // measure it and store it as a mask of the series.
 
 const dicomMaxSeeds = 16
@@ -32,10 +33,18 @@ type dicomSeed struct {
 type dicomSegmentRequest struct {
 	Collection string `json:"collection"`
 	Key        string `json:"key"`
-	Label      string `json:"label"`
+	// Organ is one of package locate, in place of seeds and values.
+	Organ string `json:"organ,omitempty"`
+	// Focus is a dense focus of another mask, in place of seeds and values.
+	Focus *dicomFocusRequest `json:"focus,omitempty"`
+	// Prefer says whose outline of Organ is wanted: builtin, the default, or
+	// segmenter (dicom_segment_organ.go).
+	Prefer string `json:"prefer,omitempty"`
+	// Label may be left out with Organ and Focus.
+	Label string `json:"label,omitempty"`
 	// Name makes the key of the mask, in place of the label.
 	Name  string      `json:"name,omitempty"`
-	Seeds []dicomSeed `json:"seeds"`
+	Seeds []dicomSeed `json:"seeds,omitempty"`
 	// HuMin and HuMax, both included, or Tolerance around the values at the
 	// seeds.
 	HuMin     *int `json:"huMin,omitempty"`
@@ -59,8 +68,22 @@ func (q *dicomSegmentRequest) validate() (err error) {
 	if err := cmp.Or(checkDicomSeries(q.Collection, q.Key), checkDicomText("name", q.Name, dicomMaxLabel, false)); err != nil {
 		return err
 	}
+	if err := q.checkPrefer(); err != nil {
+		return err
+	}
+	if q.Focus != nil {
+		return q.checkFocus()
+	}
+	if q.Organ != "" {
+		if err := q.checkOrgan(); err != nil {
+			return err
+		}
+	}
 	if q.Label, q.slug, err = dicomMaskNames(q.Label, q.Name); err != nil {
 		return err
+	}
+	if q.Organ != "" {
+		return nil
 	}
 	if len(q.Seeds) == 0 || len(q.Seeds) > dicomMaxSeeds {
 		return dicomInvalid("seeds must hold 1 to %d voxels", dicomMaxSeeds)
@@ -114,6 +137,17 @@ func (s *Server) dicomSegment(ctx context.Context, req *dicomSegmentRequest) (*d
 	defer cancel()
 	memory := &dicomMemory{}
 	defer memory.release()
+	if req.Focus != nil {
+		focus, err := s.extractFocus(ctx, req, memory)
+		if err != nil {
+			return nil, explain(err)
+		}
+		return s.storedDicomMask(ctx, req.Collection, req.Key, focus)
+	}
+	if req.Organ != "" {
+		answer, err := s.segmentOrgan(ctx, req, memory)
+		return answer, explain(err)
+	}
 	var grown *dicomNewMask
 	err := s.readDicomSeries(ctx, req.Collection, req.Key, func(series *dicomSeries) (err error) {
 		grown, err = series.grow(ctx, req, memory)

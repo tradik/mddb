@@ -10,9 +10,10 @@
 #   3. shards are within one group of an even split
 #   4. a pattern for 3,000 names stays far below Windows' 32 KB command line
 #   5. a bad shard index is refused
+#   6. the slow imaging tests are spread over the shards
 # Merging:
-#   6. a block from two shards is counted once, covered if either covered it
-#   7. profiles in different modes are refused
+#   7. a block from two shards is counted once, covered if either covered it
+#   8. profiles in different modes are refused
 #
 set -euo pipefail
 
@@ -39,6 +40,18 @@ trap 'rm -rf "${TMP}"' EXIT
 	echo "ok  	mddb	0.1s"   # go test -list prints this; it is not a test
 } >"${TMP}/names"
 grep -cE '^(Test|Fuzz|Example)' "${TMP}/names" >"${TMP}/total"
+
+# 6: sixty slow tests among 600 others.
+{
+	for i in $(seq 1 600); do echo "TestOther${i}"; done
+	for i in $(seq 1 60); do echo "TestDicomCase${i}"; done
+} >"${TMP}/slow"
+spread=1
+for i in 1 2 3; do
+	slow="$(grep -cE "$(python3 "${SHARD}" 3 "${i}" <"${TMP}/slow" | sed "s,?:,,")" <(grep Dicom "${TMP}/slow") || true)"
+	[[ "${slow}" -ge 10 && "${slow}" -le 30 ]] || spread=0
+done
+if [[ "${spread}" == 1 ]]; then ok "slow tests spread over the shards"; else bad "slow tests spread over the shards"; fi
 
 # 1–3: partition and balance, checked with Python's regex engine (RE2 agrees
 # for these patterns: no back-references, no look-around).
@@ -78,14 +91,14 @@ if python3 "${SHARD}" 3 4 <"${TMP}/names" >/dev/null 2>&1; then bad "index 4 of 
 if python3 "${SHARD}" x 1 <"${TMP}/names" >/dev/null 2>&1; then bad "non-numeric shards accepted"; else ok "non-numeric shards refused"; fi
 if [[ "$(python3 "${SHARD}" 3 3 </dev/null)" == '^$' ]]; then ok "an empty list selects nothing"; else bad "empty list"; fi
 
-# 6: merging.
+# 7: merging.
 printf 'mode: atomic\nmddb/a.go:1.1,2.2 1 0\nmddb/a.go:3.1,4.2 2 5\n' >"${TMP}/p1"
 printf 'mode: atomic\nmddb/a.go:1.1,2.2 1 3\nmddb/a.go:3.1,4.2 2 0\nmddb/b.go:1.1,2.2 1 0\n' >"${TMP}/p2"
 bash "${MERGE}" "${TMP}/merged" "${TMP}/p1" "${TMP}/p2"
 want=$'mode: atomic\nmddb/a.go:1.1,2.2 1 3\nmddb/a.go:3.1,4.2 2 5\nmddb/b.go:1.1,2.2 1 0'
 if [[ "$(cat "${TMP}/merged")" == "${want}" ]]; then ok "blocks counted once, covered if any shard covered them"; else bad "merged profile: $(cat "${TMP}/merged")"; fi
 
-# 7: mixed modes.
+# 8: mixed modes.
 printf 'mode: set\nmddb/a.go:1.1,2.2 1 1\n' >"${TMP}/p3"
 if bash "${MERGE}" "${TMP}/m2" "${TMP}/p1" "${TMP}/p3" 2>/dev/null; then bad "mixed modes merged"; else ok "mixed modes refused"; fi
 if bash "${MERGE}" "${TMP}/m3" 2>/dev/null; then bad "no inputs accepted"; else ok "no inputs refused"; fi

@@ -284,7 +284,7 @@ func TestDicomSegmentTool(t *testing.T) {
 	if got, _ := res["structuredContent"].(map[string]any); res["isError"] != true || got["status"] != http.StatusConflict || got["report"] == nil {
 		t.Errorf("air: %v", res)
 	}
-	if hints := mcpDicomSegmentTool(); hints.Name != "dicom_segment" || !reflect.DeepEqual(hints.InputSchema["required"], []string{"collection", "key", "label", "seeds"}) {
+	if hints := mcpDicomSegmentTool(); hints.Name != "dicom_segment" || !reflect.DeepEqual(hints.InputSchema["required"], []string{"collection", "key"}) {
 		t.Errorf("%+v", hints.InputSchema["required"])
 	}
 }

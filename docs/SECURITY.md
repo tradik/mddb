@@ -50,7 +50,7 @@ The environment variables are specified in [docs/config.md](config.md) and the e
 
 **How to enable.** Set `MDDB_AUDIT_ENABLED=true`. The manager buffers events in memory and flushes asynchronously to a dedicated `audit` BoltDB bucket, so hot-path handlers never block on disk I/O. Query via admin-only `GET /v1/audit?from=…&to=…&actor=…&action=…&result=…&limit=…`. Retention defaults to 90 days (`MDDB_AUDIT_RETENTION_DAYS`); an hourly trimmer deletes events past the cutoff. See [config.md#audit-log-iso-27001--soc-2](config.md#audit-log-iso-27001--soc-2).
 
-**Medical imaging events.** Requests to `/v1/dicom/*`, calls of the `dicom_*` tools and imports are recorded as `dicom.timeline`, `dicom.image`, `dicom.measure`, `dicom.compare`, `dicom.surface`, `dicom.segment`, `dicom.mask`, `dicom.describe` and `dicom.import`, reads included.
+**Medical imaging events.** Requests to `/v1/dicom/*`, calls of the `dicom_*` tools and imports are recorded as `dicom.collections`, `dicom.timeline`, `dicom.image`, `dicom.measure`, `dicom.compare`, `dicom.surface`, `dicom.region`, `dicom.segment`, `dicom.review`, `dicom.spine`, `dicom.spine.compare`, `dicom.aorta`, `dicom.aorta.compare`, `dicom.body`, `dicom.body.compare`, `dicom.wall`, `dicom.wall.compare`, `dicom.bowel`, `dicom.bowel.compare`, `dicom.vessels`, `dicom.vessels.compare`, `dicom.report`, `dicom.mask`, `dicom.describe`, `dicom.explain`, `dicom.explain.approve`, `dicom.explanations` and `dicom.import`, reads included.
 
 | Field | Content |
 |---|---|
@@ -58,9 +58,9 @@ The environment variables are specified in [docs/config.md](config.md) and the e
 | `resource` | The path of the route, or the name of the tool |
 | `collection`, `ip`, `userAgent` | As for other events; `userAgent` over REST only |
 | `result` | `ok` or `fail`. Requests refused for missing rights are `fail` |
-| `detail` | JSON with `status`, and with `subjectId` and `apiKeyId` when they are known. When `dicom.describe` sent images to the model, also `images` (their number) and `model` |
+| `detail` | JSON with `status`, and with `subjectId` and `apiKeyId` when they are known. When `dicom.describe` sent images to the model, also `images` (their number) and `model`; when `dicom.explain` sent results to it, also `model` |
 
-An import gives one event per study, and one event without a subject when the whole request is refused. While the module is on, any upload refused before its files are read is recorded as a failed `dicom.import`. The events hold no UIDs, document keys or patient names. Making a mask, storing a description and importing also give the usual `write.*` event. Requests that fail before the server knows what they ask for are not recorded: a malformed body, a write on a read-only server, a request over a tenant's limit, and a tool the caller's toolset hides.
+An import gives one event per study, and one event without a subject when the whole request is refused. While the module is on, any upload refused before its files are read is recorded as a failed `dicom.import`. The events hold no UIDs, document keys or patient names. Making a mask, storing a description or an explanation, and importing also give the usual `write.*` event. Requests that fail before the server knows what they ask for are not recorded: a malformed body, a write on a read-only server, a request over a tenant's limit, and a tool the caller's toolset hides.
 
 **Known limitations.** The audit stream is local-only. Forwarding to a central SIEM is an operator responsibility; typical patterns are a sidecar that polls `GET /v1/audit` on a watermark, or a BoltDB tail reader. The in-memory buffer holds 1024 events. When it is full, further events are lost, and the `dropped` counter in the answer of `GET /v1/audit` rises. Treat any non-zero value as a capacity signal.
 
@@ -171,7 +171,7 @@ off by default and answers `403` on a server without authentication, unless
 `MDDB_DICOM_ALLOW_NO_AUTH=true`.
 
 The stored data is pseudonymised and still belongs to a person. The patient's
-name, ID and birth date, the free-text descriptions and the original file are
+name, ID, birth date, sex and age band, the free-text descriptions and the original file are
 not stored by default. Study dates and UIDs are, and they lead back to the
 source system. A picture can have a name burned into it, and the images or the
 surface of a head scan can show a face. Whoever has
@@ -187,10 +187,14 @@ also when the collection is encrypted:
 - document keys, which contain the study and series UIDs, and the labels of
   masks;
 - the metadata index with every key and value: subject IDs, study dates, body
-  parts, and the patient's name, ID and birth date when
-  `MDDB_DICOM_KEEP_IDENTIFIERS=true`;
+  parts, the patient's name, ID and birth date when
+  `MDDB_DICOM_KEEP_IDENTIFIERS=true`, and the sex, age band, weight and height when
+  `MDDB_DICOM_KEEP_DEMOGRAPHICS=true`;
+- [clinical events](DICOM.md#clinical-events) with their notes and results,
+  [patient facts](DICOM.md#patient-facts), and stored
+  calculations, which are metadata too;
 - the full-text index of the generated text, of findings and of machine-written
-  descriptions, and vectors when
+  descriptions and explanations, and vectors when
   `MDDB_DICOM_EMBED=true`.
 
 To protect these too, encrypt the disk and the backups. An upload is
@@ -204,9 +208,11 @@ carry `Cache-Control: no-store`.
 
 An MCP client passes what it gets to its model. `MDDB_DICOM_BURNED_IN` decides
 which images MCP clients receive
-([DICOM-API.md](DICOM-API.md#images-for-an-ai-client)), and stored names, IDs
-and birth dates are left out of MCP answers unless
-[`MDDB_DICOM_MCP_IDENTIFIERS=true`](config.md#medical-imaging-dicom).
+([DICOM-API.md](DICOM-API.md#images-for-an-ai-client)), and stored names, IDs,
+birth dates, sexes, age bands, weights and heights, and the patient facts and results a
+clinician entered, are left out of MCP answers unless
+[`MDDB_DICOM_MCP_IDENTIFIERS=true`](config.md#medical-imaging-dicom). Notes and other
+text a clinician typed are never sent to an MCP client.
 
 With `MDDB_DICOM_DESCRIBE=true` and a describing model configured, users with
 `write` can send images of a patient to the provider of that model
@@ -214,7 +220,10 @@ With `MDDB_DICOM_DESCRIBE=true` and a describing model configured, users with
 default, needs authentication, and uses no other provider's settings. Series
 marked as containing burned-in text are refused, and those that show a head or a
 face unless the request allows them. MCP clients have no tool for it, and the
-audit log records how many images went to which model.
+audit log records how many images went to which model. The same setting lets them
+have results explained to the patient: the measurements then go to that model, without
+images, keys, dates and facts about the patient
+([what is sent](DICOM.md#explanation-for-the-patient)).
 
 Documents of the module go to the embedding, reranking and chat providers only
 with `MDDB_DICOM_EMBED=true`, and pixels never go to these. An `mddb-chat` older than

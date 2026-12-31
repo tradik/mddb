@@ -36,6 +36,7 @@ func (s *Server) handleUpdate(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	patch.actor = s.dicomActor(r.Context())
 	saved, err := s.updateDocument(collection, key, lang, patch)
 	if err != nil {
 		writeDocWriteError(w, err)

@@ -6,8 +6,9 @@ import { MAX_SURFACES } from './mesh-gpu';
 const models = withIds([{ date: '2026-01-01' }, { date: '2026-03-01' }, { date: '2026-02-01' }]);
 const [jan, mar, feb] = models.map(({ id }) => id);
 
-test('there is a colour for every surface', () => {
-  expect(new Set(SLOT_COLORS).size).toBe(MAX_SURFACES);
+test('every slot has its own colour, and the 3D view can draw them all', () => {
+  expect(new Set(SLOT_COLORS).size).toBe(SLOT_COLORS.length);
+  expect(SLOT_COLORS.length).toBeLessThanOrEqual(MAX_SURFACES);
 });
 
 test('ids do not depend on the URL and tell two studies of one day apart', () => {

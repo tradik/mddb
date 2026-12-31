@@ -1,11 +1,8 @@
-import { isUsable, seriesLabel, unusableReason } from '../lib/dicom-format';
+import { isUsable, seriesName, unusableReason } from '../lib/dicom-format';
 import { pressedClass, secondaryButton } from './training-styles';
 
-/** What tells a series from the others of its study: its description, or its properties. */
-const rowLabel = ({ description, modality, bodyPart, sliceCount, kernel }) => description || seriesLabel({ modality, bodyPart, sliceCount, kernel });
-
 function SeriesRow({ series, isMain, isBeside, onOpen, onBeside }) {
-  const label = rowLabel(series);
+  const label = seriesName(series);
   const reason = isUsable(series) ? null : unusableReason(series);
   const slices = series.sliceCount === 1 ? '1 image' : `${series.sliceCount} slices`;
   return (

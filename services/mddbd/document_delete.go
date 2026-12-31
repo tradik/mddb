@@ -180,6 +180,8 @@ func (s *Server) cleanUpDeleted(collection string, deleted []deletedDoc) {
 	for _, d := range deleted {
 		ids = append(ids, d.docID)
 		s.dropDocumentVectors(collection, d.docID)
+		s.deleteAnalysesOf(collection, &d.doc) // what was measured in an image series
+		s.deleteAttachmentsOf(collection, &d.doc)
 		// Automation triggers (before FTS cleanup so doc is still searchable)
 		if s.AutomationManager != nil && env("MDDB_TRIGGERS", "false") == "true" {
 			go s.AutomationManager.EvaluateTriggers(collection, d.doc, "delete")

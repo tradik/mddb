@@ -21,7 +21,7 @@ import (
 const dicomMCPImageMaxSize = 1536
 
 // dicomMaskMeaning keeps a client from taking a mask for more than it is.
-const dicomMaskMeaning = "A mask is a region grown from a caller's seed or imported, a candidate for review and not a recognised organ."
+const dicomMaskMeaning = "A mask is a region the server found, one grown from a caller's seed or an imported one: a candidate for review."
 
 // mcpDicomTools are the tools of the toolset.
 func mcpDicomTools() []MCPTool {

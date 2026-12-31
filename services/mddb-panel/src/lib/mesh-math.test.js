@@ -1,7 +1,7 @@
 // Camera arithmetic: what lands where on the screen, in clip coordinates.
 import { describe, test, expect } from 'vitest';
 import {
-  MAX_PITCH, boundingSphere, cameraAxes, cameraMatrix, dot, fitCamera, looksPast, multiply, orbitCamera, panCamera, zoomCamera,
+  MAX_PITCH, boundingSphere, cameraAxes, cameraMatrix, dot, fitCamera, looksPast, multiply, orbitCamera, panCamera, pictureOf, turnedCamera, zoomCamera,
 } from './mesh-math';
 
 const camera = { target: [0, 0, 0], distance: 2, yaw: 0, pitch: 0 };
@@ -89,4 +89,20 @@ describe('bounds', () => {
     expect(looksPast(camera, { centre: [0.5, 0, 0], radius: 1 })).toBe(false);
     expect(looksPast(camera, { centre: [5, 0, 0], radius: 1 })).toBe(true);
   });
+});
+
+test('turnedCamera looks from another side and stays below the poles', () => {
+  expect(turnedCamera(camera, 1, 9)).toEqual({ ...camera, yaw: 1, pitch: MAX_PITCH });
+});
+
+test('pictureOf puts points where the camera matrix does', () => {
+  const view = { target: [0.1, 0, 0.2], distance: 2, yaw: 0.6, pitch: 0.3 };
+  const { project: placeOf, metresPerPixel } = pictureOf(view, 600, 400);
+  const point = [0.3, -0.2, 0.4];
+  const [x, y] = project(point, view, 1.5);
+  expect(placeOf(point).x).toBeCloseTo((x + 1) * 300);
+  expect(placeOf(point).y).toBeCloseTo((1 - y) * 200);
+  const { right } = cameraAxes(view);
+  const beside = view.target.map((value, axis) => value + right[axis] * metresPerPixel * 10);
+  expect(placeOf(beside).x).toBeCloseTo(310);
 });

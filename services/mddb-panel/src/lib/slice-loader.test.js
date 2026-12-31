@@ -93,10 +93,11 @@ describe('moving on', () => {
     await answer(1);
     const { bitmap } = loader.shown('a');
     loader.drop('a');
-    expect(bitmap.close).toHaveBeenCalled();
+    expect(bitmap.close).not.toHaveBeenCalled(); // a pane of the same name may still draw it once
     expect(call(2).signal.aborted).toBe(true);
     call(2).fail(new Error('aborted'));
-    await flush();
+    await flush(1);
+    expect(bitmap.close).toHaveBeenCalled();
     expect([loader.shown('a'), loader.allShown()]).toEqual([null, []]);
     loader.drop('never wanted');
   });

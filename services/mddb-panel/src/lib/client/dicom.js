@@ -78,9 +78,12 @@ export const dicomMethods = {
     return postJson(this, '/dicom/compare', { collection, series, label, baseline, minChangePercent }, { signal });
   },
 
-  /** The address of a surface, of a range or of `mask`, for fetchDicomSurface. */
-  dicomSurfaceUrl({ collection, key, huMin, huMax, mask }) {
-    return this.baseUrl + withQuery('/dicom/surface', { collection, key, huMin, huMax, mask });
+  /**
+   * The address of a surface, of a range or of `mask`, for fetchDicomSurface.
+   * `reference`, a mask of another date, puts it into the frame of that one.
+   */
+  dicomSurfaceUrl({ collection, key, huMin, huMax, mask, reference }) {
+    return this.baseUrl + withQuery('/dicom/surface', { collection, key, huMin, huMax, mask, reference });
   },
 
   /** The bytes of the GLB file at an address from dicomSurfaceUrl. */

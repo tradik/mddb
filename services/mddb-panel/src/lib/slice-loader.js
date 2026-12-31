@@ -146,10 +146,15 @@ export function createSliceLoader(fetchSlice) {
       pump();
     },
 
-    /** Forgets a pane with its requests and pictures. */
+    /**
+     * Forgets a pane with its requests and pictures. The pictures are closed
+     * a moment later: a pane mounted again under the same name has them in
+     * its render and still draws them once.
+     */
     drop(name) {
       abort(name, () => false);
-      panes.get(name)?.kept.forEach((entry) => entry.bitmap?.close());
+      const kept = [...(panes.get(name)?.kept.values() ?? [])];
+      setTimeout(() => kept.forEach((entry) => entry.bitmap?.close()));
       panes.delete(name);
       notify();
       pump();

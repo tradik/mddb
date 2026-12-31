@@ -6,24 +6,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>MDDB Imaging Viewer</title>
 
-    <!-- The colour theme before the first paint: that of the system. Same key
-         and rules as the shared src/lib/theme.js of the panel, which takes over
-         once the app runs. -->
-    <script>
-      (function (w, d) {
-        var theme = 'system';
-        try { theme = w.localStorage.getItem('mddb.theme') || 'system'; } catch (e) { /* no storage */ }
-        var dark = theme === 'dark';
-        if (theme !== 'dark' && theme !== 'light') {
-          try { dark = w.matchMedia('(prefers-color-scheme: dark)').matches; } catch (e) { /* no matchMedia */ }
-        }
-        d.documentElement.classList.toggle('dark', dark);
-      })(window, document);
-    </script>
+    <!-- Dark only: reading rooms are dark. -->
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#121212" />
+    <style>html { background: #000; }</style>
 
     <meta
       name="description"
-      content="Imaging viewer for MDDB: sign in and read CT and X-ray studies in three planes and 3D, measure them and compare dates."
+      content="Reading station for CT and X-ray studies stored in MDDB: three planes and 3D, organs extracted and followed over time, two dates laid over each other."
     />
     <!-- The viewer sits behind a login, so it should not be indexed; the tags
          below are for link previews in chat clients, not for search. -->
@@ -33,13 +23,13 @@
     <meta property="og:title" content="MDDB Imaging Viewer" />
     <meta
       property="og:description"
-      content="Sign in and read CT and X-ray studies stored in MDDB."
+      content="Read CT and X-ray studies in three planes and 3D, extract organs and compare dates."
     />
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:title" content="MDDB Imaging Viewer" />
     <meta
       name="twitter:description"
-      content="Sign in and read CT and X-ray studies stored in MDDB."
+      content="Read CT and X-ray studies in three planes and 3D, extract organs and compare dates."
     />
 
     <!-- Google Tag Manager — inert until a container is configured.

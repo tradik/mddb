@@ -1,0 +1,88 @@
+[
+  {
+    "id": "focusAtTreatedStone",
+    "name": "Focus seen again at the place of a stone treated with shock waves",
+    "description": "A dense focus was detected in a kidney before shock wave treatment, and one is detected at the same place at the last date.",
+    "preconditions": [
+      {"check": "treatment", "kinds": ["shockWave"]},
+      {"check": "seenBeforeTreatment"},
+      {"check": "seenNow"},
+      {"check": "samePlace"}
+    ],
+    "hypotheses": [
+      {"id": "residualFragment", "name": "A fragment left by the treatment, grown or not", "prior": "priorResidual", "likelihood": ["fragmentRemains", "fragmentStays", "position", "scansIfPresent"]},
+      {"id": "newStone", "name": "A new stone after complete clearance", "prior": "priorCleared", "likelihood": ["recurrence", "newAtPlace", "scansIfNew"]},
+      {"id": "untouchedCalcification", "name": "A calcification the treatment did not touch", "prior": "priorUntouched", "likelihood": ["calcificationStays", "position", "scansIfPresent"]}
+    ],
+    "factors": [
+      {"id": "priorResidual", "name": "Prior: fragments were left", "class": "assumed",
+        "hint": "How likely fragments were left at the end of the treatment, before the later scans are considered. Look for the stone-free rate of the treatment for this size, density and place of the stone, and for any scan soon after the treatment. The three priors add up to one."},
+      {"id": "priorCleared", "name": "Prior: the stone was cleared completely", "class": "assumed",
+        "hint": "How likely the kidney was free of stones after the treatment, before the later scans are considered. The same stone-free rate answers it. The three priors add up to one."},
+      {"id": "priorUntouched", "name": "Prior: the focus was never a stone the treatment could reach", "class": "assumed",
+        "hint": "How likely the treated focus was a calcification outside the collecting system, before the later scans are considered. Look at its place in the earlier scans. The three priors add up to one."},
+      {"id": "fragmentRemains", "name": "A fragment that was left is still in the kidney at the last date", "class": "published", "minYears": 0.6, "maxYears": 8,
+        "hint": "The share of patients with residual fragments who still have one after this time.",
+        "studies": [
+          {
+            "citation": {"authors": "Candau C, Saussine C, Lang H, Roy C, Faure F, Jacqmin D", "title": "Natural history of residual renal stone fragments after ESWL", "journal": "Eur Urol", "year": 2000, "volume": "37(1)", "pages": "18-22", "doi": "10.1159/000020093", "pmid": "10671779"},
+            "patients": 83,
+            "population": "Patients at one centre in France with isolated fragments of 4 mm or less, without infection, 3 months after the last session; median follow-up 40.6 months, range 7 to 96.",
+            "outcome": "Fragments still seen on renal tomography at the end of follow-up, whether smaller, unchanged or larger.",
+            "derivation": "The study reports 27 of 83 patients free of stones; the other 56 are counted here.",
+            "rates": [{"percent": 67.47}],
+            "checkedAgainst": "abstract"
+          },
+          {
+            "citation": {"authors": "Khaitan A, Gupta NP, Hemal AK, Dogra PN, Seth A, Aron M", "title": "Post-ESWL, clinically insignificant residual stones: reality or myth?", "journal": "Urology", "year": 2002, "volume": "59(1)", "pages": "20-24", "doi": "10.1016/s0090-4295(01)01494-7", "pmid": "11796273"},
+            "patients": 75,
+            "population": "Patients at one centre in India with fragments of less than 4 mm without symptoms; follow-up 6 to 60 months, mean 15.",
+            "outcome": "Fragments that did not pass by themselves during follow-up.",
+            "derivation": "The study reports spontaneous passage in 18 of 75 patients; the other 57 are counted here.",
+            "rates": [{"percent": 76.0}],
+            "checkedAgainst": "abstract"
+          },
+          {
+            "citation": {"authors": "Osman MM, Alfano Y, Kamp S, Haecker A, Alken P, Michel MS, Knoll T", "title": "5-year-follow-up of patients with clinically insignificant residual fragments after extracorporeal shockwave lithotripsy", "journal": "Eur Urol", "year": 2005, "volume": "47(6)", "pages": "860-864", "doi": "10.1016/j.eururo.2005.01.005", "pmid": "15925084"},
+            "patients": 173,
+            "population": "Patients at one centre in Germany released with fragments of 4 mm or less in the kidney or ureter; mean follow-up 4.9 years, by questionnaire. Fragments were counted at release, earlier than in the first study.",
+            "outcome": "Fragments that led to a stone again and to another treatment. In all other patients they passed within weeks and no stone came back within 5 years.",
+            "rates": [{"percent": 21.4}],
+            "checkedAgainst": "abstract"
+          }
+        ]},
+      {"id": "fragmentStays", "name": "A fragment that is still in the kidney lies at the place of the treated stone", "class": "assumed",
+        "hint": "The share of fragments that remain in the calyx of the treated stone and do not settle elsewhere in the kidney. Look for studies that report the place of fragments before and after."},
+      {"id": "recurrence", "name": "A new stone forms in the treated kidney by the last date", "class": "published", "cumulative": true,
+        "hint": "The cumulative rate of new stones in the treated kidney after complete clearance, for this time.",
+        "studies": [
+          {
+            "citation": {"authors": "Tashiro K, Iwamuro S, Nakajo H, Hatano T, Furuta A, Noda K, Kawashima A", "title": "Stone recurrence after stone free status with extracorporeal shock wave lithotripsy", "journal": "Nihon Hinyokika Gakkai Zasshi", "year": 1997, "volume": "88(3)", "pages": "434-438", "doi": "10.5980/jpnjurol1989.88.434", "pmid": "9125868"},
+            "patients": 395,
+            "population": "Patients at one centre in Japan who were free of stones after shock wave treatment and followed for more than 6 months.",
+            "outcome": "A stone on the treated side on a plain radiograph or in ultrasound.",
+            "derivation": "The study reports 96.5, 78.8 and 65.3 % free of recurrence on the treated side after 1, 3 and 5 years; the rates here are 100 % less these.",
+            "rates": [{"years": 1, "percent": 3.5}, {"years": 3, "percent": 21.2}, {"years": 5, "percent": 34.7}],
+            "checkedAgainst": "abstract"
+          },
+          {
+            "citation": {"authors": "Kamihira O, Ono Y, Katoh N, Yamada S, Mizutani K, Ohshima S", "title": "Long-term stone recurrence rate after extracorporeal shock wave lithotripsy", "journal": "J Urol", "year": 1996, "volume": "156(4)", "pages": "1267-1271", "doi": "10.1016/s0022-5347(01)65566-6", "pmid": "8808851"},
+            "patients": 903,
+            "population": "Patients at one centre in Japan without fragments 3 months after shock wave treatment; mean follow-up 25 months.",
+            "outcome": "A stone on the treated side on a plain radiograph or urogram, by the Kaplan-Meier method.",
+            "rates": [{"years": 1, "percent": 6.7}, {"years": 3, "percent": 28.0}, {"years": 5, "percent": 41.8}],
+            "checkedAgainst": "abstract"
+          }
+        ]},
+      {"id": "newAtPlace", "name": "A new stone in this kidney lies at the place of the treated one", "class": "assumed",
+        "hint": "The share of new stones in a treated kidney that form in the same calyx, within the distance at which two places are followed as one. Other foci seen in this kidney belong into this estimate. Look for studies that report the calyx of the first and of the new stone."},
+      {"id": "calcificationStays", "name": "An untouched calcification is still seen at the last date", "class": "assumed",
+        "hint": "The share of calcifications of this size outside the collecting system that are found again in a later scan with these slices."},
+      {"id": "position", "name": "A focus that did not move is found within the matching distance", "class": "measured", "measure": "positionReproduced"},
+      {"id": "seenIfPresent", "name": "A focus that is there is marked in a scan", "class": "assumed",
+        "hint": "The share of foci of this size that are detected or show as raised density in scans like those between the treatment and the last date. Look for the detection rate by size and slice thickness."},
+      {"id": "scansIfPresent", "name": "The scans between show what they show, if the focus was there all the time", "class": "measured", "measure": "scansBetweenPresent", "uses": ["seenIfPresent"]},
+      {"id": "scansIfNew", "name": "The scans between show what they show, if the focus formed after the treatment", "class": "measured", "measure": "scansBetweenNew", "uses": ["seenIfPresent", "recurrence"]}
+    ]
+  }
+]

@@ -153,6 +153,141 @@ stops.
 Run it again: it sends every file once more, and files that are already stored
 are replaced.
 .PP
+.B mddb-cli dicom segment
+\fISERIES\fR \fB\-c\fR \fICOLLECTION\fR \fB\-\-organ\fR \fIORGAN\fR | \fB\-\-focus\fR \fIMASK\fR \fB\-\-at\fR \fISLICE\fR,\fIROW\fR,\fICOLUMN\fR [\fB\-\-name\fR \fINAME\fR]
+.PP
+Finds an organ in a CT of the abdomen and stores it as a mask. \fIORGAN\fR is
+liver, spleen, leftKidney, rightKidney or gallbladder. The server refuses when it
+is not sure of the organ. With \fB\-\-focus\fR it stores a dense focus that a
+review listed. \fB\-\-name\fR sets the last part of the key of the mask.
+.PP
+.B mddb-cli dicom review
+\fIMASK\fR \fB\-c\fR \fICOLLECTION\fR [\fB\-\-reference\fR \fIMASK\fR] [\fB\-\-novelty\fR] [\fB\-\-stone\-options\fR \fIJSON\fR] [\fB\-\-references\fR \fIall|none|IDS\fR]
+.PP
+Lists places in a mask for a clinician to look at: parts of another density,
+dense foci with a suggestion, the density of a liver, and the volume on each
+date. \fB\-\-reference\fR names the mask of another date, in whose axes
+\fB\-\-json\fR output then gives the places too. \fB\-\-novelty\fR adds regions
+unlike the rest of the organ. Dense foci of a kidney are also measured as possible
+stones and set against published success rates; \fB\-\-stone\-options\fR takes
+other marks and models as a JSON object. The list is not a diagnosis.
+.PP
+.B mddb-cli dicom report
+\fISTUDY\fR \fB\-c\fR \fICOLLECTION\fR [\fB\-\-deidentify\fR] [\fB\-\-measure\-missing\fR] [\fB\-\-reference\-collection\fR \fINAME\fR] [\fB\-\-references\fR \fIall|none|IDS\fR]
+.PP
+Prints everything measured about a study as text, or with \fB\-\-json\fR as
+JSON: the organs that have a mask, the findings with the decisions about them,
+and the changes since earlier dates, each number with its error.
+\fB\-\-deidentify\fR leaves out keys, the subject and dates.
+\fB\-\-reference\-collection\fR names a collection with studies of other
+subjects to compare the organs with.
+The analyses of a whole series are in the report where they were made;
+\fB\-\-measure\-missing\fR makes them first at every date up to this one,
+which takes up to 5 minutes. The report is not a diagnosis.
+.PP
+.B mddb-cli dicom events list
+\fB\-c\fR \fICOLLECTION\fR \fB\-\-subject\fR \fIID\fR [\fB\-\-versions\fR]
+.br
+.B mddb-cli dicom events add
+\fB\-c\fR \fICOLLECTION\fR \fB\-\-subject\fR \fIID\fR \fB\-\-date\fR \fIDATE\fR \fB\-\-kind\fR \fIKIND\fR [\fB\-\-side\fR \fISIDE\fR] [\fB\-\-organ\fR \fIORGAN\fR] [\fB\-\-finding\fR \fIKEY\fR] [\fB\-\-cleared\fR \fIyes|no|unknown\fR] [\fB\-\-test\fR \fITEST\fR] [\fB\-\-value\fR \fINUMBER\fR] [\fB\-\-unit\fR \fIUNIT\fR] [\fB\-\-study\fR \fIKEY\fR] [\fB\-\-event\fR \fIKEY\fR] [\fB\-\-note\fR \fITEXT\fR]
+.br
+.B mddb-cli dicom events remove
+\fIEVENT\fR \fB\-c\fR \fICOLLECTION\fR
+.PP
+Lists, adds and removes what clinicians enter about a subject, such as a
+treatment or a laboratory value. The date is YYYY-MM-DD, YYYY-MM or YYYY.
+\fB\-\-versions\fR also lists the earlier versions of each event.
+The kind \fInote\fR with \fB\-\-study\fR or \fB\-\-event\fR notes something about
+a study or an event.
+.PP
+.B mddb-cli dicom results list
+\fB\-c\fR \fICOLLECTION\fR \fB\-\-subject\fR \fIID\fR
+.br
+.B mddb-cli dicom results add
+\fB\-c\fR \fICOLLECTION\fR \fB\-\-subject\fR \fIID\fR \fB\-\-date\fR \fIDATE\fR \fB\-\-examination\fR \fITYPE\fR [\fB\-\-item\fR \fINAME=VALUE\fR [\fIUNIT\fR][,\fILOW..HIGH\fR][,\fIFLAG\fR]]... [\fB\-\-conclusion\fR \fITEXT\fR] [\fB\-\-study\fR|\fB\-\-event\fR|\fB\-\-finding\fR \fIKEY\fR]
+.br
+.B mddb-cli dicom results remove
+\fIRESULT\fR \fB\-c\fR \fICOLLECTION\fR
+.PP
+Lists, adds and removes the results of other examinations, such as a blood test.
+The range and the flag (low, normal, high or unknown) are those stated on the
+result.
+.PP
+.B mddb-cli dicom card
+\fB\-c\fR \fICOLLECTION\fR \fB\-\-subject\fR \fIID\fR [\fB\-\-deidentify\fR]
+.PP
+Prints everything known about a subject sorted by what it is about: facts, studies
+with their measurements and notes, events, and results with their values over time.
+.PP
+.B mddb-cli dicom facts show
+\fB\-c\fR \fICOLLECTION\fR \fB\-\-subject\fR \fIID\fR [\fB\-\-versions\fR|\fB\-\-needed\fR]
+.br
+.B mddb-cli dicom facts set
+\fB\-c\fR \fICOLLECTION\fR \fB\-\-subject\fR \fIID\fR \fIFACT\fR=\fIVALUE\fR[@\fIDATE\fR|@\fIYEAR\fR]...
+.PP
+Shows and sets facts about a patient, such as
+.BR patientHeightM=1.65@2024\-05\-01 ,
+which a report uses beside the measurements. A height, a weight and a waist need
+the date, YYYY-MM-DD; an operation or a diagnosis can have the year.
+\fB\-\-needed\fR shows the missing facts with the values of a report that need them.
+.PP
+.B mddb-cli dicom history
+\fB\-c\fR \fICOLLECTION\fR \fB\-\-subject\fR \fIID\fR [\fB\-\-deidentify\fR]
+.PP
+Prints the studies, events, decisions and stored calculations of a subject by
+date, then each organ and each finding over the studies. It measures nothing.
+\fB\-\-deidentify\fR leaves out keys, the subject, dates, notes and user names.
+.PP
+.B mddb-cli dicom hypotheses
+\fIMASK\fR \fB\-c\fR \fICOLLECTION\fR \fB\-\-subject\fR \fIID\fR [\fB\-\-at\fR \fISLICE,ROW,COLUMN\fR] [\fB\-\-set\fR \fIFACTOR=VALUE\fR]... [\fB\-\-scenario\fR \fIID\fR] [\fB\-\-store\fR] [\fB\-\-deidentify\fR]
+.PP
+Compares the explanations for a dense focus that is seen again after a
+treatment. Lines that start with "missing" name the inputs the clinician has to
+give. \fB\-\-set\fR gives one as a fraction of 1, as a value or as
+\fILOW..HIGH\fR. \fB\-\-store\fR stores the calculation. The result is for a
+clinician to assess and is not a diagnosis.
+.PP
+.B mddb-cli dicom spine\fR|\fBaorta\fR|\fBbody
+\fISERIES\fR \fB\-c\fR \fICOLLECTION\fR [\fB\-\-options\fR \fIJSON\fR] [\fB\-\-store\-masks\fR] [\fB\-\-references\fR \fIall|none|IDS\fR]
+.PP
+Measures the vertebrae and disc spaces, the diameters and the calcium of the
+aorta, or the size, fat and muscles of the trunk in a CT series. Lines that
+start with "to review" name places for a clinician to look at.
+\fB\-\-options\fR takes the options of the API as a JSON object.
+\fB\-\-store\-masks\fR stores the structures as masks of the series. Run
+\fBspine\fR before \fBbody\fR: it gives the level. The output is not a
+diagnosis, and an empty list does not mean that nothing is there.
+.PP
+.B mddb-cli dicom wall\fR|\fBbowel\fR|\fBvessels
+\fISERIES\fR \fB\-c\fR \fICOLLECTION\fR [\fB\-\-options\fR \fIJSON\fR] [\fB\-\-store\-masks\fR]
+.PP
+Lists places in the abdominal wall, measures the bowel, or follows the vessels in
+a CT series. The spine is measured first when that was not done. The bowel begins
+with how much of it was followed, and the vessels with the phase of the contrast
+agent, without which there are no branches. An empty list does not mean that
+nothing is there.
+.PP
+.B mddb-cli dicom wall\-compare\fR|\fBbowel\-compare\fR|\fBvessels\-compare
+\fIEARLIER\fR \fILATER\fR \fB\-c\fR \fICOLLECTION\fR [\fB\-\-options\fR \fIJSON\fR] [\fB\-\-compare\-options\fR \fIJSON\fR]
+.PP
+Measures two series of one subject and prints what changed.
+\fB\-\-compare\-options\fR is for the vessels only.
+.PP
+.B mddb-cli dicom references list
+.PP
+Lists the published values that
+.BR review ", " report ", " spine ", " aorta " and " body
+print beside their measurements, with ids and citations. \fB\-\-references\fR of
+those commands takes \fBall\fR, \fBnone\fR, or ids with commas between them.
+.PP
+.B mddb-cli dicom spine\-compare\fR|\fBaorta\-compare\fR|\fBbody\-compare
+\fIEARLIER\fR \fILATER\fR \fB\-c\fR \fICOLLECTION\fR [\fB\-\-options\fR \fIJSON\fR] [\fB\-\-compare\-options\fR \fIJSON\fR]
+.PP
+Measures two series of one subject and prints what changed.
+\fB\-\-compare\-options\fR, for the spine and the aorta, sets from which
+change on something is listed. \fBbody\-compare\fR needs \fBspine\fR to have
+been run on both series.
+.PP
 Characters that a terminal cannot print are shown as U+FFFD, and in
 \fB\-\-json\fR output as \eu escapes. See docs/DICOM.md.
 .SS reindex-swap

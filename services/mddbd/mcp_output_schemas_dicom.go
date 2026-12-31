@@ -36,8 +36,10 @@ func outAll(groups ...outProps) outProps {
 func outDicomTimeline() map[string]interface{} {
 	numbers := outArray(outType("number"))
 	finding := outAll(outTexts("key", "source", "reviewStatus", "text"), outIntegers("sliceIndex"))
-	mask := outAll(outTexts("key", "label", "method", "reviewStatus"), outIntegers("voxelCount"),
-		outNumbers("volumeMm3", "meanHu"), outIntegers("huMin", "huMax", "openingRadius"), outProps{"stale": outType("boolean")})
+	mask := outAll(outTexts("key", "label", "method", "reviewStatus", "organ", "located"), outIntegers("voxelCount"),
+		outNumbers("volumeMm3", "meanHu", "confidence"), outIntegers("huMin", "huMax", "openingRadius"),
+		outProps{"stale": outType("boolean"), "incomplete": outType("boolean"), "sizeMm": outArray(outType("number")), "focus": outMaskFocus()},
+		outErrors("volumeMm3", "meanHu", "maxDiameterMm"))
 	indexes := outArray(outType("integer"))
 	description := outAll(outTexts("key", "text", "model", "language", "orientation", "reviewStatus", "disclaimer"), outIntegers("createdAt"),
 		outProps{"sliceIndexes": indexes, "window": outObject(outNumbers("center", "width")), "stale": outType("boolean")})
@@ -54,7 +56,8 @@ func outDicomTimeline() map[string]interface{} {
 			"masks":          outArray(outObject(mask)),
 			"descriptions":   outArray(outObject(description)),
 		})
-	study := outAll(outTexts("key", "studyInstanceUid", "studyDate", "modality", "bodyPart", "description"),
+	study := outAll(outTexts("key", "studyInstanceUid", "studyDate", "modality", "bodyPart", "description", "patientSex", "patientAgeBand"),
+		outNumbers("patientWeightKg", "patientHeightM"),
 		outProps{"series": outArray(outObject(series))})
 	return outObject(outAll(outTexts("collection", "subjectId"), outIntegers("total"),
 		outProps{"truncated": outType("boolean"), "studies": outArray(outObject(study))}))
@@ -86,12 +89,31 @@ func outDicomSegment() map[string]interface{} {
 	report := outAll(outIntegers("min", "max", "voxels", "surfaceVoxels", "borderVoxels", "removedComponents", "removedVoxels"),
 		outNumbers("borderFraction"),
 		outSame("boolean", []string{"limitReached", "workLimitReached", "removedLimited", "paddingExcluded"}))
-	return outObject(outAll(outTexts("collection", "key", "seriesKey", "studyDate", "label", "method", "reviewStatus"),
-		outIntegers("voxelCount", "minHu", "maxHu"), outNumbers("volumeMm3", "meanHu", "sdHu"), outProps{
-			"bounds":  outObject(outProps{"slices": indices, "rows": indices, "columns": indices}),
-			"report":  outObject(report),
-			"caveats": outArray(outType("string")),
-		}))
+	return outObject(outAll(outTexts("collection", "key", "seriesKey", "studyDate", "label", "method", "reviewStatus", "organ", "located", "source", "structure"),
+		outIntegers("voxelCount", "minHu", "maxHu"), outNumbers("volumeMm3", "meanHu", "sdHu", "confidence"), outProps{
+			"model": outSegmenterModel(), "fallback": outObject(outTexts("reason", "message")),
+			"incomplete": outType("boolean"),
+			"sizeMm":     outArray(outType("number")),
+			"focus":      outMaskFocus(),
+			"seeds":      outArray(outObject(outIntegers("slice", "row", "column"))),
+			"checks":     outArray(outObject(outAll(outTexts("name", "statement"), outProps{"passed": outType("boolean")}))),
+			"bounds":     outObject(outProps{"slices": indices, "rows": indices, "columns": indices}),
+			"report":     outObject(report),
+			"caveats":    outArray(outType("string")),
+		}, outErrors("volumeMm3", "meanHu", "maxDiameterMm")))
+}
+
+// outRegistration says how one mask was laid on another, outOutline where they
+// differ.
+func outRegistration() map[string]interface{} {
+	return outObject(outAll(outTexts("status"), outNumbers("meanMm", "p95Mm", "rotationDegrees"),
+		outProps{"translationMm": outArray(outType("number"))}))
+}
+
+func outOutline() map[string]interface{} {
+	place := outObject(outAll(outNumbers("volumeMl", "maxMm"), outProps{"centreMm": outArray(outType("number"))}))
+	change := outObject(outAll(outNumbers("volumeMl", "maxMm"), outProps{"places": outArray(place)}))
+	return outObject(outAll(outNumbers("dice"), outProps{"grown": change, "shrunk": change}))
 }
 
 func outDicomCompare() map[string]interface{} {
@@ -102,13 +124,14 @@ func outDicomCompare() map[string]interface{} {
 			outNumbers("median", "mad", "low", "high", "z", "maxZ"))),
 		"threshold": outObject(outNumbers("changePercent", "limitPercent")),
 	}
-	change := outObject(outAll(point, outNumbers("value", "difference", "percent")))
+	change := outObject(outAll(point, outNumbers("value", "difference", "percent"),
+		outProps{"uncertainty": outError(), "beyondMeasurementError": outType("boolean")}))
 	reasons := outArray(outObject(outTexts("code", "statement")))
 	check := outAll(outTexts("code", "outcome", "reference", "value", "unit", "statement"), outNumbers("difference", "limit"))
 	measure := outAll(outTexts("measure", "basis", "statement"), outNumbers("value"), rule, outProps{
 		"kind":     outEnum(imgcompare.KindFraction, imgcompare.KindVolume, imgcompare.KindScalar),
 		"interval": outObject(outNumbers("min", "max")), "previous": change, "fromBaseline": change,
-		"reviewCandidate": outType("boolean"), "suppressedBy": texts,
+		"reviewCandidate": outType("boolean"), "suppressedBy": texts, "uncertainty": outError(), "withinMeasurementError": outType("boolean"),
 	})
 	summary := outAll(outTexts("statement"), outIntegers("points", "comparable", "flagSuppressed"), outProps{
 		"leftOut":        outArray(outObject(outAll(point, outProps{"reasons": reasons}))),
@@ -123,7 +146,10 @@ func outDicomCompare() map[string]interface{} {
 		"summary": outObject(summary),
 		"points": outArray(outObject(outAll(point, outTexts("status", "statement"), outProps{
 			"baseline": outType("boolean"), "comparability": outArray(outObject(check)), "checksPassed": texts,
-			"measures": outArray(outObject(measure)),
+			"measures": outArray(outObject(measure)), "registration": outRegistration(), "outline": outOutline(),
+			"focus": outObject(outAll(outNumbers("maxDiameterMm", "maxHu", "coreHu", "displacementMm"),
+				outProps{"sizeMm": outArray(outType("number")), "centreMm": outArray(outType("number"))},
+				outErrors("maxDiameterMm", "displacementMm"), outBeyond("displacementMm"))),
 		}))),
 	})
 }

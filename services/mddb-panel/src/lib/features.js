@@ -118,10 +118,14 @@ export function toFeatureMap(list = []) {
   return Object.fromEntries(list.map((f) => [f.name, f.enabled !== false]));
 }
 
+/** What the server can do in the module `dicom` beyond the module switch, off until it says so. */
+const DICOM_EXTRAS = ['dicomDescribe', 'dicomLocate', 'dicomReview', 'dicomNovelty', 'dicomReport', 'dicomExplain', 'dicomSpine', 'dicomAorta', 'dicomBody', 'dicomWall', 'dicomBowel', 'dicomVessels', 'dicomEvents', 'dicomFacts', 'dicomCard', 'dicomHypotheses', 'dicomStoneFacts', 'dicomReferences'];
+const NO_DICOM_EXTRAS = Object.fromEntries(DICOM_EXTRAS.map((name) => [name, false]));
+
 // One shared copy for every component: the menu, the page router and the
 // Features page see the same answer, and a change made on the Features page
 // reaches the menu at once.
-const initialState = { list: [], features: {}, dicomDescribe: false, version: 0, loading: false, loaded: false, error: null };
+const initialState = { list: [], features: {}, ...NO_DICOM_EXTRAS, version: 0, loading: false, loaded: false, error: null };
 let state = initialState;
 let inflight = null;
 const listeners = new Set();
@@ -150,10 +154,10 @@ export function loadFeatures() {
     .then(
       (data) => {
         const list = data?.features || [];
-        setState({ list, features: toFeatureMap(list), dicomDescribe: data?.dicomDescribe === true, version: data?.version || 0 });
+        setState({ list, features: toFeatureMap(list), ...Object.fromEntries(DICOM_EXTRAS.map((name) => [name, data?.[name] === true])), version: data?.version || 0 });
       },
       // On failure every module counts as on (backward compatible).
-      (error) => setState({ list: [], features: {}, dicomDescribe: false, error }),
+      (error) => setState({ list: [], features: {}, ...NO_DICOM_EXTRAS, error }),
     )
     .finally(() => {
       inflight = null;
@@ -173,7 +177,14 @@ export function resetFeatures() {
  * The module switches: `{ features, list, version, loading, error, reload }`.
  * `features` maps a module name to whether it is on; the first component to
  * mount starts the load. `dicomDescribe` is true when the server can have a
- * language model describe images, which needs more than the module.
+ * language model describe images, which needs more than the module;
+ * `dicomLocate` when it finds organs by itself, `dicomReview` when it lists
+ * areas of an organ for review, `dicomNovelty` when it also compares them by
+ * vectors, `dicomReport` when it puts everything about a study into a report,
+ * `dicomExplain` when it can draft an explanation for a patient, and
+ * `dicomSpine`, `dicomAorta`, `dicomBody`, `dicomWall`, `dicomBowel` and `dicomVessels` when it measures these. `dicomEvents` is for the history
+ * of a patient, `dicomFacts` for facts such as the height, `dicomHypotheses` for explanations of a finding, `dicomStoneFacts` for
+ * the measurements of a possible stone, and `dicomReferences` for published values beside measurements.
  */
 export function useFeatures() {
   const current = useSyncExternalStore(subscribe, snapshot);

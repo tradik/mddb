@@ -96,10 +96,15 @@ describe('useFeatures', () => {
   });
 
   test('says whether the server can describe images', async () => {
-    vi.mocked(mddbClient.listFeatures).mockResolvedValue({ features: [chat], dicomDescribe: true });
+    vi.mocked(mddbClient.listFeatures).mockResolvedValue({ features: [chat], dicomDescribe: true, dicomLocate: true, dicomNovelty: true, dicomReport: true, dicomExplain: true, dicomSpine: true, dicomBody: true, dicomWall: true, dicomEvents: true, dicomFacts: true, dicomCard: true, dicomStoneFacts: true, dicomVessels: true });
     const { result } = renderHook(() => useFeatures());
     expect(result.current.dicomDescribe).toBe(false);
     await waitFor(() => expect(result.current.dicomDescribe).toBe(true));
+    expect([result.current.dicomLocate, result.current.dicomReview, result.current.dicomNovelty, result.current.dicomReport, result.current.dicomExplain]).toEqual([true, false, true, true, true]);
+    expect([result.current.dicomSpine, result.current.dicomAorta, result.current.dicomBody]).toEqual([true, false, true]);
+    expect([result.current.dicomWall, result.current.dicomBowel, result.current.dicomCard]).toEqual([true, false, true]);
+    expect([result.current.dicomStoneFacts, result.current.dicomReferences, result.current.dicomVessels]).toEqual([true, false, true]);
+    expect([result.current.dicomEvents, result.current.dicomFacts, result.current.dicomHypotheses]).toEqual([true, true, false]);
   });
 
   test('a failed load leaves every module on and keeps the error', async () => {

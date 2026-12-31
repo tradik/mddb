@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"mddb/internal/imgcompare"
+	"mddb/internal/stats"
 )
 
 // Comparing masks: with a label, each series takes part with its mask of that
@@ -64,7 +65,7 @@ func (s *Server) attachMasks(q *dicomCompareRequest, series []*dicomCompared) er
 		if err != nil {
 			return dicomPixelError(c.entry, err)
 		}
-		c.masks = slices.DeleteFunc(masks, func(m dicomMaskInfo) bool { return m.checkSeries(&pixels.manifest) != nil })
+		c.masks = slices.DeleteFunc(currentLast(masks), func(m dicomMaskInfo) bool { return m.checkSeries(&pixels.manifest) != nil })
 	}
 	return nil
 }
@@ -123,6 +124,13 @@ func (d *dicomSelection) useMasks(wanted string) error {
 // howMade is the method with its parameters. Sizes of masks are compared
 // without a remark only when it is the same.
 func (i *dicomMaskInfo) howMade() string {
+	if m := i.model(); m != nil {
+		return fmt.Sprintf("outlined by the model %s, version %s", m.ID, m.Version)
+	}
+	if i.Organ != "" {
+		// The method is the same whatever values it found in each scan.
+		return "found by the server"
+	}
 	if g := i.Grown; g != nil {
 		return fmt.Sprintf("grown over %d to %d HU, opening radius %d", g.HuMin, g.HuMax, g.OpeningRadius)
 	}
@@ -162,6 +170,9 @@ func (s *Server) measureDicomMasks(ctx context.Context, collection string, serie
 			return err
 		}
 		c.point.Measurements = ranges.maskMeasurements(counted, mask.used(&m.reader.manifest), derefFloat64(dicomVoxelVolume(&m.reader.manifest), -1))
+		c.point.Measurements.Errors = map[string]*stats.Uncertainty{
+			imgcompare.KindVolume: mask.Errors.volumeMm3, imgcompare.KindScalar + ":" + dicomScalarMean: mask.Errors.meanHu,
+		}
 	}
 	return nil
 }

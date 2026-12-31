@@ -91,6 +91,28 @@ export function fitCamera(camera, sphere, aspect) {
 /** Whether the camera looks past the sphere, as after a change to a study placed elsewhere. */
 export const looksPast = (camera, sphere) => Math.hypot(...add(sphere.centre, camera.target, -1)) > sphere.radius;
 
+/** The camera looking from another side at what it looks at now. */
+export const turnedCamera = (camera, yaw, pitch) => ({ ...camera, yaw, pitch: clamp(pitch, -MAX_PITCH, MAX_PITCH) });
+
+/**
+ * How the camera sees a view of `width` × `height` pixels: `project(point)`
+ * is where a point of the world lies in it, `{ x, y }`, and `metresPerPixel`
+ * the scale at the camera's target.
+ */
+export function pictureOf(camera, width, height) {
+  const { right, up, forward } = cameraAxes(camera);
+  const eye = add(camera.target, forward, -camera.distance);
+  const perMetre = height / 2 / Math.tan(FIELD_OF_VIEW / 2);
+  return {
+    metresPerPixel: camera.distance / perMetre,
+    project(point) {
+      const from = add(point, eye, -1);
+      const scale = perMetre / dot(from, forward);
+      return { x: width / 2 + dot(from, right) * scale, y: height / 2 - dot(from, up) * scale };
+    },
+  };
+}
+
 /** Turns the scene by angles in radians: positive `right` and `down` follow a pointer moving right and down. */
 export const orbitCamera = (camera, right, down) => ({
   ...camera,

@@ -19,6 +19,36 @@ describe('JSON endpoints', () => {
     ['compare by label', (c) => c.compareDicom({ collection: 'c', series: ['a', 'b'], label: 'left' }), '/v1/dicom/compare', 'POST', { collection: 'c', series: ['a', 'b'], label: 'left' }],
     ['measure a box', (c) => c.measureDicom({ collection: 'c', key: 'k', box: { rows: { start: 1, end: 2 } } }), '/v1/dicom/measure', 'POST', { collection: 'c', key: 'k', box: { rows: { start: 1, end: 2 } } }],
     ['describe', (c) => c.describeDicom({ collection: 'c', key: 'k', slices: [3], language: 'en', other: 1 }), '/v1/dicom/describe', 'POST', { collection: 'c', key: 'k', slices: [3], language: 'en' }],
+    ['explain', (c) => c.explainDicom({ collection: 'c', key: 's', language: 'en', readingLevel: 'simple', other: 1 }), '/v1/dicom/explain', 'POST', { collection: 'c', key: 's', language: 'en', readingLevel: 'simple' }],
+    ['approve', (c) => c.approveDicomExplanation({ collection: 'c', key: 'k', text: 't' }), '/v1/dicom/explain/approve', 'POST', { collection: 'c', key: 'k', text: 't' }],
+    ['report', (c) => c.getDicomReport({ collection: 'c', study: 's', deidentify: true, referenceCollection: '' }), '/v1/dicom/report?collection=c&study=s&deidentify=true', 'GET'],
+    ['spine', (c) => c.getDicomSpine({ collection: 'c', key: 'k', storeMasks: true, other: 1 }), '/v1/dicom/spine', 'POST', { collection: 'c', key: 'k', storeMasks: true }],
+    ['aorta', (c) => c.getDicomAorta({ collection: 'c', key: 'k' }), '/v1/dicom/aorta', 'POST', { collection: 'c', key: 'k' }],
+    ['body', (c) => c.getDicomBody({ collection: 'c', key: 'k' }), '/v1/dicom/body', 'POST', { collection: 'c', key: 'k' }],
+    ['wall', (c) => c.getDicomWall({ collection: 'c', key: 'k' }), '/v1/dicom/wall', 'POST', { collection: 'c', key: 'k' }],
+    ['bowel', (c) => c.getDicomBowel({ collection: 'c', key: 'k' }), '/v1/dicom/bowel', 'POST', { collection: 'c', key: 'k' }],
+    ['wall over time', (c) => c.compareDicomWall({ collection: 'c', beforeKey: 'a', afterKey: 'b' }), '/v1/dicom/wall/compare', 'POST', { collection: 'c', beforeKey: 'a', afterKey: 'b' }],
+    ['bowel over time', (c) => c.compareDicomBowel({ collection: 'c', beforeKey: 'a', afterKey: 'b' }), '/v1/dicom/bowel/compare', 'POST', { collection: 'c', beforeKey: 'a', afterKey: 'b' }],
+    ['vessels', (c) => c.getDicomVessels({ collection: 'c', key: 'k' }), '/v1/dicom/vessels', 'POST', { collection: 'c', key: 'k' }],
+    ['vessels over time', (c) => c.compareDicomVessels({ collection: 'c', beforeKey: 'a', afterKey: 'b' }), '/v1/dicom/vessels/compare', 'POST', { collection: 'c', beforeKey: 'a', afterKey: 'b' }],
+    ['spine without published values', (c) => c.getDicomSpine({ collection: 'c', key: 'k', references: false }), '/v1/dicom/spine', 'POST', { collection: 'c', key: 'k', references: false }],
+    ['review without published values', (c) => c.reviewDicom({ collection: 'c', key: 'k', mask: 'm', references: false }), '/v1/dicom/review', 'POST', { collection: 'c', key: 'k', mask: 'm', references: false }],
+    ['report without published values', (c) => c.getDicomReport({ collection: 'c', study: 's', references: false }), '/v1/dicom/report?collection=c&study=s&references=false', 'GET'],
+    ['explain with published estimates', (c) => c.explainDicom({ collection: 'c', key: 's', includeOutcomeEstimates: true }), '/v1/dicom/explain', 'POST', { collection: 'c', key: 's', includeOutcomeEstimates: true }],
+    ['card', (c) => c.getDicomCard({ collection: 'c', subjectId: 's', deidentify: true }), '/v1/dicom/card?collection=c&subjectId=s&deidentify=true', 'GET'],
+    ['spine over time', (c) => c.compareDicomSpine({ collection: 'c', beforeKey: 'a', afterKey: 'b' }), '/v1/dicom/spine/compare', 'POST', { collection: 'c', beforeKey: 'a', afterKey: 'b' }],
+    ['events', (c) => c.getDicomEvents({ collection: 'c', subjectId: 's', history: true }), '/v1/dicom/events?collection=c&subjectId=s&history=true', 'GET'],
+    ['a new event', (c) => c.addDicomEvent({ collection: 'c', subjectId: 's', fields: { date: '2025', kind: 'other' } }), '/v1/dicom/events/add', 'POST', { collection: 'c', subjectId: 's', date: '2025', kind: 'other' }],
+    ['a changed event', (c) => c.updateDicomEvent({ collection: 'c', key: 'e', revision: 'r', fields: { date: '2025', kind: 'other' } }), '/v1/dicom/events/update', 'POST', { collection: 'c', key: 'e', revision: 'r', date: '2025', kind: 'other' }],
+    ['a deleted event', (c) => c.deleteDicomEvent({ collection: 'c', key: 'e' }), '/v1/dicom/events/delete', 'POST', { collection: 'c', key: 'e' }],
+    ['history', (c) => c.getDicomHistory({ collection: 'c', subjectId: 's' }), '/v1/dicom/history?collection=c&subjectId=s', 'GET'],
+    ['facts', (c) => c.getDicomFacts({ collection: 'c', subjectId: 's' }), '/v1/dicom/facts?collection=c&subjectId=s', 'GET'],
+    ['missing facts', (c) => c.getNeededDicomFacts({ collection: 'c', subjectId: 's' }), '/v1/dicom/facts/needed?collection=c&subjectId=s', 'GET'],
+    ['entered facts', (c) => c.setDicomFacts({ collection: 'c', subjectId: 's', facts: [{ fact: 'patientSex', answer: 'F' }] }), '/v1/dicom/facts/set', 'POST', { collection: 'c', subjectId: 's', facts: [{ fact: 'patientSex', answer: 'F' }] }],
+    ['a deleted fact', (c) => c.deleteDicomFact({ collection: 'c', key: 'f' }), '/v1/dicom/facts/delete', 'POST', { collection: 'c', key: 'f' }],
+    ['hypotheses', (c) => c.weighDicomHypotheses({ collection: 'c', subjectId: 's', focus: { mask: 'm' }, settings: { factors: {} }, store: true }), '/v1/dicom/hypotheses', 'POST', { collection: 'c', subjectId: 's', focus: { mask: 'm' }, settings: { factors: {} }, store: true }],
+    ['stored hypotheses', (c) => c.getStoredDicomHypotheses({ collection: 'c', subjectId: 's' }), '/v1/dicom/hypotheses/stored?collection=c&subjectId=s', 'GET'],
+    ['explanations', (c) => c.getDicomExplanations({ collection: 'c', key: 's' }), '/v1/dicom/explanations?collection=c&key=s', 'GET'],
   ])('%s', (_label, ...row) => expectEndpoint(client, ...row));
 
   test.each([
@@ -32,6 +62,12 @@ describe('JSON endpoints', () => {
     await call({ signal });
     expect(lastRequest(fetchMock).signal).toBe(signal);
   });
+});
+
+test('the report as text', async () => {
+  const fetchMock = stubFetch(new Response('REPORT'));
+  await expect(client.getDicomReportText({ collection: 'c', study: 's', referenceCollection: 'normal' })).resolves.toBe('REPORT');
+  expect(lastRequest(fetchMock).url).toBe('/v1/dicom/report?collection=c&study=s&referenceCollection=normal&format=text');
 });
 
 describe('getDicomImage', () => {

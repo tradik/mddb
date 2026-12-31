@@ -64,6 +64,13 @@ func (p plane) without(other plane) plane {
 	return out.orNil()
 }
 
+// keep clears the bits of p that are not in other, which is not nil.
+func (p plane) keep(other plane) {
+	for i, word := range other {
+		p[i] &= word
+	}
+}
+
 // fillWord extends the bits of found, which lie in open, through the bits of
 // open that touch them within the word.
 func fillWord(found, open uint64) uint64 {

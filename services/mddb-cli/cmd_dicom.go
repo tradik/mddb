@@ -17,7 +17,7 @@ import (
 )
 
 // mddb-cli dicom: CT and X-ray studies for the server's dicom module. This
-// file holds the command and the requests; cmd_dicom_files.go finds the files
+// file holds the command and the requests of an import; cmd_dicom_files.go finds the files
 // and writes the upload, cmd_dicom_report.go reads the server's answers.
 
 // dicomLang is the language of every DICOM document: the server generates
@@ -27,9 +27,12 @@ const dicomLang = "en_US"
 func newDicomCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "dicom",
-		Short: "Import CT and X-ray studies (DICOM)",
+		Short: "Import and examine CT and X-ray studies (DICOM)",
 	}
-	cmd.AddCommand(newDicomImportCmd())
+	cmd.AddCommand(newDicomImportCmd(), newDicomSegmentCmd(), newDicomReviewCmd(), newDicomReportCmd())
+	cmd.AddCommand(newDicomAnalysisCmds()...)
+	cmd.AddCommand(newDicomEventsCmd(), newDicomFactsCmd(), newDicomHistoryCmd(), newDicomHypothesesCmd())
+	cmd.AddCommand(newDicomResultsCmd(), newDicomCardCmd(), newDicomReferencesCmd())
 	return cmd
 }
 

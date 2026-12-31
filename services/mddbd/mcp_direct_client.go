@@ -76,7 +76,7 @@ func (c *DirectClient) Add(ctx context.Context, req *MCPAddRequest) (*MCPDocumen
 	if err != nil {
 		return nil, err
 	}
-	saved, _, err := c.server.addDocumentIf(docWrite{collection: req.Collection, key: req.Key, lang: req.Lang, meta: meta, contentMD: req.ContentMD, ttl: 0, saveRevision: true, cond: writeCondition{ExpectedRevision: req.ExpectedRevision, IfAbsent: req.IfAbsent}})
+	saved, _, err := c.server.addDocumentIf(docWrite{collection: req.Collection, key: req.Key, lang: req.Lang, meta: meta, contentMD: req.ContentMD, ttl: 0, saveRevision: true, cond: writeCondition{ExpectedRevision: req.ExpectedRevision, IfAbsent: req.IfAbsent}, actor: c.server.dicomActor(ctx)})
 	if err != nil {
 		return nil, err
 	}

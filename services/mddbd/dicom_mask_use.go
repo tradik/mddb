@@ -22,7 +22,7 @@ const dicomMaxMaskKeyLength = dicomMaxKeyLength + len("/masks/") + dicomMaxLabel
 type dicomUsedMask struct {
 	Key   string `json:"key"`
 	Label string `json:"label"`
-	// Method is regionGrow or imported.
+	// Method is regionGrow, denseFocus or imported.
 	Method string `json:"method"`
 	// VoxelCount and VolumeMm3 are those of the whole mask, whatever part of
 	// it was measured. VolumeMm3 is absent when the size of a voxel is not

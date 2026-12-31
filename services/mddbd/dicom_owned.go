@@ -19,8 +19,8 @@ import (
 // Whether a document is kept from MCP clients, from the embedding provider and
 // from the model of a chat is decided by its kind, and whose images a series
 // holds by its subjectId. So an ordinary write, on any transport, cannot change
-// these keys (dicomOwnedMeta) in the studies, series, masks and descriptions the
-// module stores, cannot make another document one of them, and cannot take the kind
+// these keys (dicomOwnedMeta) in the studies, series, masks, descriptions,
+// explanations, events and calculations the module stores, cannot make another document one of them, and cannot take the kind
 // from a finding or a converted file. Deleting stays allowed.
 //
 // ownedMeta is the rule. Each place that stores a document by a request asks it
@@ -35,7 +35,7 @@ import (
 // pack. Those hold what the server they come from allowed.
 
 // dicomModuleKinds are the kinds only the module writes.
-var dicomModuleKinds = []string{dicomKindStudy, dicomKindSeries, dicomKindMask, dicomKindDescription}
+var dicomModuleKinds = []string{dicomKindStudy, dicomKindSeries, dicomKindMask, dicomKindDescription, dicomKindExplanation, dicomKindEvent, dicomKindHypothesis, dicomKindFact, dicomKindAttachment, dicomKindAnalysis}
 
 // ownedError refuses a write. It names a key and never a value.
 type ownedError struct{ message string }
@@ -43,7 +43,7 @@ type ownedError struct{ message string }
 func (e *ownedError) Error() string { return e.message }
 
 var (
-	errOwnedNewKind = &ownedError{"meta.kind: only the imaging module writes documents of the kinds dicomStudy, dicomSeries, dicomMask and dicomDescription"}
+	errOwnedNewKind = &ownedError{"meta.kind: only the imaging module writes documents of the kinds dicomStudy, dicomSeries, dicomMask, dicomDescription, dicomExplanation, dicomEvent, dicomHypothesis, dicomFact, dicomAttachment and dicomAnalysis"}
 	errOwnedKind    = &ownedError{"meta.kind of a DICOM document cannot be changed or removed: delete the document and add it again"}
 	errOwnedRace    = &ownedError{"the document belongs to the imaging module, which changed it during this write: try again"}
 	// errOwnedSchema stands for a schema's own message, which quotes values:
@@ -87,7 +87,7 @@ func hasDicomKind(meta map[string][]string) bool { return hasKind(meta, dicomKin
 func ownedMeta(stored, meta map[string][]string) (map[string][]string, error) {
 	switch {
 	case !hasDicomKind(stored) && !hasKind(meta, dicomModuleKinds):
-		return meta, nil
+		return keepDecisionAuthor(stored, meta), nil
 	case !hasKind(stored, dicomModuleKinds):
 		if hasKind(meta, dicomModuleKinds) {
 			return nil, errOwnedNewKind
@@ -95,7 +95,7 @@ func ownedMeta(stored, meta map[string][]string) (map[string][]string, error) {
 		if !slices.Equal(stored[metaKind], meta[metaKind]) {
 			return nil, errOwnedKind
 		}
-		return meta, nil
+		return keepDecisionAuthor(stored, meta), nil
 	}
 	kept := make(map[string][]string, len(meta)+len(dicomOwnedMeta))
 	maps.Copy(kept, meta)

@@ -22,7 +22,8 @@ const (
 	dicomMaxSegments = 2
 	// dicomMaskMemoryBytes is the memory all of them, the mask imports and the
 	// decoded volumes (dicom_volume_cache.go) have together, and the most one of them can have. A region in 512×512×2000
-	// voxels with the largest opening radius takes half of it at most.
+	// voxels with the largest opening radius takes half of it at most. An operator
+	// who allows an analysis more gives all of them more (growDicomMemory).
 	dicomMaskMemoryBytes = 1 << 30
 	// dicomMaskBatchBytes bounds the masks of an import that are held at once.
 	// A volume with many labels is read several times.
@@ -50,7 +51,18 @@ var (
 var (
 	dicomSegmentPlaces = semaphore.NewWeighted(dicomMaxSegments)
 	dicomMaskMemory    = semaphore.NewWeighted(dicomMaskMemoryBytes)
+	// dicomMaskMemoryMost is the size of dicomMaskMemory.
+	dicomMaskMemoryMost int64 = dicomMaskMemoryBytes
 )
+
+// growDicomMemory makes the shared memory large enough for one analysis of the
+// size the operator allows. It is called once, before the server takes requests.
+func growDicomMemory(analysis int64) {
+	if analysis > dicomMaskMemoryMost {
+		dicomMaskMemoryMost = analysis
+		dicomMaskMemory = semaphore.NewWeighted(analysis)
+	}
+}
 
 var (
 	errDicomSegmentBusy = error(&dicomError{status: http.StatusServiceUnavailable, retryAfter: dicomSegmentRetrySeconds,
@@ -76,17 +88,28 @@ func takeDicomShare(ctx context.Context, limit *semaphore.Weighted, n int64) (re
 	return func() { limit.Release(n) }, nil
 }
 
-// dicomSlot takes the place of a request: a search slot, or for a region one of
-// dicomMaxSegments, so that searches go on whatever regions are being grown.
+// dicomSlot takes the place of a request: a search slot, or for a region or a review one
+// of dicomMaxSegments, so that searches go on whatever regions are being grown.
 // The limit a tenant has on its concurrent searches counts both. A description
 // has the one place of dicomDescribes.
 func (s *Server) dicomSlot(ctx context.Context, req dicomRequest) (context.Context, func(), error) {
 	switch req.(type) {
-	case *dicomSegmentRequest:
-	case *dicomDescribeRequest:
+	case *dicomSegmentRequest, *dicomReviewRequest:
+	case *dicomDescribeRequest, *dicomExplainRequest:
 		// It mostly waits for the model, which must not keep others from
 		// searching.
 		release, err := dicomDescribes.take(ctx)
+		return ctx, release, err
+	case *dicomReportRequest:
+		// The reviews it is made of take their places themselves.
+		release, err := dicomReports.take(ctx)
+		return ctx, release, err
+	case interface{ takesPlaceItself() }:
+		// A kept result needs no place: analyseDicom takes one to measure.
+		release, err := s.tenantSearchSlot(ctx)
+		if release == nil {
+			release = noRelease
+		}
 		return ctx, release, err
 	default:
 		return s.searchSlot(ctx)
@@ -118,7 +141,7 @@ func (m *dicomMemory) reserve(ctx context.Context, bytes int64, tooLarge error) 
 	// Two requests that each held a part and waited for more would block each
 	// other.
 	m.release()
-	if bytes > dicomMaskMemoryBytes {
+	if bytes > dicomMaskMemoryMost {
 		return tooLarge
 	}
 	if _, err := takeDicomMemory(ctx, bytes); err != nil {

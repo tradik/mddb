@@ -4,6 +4,7 @@ import (
 	"context"
 	"math"
 
+	"mddb/internal/locate"
 	"mddb/internal/segment"
 	"mddb/internal/volume"
 )
@@ -20,19 +21,34 @@ func mcpDicomSegmentTool() MCPTool {
 	}
 	return MCPTool{
 		Name: "dicom_segment",
-		Description: "Extract one structure of a CT series, for example a kidney, as a mask: grow a region from voxels you give over " +
-			"connected voxels whose value lies in a range, measure its volume and values, and store it with the series. Find the " +
-			"seeds with dicom_image first. The server does not recognise organs, and the result is a candidate for a person to " +
+		Description: "Extract one structure of a CT series as a mask, measure its volume and values, and store it with the series. " +
+			"With organ the server finds the liver, the spleen, a kidney or the gallbladder of an adult in a scan of the abdomen by itself, or " +
+			"refuses and says why. With focus it takes a dense focus that dicom_review listed. For anything else give a label, seeds and a range of values: the region grows from the seeds over " +
+			"connected voxels in the range. Find the seeds with dicom_image first. The result is a candidate for a person to " +
 			"review. A region that leaks into its surroundings is refused with its size: narrow the range or limit the region.",
 		InputSchema: mcpObjectSchema(map[string]interface{}{
 			"collection": mcpProp("string", "Collection that holds the imported studies"),
 			"key":        mcpProp("string", "Series key from dicom_timeline"),
+			"organ": map[string]interface{}{"type": "string", "enum": locate.Organs(),
+				"description": "Find this organ, with no seeds, values or limits"},
+			"prefer": map[string]interface{}{"type": "string", "enum": []string{dicomSourceBuiltin, dicomSourceSegmenter},
+				"description": "With organ: segmenter takes the outline a connected segmentation model has already made of this series, and finds the organ on the server when there is none; fallback then says why. Default builtin. It never starts a job"},
+			"focus": map[string]interface{}{"type": "object", "description": "Store this dense focus from dicom_review as a mask of its own, with no seeds, values or limits",
+				"properties": map[string]interface{}{
+					"mask": mcpProp("string", "The mask that was reviewed"),
+					"centre": mcpObjectSchema(map[string]interface{}{
+						"slice": index(volume.MaxSlices), "row": index(volume.MaxDimension), "column": index(volume.MaxDimension),
+					}, "slice", "row", "column"),
+					"organ":          mcpProp("string", "As in dicom_review"),
+					"denseMinHu":     mcpProp("number", "As in dicom_review"),
+					"denseMinVoxels": mcpProp("integer", "As in dicom_review"),
+				}, "required": []string{"mask", "centre"}},
 			"label": map[string]interface{}{"type": "string", "minLength": 1,
-				"description": "What the structure is, in your words, up to 64 bytes. Use the same label on every date"},
+				"description": "What the structure is, in your words, up to 64 bytes. Use the same label on every date. Default with organ: its name; with focus: that of the organ with a number, the same number at every date"},
 			"name": map[string]interface{}{"type": "string", "maxLength": dicomMaxLabel,
 				"description": "Makes the key of the mask; default the label. A mask with the same key is replaced"},
 			"seeds": map[string]interface{}{"type": "array", "minItems": 1, "maxItems": dicomMaxSeeds,
-				"description": "Voxels inside the structure, counted from 0 in the source image",
+				"description": "Required without organ or focus: voxels inside the structure, counted from 0 in the source image",
 				"items": mcpObjectSchema(map[string]interface{}{
 					"slice": index(volume.MaxSlices), "row": index(volume.MaxDimension), "column": index(volume.MaxDimension),
 				}, "slice", "row", "column")},
@@ -47,7 +63,7 @@ func mcpDicomSegmentTool() MCPTool {
 				"description": "Cuts bridges to neighbouring tissue thinner than about twice this many voxels (default 0)"},
 			"maxVoxels": map[string]interface{}{"type": "integer", "minimum": 1, "maximum": segment.DefaultMaxVoxels,
 				"description": "Refuse a region that reaches this size; default the maximum"},
-		}, "collection", "key", "label", "seeds"),
+		}, "collection", "key"),
 	}
 }
 

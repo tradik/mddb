@@ -13,10 +13,13 @@ import (
 type Meta struct {
 	// IntervalMin and IntervalMax are the enclosed values, both included; nil
 	// for the surface of a mask, which MaskKey and MaskLabel name.
-	IntervalMin         *int   `json:"intervalMin,omitempty"`
-	IntervalMax         *int   `json:"intervalMax,omitempty"`
-	MaskKey             string `json:"maskKey,omitempty"`
-	MaskLabel           string `json:"maskLabel,omitempty"`
+	IntervalMin *int   `json:"intervalMin,omitempty"`
+	IntervalMax *int   `json:"intervalMax,omitempty"`
+	MaskKey     string `json:"maskKey,omitempty"`
+	MaskLabel   string `json:"maskLabel,omitempty"`
+	// ReferenceMaskKey names the mask of another study the surface was moved
+	// onto; its coordinates are then those of that study.
+	ReferenceMaskKey    string `json:"referenceMaskKey,omitempty"`
 	SeriesKey           string `json:"seriesKey,omitempty"`
 	StudyDate           string `json:"studyDate,omitempty"`
 	FrameOfReferenceUID string `json:"frameOfReferenceUid,omitempty"`
@@ -101,11 +104,15 @@ func toMetres(mm float32) float32 { return float32(float64(mm) * metresPerMm) }
 // describe builds the JSON part and returns the size of the binary part. All
 // values are four bytes wide, so every view is aligned without padding.
 func describe(m Mesh, meta Meta) (gltfDocument, int) {
+	alignment := alignmentStatement
+	if meta.ReferenceMaskKey != "" {
+		alignment = movedStatement
+	}
 	document := gltfDocument{
 		Asset: gltfAsset{
 			Version:   gltfVersion,
 			Generator: gltfGenerator,
-			Extras:    Extras{Meta: meta, Units: unitsStatement, Axes: axesStatement, Alignment: alignmentStatement},
+			Extras:    Extras{Meta: meta, Units: unitsStatement, Axes: axesStatement, Alignment: alignment},
 		},
 		Scenes: []gltfScene{{Nodes: []int{0}}},
 		Nodes:  []gltfNode{{}},

@@ -12,8 +12,11 @@ import (
 	json "mddb/internal/jsonx"
 )
 
-// dicomRoutes are the module's routes with a request each one accepts. An empty
-// contentType stands for JSON.
+// dicomRoutes are the module's routes that name a collection, with a request
+// each one accepts. An empty contentType stands for JSON. GET
+// /v1/dicom/collections, /v1/dicom/hypotheses/scenarios and /v1/dicom/references
+// name none; dicom_collections_test.go, dicom_hypotheses_test.go and
+// dicom_tables_test.go cover them.
 var dicomRoutes = []struct{ method, path, query, body, contentType string }{
 	{http.MethodGet, "/v1/dicom/timeline", "?collection=docs&subjectId=S1", "", ""},
 	{http.MethodGet, "/v1/dicom/image", "?collection=docs&key=dicom/1/2", "", ""},
@@ -22,8 +25,43 @@ var dicomRoutes = []struct{ method, path, query, body, contentType string }{
 	{http.MethodGet, "/v1/dicom/surface", "?collection=docs&key=dicom/1/2&huMin=300&huMax=3071", "", ""},
 	{http.MethodPost, "/v1/dicom/segment", "",
 		`{"collection":"docs","key":"dicom/1/2","label":"box","seeds":[{"slice":0,"row":0,"column":0}],"tolerance":10}`, ""},
+	{http.MethodGet, "/v1/dicom/region", "?collection=docs&key=dicom/1/2&mask=dicom/1/2/masks/box", "", ""},
+	{http.MethodPost, "/v1/dicom/review", "", `{"collection":"docs","key":"dicom/1/2","mask":"dicom/1/2/masks/box"}`, ""},
 	{http.MethodPost, "/v1/dicom/mask", "", mskForm("docs", "dicom/1/2", `{"1":"box"}`, "x"), mskFormType},
+	{http.MethodPost, "/v1/dicom/mask/current", "", `{"collection":"docs","mask":"dicom/1/2/masks/box"}`, ""},
+	{http.MethodGet, "/v1/dicom/segmenter", "?collection=docs", "", ""},
+	{http.MethodPost, "/v1/dicom/segmenter/run", "", `{"collection":"docs","key":"dicom/1/2"}`, ""},
+	{http.MethodGet, "/v1/dicom/segmenter/job", "?collection=docs&id=1", "", ""},
+	{http.MethodPost, "/v1/dicom/segmenter/cancel", "", `{"collection":"docs","id":"1"}`, ""},
 	{http.MethodPost, "/v1/dicom/describe", "", `{"collection":"docs","key":"dicom/1/2"}`, ""},
+	{http.MethodGet, "/v1/dicom/report", "?collection=docs&study=dicom/1", "", ""},
+	{http.MethodPost, "/v1/dicom/spine", "", `{"collection":"docs","key":"dicom/1/2"}`, ""},
+	{http.MethodPost, "/v1/dicom/spine/compare", "", `{"collection":"docs","beforeKey":"dicom/1/2","afterKey":"dicom/3/4"}`, ""},
+	{http.MethodPost, "/v1/dicom/aorta", "", `{"collection":"docs","key":"dicom/1/2"}`, ""},
+	{http.MethodPost, "/v1/dicom/aorta/compare", "", `{"collection":"docs","beforeKey":"dicom/1/2","afterKey":"dicom/3/4"}`, ""},
+	{http.MethodPost, "/v1/dicom/body", "", `{"collection":"docs","key":"dicom/1/2"}`, ""},
+	{http.MethodPost, "/v1/dicom/body/compare", "", `{"collection":"docs","beforeKey":"dicom/1/2","afterKey":"dicom/3/4"}`, ""},
+	{http.MethodPost, "/v1/dicom/wall", "", `{"collection":"docs","key":"dicom/1/2"}`, ""},
+	{http.MethodPost, "/v1/dicom/wall/compare", "", `{"collection":"docs","beforeKey":"dicom/1/2","afterKey":"dicom/3/4"}`, ""},
+	{http.MethodPost, "/v1/dicom/bowel", "", `{"collection":"docs","key":"dicom/1/2"}`, ""},
+	{http.MethodPost, "/v1/dicom/bowel/compare", "", `{"collection":"docs","beforeKey":"dicom/1/2","afterKey":"dicom/3/4"}`, ""},
+	{http.MethodPost, "/v1/dicom/vessels", "", `{"collection":"docs","key":"dicom/1/2"}`, ""},
+	{http.MethodPost, "/v1/dicom/vessels/compare", "", `{"collection":"docs","beforeKey":"dicom/1/2","afterKey":"dicom/3/4"}`, ""},
+	{http.MethodPost, "/v1/dicom/explain", "", `{"collection":"docs","key":"dicom/1"}`, ""},
+	{http.MethodPost, "/v1/dicom/explain/approve", "", `{"collection":"docs","key":"dicom/1/explanations/1","text":"x"}`, ""},
+	{http.MethodGet, "/v1/dicom/explanations", "?collection=docs&key=dicom/1", "", ""},
+	{http.MethodGet, "/v1/dicom/facts", "?collection=docs&subjectId=S1", "", ""},
+	{http.MethodGet, "/v1/dicom/facts/needed", "?collection=docs&subjectId=S1", "", ""},
+	{http.MethodPost, "/v1/dicom/facts/set", "", `{"collection":"docs","subjectId":"S1","facts":[{"fact":"diabetes","answer":"no"}]}`, ""},
+	{http.MethodPost, "/v1/dicom/facts/delete", "", `{"collection":"docs","key":"dicom/facts/1/diabetes"}`, ""},
+	{http.MethodGet, "/v1/dicom/events", "?collection=docs&subjectId=S1", "", ""},
+	{http.MethodPost, "/v1/dicom/events/add", "", `{"collection":"docs","subjectId":"S1","date":"2020","kind":"other"}`, ""},
+	{http.MethodPost, "/v1/dicom/events/update", "", `{"collection":"docs","key":"dicom/events/1","date":"2020","kind":"other"}`, ""},
+	{http.MethodPost, "/v1/dicom/events/delete", "", `{"collection":"docs","key":"dicom/events/1"}`, ""},
+	{http.MethodGet, "/v1/dicom/history", "?collection=docs&subjectId=S1", "", ""},
+	{http.MethodGet, "/v1/dicom/card", "?collection=docs&subjectId=S1", "", ""},
+	{http.MethodPost, "/v1/dicom/hypotheses", "", `{"collection":"docs","subjectId":"S1","focus":{"mask":"dicom/1/2/masks/box"}}`, ""},
+	{http.MethodGet, "/v1/dicom/hypotheses/stored", "?collection=docs&subjectId=S1", "", ""},
 }
 
 // dicomToolArgs are arguments every imaging tool accepts.
@@ -32,8 +70,28 @@ var dicomToolArgs = map[string]map[string]any{
 	"dicom_image":    {"collection": "docs", "key": "dicom/1/2"},
 	"dicom_measure":  {"collection": "docs", "key": "dicom/1/2"},
 	"dicom_compare":  {"collection": "docs", "series": []any{"dicom/1/2", "dicom/3/4"}},
+	"dicom_review":   {"collection": "docs", "key": "dicom/1/2", "mask": "dicom/1/2/masks/box"},
+	"dicom_report":   {"collection": "docs", "study": "dicom/1"},
 	"dicom_segment": {"collection": "docs", "key": "dicom/1/2", "label": "box",
 		"seeds": []any{map[string]any{"slice": 0, "row": 0, "column": 0}}, "tolerance": 10},
+	"dicom_segmenter":        {"collection": "docs"},
+	"dicom_segmenter_run":    {"collection": "docs", "key": "dicom/1/2"},
+	"dicom_segmenter_job":    {"collection": "docs", "id": "1"},
+	"dicom_segmenter_cancel": {"collection": "docs", "id": "1"},
+	"dicom_spine":            {"collection": "docs", "key": "dicom/1/2"},
+	"dicom_spine_compare":    {"collection": "docs", "beforeKey": "dicom/1/2", "afterKey": "dicom/3/4"},
+	"dicom_aorta":            {"collection": "docs", "key": "dicom/1/2"},
+	"dicom_aorta_compare":    {"collection": "docs", "beforeKey": "dicom/1/2", "afterKey": "dicom/3/4"},
+	"dicom_body":             {"collection": "docs", "key": "dicom/1/2"},
+	"dicom_body_compare":     {"collection": "docs", "beforeKey": "dicom/1/2", "afterKey": "dicom/3/4"},
+	"dicom_wall":             {"collection": "docs", "key": "dicom/1/2"},
+	"dicom_wall_compare":     {"collection": "docs", "beforeKey": "dicom/1/2", "afterKey": "dicom/3/4"},
+	"dicom_bowel":            {"collection": "docs", "key": "dicom/1/2"},
+	"dicom_bowel_compare":    {"collection": "docs", "beforeKey": "dicom/1/2", "afterKey": "dicom/3/4"},
+	"dicom_vessels":          {"collection": "docs", "key": "dicom/1/2"},
+	"dicom_vessels_compare":  {"collection": "docs", "beforeKey": "dicom/1/2", "afterKey": "dicom/3/4"},
+	"dicom_history":          {"collection": "docs", "subjectId": "S1"},
+	"dicom_hypotheses":       {"collection": "docs", "subjectId": "S1", "focus": map[string]any{"mask": "dicom/1/2/masks/box"}},
 }
 
 // dicomTestServer is a server with authentication and the module on.
@@ -78,7 +136,7 @@ func TestDicomModuleOffChangesNothing(t *testing.T) {
 	if err := errors.Join(json.Unmarshal([]byte(offEndpoints), &off), json.Unmarshal([]byte(endpoints()), &on)); err != nil {
 		t.Fatal(err)
 	}
-	if len(on.HTTP) != len(off.HTTP)+len(dicomRoutes) || len(on.MCP) != len(off.MCP)+len(dicomToolArgs) {
+	if len(on.HTTP) != len(off.HTTP)+len(dicomRoutes)+3 || len(on.MCP) != len(off.MCP)+len(dicomToolArgs) {
 		t.Errorf("on: %d routes and %d tools, off: %d and %d", len(on.HTTP), len(on.MCP), len(off.HTTP), len(off.MCP))
 	}
 	var rest []string

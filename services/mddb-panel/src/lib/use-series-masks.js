@@ -2,13 +2,13 @@ import { useCallback, useMemo, useState } from 'react';
 import { allSeries } from './dicom-format';
 
 /** What is made and deleted on the page, by the name of its list in a series. */
-const LISTS = ['masks', 'descriptions'];
+const LISTS = ['masks', 'descriptions', 'findings'];
 
 /**
  * The series of a loaded timeline, oldest first, each with its `masks` and
- * `descriptions`, kept up to date while the page makes and deletes them.
+ * `descriptions` and `findings`, kept up to date while the page makes and deletes them.
  * `version` grows with every change of a mask: a mask made again can have the
- * key of the one before. `masks` and `descriptions` are `{ add, remove }`.
+ * key of the one before. `masks`, `descriptions` and `findings` are `{ add, remove }`.
  */
 export function useSeriesMasks(studies) {
   const listed = useMemo(() => allSeries(studies), [studies]);
@@ -34,7 +34,8 @@ export function useSeriesMasks(studies) {
   }, []);
   const masks = useMemo(() => actionsOf('masks'), [actionsOf]);
   const descriptions = useMemo(() => actionsOf('descriptions'), [actionsOf]);
+  const findings = useMemo(() => actionsOf('findings'), [actionsOf]);
 
   const series = useMemo(() => listed.map((s) => ({ ...s, ...lists[s.key] })), [listed, lists]);
-  return { series, version, masks, descriptions };
+  return { series, version, masks, descriptions, findings };
 }

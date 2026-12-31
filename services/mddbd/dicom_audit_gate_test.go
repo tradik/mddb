@@ -67,7 +67,7 @@ func TestDicomRefusalsAreAudited(t *testing.T) {
 		return code, dicomEvents(events)
 	}
 	for _, r := range dicomRoutes {
-		action := strings.TrimPrefix(r.path, "/v1/dicom/")
+		action := strings.ReplaceAll(strings.TrimPrefix(r.path, "/v1/dicom/"), "/", ".")
 		writes := httpAccessRules[r.path].op == PermWrite || httpAccessRules[r.path].class == accessHandler
 		// The form of a mask names its collection where only the handler looks.
 		inForm := r.contentType != ""
@@ -153,7 +153,7 @@ func TestDicomToolRefusalsAreAudited(t *testing.T) {
 	aliceCtx := context.WithValue(t.Context(), authContextKey, alice)
 	scopedCtx := withKeyScope(t.Context(), mcpKeyScope{collections: []string{"docs"}, readOnly: true})
 	for tool, args := range dicomToolArgs {
-		action := strings.TrimPrefix(tool, "dicom_")
+		action := dicomToolAction(tool)
 		secret := map[string]any{"subjectId": "KOWALSKI", "key": "dicom/2.25.9/2.25.9"}
 		for k, v := range args {
 			if k != "subjectId" && k != "key" {
@@ -170,7 +170,7 @@ func TestDicomToolRefusalsAreAudited(t *testing.T) {
 		}{
 			{"a user, another collection", aliceCtx, secret, "alice", "secret", true},
 			{"an MCP key, another collection", scopedCtx, secret, "", "secret", true},
-			{"an MCP key that only reads", scopedCtx, args, "", "docs", tool == "dicom_segment"},
+			{"an MCP key that only reads", scopedCtx, args, "", "docs", mcpToolAccessRules[tool].op == PermWrite},
 			{"served", aliceCtx, args, "alice", "docs", false},
 		}
 		errs := make([]error, len(cases))

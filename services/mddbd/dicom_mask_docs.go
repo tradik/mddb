@@ -19,6 +19,7 @@ import (
 const (
 	dicomMaskGrown    = "regionGrow"
 	dicomMaskImported = "imported"
+	dicomMaskOfFocus  = "denseFocus"
 )
 
 // dicomNewMask is a mask that is measured and not stored yet.
@@ -37,6 +38,20 @@ type dicomNewMask struct {
 	report        *segment.Report
 	openingRadius int
 	seeds         []dicomSeed
+	// located: the server found the organ itself; nil otherwise.
+	located *dicomLocated
+	// focus: the mask is a dense focus of another one; nil otherwise.
+	focus *dicomMaskFocus
+	// analysed: an analysis of the series made the mask; nil otherwise.
+	analysed *dicomAnalysedPart
+	// modelled: a model outside the server made the mask; nil otherwise.
+	modelled *dicomModelled
+	// currentSince is kept from the mask this one replaces (dicom_mask_current.go).
+	currentSince string
+	// sizeMm is the extent along the columns, rows and slices; nil when the
+	// size of a voxel is not known.
+	sizeMm []float64
+	errors dicomMaskErrors
 }
 
 // dicomMaskKey is the key of a mask document.
@@ -69,6 +84,18 @@ func (n *dicomNewMask) meta(series *storage.Doc, state string) dicomMeta {
 	m.set(dicomMetaMaskBits, n.bits)
 	m.set(dicomMetaReviewStatus, dicomReviewCandidate)
 	m.set(dicomMetaImportState, state)
+	m.setNumbers(dicomMetaSizeMm, n.sizeMm)
+	n.errors.meta(m)
+	if n.focus != nil {
+		n.focus.meta(m)
+	}
+	if n.analysed != nil {
+		n.analysed.meta(m)
+	}
+	if n.modelled != nil {
+		n.modelled.meta(m)
+	}
+	m.set(dicomMetaCurrentSince, n.currentSince)
 	if n.report == nil {
 		return m
 	}
@@ -80,6 +107,9 @@ func (n *dicomNewMask) meta(series *storage.Doc, state string) dicomMeta {
 		seeds[i] = fmt.Sprintf("%d,%d,%d", seed.Slice, seed.Row, seed.Column)
 	}
 	m.set(dicomMetaSeeds, seeds...)
+	if n.located != nil {
+		n.located.meta(m)
+	}
 	return m
 }
 
@@ -91,6 +121,18 @@ func (n *dicomNewMask) text(m dicomMeta) string {
 	made := "imported"
 	if n.report != nil {
 		made = fmt.Sprintf("grown from %d seeds over %d to %d HU, opening radius %d", len(n.seeds), n.report.Min, n.report.Max, n.openingRadius)
+	}
+	if n.focus != nil {
+		made = "dense focus of the mask " + n.focus.ParentMask
+	}
+	if n.analysed != nil {
+		made = "outlined by the server in an analysis of the series, " + n.method
+	}
+	if n.located != nil {
+		made = "found by the server, " + made
+	}
+	if n.modelled != nil {
+		made = fmt.Sprintf("outlined by the model %s, version %s", n.modelled.Model.ID, n.modelled.Model.Version)
 	}
 	t.line("Method", made)
 	t.line("Voxels", m.text(dicomMetaVoxelCount))
@@ -113,8 +155,23 @@ type dicomMaskInfo struct {
 	ReviewStatus string
 	// Grown says how a mask with Method regionGrow was made; nil for others.
 	Grown *dicomMaskGrowth
+	// Organ, Confidence and Incomplete are those of an organ the server found, or
+	// a model outlined; empty for other masks.
+	Organ      string
+	Confidence *float64
+	Incomplete bool
+	// Made says which model made the mask; nil for others.
+	Made *dicomMadeByModel
+	// CurrentSince is when a clinician chose this outline, empty for never.
+	CurrentSince string
+	// Focus is set for a dense focus.
+	Focus *dicomMaskFocus
+	// SizeMm is nil for a mask stored before 2.19.16.
+	SizeMm []float64
+	// Errors are empty for a mask stored before 2.19.16.
+	Errors dicomMaskErrors
 
-	docID, digest string
+	docID, digest, subject string
 	// bits names the stored bits, see maskRef.
 	bits string
 }
@@ -132,14 +189,22 @@ func newDicomMaskInfo(doc *storage.Doc) dicomMaskInfo {
 		Key: doc.Key, SeriesKey: m.text(metaParent), StudyDate: m.text(dicomMetaStudyDate),
 		Label: m.text(dicomMetaLabel), Method: m.text(dicomMetaMethod), VoxelCount: voxels,
 		VolumeMm3: m.number(dicomMetaVolumeMm3), ReviewStatus: cmp.Or(m.text(dicomMetaReviewStatus), dicomReviewCandidate),
-		docID: doc.ID, digest: m.text(dicomMetaSeriesDigest), bits: m.text(dicomMetaMaskBits),
+		docID: doc.ID, subject: m.text(dicomMetaSubjectID), digest: m.text(dicomMetaSeriesDigest), bits: m.text(dicomMetaMaskBits),
+	}
+	info.SizeMm, info.Errors = m.numbers(dicomMetaSizeMm, 3), newDicomMaskErrors(m)
+	if info.Method == dicomMaskOfFocus {
+		info.Focus = newDicomMaskFocus(m)
 	}
 	if mean := m.number(dicomMetaMeanHu); mean != nil {
 		info.MeanHu = *mean
 	}
 	low, high := m.number(dicomMetaHuMin), m.number(dicomMetaHuMax)
+	if m.text(dicomMetaLocated) == dicomLocatedAutomatically {
+		info.Organ, info.Confidence, info.Incomplete = m.text(dicomMetaOrgan), m.number(dicomMetaConfidence), m.flag(dicomMetaIncomplete)
+	}
 	if info.Method == dicomMaskGrown && low != nil && high != nil {
 		info.Grown = &dicomMaskGrowth{int(*low), int(*high), derefInt(m.count(dicomMetaOpeningRadius), 0)}
 	}
+	info.readModel(m)
 	return info
 }

@@ -6,7 +6,7 @@
 import { createMeshGpu, MAX_SURFACES } from './mesh-gpu';
 import { createTriangleSorter, mergeMeshes } from './mesh-scene';
 import {
-  boundingSphere, cameraAxes, cameraMatrix, centreOf, fitCamera, looksPast, orbitCamera, panCamera, zoomCamera,
+  boundingSphere, cameraAxes, cameraMatrix, centreOf, fitCamera, looksPast, orbitCamera, panCamera, pictureOf, turnedCamera, zoomCamera,
 } from './mesh-math';
 
 /** From the front, slightly from above. */
@@ -30,6 +30,7 @@ class MeshRenderer {
   #camera = HOME;
   #touched = false; // the user chose the distance or the target
   #frame = 0;
+  #watcher = null;
   #observer;
 
   constructor(canvas, gl, onStatus) {
@@ -72,6 +73,30 @@ class MeshRenderer {
   /** Turns the scene, in radians; see orbitCamera. */
   orbit(right, down) {
     this.#camera = orbitCamera(this.#camera, right, down);
+    this.#requestDraw();
+  }
+
+  /** Looks from another direction, in radians; the distance stays. */
+  look(yaw, pitch) {
+    this.#camera = turnedCamera(this.#camera, yaw, pitch);
+    this.#requestDraw();
+  }
+
+  /** Shows the scene `times` as large as when it is fitted. */
+  magnify(times) {
+    if (!this.#sphere) return;
+    this.#camera = { ...this.#camera, distance: this.#fitDistance() / times };
+    this.#touched = true;
+    this.#requestDraw();
+  }
+
+  /**
+   * Calls `watcher` after every drawing, for marks laid over the canvas, with
+   * `{ camera, magnification, project, metresPerPixel }`; see pictureOf. Null
+   * ends it.
+   */
+  watch(watcher) {
+    this.#watcher = watcher;
     this.#requestDraw();
   }
 
@@ -121,6 +146,10 @@ class MeshRenderer {
     if (this.#sphere && !this.#touched) this.#camera = fitCamera(this.#camera, this.#sphere, this.#aspect());
   }
 
+  #fitDistance() {
+    return fitCamera(this.#camera, this.#sphere, this.#aspect()).distance;
+  }
+
   #aspect() {
     const { clientWidth, clientHeight } = this.#canvas;
     return clientWidth && clientHeight ? clientWidth / clientHeight : 1;
@@ -166,6 +195,9 @@ class MeshRenderer {
       colors: this.#models.map(({ color, opacity }) => [...color, opacity]),
       opaque: this.#scene.parts.filter(({ slot }) => this.#models[slot].opacity >= 1),
     });
+    if (!this.#watcher || !this.#sphere) return;
+    const { clientWidth, clientHeight } = this.#canvas;
+    this.#watcher({ camera: this.#camera, magnification: this.#fitDistance() / this.#camera.distance, ...pictureOf(this.#camera, clientWidth, clientHeight) });
   }
 
   #lost = (event) => {

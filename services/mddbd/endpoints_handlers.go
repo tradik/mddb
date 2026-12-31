@@ -245,7 +245,7 @@ func (s *Server) handleEndpoints(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if s.featureEnabled(FeatureDicom) {
-		for _, tool := range append(mcpDicomTools(), mcpDicomSegmentTool()) {
+		for _, tool := range append(append(mcpDicomTools(), mcpDicomReviewTool(), mcpDicomReportTool(), mcpDicomSegmentTool()), append(append(mcpDicomAnalysisTools(), mcpDicomSegmenterTools()...), mcpDicomHistoryTools()...)...) {
 			mcpTools = append(mcpTools, MCPTool{Name: tool.Name, Description: tool.Description})
 		}
 	}
@@ -434,13 +434,54 @@ func (s *Server) httpEndpointCatalogue(authEnabled bool) []HTTPEndpoint {
 
 	if s != nil && s.featureEnabled(FeatureDicom) {
 		endpoints = append(endpoints,
+			HTTPEndpoint{Method: "GET", Path: "/v1/dicom/collections", Description: "Collections with imaging studies the caller may read", RequiresAuth: authEnabled},
 			HTTPEndpoint{Method: "GET", Path: "/v1/dicom/timeline", Description: "One subject's CT and X-ray studies by date, with series and findings", RequiresAuth: authEnabled},
 			HTTPEndpoint{Method: "GET", Path: "/v1/dicom/image", Description: "One slice of a series as a PNG image", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "GET", Path: "/v1/dicom/report", Description: "Everything stored and measured about a study, as JSON or text", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/spine", Description: "Measure the vertebral bodies and disc spaces of a CT series", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/spine/compare", Description: "Changes of the vertebral column between two series", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/aorta", Description: "Measure the aorta of a CT series along its centreline", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/aorta/compare", Description: "Changes of the aorta between two series", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/body", Description: "Measure the trunk, its fat and its muscles in a CT series", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/body/compare", Description: "Changes of fat, muscle and size between two series", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/wall", Description: "Follow the abdominal wall in a CT series and suggest places to look at", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/wall/compare", Description: "Changes of the abdominal wall between two series", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/bowel", Description: "Measure gas, content and calibre of the bowel in a CT series", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/bowel/compare", Description: "Changes of the bowel between two series", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/vessels", Description: "Follow and measure the blood vessels of the trunk in a CT series", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/vessels/compare", Description: "Changes of the blood vessels between two series", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/review", Description: "What to look at inside a mask, and what changed between dates", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "GET", Path: "/v1/dicom/region", Description: "The surroundings of a mask as cubes, on those of another study", RequiresAuth: authEnabled},
 			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/measure", Description: "Value statistics and volumes per value range of a series", RequiresAuth: authEnabled},
 			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/compare", Description: "Measured differences between one subject's series across dates", RequiresAuth: authEnabled},
 			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/segment", Description: "Grow a region from seed voxels and store it as a mask of the series", RequiresAuth: authEnabled},
 			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/mask", Description: "Store the masks of a label volume made elsewhere (multipart form)", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/mask/current", Description: "Choose which outline of an organ reports use", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "GET", Path: "/v1/dicom/segmenter", Description: "The connected segmentation model and its jobs", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/segmenter/run", Description: "Send a series or a study to the segmentation model and store its masks", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "GET", Path: "/v1/dicom/segmenter/job", Description: "State and results of a segmentation job", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/segmenter/cancel", Description: "Cancel a segmentation job", RequiresAuth: authEnabled},
 			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/describe", Description: "Send slices of a series as images to the configured language model and store its description", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/explain", Description: "Have the results of a study explained for the patient by the configured language model, as a draft", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/explain/approve", Description: "Store the explanation a clinician approves", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "GET", Path: "/v1/dicom/explanations", Description: "Drafts and approved explanations of a study", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "GET", Path: "/v1/dicom/facts", Description: "Facts about a subject, such as height and weight, with their sources", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "GET", Path: "/v1/dicom/facts/needed", Description: "Facts that are missing, and the values of a report that need them", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/facts/set", Description: "Enter facts about a subject", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/facts/delete", Description: "Delete a fact with its earlier versions", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "GET", Path: "/v1/dicom/events", Description: "Clinical events entered about a subject", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/events/add", Description: "Enter a clinical event", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/events/update", Description: "Change a clinical event; the earlier version is kept", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/events/delete", Description: "Delete a clinical event with its earlier versions", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "GET", Path: "/v1/dicom/attachments", Description: "Download a file added to a clinical event", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/attachments/add", Description: "Add a file to a clinical event: PDF, PNG, JPEG or plain text", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/attachments/delete", Description: "Delete a file of a clinical event", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "GET", Path: "/v1/dicom/card", Description: "The patient card: facts, studies, events, results of other examinations and notes of one subject, sorted by what they are about", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "GET", Path: "/v1/dicom/history", Description: "One subject's studies, findings, decisions and clinical events in order of time", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "POST", Path: "/v1/dicom/hypotheses", Description: "Weigh the explanations for a followed focus from the inputs of a clinician", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "GET", Path: "/v1/dicom/hypotheses/stored", Description: "Stored comparisons of explanations about a subject", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "GET", Path: "/v1/dicom/hypotheses/scenarios", Description: "Scenarios with their inputs and published sources", RequiresAuth: authEnabled},
+			HTTPEndpoint{Method: "GET", Path: "/v1/dicom/references", Description: "Published reference values with their studies", RequiresAuth: authEnabled},
 			HTTPEndpoint{Method: "GET", Path: "/v1/dicom/surface", Description: "Surface around a value range of a series (binary glTF)", RequiresAuth: authEnabled},
 		)
 	}

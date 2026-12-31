@@ -242,7 +242,7 @@ func (g *GRPCServer) UpdateDocument(ctx context.Context, req *proto.UpdateDocume
 		return nil, status.Error(codes.InvalidArgument, "no fields to update")
 	}
 
-	patch := DocPatch{HasMeta: req.UpdateMeta, ExpectedRevision: req.ExpectedRevision}
+	patch := DocPatch{HasMeta: req.UpdateMeta, ExpectedRevision: req.ExpectedRevision, actor: g.server.dicomActor(ctx)}
 	if req.UpdateMeta {
 		patch.Meta = make(map[string][]string, len(req.Meta))
 		for k, v := range req.Meta {

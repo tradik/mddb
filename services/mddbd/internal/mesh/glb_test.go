@@ -8,6 +8,7 @@ import (
 	"io"
 	"math"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -239,5 +240,16 @@ func TestReadGLBRejectsBrokenFiles(t *testing.T) {
 		if _, _, err := ReadGLB(bytes.NewReader(data)); !errors.Is(err, ErrMalformed) {
 			t.Errorf("%s: err = %v", name, err)
 		}
+	}
+}
+
+// Moving a mesh takes its vertices, its directions and its bounds along.
+func TestMove(t *testing.T) {
+	m := Mesh{Positions: []float32{1, 2, 3, -4, 5, 6}, Normals: []float32{1, 0, 0, 0, 1, 0}}
+	turn := func(v [3]float64) [3]float64 { return [3]float64{-v[1], v[0], v[2]} }
+	m.Move(func(v [3]float64) [3]float64 { v = turn(v); v[2] += 10; return v }, turn)
+	if !slices.Equal(m.Positions, []float32{-2, 1, 13, -5, -4, 16}) || !slices.Equal(m.Normals, []float32{0, 1, 0, -1, 0, 0}) ||
+		m.BoundsMin != [3]float32{-5, -4, 13} || m.BoundsMax != [3]float32{-2, 1, 16} {
+		t.Errorf("%+v", m)
 	}
 }

@@ -139,8 +139,12 @@ func TestDescribeWhenThingsChangeMeanwhile(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
-	m.before = cancel
-	if _, err := askDescribingModel(ctx, model, "", []describe.Image{}); dicomErrorStatus(err) != http.StatusRequestTimeout {
+	m.before = func() {
+		cancel()
+		// An answer sent at once can still win against the cancellation.
+		time.Sleep(200 * time.Millisecond)
+	}
+	if _, err := askDescribingModel(ctx, model, "", "", []describe.Image{}); dicomErrorStatus(err) != http.StatusRequestTimeout {
 		t.Errorf("the client left: %v", err)
 	}
 	m.before = nil

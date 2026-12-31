@@ -105,7 +105,7 @@ describe('drawing', () => {
   });
 
   test('more models than colours are refused', () => {
-    expect(() => renderer.setModels(Array.from({ length: 5 }, () => model(meshAt(0))))).toThrow('at most 4 models');
+    expect(() => renderer.setModels(Array.from({ length: 13 }, () => model(meshAt(0))))).toThrow('at most 12 models');
   });
 
   test('several changes make one frame', () => {
@@ -209,4 +209,28 @@ test('dispose frees every object and stops listening', () => {
   expect(onStatus).not.toHaveBeenCalled();
   renderer.resetView();
   expect(frames.size).toBe(0);
+});
+
+describe('marks over the canvas', () => {
+  test('a watcher follows the camera until it leaves', () => {
+    const watcher = vi.fn();
+    renderer.watch(watcher);
+    show([]);
+    expect(watcher).not.toHaveBeenCalled();
+    show([model(meshAt(0))]);
+    expect(watcher.mock.calls.at(-1)[0].magnification).toBeCloseTo(1);
+    const fitted = cameraAfter(() => renderer.look(1, 0.2));
+    expect(watcher.mock.calls.at(-1)[0].camera).toMatchObject({ yaw: 1, pitch: 0.2 });
+    expect(cameraAfter(() => renderer.magnify(3))).not.toEqual(fitted);
+    expect(watcher.mock.calls.at(-1)[0].magnification).toBeCloseTo(3);
+    const count = watcher.mock.calls.length;
+    renderer.watch(null);
+    frames.flush();
+    expect(watcher).toHaveBeenCalledTimes(count);
+  });
+
+  test('there is nothing to magnify in an empty scene', () => {
+    renderer.magnify(2);
+    expect(frames.size).toBe(0);
+  });
 });

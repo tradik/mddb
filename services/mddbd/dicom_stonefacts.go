@@ -1,0 +1,208 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"mddb/internal/bodycomp/trunk"
+	"mddb/internal/locate"
+	"mddb/internal/review"
+	"mddb/internal/stonefacts"
+)
+
+// The dense foci of a kidney measured as possible stones (package stonefacts): a
+// part of a review for the reviewed date, and the changes over the dates.
+
+// dicomStoneMaxFoci bounds the foci of a date that are measured. A kidney with more has
+// no single stone to plan for. Tests lower it.
+var dicomStoneMaxFoci = 20
+
+// dicomStoneRequest is the option stoneFacts of a review. A zero
+// value stands for the default.
+type dicomStoneRequest struct {
+	SizeMarksMm        []float64 `json:"sizeMarksMm,omitempty"`
+	DensityMarkHu      float64   `json:"densityMarkHu,omitempty"`
+	SkinDistanceMarkMm float64   `json:"skinDistanceMarkMm,omitempty"`
+	// PositionMark is upper, middle or lower.
+	PositionMark string `json:"positionMark,omitempty"`
+	// Models are the ids of published models. Absent means all; an empty list turns
+	// them off.
+	Models []string `json:"models,omitempty"`
+	// Full adds every line and place to the short form of the tool. The route always
+	// gives them.
+	Full bool `json:"full,omitempty"`
+}
+
+func (s *Server) stoneOptions(q *dicomStoneRequest) stonefacts.Options {
+	o := stonefacts.Options{Table: s.Dicom.stoneModels()}
+	if q != nil {
+		o.SizeMarksMm, o.DensityMarkHu, o.SkinDistanceMarkMm, o.PositionMark, o.Models = q.SizeMarksMm, q.DensityMarkHu, q.SkinDistanceMarkMm, q.PositionMark, q.Models
+	}
+	return o
+}
+
+// checkStoneOptions refuses options before anything is measured. The package looks
+// at them first.
+func (s *Server) checkStoneOptions(q *dicomStoneRequest) error {
+	if q == nil {
+		return nil
+	}
+	if _, err := stonefacts.Analyse(context.Background(), stonefacts.Input{}, s.stoneOptions(q)); errors.Is(err, trunk.ErrOptions) {
+		return dicomInvalid("stoneFacts: %s", plainError(err))
+	}
+	return nil
+}
+
+// dicomStone is a focus measured as a possible stone, or why it was not.
+type dicomStone struct {
+	facts  *stonefacts.Facts
+	reason string
+}
+
+func (r *dicomReviewed) stone(i int) dicomStone {
+	if i < len(r.stones) {
+		return r.stones[i]
+	}
+	return dicomStone{}
+}
+
+// measureStones measures the foci of a kidney. Of a date other than the reviewed one
+// only the sizes and densities are used, so it gets no estimates.
+func (s *Server) measureStones(ctx context.Context, d *dicomSeries, q *dicomReviewRequest, mask *dicomMask, structure *review.Structure, foci []review.DenseFocus, own bool, memory *dicomMemory) ([]dicomStone, error) {
+	if len(foci) == 0 {
+		return nil, nil
+	}
+	out, held := make([]dicomStone, len(foci)), memory.held
+	in, reason, err := s.stoneInput(ctx, d, q, mask, len(foci), own)
+	if err != nil {
+		return nil, err
+	}
+	options := s.stoneOptions(q.StoneFacts)
+	if !own {
+		options.Models = []string{}
+	}
+	for i := range foci {
+		switch {
+		case reason != "":
+			out[i].reason = reason
+		case i >= dicomStoneMaxFoci:
+			out[i].reason = fmt.Sprintf("only the first %d foci are measured as stones", dicomStoneMaxFoci)
+		default:
+			if out[i], err = measureStone(ctx, in, structure, &foci[i], options, memory, held); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return out, nil
+}
+
+func measureStone(ctx context.Context, in stonefacts.Input, structure *review.Structure, focus *review.DenseFocus, options stonefacts.Options, memory *dicomMemory, held int64) (dicomStone, error) {
+	var err error
+	if in.Focus, err = structure.Mask(focus); err != nil {
+		return dicomStone{}, err
+	}
+	// The surroundings of the kidney are held at the same time.
+	if err := memory.reserve(ctx, held+stonefacts.Bytes(in), errDicomReviewTooLarge); err != nil {
+		return dicomStone{}, err
+	}
+	facts, err := stonefacts.Analyse(ctx, in, options)
+	if refused := (*trunk.Refusal)(nil); errors.As(err, &refused) {
+		return dicomStone{reason: refused.Message}, nil
+	}
+	return dicomStone{facts: facts}, err
+}
+
+// stoneInput is what is the same for all foci of a kidney. reason says why none can be
+// measured.
+func (s *Server) stoneInput(ctx context.Context, d *dicomSeries, q *dicomReviewRequest, mask *dicomMask, foci int, own bool) (in stonefacts.Input, reason string, err error) {
+	volume, err := d.analysisVolume()
+	if refused, final := refusedForGood(err); final {
+		return in, refused.message, nil
+	}
+	doc, err := s.loadDicomSeriesDoc(ctx, q.Collection, mask.SeriesKey)
+	if err != nil {
+		return in, "", err
+	}
+	m := dicomMeta(doc.Meta)
+	volume.SliceThicknessMm = derefFloat64(m.number(dicomMetaSliceThickness), 0)
+	in = stonefacts.Input{
+		Series: volume, Kidney: mask.Mask, ContrastAgent: statedYes(m.yesNo(dicomMetaContrast)), FociInKidney: &foci,
+		Side: map[string]string{string(locate.LeftKidney): stonefacts.SideLeft, string(locate.RightKidney): stonefacts.SideRight}[dicomOrganOf(q.Organ, &mask.dicomMaskInfo)],
+	}
+	if own && !q.References.personHidden {
+		person, err := s.personOfSeries(ctx, q.Collection, mask.SeriesKey)
+		if err != nil {
+			return in, "", err
+		}
+		in.AgeYears = person.ageForModels(s.Dicom.stoneModels())
+	}
+	return in, "", nil
+}
+
+// ageForModels is an age that stands for all the patient can have, nil when a limit of
+// a study group lies among them: the age is known as two years or as a band.
+func (p *dicomPerson) ageForModels(models []stonefacts.Model) *float64 {
+	age := p.ageRange(false)
+	if age == nil {
+		return nil
+	}
+	low := float64(age.From)
+	for i := range models {
+		g := &models[i].Population
+		if low < derefFloat64(g.MinAgeYears, 0) && (age.To == nil || float64(*age.To) >= *g.MinAgeYears) {
+			return nil
+		}
+		if g.MaxAgeYears != nil && low <= *g.MaxAgeYears && (age.To == nil || float64(*age.To) > *g.MaxAgeYears) {
+			return nil
+		}
+	}
+	return &low
+}
+
+// stoneHistory follows a focus over the dates up to one, all when that is empty; nil
+// when it was measured at none.
+func stoneHistory(dates []dicomFocusAtDate, until string) *stonefacts.History {
+	var list []stonefacts.Dated
+	measured := false
+	for i := range dates {
+		d := &dates[i]
+		day, err := time.Parse(time.DateOnly, d.StudyDate)
+		if err != nil || until != "" && d.StudyDate > until {
+			continue
+		}
+		at := stonefacts.Dated{Date: day, State: d.State, Facts: d.stone}
+		if d.assessed && d.shared != nil {
+			at.PlaceMm, at.PlaceErrorMm = new(stonefacts.Vec(d.shared.at)), d.shared.residualMm
+		}
+		measured = measured || d.stone != nil
+		list = append(list, at)
+	}
+	if !measured {
+		return nil
+	}
+	h, _ := stonefacts.Follow(list, 0) // a review has one mask for a date, the oldest first
+	return h
+}
+
+// reviewReferences sets the volume of the organ and the density of a liver beside
+// published values.
+func (s *Server) reviewReferences(ctx context.Context, q *dicomReviewRequest, own *dicomReviewed, a *dicomReviewAnswer) error {
+	if q.fociOnly {
+		return nil
+	}
+	refs, err := s.referencesOf(ctx, q.Collection, q.Key, q.References)
+	if err != nil || refs == nil {
+		return err
+	}
+	doc, err := s.loadDicomSeriesDoc(ctx, q.Collection, q.Key)
+	if err != nil {
+		return err
+	}
+	a.References = refs.of(newDicomScanFacts(doc.Meta), organReferences(a.Organ, own.mask))
+	if a.LiverDensity != nil {
+		a.References = append(a.References, refs.of(a.LiverDensity.scanFacts(), a.LiverDensity.references())...)
+	}
+	return nil
+}

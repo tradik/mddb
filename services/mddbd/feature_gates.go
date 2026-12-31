@@ -43,9 +43,23 @@ var httpFeatureRoutes = map[string]string{
 	"/es": FeatureESCompat, "/es/": FeatureESCompat, "/qdrant": FeatureQdrantCompat, "/qdrant/": FeatureQdrantCompat,
 	"/v1/training/profiles": FeatureModelTraining, "/v1/training/datasets": FeatureModelTraining, "/v1/training/datasets/": FeatureModelTraining,
 	"/v1/training/jobs": FeatureModelTraining, "/v1/training/jobs/": FeatureModelTraining,
+	"/v1/dicom/collections": FeatureDicom, "/v1/dicom/region": FeatureDicom, "/v1/dicom/review": FeatureDicom, "/v1/dicom/report": FeatureDicom,
 	"/v1/dicom/timeline": FeatureDicom, "/v1/dicom/image": FeatureDicom, "/v1/dicom/measure": FeatureDicom,
 	"/v1/dicom/compare": FeatureDicom, "/v1/dicom/surface": FeatureDicom,
 	"/v1/dicom/segment": FeatureDicom, "/v1/dicom/mask": FeatureDicom, "/v1/dicom/describe": FeatureDicom,
+	"/v1/dicom/segmenter": FeatureDicom, "/v1/dicom/segmenter/run": FeatureDicom, "/v1/dicom/segmenter/job": FeatureDicom,
+	"/v1/dicom/segmenter/cancel": FeatureDicom, "/v1/dicom/mask/current": FeatureDicom,
+	"/v1/dicom/spine": FeatureDicom, "/v1/dicom/spine/compare": FeatureDicom, "/v1/dicom/aorta": FeatureDicom, "/v1/dicom/aorta/compare": FeatureDicom,
+	"/v1/dicom/body": FeatureDicom, "/v1/dicom/body/compare": FeatureDicom,
+	"/v1/dicom/wall": FeatureDicom, "/v1/dicom/wall/compare": FeatureDicom, "/v1/dicom/bowel": FeatureDicom, "/v1/dicom/bowel/compare": FeatureDicom,
+	"/v1/dicom/vessels": FeatureDicom, "/v1/dicom/vessels/compare": FeatureDicom,
+	"/v1/dicom/explain": FeatureDicom, "/v1/dicom/explain/approve": FeatureDicom, "/v1/dicom/explanations": FeatureDicom,
+	"/v1/dicom/facts": FeatureDicom, "/v1/dicom/facts/needed": FeatureDicom, "/v1/dicom/facts/set": FeatureDicom, "/v1/dicom/facts/delete": FeatureDicom,
+	"/v1/dicom/events": FeatureDicom, "/v1/dicom/events/add": FeatureDicom, "/v1/dicom/events/update": FeatureDicom, "/v1/dicom/events/delete": FeatureDicom,
+	"/v1/dicom/attachments": FeatureDicom, "/v1/dicom/attachments/add": FeatureDicom, "/v1/dicom/attachments/delete": FeatureDicom,
+	"/v1/dicom/card": FeatureDicom, "/v1/dicom/history": FeatureDicom, "/v1/dicom/hypotheses": FeatureDicom, "/v1/dicom/hypotheses/stored": FeatureDicom,
+	"/v1/dicom/hypotheses/scenarios": FeatureDicom,
+	"/v1/dicom/references":           FeatureDicom,
 }
 
 // routeFeature is the module of a route pattern, "" for core.

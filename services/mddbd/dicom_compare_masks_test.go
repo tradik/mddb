@@ -8,6 +8,7 @@ import (
 
 	"mddb/internal/imgcompare"
 	"mddb/internal/segment"
+	"mddb/internal/stats"
 	"mddb/internal/volume"
 )
 
@@ -15,7 +16,14 @@ import (
 // cmpStoredSeries: 20 voxels of 0.5 mm³ per row.
 func s3Rows(t *testing.T, s *Server, series, label string, rows int) string {
 	t.Helper()
-	return s3StoreMask(t, s, cmpCollection, series, label, s3FirstRows(rows))
+	return s3StoreMaskAs(t, s, cmpCollection, series, &dicomNewMask{label: label, slug: dicomMaskSlug(label), method: dicomMaskImported,
+		errors: s3Exact()}, s3FirstRows(rows))
+}
+
+// s3Exact is a small error: of these masks every voxel lies at the surface, so
+// that the one that is measured hides any change.
+func s3Exact() dicomMaskErrors {
+	return dicomMaskErrors{volumeMm3: stats.Combine(1, stats.Term{Source: stats.SourceVoxel, PlusMinus: 4})}
 }
 
 func s3FirstRows(rows int) func(int, int, int) bool {
@@ -26,7 +34,7 @@ func s3FirstRows(rows int) func(int, int, int) bool {
 func s3Grown(t *testing.T, s *Server, series string, rows, low, high, radius int) {
 	t.Helper()
 	s3StoreMaskAs(t, s, cmpCollection, series, &dicomNewMask{label: "Body", slug: "body", method: dicomMaskGrown,
-		report: &segment.Report{Min: low, Max: high}, openingRadius: radius}, s3FirstRows(rows))
+		report: &segment.Report{Min: low, Max: high}, openingRadius: radius, errors: s3Exact()}, s3FirstRows(rows))
 }
 
 func TestDicomCompareMasks(t *testing.T) {
@@ -48,6 +56,9 @@ func TestDicomCompareMasks(t *testing.T) {
 		changed := cmpMeasure(t, r, 2, imgcompare.KindVolume)
 		if *changed.Value != 80 || *changed.Previous.Percent != 100 || !changed.ReviewCandidate {
 			t.Errorf("%s: %+v", name, changed)
+		}
+		if u := changed.Previous.Uncertainty; u == nil || changed.Uncertainty.PlusMinus != 4 || !*changed.Previous.Beyond || u.PlusMinus < 5.6 {
+			t.Errorf("%s: %+v", name, changed.Previous)
 		}
 		if same := cmpMeasure(t, r, 1, imgcompare.KindVolume); *same.Value != 40 || same.ReviewCandidate {
 			t.Errorf("%s: %+v", name, same)
@@ -216,5 +227,17 @@ func TestDicomMaskMeasurements(t *testing.T) {
 	}
 	if got := (&dicomMaskInfo{Method: dicomMaskGrown}).howMade(); got != dicomMaskGrown {
 		t.Errorf("unknown parameters: %s", got)
+	}
+}
+
+// A mask of a few voxels changes by less than the error of its outline.
+func TestDicomCompareWithinTheError(t *testing.T) {
+	s := dicomTestServer(t)
+	keys := cmpHistory(t, s, 20, 20)
+	s3StoreMask(t, s, cmpCollection, keys[0], "Body", s3FirstRows(4))
+	s3StoreMask(t, s, cmpCollection, keys[1], "Body", s3FirstRows(6))
+	m := cmpMeasure(t, cmpResult(t, s, `,"label":"Body"`), 1, imgcompare.KindVolume)
+	if m.ReviewCandidate || !m.WithinError || *m.Previous.Beyond || *m.Previous.Percent != 50 || !strings.Contains(m.Statement, "within the measurement error") {
+		t.Errorf("%+v", m)
 	}
 }

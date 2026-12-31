@@ -31,6 +31,7 @@ const (
 	unitsStatement     = "metres; 1 unit is 1000 mm"
 	axesStatement      = "patient frame of the scanner, right-handed: +x left, +y back, +z head"
 	alignmentStatement = "not aligned with other studies"
+	movedStatement     = "moved as a whole onto the organ of referenceMaskKey"
 )
 
 const (

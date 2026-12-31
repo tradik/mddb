@@ -51,7 +51,7 @@ const mskBoxVoxels = 192
 func mskCall(t *testing.T, s *Server, path, contentType, body string) *httptest.ResponseRecorder {
 	t.Helper()
 	rec := owuiCall(s, &JWTClaims{Username: "alice"}, http.MethodPost, path, strings.NewReader(body), map[string]string{"Content-Type": contentType})
-	if text := rec.Body.String(); strings.Contains(text, "LEAK") || rec.Code != http.StatusCreated && strings.Contains(text, "2.25") {
+	if text := rec.Body.String(); strings.Contains(text, "LEAK") || rec.Code >= http.StatusBadRequest && strings.Contains(text, "2.25") {
 		t.Errorf("%s: an identifier in %s", path, text)
 	}
 	return rec

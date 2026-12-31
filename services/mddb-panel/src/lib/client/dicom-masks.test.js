@@ -21,11 +21,21 @@ describe('segmentDicom', () => {
     return expectEndpoint(client, (c) => c.segmentDicom(body), '/v1/dicom/segment', 'POST', body);
   });
 
+  test('names an organ in place of points', () => {
+    const body = { collection: 'c', key: 'k', organ: 'liver' };
+    return expectEndpoint(client, (c) => c.segmentDicom(body), '/v1/dicom/segment', 'POST', body);
+  });
+
   test('a refusal keeps the report of the server', async () => {
     const body = { error: 'not bounded', report: { voxels: 9 } };
     stubFetch(jsonResponse(body, { status: 409 }));
     await expect(client.segmentDicom({ seeds })).rejects.toMatchObject({ status: 409, body });
   });
+});
+
+test('reviewDicom asks about one mask, with the limits given', () => {
+  const body = { collection: 'c', key: 'k', mask: 'k/masks/liver', minZ: 3, novelty: { minZ: 6 } };
+  return expectEndpoint(client, (c) => c.reviewDicom(body), '/v1/dicom/review', 'POST', body);
 });
 
 describe('importDicomMask', () => {

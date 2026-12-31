@@ -17,7 +17,10 @@ const dicomTimelineMaxStudies = 500
 
 // dicomReviewCandidate is the state of a finding nobody has reviewed, and of
 // one that does not say.
-const dicomReviewCandidate = "candidate"
+const (
+	dicomReviewCandidate = "candidate"
+	dicomReviewRejected  = "rejected"
+)
 
 // dicomTimelineRequest names the subject; BodyPart and Modality narrow the
 // studies.
@@ -50,8 +53,15 @@ type dicomTimelineStudy struct {
 	Modality string `json:"modality"`
 	BodyPart string `json:"bodyPart"`
 	// Description is stored only with MDDB_DICOM_KEEP_DESCRIPTIONS.
-	Description string                `json:"description,omitempty"`
-	Series      []dicomTimelineSeries `json:"series"`
+	Description string `json:"description,omitempty"`
+	// PatientSex (F, M or O) and PatientAgeBand (as 40-44) are stored only with
+	// MDDB_DICOM_KEEP_DEMOGRAPHICS.
+	PatientSex     string `json:"patientSex,omitempty"`
+	PatientAgeBand string `json:"patientAgeBand,omitempty"`
+	// PatientWeightKg and PatientHeightM are what the files of this study state.
+	PatientWeightKg *float64              `json:"patientWeightKg,omitempty"`
+	PatientHeightM  *float64              `json:"patientHeightM,omitempty"`
+	Series          []dicomTimelineSeries `json:"series"`
 }
 
 // dicomTimelineSeries is one series. A number the source does not give is
@@ -192,6 +202,8 @@ func newTimelineStudy(doc storage.Doc, series []storage.Doc, findingsOf map[stri
 	study := dicomTimelineStudy{
 		Key: doc.Key, StudyInstanceUID: m.text(dicomMetaStudyUID), StudyDate: m.text(dicomMetaStudyDate),
 		Modality: m.text(dicomMetaModality), BodyPart: m.text(dicomMetaBodyPart), Description: m.text(dicomMetaDescription),
+		PatientSex: m.text(dicomMetaPatientSex), PatientAgeBand: m.text(dicomMetaPatientAgeBand),
+		PatientWeightKg: m.number(dicomMetaPatientWeight), PatientHeightM: m.number(dicomMetaPatientHeight),
 		Series: make([]dicomTimelineSeries, len(series)),
 	}
 	for i := range series {

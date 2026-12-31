@@ -163,6 +163,11 @@ func (s *Server) dicomCompare(ctx context.Context, q *dicomCompareRequest) (*img
 	}
 	if q.Label != "" {
 		selected.caveats = append(selected.caveats, selected.maskCaveats(result.Points)...)
+		limits, err := s.compareOutlines(ctx, q.Collection, selected, result.Points)
+		if err != nil {
+			return nil, err
+		}
+		selected.caveats = append(selected.caveats, limits...)
 	}
 	result.Summary.Caveats = append(result.Summary.Caveats, selected.caveats...)
 	return &result, nil

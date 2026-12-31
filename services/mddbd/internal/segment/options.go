@@ -34,6 +34,9 @@ type Options struct {
 	// Box limits the growth. The zero Box, or a zero Range in it, is all of
 	// the volume.
 	Box Box
+	// Within limits the growth to the voxels of a mask of the same volume; nil
+	// is no limit.
+	Within *Mask
 	// Padding is the value outside the scanned field. Such voxels never belong
 	// to the region.
 	Padding *int16
@@ -92,6 +95,8 @@ func (o Options) resolve(dims Dims) (Options, error) {
 		return o, fmt.Errorf("%w: maximum of %d words of work is negative", ErrOptions, o.MaxWork)
 	case o.MaxBytes < 0:
 		return o, fmt.Errorf("%w: maximum of %d bytes is negative", ErrOptions, o.MaxBytes)
+	case o.Within != nil && o.Within.dims != dims:
+		return o, fmt.Errorf("%w: the mask to grow within is of another volume", ErrOptions)
 	case !(o.MaxBorderFraction > 0 && o.MaxBorderFraction <= 1):
 		return o, fmt.Errorf("%w: border fraction %g, must be above 0 and at most 1", ErrOptions, o.MaxBorderFraction)
 	}

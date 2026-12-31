@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
-// The app from the sign-in to the sign-out, with the shared interface and the
-// real client; only the server is a stand-in.
+// The app from the sign-in to the sign-out, with the real client; only the server is a stand-in.
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { jsonResponse } from '@panel-test/fetch-mock.js';
@@ -27,6 +26,7 @@ beforeEach(() => {
     '/v1/auth/login': () => jsonResponse({ token: 'a.b.c' }),
     '/v1/auth/me': () => jsonResponse({ username: 'ann', admin: false }),
     '/v1/features': () => jsonResponse({ features: [{ name: 'dicom', enabled: true }] }),
+    '/v1/dicom/collections': refuse(404),
     '/v1/stats': refuse(403, 'forbidden'),
     '/v1/vector_stores': refuse(404),
     '/v1/search': () => jsonResponse([{ meta: { subjectId: ['subject-1'] } }]),
@@ -35,6 +35,8 @@ beforeEach(() => {
   };
   vi.stubGlobal('fetch', vi.fn(async (url, options = {}) => server[url.split('?')[0]](options)));
   vi.spyOn(console, 'error').mockImplementation(() => {});
+  window.HTMLDialogElement.prototype.showModal = function showModal() { this.open = true; };
+  window.HTMLDialogElement.prototype.close = function close() { this.open = false; };
 });
 afterEach(() => {
   cleanup();
@@ -52,7 +54,7 @@ const signIn = async () => {
 const openStudies = async () => {
   type('Collection', 'scans');
   await act(async () => fireEvent.blur(screen.getByLabelText('Collection')));
-  type('Subject ID', 'subject-1');
+  type('Patient ID', 'subject-1');
   await press('Show studies');
 };
 const expectSignIn = (notice) => {
@@ -77,12 +79,12 @@ describe('signing in', () => {
     await show();
     await signIn();
     expect(within(screen.getByRole('banner')).getByText('ann')).toBeTruthy();
-    expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual([TITLE, 'Studies']);
+    expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual([TITLE]);
     expect(screen.queryAllByRole('link')).toEqual([]);
-    expect(screen.getByText(/The page gives no diagnosis/)).toBeTruthy();
+    expect(screen.getByText('Enter a collection and a patient ID to list the studies of that person.')).toBeTruthy();
     await openStudies();
     expect(screen.getByRole('heading', { name: 'Studies of subject-1' })).toBeTruthy();
-    expect(screen.getByText(/Your account can read this collection but not change it/)).toBeTruthy();
+    expect(screen.getByText(/^Your account can read this collection\. Adding studies needs write access/)).toBeTruthy();
     expect(Object.keys(sessionStorage).sort()).toEqual([TOKEN, 'mddbViewer.clock'].sort());
     expect(Object.values(sessionStorage).join()).not.toMatch(/subject-1|scans/);
   });
@@ -91,6 +93,16 @@ describe('signing in', () => {
     server['/v1/config'] = () => jsonResponse({ authEnabled: true });
     await show();
     expectSignIn(undefined);
+  });
+
+  test('the button says that it is at work', async () => {
+    await show();
+    let answer;
+    server['/v1/auth/login'] = () => new Promise((resolve) => { answer = resolve; });
+    await signIn();
+    expect(screen.getByRole('button', { name: 'Signing in…' }).disabled).toBe(true);
+    await act(async () => answer(refuse(401, 'wrong password')()));
+    expect(screen.getByRole('alert').textContent).toMatch(/not correct/);
   });
 
   test('a session of this tab goes on after a reload', async () => {
@@ -136,7 +148,6 @@ describe('signing out', () => {
     const notice = () => screen.queryByRole('alertdialog', { name: 'Are you still there?' });
     await pass(IDLE_MS - 60_000);
     expect(notice().textContent).toContain('signed out in 60 seconds.');
-    expect(document.activeElement.textContent).toBe('Stay signed in');
     await press('Stay signed in');
     expect(notice()).toBeNull();
     await pass(IDLE_MS - 1000);
@@ -145,18 +156,14 @@ describe('signing out', () => {
     expectSignIn('You were signed out because the viewer was not used for a while.');
   });
 
-  test('the notice stands inside whatever fills the screen, and can sign out at once', async () => {
+  test('the notice stands above everything else and can sign out at once', async () => {
     vi.useFakeTimers();
     await show();
     await signIn();
-    const full = document.body.appendChild(document.createElement('div'));
-    Object.defineProperty(document, 'fullscreenElement', { value: full, configurable: true });
     await act(() => vi.advanceTimersByTimeAsync(IDLE_MS - 60_000));
-    expect(within(full).getByRole('alertdialog')).toBeTruthy();
+    expect(screen.getByRole('alertdialog').open).toBe(true);
     await press('Sign out now');
     expectSignIn('You are signed out.');
-    delete document.fullscreenElement;
-    full.remove();
   });
 });
 

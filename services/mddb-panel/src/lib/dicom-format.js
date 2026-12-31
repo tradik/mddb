@@ -62,6 +62,11 @@ export function seriesLabel({ studyDate, modality, bodyPart, sliceCount, kernel 
   return [studyDate, modality, bodyPart, slices, kernel && `kernel ${kernel}`].filter(Boolean).join(' · ');
 }
 
+/** What tells a series from the others of its study: its description, or its properties. */
+export function seriesName({ description, modality, bodyPart, sliceCount, kernel }) {
+  return description || seriesLabel({ modality, bodyPart, sliceCount, kernel });
+}
+
 /** The technical properties and states of a series, one short text each. */
 export function seriesFacts(series) {
   return [

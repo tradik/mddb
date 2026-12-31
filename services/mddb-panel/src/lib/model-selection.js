@@ -1,9 +1,8 @@
 /**
- * Which dates the 3D view shows. A selection is a list of MAX_SURFACES slots,
+ * Which dates the 3D view shows. A selection is a list of four slots,
  * each holding a model's id or null; a slot has a fixed colour, so a date
  * keeps its colour while others are switched on and off.
  */
-import { MAX_SURFACES } from './mesh-gpu';
 
 /** Colour tokens of the slots (src/index.css). None of them is the red or green of a good or bad result. */
 export const SLOT_COLORS = ['accent', 'warning', 'note', 'fg-subtle'];
@@ -23,7 +22,7 @@ export function withIds(models) {
 }
 
 /** A selection of one model. */
-const only = (id) => Array.from({ length: MAX_SURFACES }, (_, slot) => (slot === 0 ? id : null));
+const only = (id) => SLOT_COLORS.map((_, slot) => (slot === 0 ? id : null));
 
 /**
  * The selection as it can be shown now: without models that are gone, one

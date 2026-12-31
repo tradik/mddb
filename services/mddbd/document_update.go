@@ -89,6 +89,8 @@ type DocPatch struct {
 	TTL     *int64 // seconds from now; 0 clears the expiry
 	// ExpectedRevision makes the update conditional (see docRevision).
 	ExpectedRevision string
+
+	actor string // see docWrite.actor
 }
 
 func (p DocPatch) empty() bool { return !p.HasMeta && p.Content == nil && p.TTL == nil }
@@ -132,6 +134,7 @@ func (s *Server) updateDocument(collection, key, lang string, p DocPatch) (stora
 		if doc.Meta, err = ownedMeta(existing.Meta, doc.Meta); err != nil {
 			return err
 		}
+		doc.Meta = signDecision(existing.Meta, doc.Meta, p.actor, now)
 		EnrichCodeSymbolsWith(&doc, s.codeIncludePaths(collection))
 		buf, err := marshalAndEncrypt(&doc, collection)
 		if err != nil {

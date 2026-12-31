@@ -1,7 +1,7 @@
 ---
 title: "MDDB Viewer - Imaging App for Clinicians"
 slug: "docs/viewer"
-description: "MDDB Viewer, a separate web app where clinicians sign in with a password and read CT and X-ray studies stored in MDDB: how to run it, create read-only accounts and hand out the address."
+description: "MDDB Viewer, a separate web app where clinicians sign in with a password and read CT and X-ray studies stored in MDDB: how to run it, create accounts, add studies, extract organs, measure the spine, the aorta, body fat, the abdominal wall, the bowel and the blood vessels, compare them over time, and keep a card for each patient."
 status: publish
 ---
 
@@ -10,21 +10,22 @@ status: publish
 MDDB Viewer (v2.19.16) is a web app for people who read CT and X-ray studies
 and do not run the server. They open its address in a browser, sign in with a
 username and password, and see the studies of the collections their account may
-read. Users, settings and all other documents are in the
-[admin panel](PANEL.md), a separate app with its own address.
+read. An account with write access can also add studies and extract organs.
+Users, settings and all other documents are in the [admin panel](PANEL.md), a
+separate app with its own address.
 
-The studies, and the masks and descriptions made in the viewer, are stored by the
-[`dicom` module](DICOM.md) of an MDDB server.
+The [`dicom` module](DICOM.md) of an MDDB server stores the studies and
+everything made in the viewer.
 
-> Values marked as candidates and texts written by a language model are drafts
-> for a person to review. The viewer makes no diagnosis, and it is not a medical
-> device.
+> The viewer supports the decisions of a clinician and makes no diagnosis. It
+> has not undergone conformity assessment as a medical device. Marked areas,
+> measured changes and texts written by a language model are suggestions for a
+> clinician to assess.
 
 ## Quick start
 
-You need an MDDB server with [authentication](AUTHENTICATION.md) on, the
-[`dicom` module switched on](DICOM.md#quick-start) and at least one imported
-study.
+You need an MDDB server with [authentication](AUTHENTICATION.md) on and the
+[`dicom` module switched on](DICOM.md#quick-start).
 
 1. Build and start the viewer from a checkout of the repository, with Node.js
    24.3 or later:
@@ -36,10 +37,11 @@ study.
    MDDB_SERVER=http://localhost:11023 npm start
    ```
 
-2. [Create an account](#accounts) that may read the collection.
+2. [Create an account](#accounts) for the collection.
 3. Open `http://localhost:3200` and sign in with it.
-4. Choose the collection, enter a **Subject ID** and press **Show studies**.
-   The import prints the subject ID, and the field suggests stored ones.
+4. Choose the collection, enter a **Patient ID** and press **Show studies**. The
+   patient ID is the subject ID given at the import.
+5. Press **Open** beside a study, or [add the first one](#add-a-study).
 
 ## Run it with Docker
 
@@ -50,8 +52,7 @@ docker compose up -d --build mddb-viewer
 ```
 
 To build the image alone, use the root of the repository as the build context.
-The viewer shares its imaging code with the panel, so
-`services/mddb-viewer` is not enough:
+The viewer shares code with the panel, so `services/mddb-viewer` is not enough:
 
 ```bash
 docker build -f services/mddb-viewer/Dockerfile -t mddb-viewer .
@@ -71,7 +72,7 @@ reachable this way for a signed-in account, within its permissions.
 
 Give clinicians the HTTPS address, for example `https://viewer.example.org`,
 with their username and password. There is no link to it in the panel. The
-address never contains a subject ID or a study, so a bookmark or the browser
+address never contains a patient ID or a study, so a bookmark or the browser
 history does not name a patient.
 
 ## Settings
@@ -80,6 +81,7 @@ history does not name a patient.
 |---|---|---|---|
 | `MDDB_SERVER` | `http://localhost:11023` | at start | Address of the MDDB server |
 | `PORT` | `3200` | at start | Port the viewer listens on |
+| `VIEWER_REFERENCE_COLLECTION` | not set | at start | Collection with studies of other patients that organs may be [compared with](#unusual-regions). Its name can be read without signing in |
 | `VITE_GTM_ID` | not set | at build | ID of a Google Tag Manager container. Its scripts run on the page that shows patient images; without the variable no request is made |
 
 ## Accounts
@@ -102,32 +104,624 @@ birth dates [if the server keeps them](DICOM.md#identifiers-and-ai-clients).
 [AUTHENTICATION.md](AUTHENTICATION.md#granting-permissions) describes groups and
 the other permissions.
 
-### Finding the collection
-
-An administrator gets a list of the collections that hold studies, and a single
-one is chosen already. An account with `read` alone cannot list collections on
-the server, so tell the person the name to type.
-
-With the `vectorStores` module switched on (*System → Features* in the panel),
-these accounts get a list of the collections they may read. The module also
-opens the [vector store routes](API.md#openai-compatible-vector-stores-v1vector_stores) to API clients.
+**Collection** in the viewer lists the collections with studies that the account
+may read. If there is one, it is chosen already.
 
 ### What each permission allows
 
 | In the viewer | `read` | `read` and `write` |
 |---|---|---|
-| Studies, findings, images in three planes, 3D views | yes | yes |
-| Measure, compare dates, show side by side | yes | yes |
-| Show, measure and compare stored masks | yes | yes |
-| Read stored descriptions | yes | yes |
-| Mark a structure, import or delete a mask | no | yes |
-| Generate or delete a description | no | yes |
+| Images in three planes and 3D, distances | yes | yes |
+| Extracted organs, and the same place on all dates | yes | yes |
+| Spine, aorta, body composition, abdominal wall, bowel and blood vessels: measure, compare the dates | yes | yes |
+| Two dates side by side or laid over each other | yes | yes |
+| Suspicious areas, stored notes and descriptions | yes | yes |
+| Results of a study, to print or copy | yes | yes |
+| Patient card, to print or give to a language model, and explanations compared | yes | yes |
+| Add a study | no | yes |
+| Extract or delete an organ or a dense focus | no | yes |
+| Store the outlines of what was measured in the whole series | no | yes |
+| Enter, change and delete events, notes, results of other examinations and facts about the patient, store compared explanations | no | yes |
+| Decide about a suspicious area or a place to review, write a conclusion | no | yes |
+| Approved explanations for the patient, to print or copy | yes | yes |
+| Generate a description, draft and approve an explanation for the patient | no | yes |
 
 Where a control is missing for lack of `write`, the page says so. A collection
 the account may not read gives *Access refused*.
 
-The controls and keys of the viewer are those of the panel's Imaging page, in
-[PANEL.md](PANEL.md#imaging).
+## Add a study
+
+1. Enter the patient ID, press **Show studies**, then **Add study**.
+2. Drop a folder or a ZIP on the window, or choose files. The folder may be a
+   whole study disc: only DICOM files, and ZIPs that hold some, are sent.
+3. Press **Add study**. When the server has read the images, the window lists
+   the series it stored and why it left out any others.
+4. Press **Open the study**, or **Extract organs** to go straight on to them.
+
+A study belongs to one patient ID. Adding it again under another one is refused.
+
+## Read a study
+
+The station shows a series in axial, coronal and sagittal images and in 3D, with
+a crosshair that links them. The series of the study are on the left, with the
+other dates of the patient below. On the right are the organs, the
+[spine, aorta and body](#spine-aorta-and-body), and four tabs: **Review**,
+**Distances**, **Texts** and **Series**. In the toolbar, **Results** opens the
+[summary of the study](#results-of-a-study) and **Patient card** everything known
+about the [patient](#patient-card).
+
+The buttons of a series on another date show it beside the open one, or lay it
+over the open one as a mix, behind a curtain, or as a map of differences. Organ
+outlines of both dates can be drawn over the images. The two series are laid
+middle to middle, and three fields move the upper one in millimetres. For one
+organ, [over time](#the-same-place-over-time) gives a closer fit.
+
+A drag does what the chosen tool says, and the wheel moves through the images.
+
+| Key | Action |
+|---|---|
+| Arrow keys | One image back or on |
+| `Page Up`, `Page Down` | Ten images |
+| `Home`, `End` | First and last image |
+| `S`, `W`, `Z`, `P`, `C`, `M` | Tools: scroll, window, zoom, pan, crosshair, measure |
+| `Shift` and an arrow key | What a drag with the tool does |
+| `Enter` | Set an end of a distance at the crosshair |
+| `1` to `4` | Window presets: soft tissue, lung, bone, brain |
+| `+`, `-`, `0` | Zoom, and fit the image again |
+| `R` | Reset zoom, position and window |
+| `I` | Invert black and white |
+| `F` | Fill the station with the active image, and back |
+| `N`, `Shift` and `N` | Next and previous suspicious area |
+| `Esc` | Cancel a distance or the choice of an organ |
+| `?` | Show this list |
+
+Distances are kept until the study is closed. They are not stored.
+
+## Extract organs
+
+**Extract** beside the left kidney, right kidney, spleen, liver or gallbladder
+asks the server to find the organ in the CT series. **Extract all** does this for
+every one that is missing. If the server cannot find an organ, press **Point to
+it yourself** and click inside it. *Other…* takes any structure you can name and
+click.
+
+Go through the images and check the outline before you keep it. **Add a point**
+extends it, and **Discard** deletes it. Each organ then has a colour, a volume
+and a place in the 3D view, where it can be shown alone.
+
+- *at least* before a volume means that the scan ends inside the organ. The
+  change of such a volume is not marked for review.
+- *Check the outline* means that the organ is unusually large, so the outline
+  may include structures beside it.
+- A gallbladder that is not found may be removed or collapsed.
+
+## The same place over time
+
+**Over time** shows one place of the body on every CT date at once. Press it
+beside *Studies of …* in the list, or in the toolbar of the station; **One study**
+goes back. Each date has its own image. The outlines of all dates lie in one 3D
+view beside them, and one slider moves all images.
+
+The view opens at the first possible stone. The kidneys and the gallbladder are
+analysed for that, and until one is found the first organ that two dates have is
+on the screen. Without organs it shows the whole scan.
+
+**Show** changes the place:
+
+- An organ, extracted or not.
+- A finding of the review. Each date then says whether a dense focus was seen
+  there, with its size and density. A date that does not show it has a dashed
+  ring where the server looked, and *Raised density* when the place is denser
+  than the tissue around it.
+- *A place I click*. Click it on any date. In the images of one study, **This
+  place on all dates** or a right click does the same.
+- *Whole scan*.
+
+Each image gives the time before the newest study, the volume of the organ, how
+closely its outline fits, and the mean and highest value within 5 mm of the
+crosshair. **Overlay**, **Curtain** and **Difference** put two dates into one
+image.
+
+### How the dates are laid onto each other
+
+The server moves and turns the organ of each date until it fits the newest one.
+A clicked place is carried over by the organ that holds it or lies nearest, and
+the page names that organ. The further away the organ is, the less exact the
+place, because organs move with the breath.
+
+For a place in or near the spine, press **Use the spine**. The server then
+measures the spine on the dates, and the vertebrae above and below carry the place
+over. When the spine is measured already, this happens by itself for a place that
+lies nearer to a vertebra than to an organ. The page names the nearest vertebra.
+
+A date is marked *Approximate* when its organ is not extracted, when the outline
+is far too large or does not fit, or when the scans hold different parts of the
+organ. Another organ then gives the place, or the position in the scan if there
+is none. Do not judge small differences on such a date. With write access,
+**Extract on this date** or **Extract again** in the image has the server find the
+organ, and the date is then laid onto the others again.
+
+With write access, *Conclusion* below the images stores a text about the organ
+with the newest study.
+
+## Spine, aorta and body
+
+**Spine, aorta and body**, on the right below the organs, measures six things in
+a CT series: the spine, the aorta, the body composition, the abdominal wall, the
+bowel and the blood vessels. Press the button beside one. The server measures it,
+which can take a minute and longer for the last three, and the values open below the
+images.
+**Measure all** does them all for the open study and **On every date** for all
+dates of the patient. **Analyse all dates** in the *Review* tab includes them.
+
+- *Spine* has a table of the vertebral bodies with their heights, their density and
+  the depth of the canal, one of the disc spaces, and the curvature. The names of
+  the levels stand on the images. The page says when they are counted from the top
+  of the scan because it shows neither the ribs nor the sacrum.
+- *Aorta* has a chart of the largest diameter along the vessel, the cross-section
+  nearest the crosshair, the largest diameter of each part, and the calcium.
+- *Body composition* has the fat under the skin and in the belly, the muscles and
+  the circumference at the height of the third lumbar vertebra, the volumes over
+  the abdomen, and a chart along the scan. The weight and height stored with the
+  scan stand apart as *stated, not measured*.
+- *Abdominal wall* lists places where the layer of muscle and fascia has a gap with
+  fat or bowel behind it, with the size of the gap and what lies in it. A line
+  on the images follows the layer; it is dashed where the layer does not show. A
+  chart has the distance between the rectus muscles over the height, with a line at
+  the reference of the server. The table gives the level of the widest place and
+  how far it is from the umbilicus and the breastbone. The groins are
+  compared side with side, and the opening of the diaphragm for the oesophagus is
+  measured. If the scan does not show one of them, the page says why.
+- *Bowel* starts with how much of the bowel could be followed. Then come the gas,
+  fluid and dense contents by quadrant, the parts that were followed with their
+  length and calibre, and a chart of the calibre along a part. An arrow shows the
+  direction in which fluid collects.
+- *Blood vessels* shows the arteries, veins and portal veins the server could follow,
+  with a chart of the diameter along each and a table with the narrowest and widest
+  place. Vessels on both sides are compared with each other. This needs contrast
+  agent in the blood. Without it the page says *No contrast agent: branches cannot
+  be followed* and shows the aorta, the iliac arteries where they begin, the
+  approximate course of the vena cava, and calcium. **In 3D** draws the vessels as
+  tubes.
+
+A press on a row of the spine or on a point of a chart moves all images there. The
+eye beside the heading hides the lines and names on the images.
+
+**Levels to review** and **Places to review** list what reaches a
+[limit of the server](DICOM.md#spine-aorta-and-body), with the value and what it
+was compared with. These are suggestions, and an empty list does not mean that
+nothing is there. Choose one to see it on the images, open it on every date, and
+with write access confirm or reject it. The decision is stored with the series.
+
+**Changes over time** compares two dates of your choice: the spine level by level,
+the aorta as a whole and in parts of 20 mm, and the body at the same height. For
+the body a chart shows all measured dates. The values of the aorta and the body
+have their [measurement error](#measurement-errors). The spine has none, and its
+table gives the limit from which each change is marked. Vessels are compared only
+when both scans are at the same phase of the contrast agent.
+
+What the bowel holds, how wide it is and where gas meets fluid differ from hour to
+hour. The comparison of two dates lists these changes apart and marks none of
+them. *What was looked at* and *What limits the result* stand beside the lists of
+the wall, the bowel and the vessels, also when a list is empty. Places where the wall cannot be
+followed are folded away. They are for information and cannot be confirmed or
+rejected.
+
+The *algorithm confidence*, or *clarity* for the wall, the bowel and the vessels, says how
+clearly the edges show in the scan. It is no probability of a disease.
+
+With write access, **Store outlines** keeps the outlines for everyone who can read
+the collection. **In 3D** then shows the spine, or the aorta with its calcium, and
+**Colours on the image** colours the measured slice by tissue. The outlines of the
+wall and the bowel lie over the images while their values are open, and each kind
+of bowel has its colour. Until the outlines are stored, none of this is there. The
+vessels need no stored outlines to show in 3D.
+
+A series too large for the memory of the server is measured in averaged voxels. The
+page, the results and their text say so, because small parts can be missing. **For
+the operator of the server** names the setting to raise. The vessels are never
+measured this way.
+
+The server refuses a series it cannot measure, such as one with thick slices, and
+the page gives the reason. The values are stored with the series, so a study is
+measured once. A server without these analyses leaves the section out.
+
+## Suspicious areas
+
+The **Review** tab analyses the organs of one date or of all dates. It lists
+what differs from the rest of an organ and marks it on the images and in 3D:
+
+1. Possible stones, each with an arrow. These are small dense foci in a
+   kidney or the gallbladder whose place and density fit a stone.
+2. Other dense foci, such as calcified vessels.
+3. Other areas that are denser or less dense than the rest of the organ.
+4. Unusual regions, whose density and texture look unlike what they were
+   compared with ([below](#unusual-regions)).
+
+Each entry gives its size and how it differs. For a dense focus there are also
+its place and density in HU, the server's reasons, the algorithm confidence,
+which is not the chance of being right, and a table of the focus on every date
+with its change since it was last seen. Its largest diameter stands beside its
+marker, and **Diameters on the images** draws its extents in the three planes.
+
+On a date that does not show the focus, the server measures the place where it
+would lie. The entry gives the highest density there and how far it is above the
+tissue around, and **Show the place of** a date opens that image. *Raised* can mean
+an early or very small focus, and it can be noise. For comparison, the entry says
+how many other places in the same organ would be marked the same way.
+
+Contrast medium can hide stones: the tab names the scans this applies to,
+and no possible stone is suggested for them.
+
+**The same place on every date** opens the area
+[over time](#the-same-place-over-time). With
+write access, a clinician confirms or rejects a dense focus, marks another area
+as relevant or not relevant, and can add a note. The decision is stored with the
+series.
+
+### Measurement errors
+
+A value such as *160 ± 6 ml* has its measurement error behind it. For the
+densest part of a small focus a range stands there instead, because it is more
+likely too low than too high. **Measurement errors** in an entry lists what each
+error comes from, such as the voxel size or the noise of the scan.
+
+A change that is no larger than its error is marked *within the measurement
+error*, and the volume of an organ is then not marked for review. The errors do
+not cover an outline that is wrong as a whole, another breath or position, or
+contrast medium. Outlines made by a server before 2.19.16 have no error. Extract
+the organ again to get one.
+
+A length or volume cannot be below 0. If its error reaches that far, the page gives
+the upper end alone: *up to 3.4 mm*, or *2 mm (up to 5.4 mm)*.
+
+### Measurements of a possible stone
+
+A dense focus of a kidney has **Measurements for planning** in its entry:
+
+- the largest diameter, the three extents, the volume and the density. The density of
+  a small focus reads too low, and the page says so when this applies,
+- three ways from the skin to the focus, with what each passes through. **Ways to
+  the skin on the axial image** draws them; one through bone is dashed and labelled,
+- the third of the kidney, and the way out of the calyx if it could be measured,
+- *Planning factors*: each value beside a mark used in planning a treatment, and
+  whether the difference lies within the measurement error,
+- the focus on every date, with the change per year,
+- *Published estimates*: how often a treatment succeeded in the study groups of
+  [published models](DICOM.md#published-rates-of-success). Each has the score, the
+  measurements that went into it, a range if the source gives one, the study group
+  and the publication. If a model does not apply to the focus, the reason stands
+  there.
+
+The estimates are rates of groups of patients and no forecast for this one. The
+viewer recommends no treatment. A focus that could not be measured has the reason in
+its entry.
+
+### Extract a stone or another dense focus
+
+**Extract** in the entry of a dense focus stores it as an outline of its own, on
+every date it was seen. It is then listed below its organ with a colour, a volume
+in mm³, three diameters and its density. **Alone in 3D** fills the view with it,
+and **The focus over time** compares its outline between the dates. The name in
+the entry can be changed at any time with **Rename**.
+
+To extract a focus that is not in the list, open the details of the kidney or the
+gallbladder in *Organs*, press **Extract a dense focus in it** and click the
+middle of the focus.
+
+### Unusual regions
+
+The server divides an organ into small cubes, describes each by a vector and
+compares it with four sets: the rest of the organ, up to three earlier dates, the
+other kidney, and the same organ of other patients. A region unlike at least one
+set is listed, with a score that says how far it stands out.
+Vessels, the edge of the organ and an imprecise outline can stand out too.
+
+- **Closest matches** are the places that come nearest to the region. **Side by
+  side** opens one on an earlier date next to it, and **Go there** one in the
+  same series.
+- **Find similar places**, in the entry of any area, lists what looks most like
+  it. Places in other patients are listed without a name and cannot be opened.
+- **Score map** colours the images by the score, for one comparison or for all of
+  them.
+
+The comparison with other patients is off until somebody chooses the studies for
+it, such as ones known to be normal. The operator names their collection in
+`VIEWER_REFERENCE_COLLECTION`, and each account that shall use it needs `read` on
+it. An account that can read several imaging collections can also choose one
+under **Compare with reference collection**, or *none*. The choice applies from
+the next analysis on.
+
+*Answers by organ* names each comparison that could not be made and why, for
+example because there is no earlier date.
+
+### Liver density
+
+For an analysed liver the tab shows its mean and median density in HU, away from
+the surface and without vessels and foci. If the spleen is extracted in the same
+series, the difference and the ratio between the two stand below. When the
+density is uneven, a table gives the four parts of the liver.
+
+**Low liver density** is a suggestion about the whole liver or one part of it,
+with the server's reasons. A clinician confirms or rejects it like a dense focus.
+Fat lowers the density, and so do other conditions; iron, some medicines and
+contrast medium raise it. In a scan with contrast medium, or when it is not known
+whether there was any, the values are shown with the reason and nothing is
+suggested. Extract the kidneys and the spleen too: they show the server whether
+contrast medium was used.
+
+The density over time stands below the images of the liver in **Over time**, one
+row per date with the change since the date before. A note names what limits the
+comparison, such as another tube voltage.
+
+### Against published values
+
+The volumes of organs, the density of the liver, the density of the first lumbar
+vertebra, the heights of the disc spaces, the diameters of the aorta and the fat and
+muscle at the third lumbar vertebra can be set beside
+[published values](DICOM.md#published-reference-values). Open **Against published
+values** below the measurement.
+
+Each study has a bar of its own. The box is the range of the study group, the
+diamond the value, and the line through it the measurement error. The text below
+says whether the value lies within, above or below the range and at which
+percentile, and names the group and the publication. If several studies
+apply, they stand one below another, and a sentence says whether they agree. A
+position in a group is no diagnosis.
+
+A study that does not fit the patient or the scan is listed with the reason. If a
+fact is missing, a link such as **Enter height** opens the
+[patient card](#facts-about-the-patient). **Show reference ranges** hides or shows
+all of this until the tab is closed.
+
+### Changes between the dates
+
+The tab compares the volume and density of each organ between the dates. The
+bars in the chart are the measurement errors. Volume changes from 10 % on are
+marked, and the limit can be changed.
+
+A server without the analysis of areas shows the comparison of the dates only.
+
+## Patient card
+
+**Patient card**, in the list of studies and in the station, puts everything known
+about a patient on one page. The buttons at the top go to its parts:
+
+- **Patient** has the [facts about the patient](#facts-about-the-patient) and the
+  values calculated from them for each study.
+- **Timeline** has the studies, procedures, other events, results and notes in order
+  of time, with the time that passed between two entries. It can show one kind
+  alone. **Open** beside a study shows it.
+- **Imaging over time** has tables with one column per date: the organs, the
+  findings, and what was measured of the spine, the aorta, the body, the abdominal
+  wall and the bowel. A press on a finding goes to its place in the images.
+- **Other results** has [results of other examinations](#results-of-other-examinations)
+  by type.
+- **Decisions and texts** has what clinicians decided about findings, their
+  conclusions, the approved explanations and the stored calculations.
+
+The card shows what is stored. *Not measured yet* says nothing about what a scan
+shows. **Look for findings on all dates** analyses the newest outline of every
+organ and follows its findings back through the earlier studies.
+
+### Events and notes
+
+**Add an event** records something that happened besides the scans, such as a
+treatment, a symptom, a laboratory value or a medication. Only the date and the
+kind are required. If the day is not known, enter the month (`2025-03`) or the
+year (`2025`); the time to the next entry is then marked *about*. After a stone
+treatment, the form asks whether a later scan showed no stone.
+
+**Add a note** at the top of the card records a remark. The same button beside a
+study, an event or a result makes a note that belongs to it.
+
+An entry can belong to a study, an event or result, an organ and a finding. A
+finding can be chosen once it has a stored outline or a decision. Notes and results
+that belong to a finding stand beside it under **Review** and on the page of
+[results](#results-of-a-study), and those of a study or its organs in a part of
+their own. New ones can be added in both places.
+
+Notes and the conclusions of reports are stored as typed and may hold personal
+data. Everybody who may read the collection can read them.
+
+**Change** keeps the version before, which stays listed under *Earlier versions*.
+**Delete** removes the entry with all its versions. If somebody else changed the
+entry while you were editing it, the page says so and keeps what you typed.
+
+### Results of other examinations
+
+**Add a result** takes a blood or urine test, the composition of a stone, a
+histology, an MRI or another examination: its date, its values, the conclusion of
+the report, or both.
+
+Paste the values with one per line and press **Read the lines**:
+
+```
+Potassium 4.2 mmol/L [3.5–5.1]
+CRP 12 mg/L [<5] H
+Colour: pale
+```
+
+Each line becomes a row with name, value, unit, stated range and mark. Check every
+row against the original, correct it if needed, and save. A comma counts as the
+decimal point. Lines without a value stay in the field, and the form does not save
+until they are read or deleted.
+
+The card has a table for each type of examination with a column per date. A value
+with two or more dates has a chart, and the range the laboratory stated for each
+date is shaded. Ranges and marks such as *low* are those of the laboratory. The
+viewer converts and judges no value.
+
+Files cannot be attached.
+
+### Print the card or give it to a language model
+
+**Print or save as PDF** prints the card black on white, with the patient ID on it
+and the kinds of entries chosen in the timeline.
+
+**Copy for a language model**, **Download as text** and **Download as JSON** leave
+out the patient ID, the dates, notes, conclusions of reports and values in words.
+Numbers stay, and the days are counted from the first entry. Names and units the
+server does not know are left out too. **Include patient ID, dates, notes and texts
+of reports** adds all of it; the text then tells who the patient is.
+
+A server without the card (`dicomCard`) has the timeline with events, and neither
+notes nor other results.
+
+## Facts about the patient
+
+The first part of the [patient card](#patient-card) holds what a scan does not
+measure: sex, year of birth, height, weight, waist, and operations and conditions
+such as a single kidney, a removed gallbladder, implants in the spine or known
+stone disease. Each one says whether a clinician entered it or a study states it.
+What a clinician enters goes first. **Enter or change facts** opens the form.
+Weight, height and waist have the day they were taken, and the weight has a chart.
+
+The facts give values that take the size of the patient into account, such as the
+body mass index, the volume of an organ per body surface area and the muscle area
+per height squared. A weight counts for a study up to 180 days away. An organ that
+was entered as removed is listed as such in place of *not found*.
+
+If a report lacks one of these facts, **Results** first shows which are missing and
+what each would add. Enter them there, or press **Continue without**. An account
+with `read` sees the list but cannot fill it in.
+
+## Compare explanations
+
+A dense focus seen again after shock wave treatment can be a fragment that was
+left, a new stone, or a calcification the treatment did not touch. **Compare
+explanations**, in the entry of a dense focus, has the server calculate how well
+each fits the scans and the events. Enter the treatment in the
+[patient card](#events-and-notes) first. If the comparison does not fit the focus,
+the page gives the reasons.
+
+Every input has one of three marks:
+
+- *Published* comes from studies, which are listed with their numbers of patients.
+  You can put your own value in its place.
+- *Measured* comes from the scans.
+- *Assumed* is yours to enter, as a value in per cent, a range, or both. The
+  fields start empty. The page says what to look for and suggests no number.
+
+While inputs are missing, the result is a range for each explanation. With all of
+them there is a share for each, with the lowest and highest it can reach within
+the ranges. Two charts show which input moves the result most, and how the result
+changes over one input. The page also lists which events were used and why others
+were not.
+
+This is a calculation from the inputs on the page. It is not a diagnosis and has
+not been validated on patients. [DICOM.md](DICOM.md#comparing-explanations)
+describes the method.
+
+**Store the calculation** keeps it for the patient. It then stands on the
+[patient card](#patient-card) and in the statistics of the
+[results](#results-of-a-study), and a note says so when a later scan or a changed
+event makes it out of date.
+
+## Results of a study
+
+**Results**, in the list of studies and in the station, puts a study on one page:
+
+- the facts about the patient with their source, and the values calculated from them,
+- the organs with volume, mean density, how each was outlined, and what
+  [published values](#against-published-values) say,
+- the density of the liver, alone and beside the spleen,
+- the findings with an image, place, status and sizes; those a clinician rejected
+  are folded away,
+- the spine, the aorta, the body composition, the abdominal wall, the bowel and the
+  blood vessels, each with a button to measure it if that was not done,
+- organs, dense foci and the density of the liver on every date, with the change
+  since the date before,
+- the [history of the spine, the aorta and the body](#spine-aorta-and-body-on-every-date),
+- the weight and height stored with the scans, if the server
+  [keeps them](DICOM.md#facts-about-the-patient),
+- the statistics of the study, folded by organ and finding,
+- the [notes and results](#events-and-notes) entered for the study, its organs and
+  its findings,
+- the conclusion about the study, which an account with write access can edit, and
+  those about single organs.
+
+Organs that were not analysed yet are analysed when the page opens. The size of a
+dense focus is given as its largest diameter, its three extents, its volume and
+its highest and mean density. Beside the extent across the slices stands their
+spacing, because that extent is known to about half a spacing either way.
+
+A change is left out when a volume is only a lower bound or the outline is
+unusually large. **Open in the station** goes to a finding.
+
+**Print or save as PDF** prints the page black on white, with the patient ID on
+it. Open the parts of the statistics that should be printed first. The published
+estimates of a possible stone are left out of print and text until you tick
+**Include published estimates in print and in the text of this page**.
+
+### Spine, aorta and body on every date
+
+For each of the six that was measured on any date up to this study, the page has
+a table with one row per date. The aorta, the body and the abdominal wall also have
+a chart of the main values with their measurement errors. The levels of the spine
+and the parts of the aorta that reached a limit are followed through all dates; the
+others are folded away. Below stand the changes from the first to the newest date with the rate per
+year, and trends once three dates have values. A study that was not measured itself
+still shows what the earlier dates have.
+
+A date that nobody measured stands in the table as *not measured*, with the reason
+if the server gave one. **Measure this date** does it there, also for an account
+with `read` only. A server whose report has no history shows the change since the
+date before instead.
+
+### Statistics
+
+The [report of the server](DICOM.md#study-report) fills this part: every measure
+with its error, the 95 % confidence intervals, the changes and trends between
+the dates, what the organs were compared with, the spine, the aorta and the body
+if they were measured, stored [explanations](#compare-explanations) and the
+meaning of each measure. The limits of the methods stand at the end, with the values
+that are absent because a fact about the patient is missing. Preparing it can take a
+minute. A server without the report leaves the part out.
+
+### Give the results to a language model
+
+**Copy for a language model** and **Download as text** give the report as plain
+text, and **Download as JSON** gives it to a program. The patient ID, the keys
+and the dates are left out, and earlier studies appear as "about 12 months
+before this scan". The facts about the patient stay, with an age band in
+place of the year of birth, so read the text before you pass it on. Notes and
+results of other examinations are in the report without what was typed in words.
+**Include patient ID, keys and dates** adds what was left out; the text then tells
+whose study it is. The conclusion about the study is never in it.
+
+**Copy this page as text** and **Download this page as text** give what the page
+shows, also on a server that makes no report. The patient ID, the dates, the year of
+birth, typed notes and names you gave to outlines are left out until you tick
+**Include patient ID, dates and typed notes**. Changes of the spine, the aorta and the
+body are only in the text of the report. Without HTTPS the browser may refuse to copy,
+and the text is shown to be copied by hand.
+
+### Explanation for the patient
+
+**Explanation for the patient**, on the page of results, has the language model of
+the server draft a text for the patient. An account with write access chooses the
+language and the reading level and can add a note to the model.
+
+The measurements and the status of the findings go to the model provider set up on
+the server, without the patient's identity, dates or images. A note is sent as
+typed, so do not put a name into it; the server refuses one that holds the ID, the
+name or a date it knows. The draft shows exactly what was sent.
+Before that the page says how many findings nobody has decided about, and
+**Decide them first** leads to them. The model is told to mention these only as
+points the clinician will assess. Published estimates of treatments are not sent
+unless **Include the published estimates of treatments** is ticked, because a patient
+can read one as a promise.
+
+A draft is not for the patient and cannot be printed. The clinician checks and
+edits it and presses **Approve**. The approved text can then be printed on a page
+of its own or copied, with a fixed note, the approving account and the time.
+Open the draft again to approve a changed text in its place. Approved explanations
+stay listed, and accounts with `read` can open them.
+
+The page of results says when the server has not been set up for this. It uses
+the same settings as the [machine-written
+descriptions](DICOM.md#machine-written-descriptions).
 
 ## Signing out
 
@@ -154,6 +748,8 @@ until it expires, so choose `MDDB_AUTH_JWT_EXPIRY` with that in mind.
 | *Medical imaging is switched off on this server* | Switch the `dicom` module on ([DICOM.md](DICOM.md#quick-start)) |
 | *The server could not be asked who may sign in* | Check `MDDB_SERVER` and that the server runs, then press **Try again** |
 | *Access refused* | Check the collection name, then grant `read` on it |
+| *None of the chosen files is a DICOM file or a ZIP with DICOM files* | Choose the folder with the images. Unpack a ZIP that lies inside another ZIP first |
+| *This study is already stored under another patient ID* | Add it with that ID, or have an administrator delete it there first |
 
 ## Development
 
@@ -168,4 +764,4 @@ npm run lint
 `make dev-start` runs it in Docker with the other services, and
 `make dev-logs-viewer` shows its log. The
 [README of the service](https://github.com/tradik/mddb/blob/main/services/mddb-viewer/README.md)
-explains the code shared with the panel.
+describes the code, the colours and the type.

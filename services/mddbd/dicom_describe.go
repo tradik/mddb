@@ -5,9 +5,6 @@ import (
 	"net/http"
 	"slices"
 	"time"
-	"unicode/utf8"
-
-	"golang.org/x/text/language"
 
 	"mddb/internal/describe"
 	"mddb/internal/volume"
@@ -89,19 +86,12 @@ func (q *dicomDescribeRequest) validate() error {
 	if err := q.checkSlices(); err != nil {
 		return err
 	}
-	if q.Language == "" {
-		q.Language = "en"
+	var err error
+	if q.Language, err = checkDicomLanguage(q.Language); err != nil {
+		return err
 	}
-	tag, err := language.Parse(q.Language)
-	if err != nil || len(q.Language) > dicomMaxLanguage || len(tag.Extensions()) > 0 {
-		return dicomInvalid("language must be a BCP 47 tag such as en or pt-BR")
-	}
-	q.Language = tag.String()
-	if utf8.RuneCountInString(q.Focus) > dicomDescribeMaxFocus {
-		return dicomInvalid("focus is longer than %d characters", dicomDescribeMaxFocus)
-	}
-	q.Focus = clipDicomText(q.Focus, len(q.Focus))
-	return nil
+	q.Focus, err = checkDicomFocusText(q.Focus)
+	return err
 }
 
 // dicomMaxLanguage is the length of a tag that the standard asks everybody to
@@ -160,7 +150,7 @@ func (s *Server) dicomDescribe(ctx context.Context, req *dicomDescribeRequest) (
 	if err != nil {
 		return nil, err
 	}
-	text, err := askDescribingModel(ctx, model, outgoing.prompt(req), outgoing.images)
+	text, err := askDescribingModel(ctx, model, dicomDescribeRules, outgoing.prompt(req), outgoing.images)
 	if err != nil {
 		return nil, err
 	}

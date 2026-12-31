@@ -22,7 +22,7 @@ type identityLockKey struct{}
 
 // lockIdentity marks what a guarded tool call does.
 func (g *identifierGuard) lockIdentity(ctx context.Context) context.Context {
-	if g == nil {
+	if g == nil || g.open {
 		return ctx
 	}
 	return context.WithValue(ctx, identityLockKey{}, true)
@@ -55,7 +55,7 @@ func keepIdentifiers(stored, meta map[string][]string) map[string][]string {
 	}
 	kept := map[string][]string{}
 	maps.Copy(kept, meta)
-	stripIdentifiers(kept)
+	stripIdentifiers(kept, dicomIdentifierKeys)
 	for _, key := range dicomIdentifierKeys {
 		if values := stored[key]; len(values) > 0 {
 			kept[key] = values

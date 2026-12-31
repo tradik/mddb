@@ -1,15 +1,6 @@
-import { dicomErrorLine } from '../lib/dicom-error';
 import { formatValue } from '../lib/dicom-format';
 import { sliceMm } from '../lib/series-sync';
-import { useVoxelValue } from '../lib/use-voxel-value';
-
-/** The value under the crosshair in words. */
-function valueText({ value, unit, error }) {
-  if (error) return `Value not read: ${dicomErrorLine(error)}`;
-  if (value === undefined) return 'Value …';
-  if (value === null) return 'Value: outside the scanned area';
-  return `Value ${formatValue(value)} ${unit || '(not calibrated)'}`;
-}
+import { useVoxelValue, voxelValueText } from '../lib/use-voxel-value';
 
 /**
  * Where the crosshair of one side is: the voxel, millimetres from the first
@@ -30,7 +21,7 @@ export default function ImagingPosition({ collection, side: { series, volume, vo
       </div>
       <div className={fact}><dt className="text-fg-subtle">From the first voxel</dt><dd>{mm('slice')}, {mm('row')}, {mm('column')} mm</dd></div>
       {along !== null && <div className={fact}><dt className="text-fg-subtle">Slice position</dt><dd>{formatValue(along)} mm</dd></div>}
-      <div className={fact}><dt className="sr-only">Value at the crosshair</dt><dd className="font-semibold">{valueText(value)}</dd></div>
+      <div className={fact}><dt className="sr-only">Value at the crosshair</dt><dd className="font-semibold">{voxelValueText(value)}</dd></div>
     </dl>
   );
 }

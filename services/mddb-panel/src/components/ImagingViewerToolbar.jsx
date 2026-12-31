@@ -1,17 +1,13 @@
 import { Contrast, Crosshair, Hand, Layers, Lock, LockOpen, RotateCcw, ZoomIn } from 'lucide-react';
 import { TOOLS } from '../lib/pane-input';
 import { PLANES } from '../lib/plane-geometry';
+import { SYNC_RULES } from '../lib/series-sync';
 import ImagingViewerHelp from './ImagingViewerHelp';
 import { pressedClass, secondaryButton } from './training-styles';
 
 const ICONS = { crosshair: Crosshair, scroll: Layers, window: Contrast, zoom: ZoomIn, pan: Hand };
 const button = `${secondaryButton} ${pressedClass} px-2! py-1!`;
 const icon = { className: 'h-4 w-4', 'aria-hidden': true };
-
-const RULES = {
-  millimetres: 'Matched by slice position in millimetres: the series share a frame of reference and a grid.',
-  relative: 'Matched by share of the scanned range only. The series do not share a frame of reference and a grid, so the same place in the body can lie elsewhere.',
-};
 
 /** The choice of plane and the lock while two series stand side by side. */
 function BesideControls({ viewer, plane }) {
@@ -25,7 +21,7 @@ function BesideControls({ viewer, plane }) {
         ))}
       </div>
       <button type="button" aria-pressed={locked} onClick={() => viewer.setLocked(!locked)} className={button}><LockIcon {...icon} /> Move together</button>
-      <p role="status" className="max-w-md text-xs text-fg-muted">{locked ? RULES[rule] : 'Each series moves on its own.'}</p>
+      <p role="status" className="max-w-md text-xs text-fg-muted">{locked ? SYNC_RULES[rule] : 'Each series moves on its own.'}</p>
     </>
   );
 }

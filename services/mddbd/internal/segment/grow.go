@@ -57,7 +57,7 @@ func Grow(ctx context.Context, dims Dims, reader SliceReader, opts Options) (*Ma
 
 	source := &candidates{
 		layout: dims.layout(), reader: reader, box: opts.Box,
-		values: values, padding: opts.Padding, raw: raw,
+		values: values, padding: opts.Padding, within: opts.Within, raw: raw,
 	}
 	mask, err := extract(ctx, dims, newPlaneSet(dims.Slices, source.build), opts, &report)
 	report.PaddingExcluded = source.paddingExcluded

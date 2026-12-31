@@ -23,7 +23,7 @@ beforeAll(async () => {
   // Beside the sources, where express can be found; .gitignore leaves it out.
   mkdirSync(join(here, 'node_modules/.tmp'), { recursive: true });
   root = mkdtempSync(join(here, 'node_modules/.tmp/server-'));
-  cpSync(join(here, 'server.js'), join(root, 'server.js'));
+  for (const file of ['server.js', 'viewer-config.js']) cpSync(join(here, file), join(root, file));
   writeFileSync(join(root, 'package.json'), '{"type":"module"}');
   symlinkSync(join(here, 'node_modules'), join(root, 'node_modules'));
   mkdirSync(join(root, 'dist'));
@@ -35,7 +35,7 @@ beforeAll(async () => {
   const port = await listen(spare);
   spare.close();
   origin = `http://127.0.0.1:${port}`;
-  app = spawn(process.execPath, ['server.js'], { cwd: root, env: { ...process.env, PORT: port, MDDB_SERVER: `http://127.0.0.1:${backendPort}` } });
+  app = spawn(process.execPath, ['server.js'], { cwd: root, env: { ...process.env, PORT: port, MDDB_SERVER: `http://127.0.0.1:${backendPort}`, VIEWER_REFERENCE_COLLECTION: ' normal ' } });
   await once(app.stdout, 'data');
 });
 
@@ -56,6 +56,12 @@ test.each(['/', '/any/address'])('%s is the app, which no other site can frame',
   expect(answer.headers.get('content-security-policy')).toBe("frame-ancestors 'none'");
   expect(answer.headers.get('referrer-policy')).toBe('no-referrer');
   expect(answer.headers.get('x-powered-by')).toBeNull();
+});
+
+test('gives the browser the settings of the operator', async () => {
+  const answer = await fetch(`${origin}/viewer-config.json`);
+  expect(await answer.json()).toEqual({ referenceCollection: 'normal' });
+  expect(answer.headers.get('cache-control')).toBe('no-store');
 });
 
 test('says so when mddbd cannot be reached', async () => {

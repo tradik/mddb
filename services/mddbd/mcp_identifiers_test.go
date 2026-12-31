@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -19,9 +20,9 @@ var s3Private = []string{"PHANTOM", "SECRET-4711", "1970-01-02"}
 func s3Identified(t *testing.T) *e2eEnv {
 	t.Helper()
 	e := e2eStart(t)
-	e.s.Dicom.KeepIdentifiers = true
+	e.s.Dicom.KeepIdentifiers, e.s.Dicom.KeepDemographics = true, true
 	for range 2 {
-		e.imported("scans", e2eHistory[0].files(0, 2)...)
+		e.imported("scans", e2eHistory[0].files(0, 2, dicomElement{0x0010, 0x0040, "CS", "F"}, dicomElement{0x0010, 0x1020, "DS", "1.71"}, dicomElement{0x0010, 0x1030, "DS", "64"})...)
 	}
 	for _, collection := range []string{"scans", "more"} {
 		e.want(http.StatusOK, http.MethodPost, "/v1/add", fmt.Sprintf(`{"collection":%q,"key":"note","lang":"en_US",`+
@@ -70,7 +71,9 @@ func TestMCPWithholdsPatientIdentifiers(t *testing.T) {
 	e := s3Identified(t)
 	study := e2eHistory[0].studyKey()
 	get := fmt.Sprintf(`{"collection":"scans","key":%q,"lang":"en_US"}`, study)
-	allOf(t, "REST", string(e.want(http.StatusOK, http.MethodPost, "/v1/get", get, nil).body), append(s3Private, dicomIdentifierKeys...)...)
+	allOf(t, "REST", string(e.want(http.StatusOK, http.MethodPost, "/v1/get", get, nil).body), append(s3Private, slices.DeleteFunc(slices.Clone(dicomIdentifierKeys), func(key string) bool {
+		return key == dicomMetaClinicalRecord // no study has one; TestDicomClinicalRecordsStayInside
+	})...)...)
 
 	var history struct{ Revisions []struct{ Timestamp any } }
 	if err := json.Unmarshal([]byte(e.tool("clinician", "list_revisions", map[string]any{"collection": "scans", "key": study, "lang": "en_US"}).Content[0].Text), &history); err != nil || len(history.Revisions) == 0 {

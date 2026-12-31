@@ -1,5 +1,10 @@
 package imgcompare
 
+import (
+	"mddb/internal/register"
+	"mddb/internal/stats"
+)
+
 // Status is the part a point takes in the comparison.
 type Status string
 
@@ -101,6 +106,30 @@ type Point struct {
 	Comparability []Check         `json:"comparability"`
 	ChecksPassed  []string        `json:"checksPassed"`
 	Measures      []MeasureResult `json:"measures"`
+	// Registration and Outline are filled in by the caller for masks: how the
+	// mask was laid on that of the baseline, and where the outlines differ.
+	Registration *register.Report  `json:"registration,omitempty"`
+	Outline      *register.Outline `json:"outline,omitempty"`
+	// Focus is filled in for the mask of a dense focus of an organ.
+	Focus *Focus `json:"focus,omitempty"`
+}
+
+// Focus is the size and the place of a focus at a point.
+type Focus struct {
+	// SizeMm is the extent along the columns, rows and slices.
+	SizeMm        []float64 `json:"sizeMm,omitempty"`
+	MaxDiameterMm float64   `json:"maxDiameterMm"`
+	MaxHu         float64   `json:"maxHu"`
+	CoreHu        float64   `json:"coreHu"`
+	// CentreMm is in the frame of the baseline, DisplacementMm the distance
+	// from the place there, both by the outlines of the organ. They are absent
+	// where the outlines do not match.
+	CentreMm       *register.Vec `json:"centreMm,omitempty"`
+	DisplacementMm *float64      `json:"displacementMm,omitempty"`
+	// Uncertainty is that of maxDiameterMm and displacementMm, by name; Beyond
+	// says whether the displacement is larger than its own.
+	Uncertainty map[string]*stats.Uncertainty `json:"uncertainty,omitempty"`
+	Beyond      map[string]bool               `json:"beyondMeasurementError,omitempty"`
 }
 
 // MeasureResult is one measure at one point.
@@ -112,6 +141,9 @@ type MeasureResult struct {
 	Interval *Interval `json:"interval,omitempty"`
 	// Value is absent when none was stored or the stored one is unusable.
 	Value *float64 `json:"value,omitempty"`
+	// Uncertainty is that of Value; absent where it is not known, as for counts
+	// of voxels in an interval.
+	Uncertainty *stats.Uncertainty `json:"uncertainty,omitempty"`
 	// Previous is the change against the latest earlier comparable point that
 	// has a value, FromBaseline the change against the baseline.
 	Previous        *Change `json:"previous,omitempty"`
@@ -122,7 +154,10 @@ type MeasureResult struct {
 	// SuppressedBy lists the check codes that withheld the flag from a value
 	// that left its band or threshold.
 	SuppressedBy []string `json:"suppressedBy,omitempty"`
-	Statement    string   `json:"statement"`
+	// WithinError: the value left its band or threshold by no more than its
+	// measurement error, so it is not flagged.
+	WithinError bool   `json:"withinMeasurementError,omitempty"`
+	Statement   string `json:"statement"`
 }
 
 // Rule carries the numbers of the rule named by the basis.
@@ -139,6 +174,10 @@ type Change struct {
 	Difference float64 `json:"difference"`
 	// Percent is relative to |Value|; absent when Value is 0.
 	Percent *float64 `json:"percent,omitempty"`
+	// Uncertainty is that of Difference, Beyond whether Difference is larger;
+	// both are absent where an error is not known.
+	Uncertainty *stats.Uncertainty `json:"uncertainty,omitempty"`
+	Beyond      *bool              `json:"beyondMeasurementError,omitempty"`
 }
 
 // Band is the range expected from the other comparable points.

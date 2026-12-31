@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"mddb/internal/stats"
 )
 
 // masked is a series measured inside a mask.
@@ -37,6 +39,21 @@ func TestCompareMasks(t *testing.T) {
 	}
 	if got := resultOf(t, r, 1, "scalar:meanHu"); got.Value == nil || *got.Value != 40 {
 		t.Errorf("mean: %+v", got)
+	}
+}
+
+// A change that reaches the threshold but not the errors of the two volumes is
+// no candidate.
+func TestChangeWithinTheMeasurementError(t *testing.T) {
+	series := []Series{masked("2025-01-01", 1000, "regionGrow"), masked("2025-02-01", 1400, "regionGrow")}
+	for i := range series {
+		series[i].Measurements.Errors = map[string]*stats.Uncertainty{
+			KindVolume: stats.Combine(1, stats.Term{Source: stats.SourceVoxel, PlusMinus: 400}),
+		}
+	}
+	got := resultOf(t, compare(t, series, Options{}), 1, KindVolume)
+	if got.ReviewCandidate || !got.WithinError || *got.Previous.Beyond || !strings.HasSuffix(got.Statement, textWithinError) {
+		t.Errorf("%+v", got)
 	}
 }
 

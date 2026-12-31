@@ -27,3 +27,10 @@ test('descriptions are kept beside the masks and do not touch their version', ()
   expect(result.current.series[0].descriptions).toEqual([descriptionOf('two')]);
   expect([result.current.version, result.current.series[0].masks]).toEqual([0, []]);
 });
+
+test('a stored finding shows at once', () => {
+  const { result } = renderHook(() => useSeriesMasks([studyOf(2, '2025-07-09', [seriesOf(2)])]));
+  act(() => result.current.findings.add('dicom/s2/a', [{ key: 'f', text: 'one' }]));
+  act(() => result.current.findings.add('dicom/s2/a', [{ key: 'f', text: 'two' }]));
+  expect([result.current.series[0].findings, result.current.version]).toEqual([[{ key: 'f', text: 'two' }], 0]);
+});

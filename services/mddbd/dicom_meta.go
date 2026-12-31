@@ -28,6 +28,12 @@ const (
 	dicomMetaPatientID        = "patientId"
 	dicomMetaPatientBirthDate = "patientBirthDate" // YYYY-MM-DD
 
+	// Stored only with MDDB_DICOM_KEEP_DEMOGRAPHICS (dicom_demographics.go).
+	dicomMetaPatientSex     = "patientSex"     // F, M or O
+	dicomMetaPatientAgeBand = "patientAgeBand" // as 40-44
+	dicomMetaPatientWeight  = "patientWeightKg"
+	dicomMetaPatientHeight  = "patientHeightM"
+
 	// Series keys.
 	dicomMetaSeriesUID      = "seriesInstanceUid"
 	dicomMetaFrameOfRef     = "frameOfReferenceUid"
@@ -36,14 +42,15 @@ const (
 	dicomMetaPixelSpacing   = "pixelSpacing"   // row\column, mm
 	dicomMetaKernel         = "kernel"
 	dicomMetaKvp            = "kvp"
-	dicomMetaContrast       = "contrast"       // yes, no or unknown
-	dicomMetaOrientation    = "orientation"    // six direction cosines; of a description: standard or unknown
-	dicomMetaCoverageMm     = "coverageMm"     // extent along the slice normal
-	dicomMetaGeometryIssues = "geometryIssues" // volume issue codes, one value each
-	dicomMetaBurnedIn       = "burnedIn"       // yes, no or unknown
-	dicomMetaRecognizable   = "recognizable"   // yes, no or unknown: whether a person could be recognized
-	dicomMetaHasPixels      = "hasPixels"      // true or false
-	dicomMetaCalibrated     = "calibrated"     // true when stored values rescale to HU
+	dicomMetaContrast       = "contrast"        // yes, no or unknown
+	dicomMetaOrientation    = "orientation"     // six direction cosines; of a description: standard or unknown
+	dicomMetaPosition       = "patientPosition" // HFS and the like: how the patient lay in the scanner
+	dicomMetaCoverageMm     = "coverageMm"      // extent along the slice normal
+	dicomMetaGeometryIssues = "geometryIssues"  // volume issue codes, one value each
+	dicomMetaBurnedIn       = "burnedIn"        // yes, no or unknown
+	dicomMetaRecognizable   = "recognizable"    // yes, no or unknown: whether a person could be recognized
+	dicomMetaHasPixels      = "hasPixels"       // true or false
+	dicomMetaCalibrated     = "calibrated"      // true when stored values rescale to HU
 	dicomMetaImportState    = "importState"
 
 	// Finding keys (a finding is written with the ordinary add).
@@ -54,7 +61,7 @@ const (
 	// Mask keys; a mask has subjectId, studyInstanceUid, studyDate, parent,
 	// importState and reviewStatus too.
 	dicomMetaLabel        = "label"
-	dicomMetaMethod       = "method" // regionGrow or imported
+	dicomMetaMethod       = "method" // regionGrow, denseFocus, imported or one of dicom_analysis_masks.go
 	dicomMetaVoxelCount   = "voxelCount"
 	dicomMetaVolumeMm3    = "volumeMm3"
 	dicomMetaMeanHu       = "meanHu"
@@ -65,6 +72,39 @@ const (
 	dicomMetaHuMax         = "huMax"
 	dicomMetaOpeningRadius = "openingRadius"
 	dicomMetaSeeds         = "seeds" // slice,row,column, one value each
+	// How the server found an organ (dicom_locate.go).
+	dicomMetaLocated    = "located" // automatic
+	dicomMetaOrgan      = "organ"
+	dicomMetaConfidence = "confidence" // 0 to 1
+	dicomMetaIncomplete = "incomplete" // true when the scan ends inside the organ
+	// A dense focus of an organ (dicom_focus.go); confidence is that of the
+	// suggestion.
+	dicomMetaParentMask    = "parentMask"
+	dicomMetaCentreMm      = "centreMm" // x\y\z in the axes of the patient
+	dicomMetaMaxDiameterMm = "maxDiameterMm"
+	dicomMetaMaxHu         = "maxHu"
+	dicomMetaCoreHu        = "coreHu"
+	dicomMetaFocusRegion   = "focusRegion"
+	dicomMetaFocusThird    = "focusThird"
+	dicomMetaSuggestion    = "suggestion"
+	// Extent along the columns, rows and slices, a\b\c, of every mask.
+	dicomMetaSizeMm = "sizeMm"
+	// The measurement errors of a mask (dicom_errors.go), one value for every
+	// source, as "voxelSize 12.5".
+	dicomMetaVolumeError      = "volumeError"
+	dicomMetaMeanHuError      = "meanHuError"
+	dicomMetaMaxDiameterError = "maxDiameterError"
+	// What a mask of an analysis shows (dicom_analysis_masks.go).
+	dicomMetaAnalysisPart  = "analysisPart"  // vertebra, vessel, calcium or a class of tissue
+	dicomMetaAnalysisLevel = "analysisLevel" // the name of a vertebra
+	// Which model made a mask, when, and what it shows (dicom_mask_model.go).
+	dicomMetaModelID       = "segmenterModel"
+	dicomMetaModelVersion  = "segmenterVersion"
+	dicomMetaModelContract = "segmenterContract"
+	dicomMetaModelMadeAt   = "segmentedAt"
+	dicomMetaStructure     = "structure"
+	// Since when a mask is the one a clinician chose (dicom_mask_current.go).
+	dicomMetaCurrentSince = "currentSince"
 
 	// Description keys; a description has subjectId, studyInstanceUid,
 	// studyDate, parent, seriesDigest and reviewStatus too.
@@ -74,10 +114,31 @@ const (
 	dicomMetaWindowWidth   = "windowWidth"
 	dicomMetaTextLanguage  = "textLanguage" // BCP 47
 	dicomMetaDisclaimer    = "disclaimer"
+
+	// Explanation keys (dicom_explain_docs.go); an explanation has subjectId,
+	// studyInstanceUid, studyDate, parent, describeModel, textLanguage and
+	// disclaimer too.
+	dicomMetaExplanationStatus = "explanationStatus" // draft or approved
+	dicomMetaExplanationDigest = "explanationDigest" // SHA-256 of the content
+	dicomMetaReadingLevel      = "readingLevel"
+	dicomMetaApprovedBy        = "approvedBy" // user name
+	dicomMetaApprovedAt        = "approvedAt" // Unix seconds
+
+	// dicomMetaClinicalRecord is what a clinician entered, as JSON
+	// (dicom_clinical_record.go).
+	dicomMetaClinicalRecord = "clinicalRecord"
+
+	// Keys of a stored analysis (dicom_analysis_saved.go); it has subjectId,
+	// studyInstanceUid, studyDate, parent, seriesDigest and maskBits too.
+	dicomMetaAnalysis         = "analysis" // spine, aorta or body
+	dicomMetaAnalysisOptions  = "analysisOptions"
+	dicomMetaAnalysisVersion  = "analysisVersion"
+	dicomMetaAnalysisSoftware = "analysisSoftware"
 )
 
 // dicomOwnedMeta are the metadata keys the module owns in the documents it
-// writes: studies, series, masks and descriptions. They describe the stored pixels and whose
+// writes: studies, series, masks, descriptions, explanations, events and
+// calculations. They describe the stored pixels and whose
 // they are, and the checks on privacy, subject and comparison rest on them, so
 // an ordinary write cannot change them (dicom_owned.go) and the caller of an
 // import cannot set them. Every other key stays editable: bodyPart, description,
@@ -85,13 +146,21 @@ const (
 // which belong to findings, and the caller's own.
 var dicomOwnedMeta = []string{
 	metaKind, metaParent, dicomMetaSubjectID, dicomMetaStudyUID, dicomMetaSeriesUID, dicomMetaStudyDate, dicomMetaModality,
-	dicomMetaPatientName, dicomMetaPatientID, dicomMetaPatientBirthDate,
-	dicomMetaFrameOfRef, dicomMetaSliceCount, dicomMetaSliceThickness, dicomMetaPixelSpacing,
-	dicomMetaKernel, dicomMetaKvp, dicomMetaContrast, dicomMetaOrientation, dicomMetaCoverageMm, dicomMetaGeometryIssues,
+	dicomMetaPatientName, dicomMetaPatientID, dicomMetaPatientBirthDate, dicomMetaPatientSex, dicomMetaPatientAgeBand,
+	dicomMetaPatientWeight, dicomMetaPatientHeight, dicomMetaFrameOfRef, dicomMetaSliceCount, dicomMetaSliceThickness, dicomMetaPixelSpacing,
+	dicomMetaKernel, dicomMetaKvp, dicomMetaContrast, dicomMetaOrientation, dicomMetaPosition, dicomMetaCoverageMm, dicomMetaGeometryIssues,
 	dicomMetaBurnedIn, dicomMetaRecognizable, dicomMetaHasPixels, dicomMetaCalibrated, dicomMetaImportState,
 	dicomMetaMethod, dicomMetaVoxelCount, dicomMetaVolumeMm3, dicomMetaMeanHu, dicomMetaSeriesDigest, dicomMetaMaskBits,
 	dicomMetaHuMin, dicomMetaHuMax, dicomMetaOpeningRadius, dicomMetaSeeds,
+	dicomMetaLocated, dicomMetaOrgan, dicomMetaConfidence, dicomMetaIncomplete,
+	dicomMetaParentMask, dicomMetaCentreMm, dicomMetaMaxDiameterMm, dicomMetaMaxHu, dicomMetaCoreHu, dicomMetaFocusRegion,
+	dicomMetaFocusThird, dicomMetaSuggestion, dicomMetaSizeMm,
+	dicomMetaVolumeError, dicomMetaMeanHuError, dicomMetaMaxDiameterError, dicomMetaAnalysisPart, dicomMetaAnalysisLevel,
+	dicomMetaModelID, dicomMetaModelVersion, dicomMetaModelContract, dicomMetaModelMadeAt, dicomMetaStructure, dicomMetaCurrentSince,
 	dicomMetaDescribeModel, dicomMetaSliceIndexes, dicomMetaWindowCenter, dicomMetaWindowWidth, dicomMetaTextLanguage, dicomMetaDisclaimer,
+	dicomMetaExplanationStatus, dicomMetaExplanationDigest, dicomMetaReadingLevel, dicomMetaApprovedBy, dicomMetaApprovedAt,
+	dicomMetaClinicalRecord,
+	dicomMetaAnalysis, dicomMetaAnalysisOptions, dicomMetaAnalysisVersion, dicomMetaAnalysisSoftware,
 }
 
 // Values of meta.importState: pixels are readable only when complete.
@@ -121,6 +190,15 @@ func (m dicomMeta) setNumber(key string, v *float64) {
 	if v != nil {
 		m.set(key, dicomNumber(*v))
 	}
+}
+
+// setNumbers stores numbers as numbers reads them.
+func (m dicomMeta) setNumbers(key string, values []float64) {
+	parts := make([]string, len(values))
+	for i, v := range values {
+		parts[i] = dicomNumber(v)
+	}
+	m.set(key, strings.Join(parts, `\`))
 }
 
 // text is the first value, "" for none.

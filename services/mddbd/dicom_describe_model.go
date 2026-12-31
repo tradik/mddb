@@ -62,10 +62,11 @@ func (s *Server) describingModel() (*describe.Client, error) {
 	return model, nil
 }
 
-// askDescribingModel sends the images and returns the text to store.
-func askDescribingModel(ctx context.Context, model *describe.Client, prompt string, images []describe.Image) (string, error) {
+// askDescribingModel sends a text, with images or without, and returns what the
+// model wrote.
+func askDescribingModel(ctx context.Context, model *describe.Client, instructions, prompt string, images []describe.Image) (string, error) {
 	noteDicomSent(ctx, len(images), model.Model())
-	text, err := model.Describe(ctx, dicomDescribeRules, prompt, images)
+	text, err := model.Describe(ctx, instructions, prompt, images)
 	if err != nil {
 		if ctx.Err() != nil {
 			return "", ctx.Err() // the client left

@@ -176,6 +176,7 @@ func (c *dicomVolumeCache) drop(key dicomVolumeKey, v *dicomVolume) {
 // them for an empty one. It is called after the change to the store is
 // committed: a volume being decoded meanwhile is not kept either.
 func (c *dicomVolumeCache) forget(prefix string) {
+	dicomAnalyses.forget(prefix) // results measured in the same pixels
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	for key, v := range c.kept {

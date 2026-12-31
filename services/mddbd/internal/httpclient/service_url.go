@@ -75,3 +75,6 @@ func isLoopbackHost(host string) bool {
 	}
 	return false
 }
+
+// IsLoopbackHost is isLoopbackHost for the packages of other services.
+func IsLoopbackHost(host string) bool { return isLoopbackHost(host) }

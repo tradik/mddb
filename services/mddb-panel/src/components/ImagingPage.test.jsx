@@ -6,7 +6,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { apiFailure, descriptionOf, maskOf, seriesOf, studyOf, timelineOf, twoStudies } from '../../test/imaging-fixtures.js';
 import { answerImage, stubViewerEnv } from '../../test/viewer-env.js';
 
-vi.mock('../lib/mddb-client', () => ({ default: { search: vi.fn(), getDicomTimeline: vi.fn(), getDicomImage: vi.fn(), measureDicom: vi.fn(), listFeatures: vi.fn(), listReadableCollections: vi.fn(), mayWriteCollection: vi.fn() } }));
+vi.mock('../lib/mddb-client', () => ({ default: { search: vi.fn(), getDicomTimeline: vi.fn(), getDicomImage: vi.fn(), measureDicom: vi.fn(), listFeatures: vi.fn(), listImagingCollections: vi.fn(), listReadableCollections: vi.fn(), mayWriteCollection: vi.fn() } }));
 
 const { default: client } = await import('../lib/mddb-client');
 const { useStore } = await import('../lib/store');
@@ -24,6 +24,7 @@ beforeEach(() => {
   vi.mocked(client.getDicomImage).mockImplementation(answerImage({ 'dicom/s2/a': 60 }));
   vi.mocked(client.measureDicom).mockResolvedValue({ unit: 'HU' });
   vi.mocked(client.listFeatures).mockResolvedValue({ features: [] });
+  vi.mocked(client.listImagingCollections).mockResolvedValue(null);
   vi.mocked(client.listReadableCollections).mockResolvedValue(['scans', 'other']);
   vi.mocked(client.mayWriteCollection).mockResolvedValue(true);
   stubViewerEnv();

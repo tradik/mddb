@@ -1,0 +1,68 @@
+package wall
+
+import "fmt"
+
+// limits are what the method does not cover, for every result.
+func limits() []string {
+	return []string{
+		"Herniated spinal discs are not covered. The contrast of soft tissue in the spinal canal is too low for this method; they are read in the images.",
+		"Hernias inside the abdomen are not covered.",
+		"The scan was made at rest. A defect that opens only when the person strains or stands can be missed.",
+		"A protrusion of fat without a visible border cannot be told from the subcutaneous fat. Such places are in unclearPlaces.",
+		"The back wall is not looked at: behind 3:30 and 8:30 on the clock there are natural gaps between the muscles.",
+		"The distance between the rectus muscles is too small where bowel lies on the thin layer between them and looks like muscle, and too large where a tendinous band makes a muscle thin.",
+		"An empty list does not mean that there is no hernia.",
+	}
+}
+
+const (
+	// littleFatMm is the median thickness of fat below which the layers are hard
+	// to separate.
+	littleFatMm = 8
+	// wellAssessed is the share of the wall from which nothing is said about the
+	// rest.
+	wellAssessed = 0.9
+)
+
+func (a *analysis) warn() {
+	w := a.wall
+	say := func(format string, args ...any) { w.Warnings = append(w.Warnings, fmt.Sprintf(format, args...)) }
+	cut, arms := false, false
+	for z := range a.Grid.NZ {
+		at := a.Height(z)
+		if at < w.FromZMm || at > w.ToZMm {
+			continue
+		}
+		cut, arms = cut || a.CutMm(z) > 0, arms || a.ArmsCm2[z] > 0
+	}
+	if cut {
+		say("The body reaches beyond the scanned field. The missing parts of the wall are in notAssessed.")
+	}
+	if arms {
+		say("Arms or objects lie beside the trunk. They were left out, and the outline may be wrong where they touch it.")
+	}
+	if w.SubcutaneousMm < littleFatMm {
+		say("There is little fat under the skin, so the layers of the wall are hard to separate and places can be missed.")
+	}
+	if a.sliceMm > thinSliceMm {
+		say("Slices of %.1f mm are thick for this measurement. Openings smaller than two slices can be missed.", a.sliceMm)
+	}
+	if w.AssessedShare < wellAssessed {
+		say("%.0f %% of the wall between the heights fromZMm and toZMm was looked at.", 100*w.AssessedShare)
+	}
+	switch {
+	case w.Umbilicus == nil:
+		say("The umbilicus was not found, so places in the midline are not named by it.")
+	case !w.Umbilicus.Certain:
+		say("The umbilicus is doubtful, and so are the names and distances taken from it.")
+	}
+	if w.Xiphoid != nil && !w.Xiphoid.Certain {
+		say("The lower end of the sternum is doubtful, and so are the distances from it.")
+	}
+	if l := w.Midline.WidestLocation; l != nil && l.NearCostalMargin {
+		say("The rectus muscles are farthest apart beside the ribs. There they run apart towards the edge of the ribs in everyone.")
+	}
+	if len(w.Levels) == 0 {
+		say("The names of the vertebrae are not known, so the places have no level.")
+	}
+}

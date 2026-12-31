@@ -29,7 +29,7 @@ const (
 func dicomRouteAction(r *http.Request) string {
 	switch {
 	case routeFeature(r.URL.Path) == FeatureDicom:
-		return strings.TrimPrefix(r.URL.Path, dicomRoutePrefix)
+		return strings.ReplaceAll(strings.TrimPrefix(r.URL.Path, dicomRoutePrefix), "/", ".")
 	case r.URL.Path == dicomUploadRoute && r.Method == http.MethodPost:
 		return dicomImportAction
 	}
@@ -51,8 +51,13 @@ func (s *Server) auditDicomRefusal(r *http.Request, names []string, status int) 
 // refused with err.
 func (s *Server) auditDicomToolRefusal(ctx context.Context, tool string, args map[string]any, err error) {
 	if toolFeature(tool) == FeatureDicom {
-		s.auditDicomTool(ctx, strings.TrimPrefix(tool, dicomToolPrefix), refusedCollections(collectionsFromArgs(args)), "", dicomDenied(err))
+		s.auditDicomTool(ctx, dicomToolAction(tool), refusedCollections(collectionsFromArgs(args)), "", dicomDenied(err))
 	}
+}
+
+// dicomToolAction is the action of a tool: that of the route it stands for.
+func dicomToolAction(tool string) string {
+	return strings.ReplaceAll(strings.TrimPrefix(tool, dicomToolPrefix), "_", ".")
 }
 
 // refusedCollections is the collection of an event about a refused request: a

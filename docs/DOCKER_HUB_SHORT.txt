@@ -1,1 +1,1 @@
-Embedded knowledge base with 121 MCP tools, hybrid BM25+vector search and RAG. One Go binary.
+Embedded knowledge base with 137 MCP tools, hybrid BM25+vector search and RAG. One Go binary.

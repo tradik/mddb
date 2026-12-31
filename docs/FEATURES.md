@@ -179,7 +179,7 @@ backups are always on. The operator can lock modules off with
 | Search API under /es | `esCompat` | Lets existing search clients query your collections without code changes. | Elasticsearch-compatible subset under /es. MDDB_ES_COMPAT=true turns it on by default. | off (see detail) |
 | Vector query under /qdrant | `qdrantCompat` | Lets existing vector search clients query your collections without code changes. | Qdrant-compatible point query under /qdrant. MDDB_QDRANT_COMPAT=true turns it on by default. | off (see detail) |
 | Model training | `modelTraining` | Turns collections into a training dataset and starts the training tool your server operator set up. | Routes under /v1/training. Trainer commands come only from the file `MDDB_TRAINERS_CONFIG` names; without one, datasets can still be built. See [MODEL-TRAINING.md](MODEL-TRAINING.md). | off |
-| Medical imaging | `dicom` | Reads CT and X-ray images in DICOM format, measures them and compares them over time. | Routes under /v1/dicom and the `imaging` toolset. Needs authentication, unless `MDDB_DICOM_ALLOW_NO_AUTH=true`. Results are measurements and candidates for human review. See [DICOM.md](DICOM.md). | off |
+| Medical imaging | `dicom` | Reads CT and X-ray images in DICOM format, measures them and compares them over time. | Routes under /v1/dicom and the `imaging` toolset. Needs authentication, unless `MDDB_DICOM_ALLOW_NO_AUTH=true`. Results are measurements and suggestions for a clinician to review. See [DICOM.md](DICOM.md). | off |
 
 ## APIs & Protocols
 
@@ -384,14 +384,25 @@ pixels stored next to it.
 - Axial, coronal and sagittal images as PNG with an adjustable window, and a viewer in the panel with linked planes and two dates side by side
 - Descriptions of slices written by a language model, as drafts for review. Off by default, because it sends images of a patient to the configured provider
 - Statistics, voxel counts and volumes per range of Hounsfield units, for a series or a part of it
-- Masks of single structures in CT series, grown from points you give or imported as a label volume, with volume, outline and mean value. The server does not recognise organs
+- Liver, spleen, kidneys and gallbladder found in CT scans of the abdomen, or refused with a reason. Other structures are marked from points you give or imported as a label volume. Each is stored as a mask with volume, outline and mean value
+- Review of a mask for a clinician: parts of another density, dense foci such as possible stones with size and reasons, the density of the liver, what an earlier scan shows at the place of a focus, and the changes between dates. Every measurement has its error, and a change within it is not flagged. On request, regions unlike the rest of the organ, earlier dates or other subjects, compared by vectors
+- The same box around an organ from several dates, laid on each other by its outline
 - Comparison of one subject's studies by date, for whole series or for one labelled structure, with checks of what can be compared and a list of changes for a person to review
+- A report of a study as JSON or text with every measure and its definition, also without anything that names the patient or a date
+- Facts about the patient, such as height and weight, entered by a clinician or taken from the files, with values worked out from them: age, body surface, and organ, aorta, muscle and fat sizes per body surface or height
+- A patient card: facts, studies with their measurements and notes, events, and results of other examinations with their values over time
+- A subject's history: studies, treatments, laboratory values and other events a clinician entered, decisions, and each organ and finding over the studies
+- A comparison of the explanations for a dense focus seen again after shock wave treatment, from published rates, measurements and inputs of the clinician, each marked as such
+- Dense foci of a kidney measured as possible stones: size, density, distance to the skin and position, with reference points and the success rates of published scores for shock wave treatment, each with its citation
+- Places in the abdominal wall, the bowel and the blood vessels for a clinician to look at in a whole CT series, with what could not be assessed, and the distance between the rectus muscles over their height
+- Published reference values beside organ volumes, liver density, vertebrae, discs, aorta, muscle and fat, for people of the patient's age and sex, with the study group and the citation
+- An explanation of the results for the patient, drafted by a language model and released by a clinician. Off by default, because it sends measured results to the configured provider
 - 3D surfaces as binary glTF files, and a 3D view in the panel
-- Patient names, IDs and birth dates are not stored unless configured, and MCP clients do not get them; a keyed hash gives every study of a patient the same subject ID
+- Patient names, IDs, birth dates, sex, age band, weight and height are not stored unless configured, and MCP clients do not get them; a keyed hash gives every study of a patient the same subject ID
 - An audit event for every request to the module
 
 Available over REST, the MCP toolset `imaging` and the panel's Imaging page.
-The module makes no diagnosis. See [DICOM.md](DICOM.md) and the
+The module makes no diagnosis and has not been assessed for conformity as a medical device. See [DICOM.md](DICOM.md) and the
 [API reference](DICOM-API.md).
 
 ### Database Maintenance

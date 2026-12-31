@@ -61,6 +61,17 @@ func (s *Server) dicomChildWriter(collection string, series *storage.Doc) *dicom
 	return &dicomImport{s: s, req: req}
 }
 
+// replace takes over from the stored mask with the same key that a clinician
+// chose it. The result of a model does not replace one a person decided about.
+func (n *dicomNewMask) replace(stored *storage.Doc) error {
+	old := newDicomMaskInfo(stored)
+	if n.modelled != nil && old.decided() {
+		return errDicomMaskDecided
+	}
+	n.currentSince = old.CurrentSince
+	return nil
+}
+
 // writeDicomMask writes the bits and the document of a mask.
 func (s *Server) writeDicomMask(collection string, w *dicomMaskWrite) error {
 	dicomMaskMu.Lock()
@@ -68,6 +79,9 @@ func (s *Server) writeDicomMask(collection string, w *dicomMaskWrite) error {
 	stored, err := s.loadDocByRef(collection, w.key, dicomDocumentLang)
 	w.mask.bits = newMaskBits()
 	isNew := errors.Is(err, errDocNotFound)
+	if err == nil {
+		err = w.mask.replace(stored)
+	}
 	if isNew {
 		// A mask that is not there yet begins as an unfinished document: what
 		// a crash leaves can be seen and deleted.
@@ -79,7 +93,11 @@ func (s *Server) writeDicomMask(collection string, w *dicomMaskWrite) error {
 		return err
 	}
 	revision := docRevision(stored)
-	if err = s.writeMask(maskRef{collection, stored.ID, w.mask.bits}, w.mask.mask); err == nil {
+	ref := maskRef{collection, stored.ID, w.mask.bits}
+	if err = s.writeMask(ref, w.mask.mask); err == nil {
+		err = s.writeModelVectors(ref, w.mask.modelled)
+	}
+	if err == nil {
 		_, err = w.put(dicomImportComplete, writeCondition{ExpectedRevision: revision})
 	}
 	if err != nil && isNew {

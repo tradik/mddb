@@ -2,12 +2,16 @@ package imgcompare
 
 import (
 	"math"
+
+	"mddb/internal/stats"
 )
 
 // sample is the value of a measure at one entry.
 type sample struct {
 	entry *entry
 	value float64
+	// err is the uncertainty of the value, nil when it is not known.
+	err *stats.Uncertainty
 }
 
 // follow evaluates one measure at every entry, in entry order.
@@ -15,7 +19,7 @@ func (c *comparison) follow(m *measure) []MeasureResult {
 	values := make([]*sample, len(c.entries))
 	for i := range c.entries {
 		if value, ok := m.valueOf(&c.entries[i].Series); ok {
-			values[i] = &sample{entry: &c.entries[i], value: value}
+			values[i] = &sample{entry: &c.entries[i], value: value, err: c.entries[i].Measurements.Errors[m.id]}
 		}
 	}
 	results := make([]MeasureResult, len(c.entries))
@@ -34,17 +38,17 @@ func (c *comparison) evaluate(m *measure, values []*sample, i int) MeasureResult
 		return r
 	}
 	shown := tidy(current.value)
-	r.Value = &shown
+	r.Value, r.Uncertainty = &shown, current.err
 	if current.entry.status == StatusLeftOut {
 		r.Statement = "This point is left out of the comparison."
 		return r
 	}
 	if base := values[c.baseline]; base != nil && i != c.baseline {
-		r.FromBaseline = changeFrom(base, current.value)
+		r.FromBaseline = changeFrom(m, base, current)
 	}
 	others, previous := references(values, i)
 	if previous != nil {
-		r.Previous = changeFrom(previous, current.value)
+		r.Previous = changeFrom(m, previous, current)
 	}
 	c.applyRule(&r, m, current, others, previous)
 	return r
@@ -65,7 +69,8 @@ func references(values []*sample, i int) (others []float64, previous *sample) {
 	return others, previous
 }
 
-func changeFrom(reference *sample, value float64) *Change {
+func changeFrom(m *measure, reference, current *sample) *Change {
+	value := current.value
 	change := &Change{
 		PointRef: reference.entry.ref(), Value: tidy(reference.value),
 		Difference: tidy(value - reference.value),
@@ -74,6 +79,12 @@ func changeFrom(reference *sample, value float64) *Change {
 		percent = tidy(percent)
 		change.Percent = &percent
 	}
+	var scale []stats.Term
+	if m.kind == KindScalar { // a value on the HU scale of two scans
+		scale = append(scale, stats.Term{Source: stats.SourceCalibration, PlusMinus: stats.CalibrationHU})
+	}
+	change.Uncertainty = stats.Difference(1, reference.err, current.err, scale...)
+	change.Beyond = stats.Beyond(change.Difference, change.Uncertainty)
 	return change
 }
 
@@ -99,7 +110,8 @@ func (c *comparison) applyBand(r *MeasureResult, m *measure, current *sample, ot
 	r.Basis, r.Band = BasisHistory, band
 	r.Statement = bandStatement(m, current.value, band, outside)
 	if outside {
-		r.flag(current.entry.suppressing)
+		beyond := stats.Beyond(current.value-band.Median, current.err)
+		r.flag(current.entry.suppressing, beyond == nil || *beyond)
 	}
 }
 
@@ -135,11 +147,17 @@ func (c *comparison) applyThreshold(r *MeasureResult, m *measure, current, previ
 		// too far from each other, and this rule compares just these two.
 		suppressing = codesWith(Comparable(previous.entry.Series, current.entry.Series), OutcomeSuppresses)
 	}
-	r.flag(suppressing)
+	r.flag(suppressing, r.Previous.Beyond == nil || *r.Previous.Beyond)
 }
 
-// flag marks a value that left its band or threshold, unless a check forbids it.
-func (r *MeasureResult) flag(suppressing []string) {
+// flag marks a value that left its band or threshold, unless a check forbids it
+// or the difference is not beyond the measurement error.
+func (r *MeasureResult) flag(suppressing []string, beyond bool) {
+	if !beyond {
+		r.WithinError = true
+		r.Statement += textWithinError
+		return
+	}
 	if len(suppressing) > 0 {
 		r.SuppressedBy = suppressing
 		r.Statement += suppressedStatement(suppressing)

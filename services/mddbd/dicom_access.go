@@ -110,6 +110,9 @@ type dicomEndpoint[Req dicomRequest, Resp any] struct {
 	size func(Resp) int64
 	// writes: the request stores something and needs write permission.
 	writes bool
+	// anyCollection: the request names no collection, and run leaves out what
+	// the caller may not read.
+	anyCollection bool
 }
 
 // serveDicom answers a request to an endpoint and records it in the audit log.
@@ -142,8 +145,11 @@ func answerDicom[Req dicomRequest, Resp any](s *Server, w http.ResponseWriter, r
 	// The gate checked the collections it read from the request; this checks
 	// the one the request decoded to, so neither depends on the other.
 	rule := ruleRead
-	if e.writes {
+	switch {
+	case e.writes:
 		rule = ruleWrite
+	case e.anyCollection:
+		rule = ruleAuthenticated
 	}
 	if !s.allowed(w, r, rule, collection) {
 		return collection

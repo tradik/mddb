@@ -1,7 +1,7 @@
 # Built from the root of the repository:
 #   docker build -f services/mddb-viewer/Dockerfile -t mddb-viewer .
 # The services keep their places under /app, because the viewer imports the
-# imaging interface from ../mddb-panel/src.
+# imaging logic and the API client from ../mddb-panel/src.
 
 # Development stage
 FROM node:26.15-alpine3.25 AS development
@@ -39,7 +39,7 @@ FROM node:26.15-alpine3.25 AS production
 WORKDIR /app
 
 # The server and its production dependencies (express, http-proxy-middleware).
-COPY services/mddb-viewer/package*.json services/mddb-viewer/server.js ./
+COPY services/mddb-viewer/package*.json services/mddb-viewer/server.js services/mddb-viewer/viewer-config.js ./
 RUN npm ci --omit=dev --ignore-scripts
 
 COPY --from=builder /app/services/mddb-viewer/dist ./dist

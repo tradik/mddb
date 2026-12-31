@@ -158,14 +158,30 @@ another server without re-embedding or reindexing. `build` refuses without
 installs under its own name; `remove` takes the pack's name and removes all of
 them. See [docs/CORPUS-PACKS.md](../../docs/CORPUS-PACKS.md).
 
-#### dicom - Import CT and X-ray studies
+#### dicom - Import CT and X-ray studies, find organs and measure them
 
 ```bash
 mddb-cli dicom import ./study -c imaging
 mddb-cli dicom import study.zip -c imaging --subject SUBJ-001 --body-part CHEST
+mddb-cli dicom segment dicom/2.25.1001/2.25.2001 -c imaging --organ leftKidney
+mddb-cli dicom review dicom/2.25.1001/2.25.2001/masks/left-kidney -c imaging
+mddb-cli dicom report dicom/2.25.1001 -c imaging --deidentify
+mddb-cli dicom events add -c imaging --subject SUBJ-001 --date 2023-05-12 --kind shockWave --side left
+mddb-cli dicom facts set -c imaging --subject SUBJ-001 patientHeightM=1.65@2024-05-01 spleenRemoved=yes@2015
+mddb-cli dicom results add -c imaging --subject SUBJ-001 --date 2024-05-02 --examination blood --item "creatinine=95.5 µmol/L,60..90,high"
+mddb-cli dicom history -c imaging --subject SUBJ-001
+mddb-cli dicom card -c imaging --subject SUBJ-001
+mddb-cli dicom hypotheses dicom/2.25.1003/2.25.2003/masks/left-kidney -c imaging --subject SUBJ-001 --at 40,210,310
+mddb-cli dicom spine dicom/2.25.1001/2.25.2001 -c imaging
+mddb-cli dicom aorta dicom/2.25.1001/2.25.2001 -c imaging
+mddb-cli dicom body-compare dicom/2.25.1001/2.25.2001 dicom/2.25.1002/2.25.2002 -c imaging
+mddb-cli dicom wall dicom/2.25.1001/2.25.2001 -c imaging
+mddb-cli dicom bowel dicom/2.25.1001/2.25.2001 -c imaging
+mddb-cli dicom vessels dicom/2.25.1001/2.25.2001 -c imaging
+mddb-cli dicom references list
 ```
 
-Imports a directory, a ZIP or a single file in DICOM format. The server needs
+`dicom import` imports a directory, a ZIP or a single file in DICOM format. The server needs
 the `dicom` module switched on, and authentication. `--subject` names the
 person all files belong to; without it the server derives the subject ID from
 the patient ID, for which it needs `MDDB_DICOM_PSEUDONYM_KEY`. Files without
@@ -180,6 +196,83 @@ limit (`429`), or the server stays busy, the command prints what was stored so
 far and stops.
 Run it again: it sends every file once more, and files that are already stored
 are replaced.
+
+`dicom segment` has the server find an organ in a CT of the abdomen (`liver`,
+`spleen`, `leftKidney`, `rightKidney` or `gallbladder`) and store it as a mask.
+With `--focus MASK --at SLICE,ROW,COLUMN` it stores a dense focus that a review
+listed. `--name` sets the last part of the key of the mask. The first argument
+is the key of the series, which the timeline lists.
+
+`dicom review` takes the key of a mask and prints the volume on each date, the
+parts of another density, dense foci with a suggestion, and the density of a
+liver. For the dense foci of a kidney it adds stone measurements with published
+success rates; `--stone-options` takes other marks and models as a JSON object, such as
+`'{"sizeMarksMm": [5, 15], "models": []}'`. `--reference MASK` names the mask of another date, in whose axes `--json`
+output then gives the places too, and `--novelty` adds regions unlike the rest of
+the organ. The list is for a clinician to review and is not a diagnosis.
+
+`dicom report` takes the key of a study and prints everything measured about it:
+the organs that have a mask, the findings with the decisions about them, and the
+changes since earlier dates, each number with its error. It is text, or with
+`--json` the JSON of the API. `--deidentify` leaves out keys, the subject and
+dates, and `--reference-collection` names a collection with studies of other
+subjects to compare the organs with. The analyses of a whole series are in the
+report where they were made; `--measure-missing` makes them first at every
+date up to this one, which takes up to 5 minutes. The report is not a diagnosis.
+
+`dicom events add` enters a treatment, a laboratory value or another event for a
+subject. `--date` is a day, a month (`2023-05`) or a year, and `--help` lists the
+kinds. `dicom events list` prints the events with their keys, with `--versions` the
+earlier versions too, and `dicom events remove KEY` deletes one.
+
+`--kind note` with `--study` or `--event` notes something about a study or an event.
+
+`dicom results add` enters the result of another examination, with one `--item` for each
+value, as `NAME=VALUE UNIT,LOW..HIGH,FLAG`, or the `--conclusion` of a report. The range
+and the flag are those printed on the result and can be left out. `dicom results list`
+and `dicom results remove KEY` work as for events.
+
+`dicom card` prints everything known about a subject sorted by what it is about: facts,
+studies with their measurements and notes, events, and results with their values over
+time. `--deidentify` leaves out keys, the subject, dates, typed text and user names.
+
+`dicom facts set` states facts about a patient that a report uses, as `FACT=VALUE`, with
+`@YYYY-MM-DD` after a height, a weight or a waist and `@YYYY` after an operation or a
+diagnosis; `--help` lists the facts. `dicom facts show` prints them with their source,
+and with `--needed` the missing ones and the values of a report that need them.
+
+`dicom history` prints the studies, events, decisions and stored calculations of a
+subject by date, then each organ and each finding over the studies. `notAnalysed`
+means that nothing was measured yet. `--deidentify` leaves out keys, the subject,
+dates, notes and user names.
+
+`dicom hypotheses` compares the explanations for a dense focus that is seen again
+after a treatment. It takes the key of the mask of the organ with `--at
+SLICE,ROW,COLUMN`, or the key of the stored mask of the focus. Lines that start with
+`missing` name the inputs the clinician has to give. Give each as a fraction of 1
+with `--set FACTOR=VALUE` or `--set FACTOR=LOW..HIGH`. `--store` stores the
+calculation. The result is for a clinician to assess and is not a diagnosis.
+
+`dicom spine`, `dicom aorta` and `dicom body` take the key of a CT series and
+print what the server measured in it: the vertebrae and disc spaces, the
+diameters and the calcium of the aorta, or the size, fat and muscles of the
+trunk. Lines that start with `to review` name places for a clinician to look at.
+`--store-masks` stores the structures as masks of the series, and `--options`
+takes the options of the API as a JSON object. `dicom spine-compare`,
+`dicom aorta-compare` and `dicom body-compare` take two series of one subject,
+the earlier one first, and print what changed. Run `dicom spine` before
+`dicom body`: it gives the level, and a comparison needs it for both series.
+
+`dicom wall`, `dicom bowel` and `dicom vessels` work the same way and measure the
+spine themselves. `dicom wall` lists places in the abdominal wall and prints where the
+rectus muscles are farthest apart. `dicom bowel` begins with how much of the bowel was
+followed, and `dicom vessels` with the phase of the contrast agent, without which there
+are no branches. `dicom wall-compare`, `bowel-compare` and `vessels-compare` take two
+series of one subject. An empty list does not mean that nothing is there.
+
+`dicom review`, `report`, `spine`, `aorta` and `body` print published reference values
+beside the measurements. `--references none` leaves them out, and `--references ID,ID`
+keeps some. `dicom references list` prints the table with the ids and the citations.
 
 Characters that a terminal cannot print are shown as U+FFFD, and in `--json`
 output as `\u` escapes. See [docs/DICOM.md](../../docs/DICOM.md).

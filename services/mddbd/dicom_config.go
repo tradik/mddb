@@ -5,6 +5,9 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"mddb/internal/reference"
+	"mddb/internal/stonefacts"
 )
 
 // The settings of the dicom module. They are read once at start and checked
@@ -13,12 +16,15 @@ import (
 const (
 	dicomPseudonymKeyEnv     = "MDDB_DICOM_PSEUDONYM_KEY" // #nosec G101 -- the variable's name, not a key
 	dicomKeepIdentifiersEnv  = "MDDB_DICOM_KEEP_IDENTIFIERS"
+	dicomKeepDemographicsEnv = "MDDB_DICOM_KEEP_DEMOGRAPHICS"
 	dicomMcpIdentifiersEnv   = "MDDB_DICOM_MCP_IDENTIFIERS"
 	dicomKeepDescriptionsEnv = "MDDB_DICOM_KEEP_DESCRIPTIONS"
 	dicomBurnedInEnv         = "MDDB_DICOM_BURNED_IN"
 	dicomAllowNoAuthEnv      = "MDDB_DICOM_ALLOW_NO_AUTH"
 	dicomMaxUploadBytesEnv   = "MDDB_DICOM_MAX_UPLOAD_BYTES"
 	dicomMaxSeriesBytesEnv   = "MDDB_DICOM_MAX_SERIES_BYTES"
+	dicomMaxAnalysisBytesEnv = "MDDB_DICOM_MAX_ANALYSIS_BYTES"
+	dicomMaxAttachmentBytesEnv = "MDDB_DICOM_MAX_ATTACHMENT_BYTES"
 	dicomEmbedEnv            = "MDDB_DICOM_EMBED"
 	dicomDescribeEnv         = "MDDB_DICOM_DESCRIBE"
 )
@@ -39,7 +45,10 @@ type dicomConfig struct {
 	// KeepDescriptions the free-text descriptions.
 	KeepIdentifiers  bool
 	KeepDescriptions bool
-	// McpIdentifiers shows the stored identifiers to MCP clients too
+	// KeepDemographics stores the sex and a five-year age band
+	// (dicom_demographics.go).
+	KeepDemographics bool
+	// McpIdentifiers shows the stored identifiers and demographics to MCP clients too
 	// (mcp_identifiers.go).
 	McpIdentifiers bool
 	// BurnedIn decides which images an MCP client gets (dicom_burnedin.go).
@@ -50,11 +59,21 @@ type dicomConfig struct {
 	// of one series.
 	MaxUploadBytes int64
 	MaxSeriesBytes int64
+	// MaxAnalysisBytes caps the memory of one analysis (dicom_analysis_memory.go).
+	MaxAnalysisBytes int64
+	// MaxAttachmentBytes caps a file added to a clinical event.
+	MaxAttachmentBytes int64
 	// Embed lets DICOM documents go to the embedding provider.
 	Embed bool
 	// Describe lets a signed-in user send images of a series to the describing
 	// model (dicom_describe.go).
 	Describe bool
+	// Segmenter is the segmentation model series can be sent to.
+	Segmenter dicomSegmenterConfig
+	// StoneModels and ReferenceEntries replace the published tables; nil for those
+	// that come with the server (dicom_tables.go).
+	StoneModels      []stonefacts.Model
+	ReferenceEntries []reference.Entry
 }
 
 // String keeps the key out of anything that formats a dicomConfig, or a
@@ -70,9 +89,11 @@ func (c dicomConfig) GoString() string { return c.String() }
 // defaultDicomConfig is the configuration of a server with no setting.
 func defaultDicomConfig() dicomConfig {
 	return dicomConfig{
-		BurnedIn:       dicomBurnedInFlagged,
-		MaxUploadBytes: dicomDefaultMaxBytes,
-		MaxSeriesBytes: dicomDefaultMaxBytes,
+		BurnedIn:         dicomBurnedInFlagged,
+		MaxUploadBytes:   dicomDefaultMaxBytes,
+		MaxSeriesBytes:   dicomDefaultMaxBytes,
+		MaxAnalysisBytes: dicomDefaultMaxBytes,
+		MaxAttachmentBytes: dicomDefaultMaxAttachment,
 	}
 }
 
@@ -98,15 +119,20 @@ func parseDicomConfig(getenv func(string) string) (dicomConfig, error) {
 	for name, target := range map[string]*bool{
 		dicomKeepIdentifiersEnv: &c.KeepIdentifiers, dicomKeepDescriptionsEnv: &c.KeepDescriptions,
 		dicomAllowNoAuthEnv: &c.AllowNoAuth, dicomEmbedEnv: &c.Embed, dicomMcpIdentifiersEnv: &c.McpIdentifiers,
-		dicomDescribeEnv: &c.Describe,
+		dicomDescribeEnv: &c.Describe, dicomKeepDemographicsEnv: &c.KeepDemographics,
 	} {
 		errs = append(errs, dicomBoolSetting(name, getenv(name), target))
 	}
 	for name, target := range map[string]*int64{
 		dicomMaxUploadBytesEnv: &c.MaxUploadBytes, dicomMaxSeriesBytesEnv: &c.MaxSeriesBytes,
+		dicomMaxAnalysisBytesEnv: &c.MaxAnalysisBytes, dicomMaxAttachmentBytesEnv: &c.MaxAttachmentBytes,
 	} {
 		errs = append(errs, dicomBytesSetting(name, getenv(name), target))
 	}
+	errs = append(errs, dicomTableSetting(dicomStoneModelsEnv, getenv(dicomStoneModelsEnv), stonefacts.LoadModels, &c.StoneModels),
+		dicomTableSetting(dicomReferenceTableEnv, getenv(dicomReferenceTableEnv), reference.LoadEntries, &c.ReferenceEntries))
+	segmenter, err := readDicomSegmenter(getenv)
+	c.Segmenter, errs = segmenter, append(errs, err)
 	if err := errors.Join(errs...); err != nil {
 		return defaultDicomConfig(), err
 	}

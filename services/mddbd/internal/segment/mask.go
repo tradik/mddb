@@ -27,6 +27,17 @@ type Run struct {
 	Row, Start, End int
 }
 
+// Add puts a run of pixels of one slice, which must lie in the volume, into the
+// mask.
+func (m *Mask) Add(slice int, run Run) {
+	if m.planes[slice] == nil {
+		m.planes[slice] = m.newPlane()
+	}
+	for column := run.Start; column < run.End; column++ {
+		m.set(m.planes[slice], run.Row, column)
+	}
+}
+
 // Dims returns the size of the volume the mask belongs to.
 func (m *Mask) Dims() Dims { return m.dims }
 

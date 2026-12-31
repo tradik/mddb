@@ -1,8 +1,7 @@
-// The page's head: meta tags for this app, a theme before the first paint,
+// The page's head: meta tags for this app, a dark page before the first paint,
 // and a tag manager that loads nothing until somebody sets VITE_GTM_ID.
 import { expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { THEME_KEY } from '@panel/lib/theme';
 
 const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
 const gtm = html.match(/<script>\s*(\(function \(w, d, s, l, i\)[\s\S]*?)<\/script>/)[1];
@@ -35,8 +34,7 @@ test('the tag manager loads only with an ID', () => {
   expect(runGtm(gtm.replace('%VITE_GTM_ID%', 'GTM-REAL123'))[0].src).toBe('https://www.googletagmanager.com/gtm.js?id=GTM-REAL123');
 });
 
-test('the theme is set before the app runs, from the key the shared module uses', () => {
-  const at = html.indexOf(`'${THEME_KEY}'`);
-  expect(at).toBeGreaterThan(0);
-  expect(at).toBeLessThan(html.indexOf('/src/main.jsx'));
+test('the page is dark before the app and its styles are loaded', () => {
+  expect(html).toContain('<meta name="color-scheme" content="dark" />');
+  expect(html.indexOf('html { background: #000; }')).toBeLessThan(html.indexOf('/src/main.jsx'));
 });

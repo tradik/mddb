@@ -21,6 +21,12 @@ import { trainingMethods } from './training';
 import { dicomMethods } from './dicom';
 import { dicomMaskMethods } from './dicom-masks';
 import { dicomDescribeMethods } from './dicom-describe';
+import { dicomExplainMethods } from './dicom-explain';
+import { dicomHistoryMethods } from './dicom-history';
+import { dicomReportMethods } from './dicom-report';
+import { dicomSystemMethods } from './dicom-systems';
+import { dicomImportMethods } from './dicom-import';
+import { dicomRegionMethods } from './dicom-region';
 import { collectionAccessMethods } from './collection-access';
 
 export const adminMethods = {
@@ -41,5 +47,11 @@ export const adminMethods = {
   ...dicomMethods,
   ...dicomMaskMethods,
   ...dicomDescribeMethods,
+  ...dicomExplainMethods,
+  ...dicomHistoryMethods,
+  ...dicomReportMethods,
+  ...dicomSystemMethods,
+  ...dicomImportMethods,
+  ...dicomRegionMethods,
   ...collectionAccessMethods,
 };

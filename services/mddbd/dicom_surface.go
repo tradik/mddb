@@ -22,6 +22,8 @@ const dicomSurfaceMaxTriangles = 1_000_000
 type dicomSurfaceResult struct {
 	Mesh mesh.Mesh
 	Meta mesh.Meta
+	// align is how the surface was moved; nil without a reference.
+	align *dicomAlignment
 }
 
 func (s *Server) handleDicomSurface(w http.ResponseWriter, r *http.Request) {
@@ -39,7 +41,7 @@ func dicomSurfaceSize(res *dicomSurfaceResult) int64 {
 
 // dicomSurfaceHeaders are the headers of a surface that a page of another
 // origin may read.
-const dicomSurfaceHeaders = "X-Dicom-Recognizable, X-Dicom-Warning"
+const dicomSurfaceHeaders = "X-Dicom-Recognizable, X-Dicom-Warning, X-Dicom-Transform, X-Dicom-Registration"
 
 // writeDicomSurface streams the file. The mesh is checked before the first
 // byte, so a malformed one still gets an error status.
@@ -48,6 +50,9 @@ func writeDicomSurface(w http.ResponseWriter, res *dicomSurfaceResult) error {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Add("Access-Control-Expose-Headers", dicomSurfaceHeaders)
 	setDicomPrivacyHeaders(w.Header(), res.Meta.Recognizable)
+	if res.align != nil {
+		setDicomAlignmentHeaders(w.Header(), res.align)
+	}
 	if err := mesh.WriteGLB(w, res.Mesh, res.Meta); errors.Is(err, mesh.ErrMalformed) {
 		return err
 	}
@@ -67,13 +72,28 @@ func (s *Server) dicomSurface(ctx context.Context, req *dicomSurfaceRequest) (*d
 	}
 	var res *dicomSurfaceResult
 	err = s.readDicomSeries(ctx, req.Collection, req.Key, func(series *dicomSeries) (err error) {
-		res, err = series.surface(ctx, req, mask)
-		return err
+		if res, err = series.surface(ctx, req, mask); err != nil || req.Reference == "" {
+			return err
+		}
+		memory := &dicomMemory{}
+		defer memory.release()
+		align, err := s.alignDicomMask(ctx, series, mask, req.Collection, req.Reference, memory)
+		if err != nil {
+			return err
+		}
+		res.moveTo(align)
+		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
 	return res, nil
+}
+
+// moveTo moves the surface into the frame of a reference.
+func (r *dicomSurfaceResult) moveTo(a *dicomAlignment) {
+	r.align, r.Meta.ReferenceMaskKey = a, a.reference.Key
+	r.Mesh.Move(a.toReference.Apply, a.toReference.Direction)
 }
 
 // surface answers req from the series, with the surface of mask unless that is

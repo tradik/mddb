@@ -4,7 +4,8 @@
     go test -list '.*' . | python3 scripts/go-test-shard.py SHARDS INDEX
 
 INDEX counts from 1. Every listed test lands in exactly one shard, and the
-shards hold about the same number of tests.
+shards take about as long: a test counts once, one that works on drawn scans
+(IMAGING) five times, because the race detector makes those slow.
 
 Why prefixes and not names: services/mddbd has over 3,000 top-level tests,
 107 KB of names. A pattern listing a third of them would not fit Windows'
@@ -20,9 +21,17 @@ and it never matches a longer prefix.
 import re
 import sys
 
+IMAGING = ("TestDicom", "TestExplain", "TestReport", "TestReview")
+IMAGING_WEIGHT = 5
+
+
+def weight(names):
+    """How much the names count when the work is shared out."""
+    return sum(IMAGING_WEIGHT if n.startswith(IMAGING) else 1 for n in names)
+
 
 def groups(names, limit, plen=1):
-    """Split names into (pattern, count) groups of at most `limit` names."""
+    """Split names into (pattern, weight) groups of at most `limit`."""
     buckets = {}
     for n in names:
         buckets.setdefault(n[:plen], []).append(n)
@@ -31,25 +40,25 @@ def groups(names, limit, plen=1):
         members = buckets[key]
         exact = len(key) < plen  # key is a whole name, shorter than this level
         if exact:
-            out.append((re.escape(key) + "$", len(members)))
-        elif len(members) > limit and any(len(m) > plen for m in members):
+            out.append((re.escape(key) + "$", weight(members)))
+        elif weight(members) > limit and any(len(m) > plen for m in members):
             out.extend(groups(members, limit, plen + 1))
         else:
-            out.append((re.escape(key), len(members)))
+            out.append((re.escape(key), weight(members)))
     return out
 
 
 def shard_pattern(names, shards, index):
     """The -run pattern for shard `index` (1-based) of `shards`."""
     names = sorted(set(names))
-    limit = max(1, len(names) // (shards * 4))
+    limit = max(1, weight(names) // (shards * 8))
     loads = [0] * shards
     picked = [[] for _ in range(shards)]
     # Largest groups first, each to the lightest shard: deterministic, and
     # within one group's size of an even split.
-    for pattern, count in sorted(groups(names, limit), key=lambda g: (-g[1], g[0])):
+    for pattern, load in sorted(groups(names, limit), key=lambda g: (-g[1], g[0])):
         i = loads.index(min(loads))
-        loads[i] += count
+        loads[i] += load
         picked[i].append(pattern)
     chosen = sorted(picked[index - 1])
     if not chosen:

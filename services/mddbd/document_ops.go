@@ -47,6 +47,9 @@ type docWrite struct {
 	// ownedMeta does not apply. Only dicomImport.putDocument sets it; no
 	// request is decoded into a docWrite.
 	dicomModule bool
+	// actor is who writes, for the decision about a finding (dicom_decision_author.go);
+	// empty when the path does not know.
+	actor string
 }
 
 // docWriteResult is what a write transaction stored.
@@ -136,6 +139,7 @@ func (s *Server) putDocTx(tx *bolt.Tx, bo *binlog.BinlogOps, w docWrite) (docWri
 		if w.meta, err = ownedMeta(existing.Meta, w.meta); err != nil {
 			return docWriteResult{}, err
 		}
+		w.meta = signDecision(existing.Meta, w.meta, w.actor, w.now)
 	}
 	res := docWriteResult{doc: s.newDocVersion(w, docID, existing.AddedAt), isNew: existing.AddedAt == 0}
 	buf, err := marshalAndEncrypt(&res.doc, w.collection)

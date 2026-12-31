@@ -1,4 +1,6 @@
 import { useEffect } from 'react';
+import { dicomErrorLine } from './dicom-error';
+import { formatValue } from './dicom-format';
 import mddbClient from './mddb-client';
 import { useLatest } from './use-latest';
 
@@ -32,4 +34,12 @@ export function useVoxelValue(collection, key, voxel) {
 
   const isCurrent = data?.place === place;
   return { value: isCurrent ? data.value : undefined, unit: data?.unit, busy, error };
+}
+
+/** An answer of useVoxelValue in words. */
+export function voxelValueText({ value, unit, error }) {
+  if (error) return `Value not read: ${dicomErrorLine(error)}`;
+  if (value === undefined) return 'Value …';
+  if (value === null) return 'Value: outside the scanned area';
+  return `Value ${formatValue(value)} ${unit || '(not calibrated)'}`;
 }

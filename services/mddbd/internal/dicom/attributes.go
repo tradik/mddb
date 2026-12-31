@@ -38,6 +38,8 @@ var attributes = []attribute{
 	{0x00100030, "PatientBirthDate", date(func(in *Instance) *string { return &in.Identity.PatientBirthDate })},
 	{0x00100040, "PatientSex", text(func(in *Instance) *string { return &in.Identity.PatientSex })},
 	{0x00101010, "PatientAge", text(func(in *Instance) *string { return &in.Identity.PatientAge })},
+	{0x00101020, "PatientSize", decimal(func(in *Instance) **float64 { return &in.Identity.PatientSize })},
+	{0x00101030, "PatientWeight", decimal(func(in *Instance) **float64 { return &in.Identity.PatientWeight })},
 	{0x00180010, "ContrastBolusAgent", textual(setContrast)},
 	{0x00180015, "BodyPartExamined", text(func(in *Instance) *string { return &in.Tech.BodyPartExamined })},
 	{0x00180050, "SliceThickness", decimal(func(in *Instance) **float64 { return &in.Tech.SliceThickness })},

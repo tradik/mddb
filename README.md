@@ -11,9 +11,9 @@
 [![codecov](https://codecov.io/gh/tradik/mddb/branch/main/graph/badge.svg)](https://codecov.io/gh/tradik/mddb)
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=tradik_mddb&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=tradik_mddb)
 
-**AI-native document database with built-in MCP server, file upload (PDF/DOCX/XLSX/PPTX/EPUB/EML/HTML/ODT/RTF/TEX/YAML/Wikipedia XML to Markdown), vector search, RAG pipelines, and 121 MCP tools. Plugs directly into Claude, ChatGPT, Cursor, Windsurf, and any MCP-compatible agent.**
+**AI-native document database with built-in MCP server, file upload (PDF/DOCX/XLSX/PPTX/EPUB/EML/HTML/ODT/RTF/TEX/YAML/Wikipedia XML to Markdown), vector search, RAG pipelines, and 137 MCP tools. Plugs directly into Claude, ChatGPT, Cursor, Windsurf, and any MCP-compatible agent.**
 
-MDDB is a document database purpose-built for AI agents and LLM workflows. Upload files (PDF, DOCX, XLSX, CSV, PPTX, EPUB, EML/MBOX, HTML, ODT, ODS, ODP, RTF, TEX, YAML, TXT). They are auto-converted to Markdown and embedded for semantic search. Expose everything to AI agents via 121 built-in MCP tools. Integrates with [Docling](docs/INTEGRATIONS.md#1-docling--mddb-document-ingestion), [Langflow](docs/INTEGRATIONS.md#2-langflow--mddb-visual-rag-orchestration), [OpenSearch](docs/INTEGRATIONS.md#3-opensearch--mddb), [SSG](docs/INTEGRATIONS.md#4-ssg--static-site-generator-from-mddb), [wpexporter](docs/INTEGRATIONS.md#5-wpexporter--wordpress-to-mddb-migration), [Airbyte](docs/INTEGRATIONS.md#6-airbyte--mddb-elt-destination-connector), [WordPress Sync](docs/INTEGRATIONS.md#7-wordpress--mddb-sync-plugin), a [GitHub Action](docs/INTEGRATIONS.md#8-github-action--mddb-ci-sync), a [Grafana datasource](docs/INTEGRATIONS.md#9-grafana--mddb-datasource-plugin), and a [Chrome browser extension](docs/INTEGRATIONS.md#10-chrome-extension--mddb-browser-toolbar) for production pipelines. Single ~36MB binary, zero configuration, BoltDB embedded storage, triple-protocol APIs (HTTP + gRPC + GraphQL).
+MDDB is a document database purpose-built for AI agents and LLM workflows. Upload files (PDF, DOCX, XLSX, CSV, PPTX, EPUB, EML/MBOX, HTML, ODT, ODS, ODP, RTF, TEX, YAML, TXT). They are auto-converted to Markdown and embedded for semantic search. Expose everything to AI agents via 137 built-in MCP tools. Integrates with [Docling](docs/INTEGRATIONS.md#1-docling--mddb-document-ingestion), [Langflow](docs/INTEGRATIONS.md#2-langflow--mddb-visual-rag-orchestration), [OpenSearch](docs/INTEGRATIONS.md#3-opensearch--mddb), [SSG](docs/INTEGRATIONS.md#4-ssg--static-site-generator-from-mddb), [wpexporter](docs/INTEGRATIONS.md#5-wpexporter--wordpress-to-mddb-migration), [Airbyte](docs/INTEGRATIONS.md#6-airbyte--mddb-elt-destination-connector), [WordPress Sync](docs/INTEGRATIONS.md#7-wordpress--mddb-sync-plugin), a [GitHub Action](docs/INTEGRATIONS.md#8-github-action--mddb-ci-sync), a [Grafana datasource](docs/INTEGRATIONS.md#9-grafana--mddb-datasource-plugin), and a [Chrome browser extension](docs/INTEGRATIONS.md#10-chrome-extension--mddb-browser-toolbar) for production pipelines. Single ~36MB binary, zero configuration, BoltDB embedded storage, triple-protocol APIs (HTTP + gRPC + GraphQL).
 
 **MCP quick start:** MDDB is in the [MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/com.tradik%2Fmddb/versions/latest) as `com.tradik/mddb`, and the whole client configuration is one `docker run` line.
 The snippet for Claude, Cursor and Windsurf is in [Connect to Claude / Cursor / Windsurf (MCP)](#connect-to-claude--cursor--windsurf-mcp);
@@ -25,7 +25,7 @@ MDDB gives your AI agents a persistent, searchable knowledge base:
 
 - **File Upload** - Upload PDF, DOCX, XLSX, CSV, PPTX, EPUB, EML/MBOX, HTML, ODT, ODS, ODP, RTF, TEX, YAML, TXT files, auto-converted to Markdown and indexed, each with a conversion confidence score
 - **Wikipedia Import** - Stream and import MediaWiki XML dumps (`.xml.bz2`). Wikitext is auto-converted to Markdown, with namespace filtering, and multi-GB files are handled
-- **Built-in MCP Server** - 121 tools for Claude Desktop, Cursor, Windsurf, or any MCP client
+- **Built-in MCP Server** - 137 tools for Claude Desktop, Cursor, Windsurf, or any MCP client
 - **Vector Search** - Auto-embed documents, semantic similarity with 8 index algorithms (Flat, HNSW, IVF, PQ, OPQ, SQ, SQ4, BQ, or `auto` to let the server choose) + per-collection quantization (int8/int4) + [disk-only low-memory mode](docs/QUANTIZATION.md#disk-only-vectors--low-memory-mode) + ARM NEON/SME hardware acceleration + goroutine parallel search
 - **Embedding Providers** - Pluggable: OpenAI, Ollama, Voyage, Cohere, plus an offline lexical provider (spelling, not meaning), configured per server or per collection ([guide](docs/EMBEDDING_PROVIDERS.md))
 - **[Geo Search](docs/GEOSEARCH.md)** - R-tree and geohash indexes for radius/bounding-box queries, composable with FTS/vector via `hybrid-search`, optional postcode lookup
@@ -158,7 +158,7 @@ MDDB has a built-in MCP server, so no extra service is needed. Add to your MCP c
 }
 ```
 
-Your AI agent now has full access to your knowledge base with 121 built-in tools (add, search, vector search, classify, and more).
+Your AI agent now has full access to your knowledge base with 137 built-in tools (add, search, vector search, classify, and more).
 
 The stdio config above starts a separate local database; it does not connect to a running server. To connect Claude Code to a running server, use its MCP URL (`MDDB_MCP_PUBLIC_URL` + `/mcp`, or `http://<host>:9000/mcp`), with the header when `MDDB_MCP_API_KEY_ENABLED=true`:
 
@@ -374,7 +374,7 @@ There is no CLI image. `mddb-cli` ships in the release archives (`.tar.gz`, `.de
 ## 💡 Key Features
 
 ### AI & Search
-- ✅ **MCP Server** - 121 built-in tools via Model Context Protocol 2026-07-28 and 2025-11-25, served side by side (stdio + Streamable HTTP + SSE) with `server/discover`, tool annotations, prompts, completion, and structured output
+- ✅ **MCP Server** - 137 built-in tools via Model Context Protocol 2026-07-28 and 2025-11-25, served side by side (stdio + Streamable HTTP + SSE) with `server/discover`, tool annotations, prompts, completion, and structured output
 - ✅ **Chat Scenarios** (2.19.0) - An assistant's prompt, guardrails, allowed collections, style, LLM parameters and limits stored in MDDB (`/v1/chat/scenarios`, gRPC and MCP alike), edited in the panel, with a composed-prompt preview and one version counter a chat service polls to pick up changes without a restart ([API.md](docs/API.md#chat-scenarios-v1chatscenarios))
 - ✅ **Chat Skills** (2.19.0) - Reusable `SKILL.md` instruction blocks attached to scenarios in a chosen order and composed after the guardrails; paste or import from an https URL (full text shown before saving, GitHub URLs pinned to a commit), versioned with a diff on update, a "used by" list and size limits; admin only ([API.md](docs/API.md#chat-skills-v1chatskills))
 - ✅ **WordPress Publishing** - `wordpress_publish` / `wordpress_set_status` MCP tools create, update and (un)publish posts & pages on sites running the [mddb-sync plugin](integrations/wordpress-plugin/README.md), including tags, categories, meta fields and Polylang/WPML translations ([docs](docs/MCP.md#wordpress-publishing-tools))
@@ -408,7 +408,7 @@ There is no CLI image. `mddb-cli` ships in the release archives (`.tar.gz`, `.de
 - ✅ **Per-Collection Storage Backends** - Choose BoltDB (default), in-memory (ephemeral), or S3/MinIO per collection
 - ✅ **Persistent Chat Conversations** (2.19.0) - Per-user conversations for `mddb-chat` stored in mddbd: a host API over REST and gRPC (create, resume with the last N messages, end, export and delete everything of a user for GDPR), every call bound to the user id (`sub`) of the host's signed join token, per-scenario retention, tenant-scoped, read-only MCP tools ([API](docs/API.md#chat-conversations-v1chatconversations))
 - ✅ **Corpus Packs** - Build a collection once (documents, full-text index, vectors) and install it read-only on any server with `mddb-cli corpus install`, no re-embedding or reindexing; licences mandatory
-- ✅ **Medical Imaging** - The `dicom` module (off by default) imports CT and X-ray studies, marks and measures structures, and compares one subject's studies over time ([docs](docs/DICOM.md))
+- ✅ **Medical Imaging** - The `dicom` module (off by default) imports CT and X-ray studies, finds abdominal organs, measures them, suggests places for a clinician to review, measures the spine, the aorta and body composition, looks at the abdominal wall, the bowel and the vessels, reports on a study, sets measurements beside published reference values, compares one subject's studies over time, and puts them in one history with the treatments and other events a clinician enters ([docs](docs/DICOM.md))
 
 ### APIs & Protocols
 - ✅ **HTTP/JSON REST** - Easy debugging, extensive docs
@@ -656,6 +656,16 @@ mddb-cli corpus install ./blog-1.0.mddbpack    # on another server
 
 # Import CT or X-ray studies (needs the dicom module)
 mddb-cli dicom import ./study -c imaging --subject SUBJ-001
+# Find an organ and list places in it for a clinician to review
+mddb-cli dicom segment dicom/2.25.1001/2.25.2001 -c imaging --organ leftKidney
+mddb-cli dicom review dicom/2.25.1001/2.25.2001/masks/left-kidney -c imaging
+# Everything measured about the study, without what identifies the patient
+mddb-cli dicom report dicom/2.25.1001 -c imaging --deidentify
+# Enter a treatment, and show everything known about the subject by date
+mddb-cli dicom events add -c imaging --subject SUBJ-001 --date 2023-05-12 --kind shockWave --side left
+mddb-cli dicom history -c imaging --subject SUBJ-001
+# State the height, so that the report can relate the measurements to it
+mddb-cli dicom facts set -c imaging --subject SUBJ-001 patientHeightM=1.65@2024-05-01
 ```
 
 **[API reference](docs/API.md)** | **[Use case examples](docs/USE_CASES.md)** | **[Client libraries](docs/EXAMPLES.md)**
@@ -707,7 +717,7 @@ mddb-cli dicom import ./study -c imaging --subject SUBJ-001
 - **[Storage Tuning](docs/STORAGE-TUNING.md)** - Disks, filesystems, WSL2, macOS, FreeBSD, ZFS; fast restarts of large databases
 - **[Storage Layout](docs/STORAGE-LAYOUT.md)** - One file, or one file per collection (`MDDB_STORAGE_LAYOUT`)
 - **[Corpus Packs](docs/CORPUS-PACKS.md)** - Portable read-only collections: `mddb-cli corpus build` / `install` / `list` / `remove`
-- **[Medical Imaging](docs/DICOM.md)** - CT and X-ray studies in DICOM format: import, mark structures, measure, compare over time, view in 3D; [API reference](docs/DICOM-API.md); [viewer for clinicians](docs/VIEWER.md)
+- **[Medical Imaging](docs/DICOM.md)** - CT and X-ray studies in DICOM format: import, find organs, measure, review, compare over time, view in 3D; [API reference](docs/DICOM-API.md); [viewer for clinicians](docs/VIEWER.md)
 - **[Telemetry](docs/TELEMETRY.md)** - Prometheus metrics (with query-shape counters), Grafana, OpenTelemetry traces over OTLP (`MDDB_OTEL_ENDPOINT`), and the diagnose bundle without user data (`mddb-cli diagnose`) to attach to an issue
 - **[Health Checks](docs/HEALTHCHECK.md)** - Docker & Kubernetes
 - **[Benchmarks](docs/BENCHMARK.md)** - FTS algorithm comparison, measured; `make bench-profile PROFILE=small|full` measures search latency and recall@10 per vector algorithm, ingest, start-up, kill -9 recovery and follower catch-up into [docs/benchmarks/](docs/benchmarks/) (TEST-005)

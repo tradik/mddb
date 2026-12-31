@@ -1,0 +1,925 @@
+{
+  "studies": [
+    {
+      "id": "perez2022",
+      "citation": {"authors": "Perez AA, Noe-Kim V, Lubner MG, Graffy PM, Garrett JW, Elton DC, Summers RM, Pickhardt PJ", "title": "Deep Learning CT-based Quantitative Visualization Tool for Liver Volume Estimation: Defining Normal and Hepatomegaly", "journal": "Radiology", "year": 2022, "volume": "302(2)", "pages": "336-342", "doi": "10.1148/radiol.2021210531", "pmid": "34698566"},
+      "checkedAgainst": "abstract",
+      "population": {"n": 3065, "country": "United States", "description": "Adult outpatients without symptoms at one centre, 1960 scanned for colorectal cancer screening and 1105 as kidney donor candidates, 2004 to 2016; mean age 54 ± 12 years, 1639 women.", "covers": [{"covariate": "ageYears", "from": 30, "to": 78, "basis": "meanPlusMinus2Sd"}]}
+    },
+    {
+      "id": "kim2021",
+      "citation": {"authors": "Kim DW, Ha J, Lee SS, Kwon JH, Kim NY, Sung YS, Yoon JS, Suk HI, Lee Y, Kang BK", "title": "Population-based and Personalized Reference Intervals for Liver and Spleen Volumes in Healthy Individuals and Those with Viral Hepatitis", "journal": "Radiology", "year": 2021, "volume": "301(2)", "pages": "339-347", "doi": "10.1148/radiol.2021204183", "pmid": "34402668"},
+      "checkedAgainst": "abstract",
+      "population": {"n": 2989, "country": "South Korea", "description": "Healthy adult liver donors, 2001 to 2013; mean age 30 ± 9 years, 1828 men. The intervals hold for both sexes together.", "covers": [{"covariate": "ageYears", "from": 18, "to": 48, "basis": "meanPlusMinus2Sd"}]}
+    },
+    {
+      "id": "perez2023",
+      "citation": {"authors": "Perez AA, Noe-Kim V, Lubner MG, Somsen D, Garrett JW, Summers RM, Pickhardt PJ", "title": "Automated Deep Learning Artificial Intelligence Tool for Spleen Segmentation on CT: Defining Volume-Based Thresholds for Splenomegaly", "journal": "AJR Am J Roentgenol", "year": 2023, "volume": "221(5)", "pages": "611-619", "doi": "10.2214/AJR.23.29478", "pmid": "37377359"},
+      "checkedAgainst": "abstract",
+      "population": {"n": 8853, "country": "United States", "description": "Adults scanned for colorectal cancer screening (7736 of 8901) or as kidney donor candidates (1165), 2004 to 2017; mean age 56 ± 10 years, slightly more women than men.", "covers": [{"covariate": "ageYears", "from": 36, "to": 76, "basis": "meanPlusMinus2Sd"}]}
+    },
+    {
+      "id": "tamura2025",
+      "citation": {"authors": "Tamura A, Fujita K, Ieko Y, Suzuki Y, Maki I, Yoshioka K", "title": "Establishment of normative spleen volume in a Japanese cohort using automated CT segmentation: diagnostic implications for liver fibrosis", "journal": "BMC Gastroenterol", "year": 2025, "volume": "25(1)", "pages": "775", "doi": "10.1186/s12876-025-04383-z", "pmid": "41168695"},
+      "checkedAgainst": "fullText",
+      "population": {"n": 4732, "country": "Japan", "description": "Adult outpatients without symptoms at one centre, scanned as donor candidates, for colorectal cancer screening or at a health check, 2011 to 2022; liver and blood diseases left out. The equation comes from 3312 of them, aged 64.1 ± 15.8 years and weighing 60.6 ± 13.7 kg.", "covers": [{"covariate": "ageYears", "from": 33, "to": 95, "basis": "meanPlusMinus2Sd"}, {"covariate": "weightKg", "from": 33.2, "to": 88, "basis": "meanPlusMinus2Sd"}]}
+    },
+    {
+      "id": "gao2011",
+      "citation": {"authors": "Gao F, Yang M, Luo CL, Pang H, Wu XH", "title": "Normal values for renal parenchymal volume and kidney length as measured by non-enhanced multidetector spiral computed tomography", "journal": "Acta Radiol", "year": 2011, "volume": "52(6)", "pages": "686-691", "doi": "10.1258/ar.2011.100436", "pmid": "21508199"},
+      "checkedAgainst": "abstract",
+      "population": {"n": 722, "country": "China", "description": "Patients without a history of kidney disease. The abstract gives neither their ages nor the numbers of women and men.", "covers": [{"covariate": "ageYears", "from": 18, "basis": "adultsOnly"}]}
+    },
+    {
+      "id": "boyce2010",
+      "citation": {"authors": "Boyce CJ, Pickhardt PJ, Kim DH, Taylor AJ, Winter TC, Bruce RJ, Lindstrom MJ, Hinshaw JL", "title": "Hepatic steatosis (fatty liver disease) in asymptomatic adults identified by unenhanced low-dose CT", "journal": "AJR Am J Roentgenol", "year": 2010, "volume": "194(3)", "pages": "623-628", "doi": "10.2214/AJR.09.2590", "pmid": "20173137"},
+      "checkedAgainst": "abstract",
+      "population": {"n": 3357, "country": "United States", "description": "Consecutive adults without symptoms scanned for colorectal cancer screening; mean age 57.0 years, 1865 women. Persons with a fatty liver are part of the group.", "covers": [{"covariate": "ageYears", "from": 18, "basis": "adultsOnly"}]}
+    },
+    {
+      "id": "park2006",
+      "citation": {"authors": "Park SH, Kim PN, Kim KW, Lee SW, Yoon SE, Park SW, Ha HK, Lee MG, Hwang S, Lee SG, Yu ES, Cho EY", "title": "Macrovesicular hepatic steatosis in living liver donors: use of CT for quantitative and qualitative assessment", "journal": "Radiology", "year": 2006, "volume": "239(1)", "pages": "105-112", "doi": "10.1148/radiol.2391050361", "pmid": "16484355"},
+      "checkedAgainst": "abstract",
+      "population": {"n": 154, "country": "South Korea", "description": "Candidates for liver donation, 104 men aged 30.2 ± 10.3 and 50 women aged 31.8 ± 11.2 years, with a biopsy on the day of the scan.", "covers": [{"covariate": "ageYears", "from": 18, "to": 50, "basis": "meanPlusMinus2Sd"}]}
+    },
+    {
+      "id": "castillo2023",
+      "citation": {"authors": "Castillo-López JA, Bravo-Ontiveros F, Rodea-Montero ER", "title": "Identification of Bone Mineral Density Deficit Using L1 Trabecular Attenuation by Opportunistic Multidetector CT Scan in Adult Patients", "journal": "Tomography", "year": 2023, "volume": "9(1)", "pages": "150-161", "doi": "10.3390/tomography9010013", "pmid": "36649000"},
+      "checkedAgainst": "fullText",
+      "population": {"n": 454, "country": "Mexico", "description": "Patients of one hospital scanned in 2021 for various reasons, without a fracture or metastasis of L1 and without steroids in the last year. The groups of 5 persons aged 80 to 89 are left out here.", "covers": [{"covariate": "ageYears", "from": 18, "to": 79, "basis": "stated"}]}
+    },
+    {
+      "id": "jang2019",
+      "citation": {"authors": "Jang S, Graffy PM, Ziemlewicz TJ, Lee SJ, Summers RM, Pickhardt PJ", "title": "Opportunistic Osteoporosis Screening at Routine Abdominal and Thoracic CT: Normative L1 Trabecular Attenuation Values in More than 20 000 Adults", "journal": "Radiology", "year": 2019, "volume": "291(2)", "pages": "360-367", "doi": "10.1148/radiol.2019181648", "pmid": "30912719"},
+      "checkedAgainst": "abstract",
+      "population": {"n": 20374, "country": "United States", "description": "Adults scanned for various reasons, 2000 to 2018, 4263 of them with contrast agent; mean age 60 ± 12 years, 56 % women. The abstract gives numbers only for the youngest and the oldest group; n is that of the whole study.", "covers": [{"covariate": "ageYears", "from": 18, "basis": "adultsOnly"}]}
+    },
+    {
+      "id": "pickhardt2013",
+      "citation": {"authors": "Pickhardt PJ, Pooler BD, Lauder T, del Rio AM, Bruce RJ, Binkley N", "title": "Opportunistic screening for osteoporosis using abdominal computed tomography scans obtained for other indications", "journal": "Ann Intern Med", "year": 2013, "volume": "158(8)", "pages": "588-595", "doi": "10.7326/0003-4819-158-8-201304160-00003", "pmid": "23588747"},
+      "checkedAgainst": "fullText",
+      "population": {"n": 1867, "country": "United States", "description": "Adults who had a CT of the abdomen and a bone density measurement within 6 months, over 10 years ending in 2009; mean age 59.2 ± 12.5 years, 81 % women.", "covers": [{"covariate": "ageYears", "from": 34, "to": 84, "basis": "meanPlusMinus2Sd"}]}
+    },
+    {
+      "id": "rogers2013",
+      "citation": {"authors": "Rogers IS, Massaro JM, Truong QA, Mahabadi AA, Kriegel MF, Fox CS, Thanassoulis G, Isselbacher EM, Hoffmann U, O'Donnell CJ", "title": "Distribution, determinants, and normal reference values of thoracic and abdominal aortic diameters by computed tomography (from the Framingham Heart Study)", "journal": "Am J Cardiol", "year": 2013, "volume": "111(10)", "pages": "1510-1516", "doi": "10.1016/j.amjcard.2013.01.306", "pmid": "23497775"},
+      "checkedAgainst": "fullText",
+      "population": {"n": 3431, "country": "United States", "description": "Participants of a community study, all of European descent, 1664 women from 40 and 1767 men from 35 years, below 159 kg; 29 % had high blood pressure and 6 % coronary artery disease. Scans at 120 kV without contrast agent.", "covers": [{"covariate": "ageYears", "from": 35, "basis": "stated"}, {"covariate": "weightKg", "to": 158.8, "basis": "stated"}]}
+    },
+    {
+      "id": "kalsch2013",
+      "citation": {"authors": "Kälsch H, Lehmann N, Möhlenkamp S, Becker A, Moebus S, Schmermund A, Stang A, Mahabadi AA, Mann K, Jöckel KH, Erbel R, Eggebrecht H", "title": "Body-surface adjusted aortic reference diameters for improved identification of patients with thoracic aortic aneurysms: results from the population-based Heinz Nixdorf Recall study", "journal": "Int J Cardiol", "year": 2013, "volume": "163(1)", "pages": "72-78", "doi": "10.1016/j.ijcard.2011.05.039", "pmid": "21641667"},
+      "checkedAgainst": "abstract",
+      "population": {"n": 4129, "country": "Germany", "description": "Participants of a population study aged 45 to 75 years, scanned by electron beam CT.", "covers": [{"covariate": "ageYears", "from": 45, "to": 75, "basis": "stated"}]}
+    },
+    {
+      "id": "hu2022",
+      "citation": {"authors": "Hu J, Zheng ZF, Zhou XT, Liu YZ, Sun ZM, Zhen YS, Gao BL", "title": "Normal diameters of abdominal aorta and common iliac artery in middle-aged and elderly Chinese Han people based on CTA", "journal": "Medicine (Baltimore)", "year": 2022, "volume": "101(31)", "pages": "e30026", "doi": "10.1097/MD.0000000000030026", "pmid": "35945710"},
+      "checkedAgainst": "fullText",
+      "population": {"n": 625, "country": "China", "description": "Patients from 45 years who had a CT angiography at one centre, without high blood pressure, atherosclerotic disease or a disease of the aorta. Groups the study describes by median and one interquartile width, and the 17 men from 75 years, are left out here.", "covers": [{"covariate": "ageYears", "from": 45, "basis": "stated"}]}
+    },
+    {
+      "id": "weston2024",
+      "citation": {"authors": "Weston AD, Grossardt BR, Garner HW, Kline TL, Chamberlain AM, Allen AM, Erickson BJ, Rocca WA, Rule AD, St Sauver JL", "title": "Abdominal Body Composition Reference Ranges and Association With Chronic Conditions in an Age- and Sex-Stratified Representative Sample of a Geographically Defined American Population", "journal": "J Gerontol A Biol Sci Med Sci", "year": 2024, "volume": "79(4)", "pages": "glae055", "doi": "10.1093/gerona/glae055", "pmid": "38373180"},
+      "checkedAgainst": "fullText",
+      "population": {"n": 4649, "country": "United States", "description": "Persons scanned from 2010 to 2020, chosen to match the population of 27 counties of the Upper Midwest by age and sex; 94 % white, 41 % with a body mass index of 30 or more, chronic conditions included.", "covers": [{"covariate": "ageYears", "from": 20, "to": 89, "basis": "stated"}]}
+    },
+    {
+      "id": "baggerman2022",
+      "citation": {"authors": "Baggerman MR, Dekker IM, Winkens B, Olde Damink SWM, Weijs PJM, van de Poll MCG", "title": "Computed tomography reference values for visceral obesity and increased metabolic risk in a Caucasian cohort", "journal": "Clin Nutr ESPEN", "year": 2022, "volume": "48", "pages": "408-413", "doi": "10.1016/j.clnesp.2022.01.009", "pmid": "35331521"},
+      "checkedAgainst": "abstract",
+      "population": {"n": 416, "country": "Netherlands", "description": "Healthy candidates for kidney donation. The abstract gives neither their ages nor the numbers of women and men.", "covers": [{"covariate": "ageYears", "from": 18, "basis": "adultsOnly"}]}
+    },
+    {
+      "id": "vanDerWerf2018",
+      "citation": {"authors": "van der Werf A, Langius JAE, de van der Schueren MAE, Nurmohamed SA, van der Pant KAMI, Blauwhoff-Buskermolen S, Wierdsma NJ", "title": "Percentiles for skeletal muscle index, area and radiation attenuation based on computed tomography imaging in a healthy Caucasian population", "journal": "Eur J Clin Nutr", "year": 2018, "volume": "72(2)", "pages": "288-296", "doi": "10.1038/s41430-017-0034-5", "pmid": "29242526"},
+      "checkedAgainst": "fullText",
+      "population": {"n": 420, "country": "Netherlands", "description": "People accepted as kidney donors from 2006 to 2014, all of Caucasian background, body mass index 17.5 to 40.7 kg/m². Scans at 120 kV without contrast agent.", "covers": [{"covariate": "ageYears", "from": 20, "to": 82, "basis": "stated"}, {"covariate": "bmi", "from": 17.5, "to": 40.7, "basis": "stated"}]}
+    },
+    {
+      "id": "westenberg2023",
+      "citation": {"authors": "Westenberg LB, Zorgdrager M, Swaab TDA, van Londen M, Bakker SJL, Leuvenink HGD, Viddeleer AR, Pol RA", "title": "Reference values for low muscle mass and myosteatosis using tomographic muscle measurements in living kidney donors", "journal": "Sci Rep", "year": 2023, "volume": "13(1)", "pages": "5835", "doi": "10.1038/s41598-023-33041-1", "pmid": "37037940"},
+      "checkedAgainst": "fullText",
+      "population": {"n": 960, "country": "Netherlands", "description": "Kidney donors of one centre, 2002 to 2019, 478 men and 482 women. Nearly all scans were made with contrast agent.", "covers": [{"covariate": "ageYears", "from": 20, "to": 79, "basis": "stated"}]}
+    },
+    {
+      "id": "derstine2018",
+      "citation": {"authors": "Derstine BA, Holcombe SA, Ross BE, Wang NC, Su GL, Wang SC", "title": "Skeletal muscle cutoff values for sarcopenia diagnosis using T10 to L5 measurements in a healthy US population", "journal": "Sci Rep", "year": 2018, "volume": "8(1)", "pages": "11369", "doi": "10.1038/s41598-018-29825-5", "pmid": "30054580"},
+      "checkedAgainst": "fullText",
+      "population": {"n": 735, "country": "United States", "description": "Candidates for kidney donation aged 18 to 40 years at one centre. Scans at 120 kV without contrast agent, slices of 5 mm.", "covers": [{"covariate": "ageYears", "from": 18, "to": 40, "basis": "stated"}]}
+    },
+    {
+      "id": "shin2025",
+      "citation": {"authors": "Shin D, Vyhmeister E, Im D, Fay A, Faehner O, Cabrera A, Bouterse A, Seo L, Bedward D, Carter M, Carter D, Razzouk J, Ramos O, Wycliffe N, Cheng W, Danisa O", "title": "Lumbar disc space height in relation to neural foraminal dimensions and patient characteristics: A morphometric analysis from L1-S1 using computed tomography", "journal": "Brain Spine", "year": 2025, "volume": "5", "pages": "104162", "doi": "10.1016/j.bas.2024.104162", "pmid": "39759965"},
+      "checkedAgainst": "fullText",
+      "population": {"n": 700, "country": "United States", "description": "Patients of one centre aged 18 to 35 years, 350 women and 350 men, scanned from 2018 to 2023 for other reasons than back pain; disc disease, scoliosis, slipped vertebrae, injury and surgery left out.", "covers": [{"covariate": "ageYears", "from": 18, "to": 35, "basis": "stated"}]}
+    }
+  ],
+  "entries": [
+    {
+      "id": "perez2022LiverVolume",
+      "study": "perez2022",
+      "measurement": "volumeMl",
+      "place": "liver",
+      "unit": "ml",
+      "definition": "Volume of the whole liver from an automatic outline. Volumes from scans without contrast agent were raised by 3.6 % to match those with contrast agent.",
+      "definitionMatch": "close",
+      "definitionDifference": "the outline comes from another program, and a scan without contrast agent reads about 3.6 % lower than the values of the study.",
+      "contrast": "any",
+      "groups": [
+        {"n": 3065, "distribution": {"mean": 1533, "sd": 375}}
+      ]
+    },
+    {
+      "id": "perez2022LiverVolumeByWeight",
+      "study": "perez2022",
+      "measurement": "volumeMl",
+      "place": "liver",
+      "unit": "ml",
+      "definition": "Volume of the whole liver from an automatic outline. Volumes from scans without contrast agent were raised by 3.6 % to match those with contrast agent.",
+      "definitionMatch": "close",
+      "definitionDifference": "the outline comes from another program, and a scan without contrast agent reads about 3.6 % lower than the values of the study.",
+      "contrast": "any",
+      "groups": [
+        {"n": 3065, "cutOffs": [{"intercept": 979, "terms": [{"covariate": "weightKg", "slope": 14.0}], "marks": "above", "derivedAgainst": "the volumes of the study group itself, as its upper limit for the weight"}]}
+      ]
+    },
+    {
+      "id": "kim2021LiverVolume",
+      "study": "kim2021",
+      "measurement": "volumeMl",
+      "place": "liver",
+      "unit": "ml",
+      "definition": "Volume of the whole liver from an automatic outline.",
+      "definitionMatch": "close",
+      "definitionDifference": "the outline comes from another program, and the abstract does not say whether contrast agent was given.",
+      "contrast": "any",
+      "groups": [
+        {"n": 2989, "percentiles": [{"percent": 2.5, "value": 824.5}, {"percent": 97.5, "value": 1700}]}
+      ]
+    },
+    {
+      "id": "kim2021SpleenVolume",
+      "study": "kim2021",
+      "measurement": "volumeMl",
+      "place": "spleen",
+      "unit": "ml",
+      "definition": "Volume of the whole spleen from an automatic outline.",
+      "definitionMatch": "close",
+      "definitionDifference": "the outline comes from another program, and the abstract does not say whether contrast agent was given.",
+      "contrast": "any",
+      "groups": [
+        {"n": 2989, "percentiles": [{"percent": 2.5, "value": 81.1}, {"percent": 97.5, "value": 322}]}
+      ]
+    },
+    {
+      "id": "perez2023SpleenVolumeByWeight",
+      "study": "perez2023",
+      "measurement": "volumeMl",
+      "place": "spleen",
+      "unit": "ml",
+      "definition": "Volume of the whole spleen from an automatic outline.",
+      "definitionMatch": "close",
+      "definitionDifference": "the outline comes from another program.",
+      "contrast": "any",
+      "groups": [
+        {"n": 8853, "cutOffs": [{"intercept": 127, "terms": [{"covariate": "weightKg", "slope": 3.01}], "cap": {"covariate": "weightKg", "above": 125, "value": 503}, "marks": "above", "derivedAgainst": "the volumes of the study group itself, as its upper limit for the weight"}]}
+      ]
+    },
+    {
+      "id": "tamura2025SpleenVolume",
+      "study": "tamura2025",
+      "measurement": "volumeMl",
+      "place": "spleen",
+      "unit": "ml",
+      "definition": "Volume of the whole spleen from an automatic outline, scans at 120 kV with slices of 1 to 3 mm.",
+      "definitionMatch": "close",
+      "definitionDifference": "the outline comes from another program.",
+      "contrast": "without",
+      "groups": [
+        {"n": 3312, "regression": {"intercept": 3.08, "terms": [{"covariate": "weightKg", "slope": 1.96}], "meanAbsoluteError": 33.9}}
+      ]
+    },
+    {
+      "id": "gao2011KidneyVolume",
+      "study": "gao2011",
+      "measurement": "volumeMl",
+      "place": "kidney",
+      "unit": "ml",
+      "definition": "Volume of the parenchyma of a kidney, without the renal sinus.",
+      "definitionMatch": "close",
+      "definitionDifference": "the study counts the parenchyma only. An outline that takes in vessels or the collecting system gives a larger volume.",
+      "contrast": "without",
+      "groups": [
+        {"sex": "M", "distribution": {"mean": 145.72, "halfWidth95": 54.37}},
+        {"sex": "F", "distribution": {"mean": 132.46, "halfWidth95": 41.94}}
+      ]
+    },
+    {
+      "id": "boyce2010LiverDensity",
+      "study": "boyce2010",
+      "measurement": "meanHu",
+      "place": "liver",
+      "unit": "HU",
+      "definition": "Density of the liver in a low-dose scan.",
+      "definitionMatch": "close",
+      "definitionDifference": "the abstract does not say how the region was placed; here the mean of the tissue without vessels and foci is taken.",
+      "contrast": "without",
+      "kvpNote": "the abstract does not state it. Densities change with the voltage.",
+      "groups": [
+        {"n": 3357, "distribution": {"mean": 58.8, "sd": 10.8}}
+      ]
+    },
+    {
+      "id": "boyce2010LiverDensityCutOff",
+      "study": "boyce2010",
+      "measurement": "meanHu",
+      "place": "liver",
+      "unit": "HU",
+      "definition": "Density of the liver in a low-dose scan.",
+      "definitionMatch": "close",
+      "definitionDifference": "the abstract does not say how the region was placed; here the mean of the tissue without vessels and foci is taken.",
+      "contrast": "without",
+      "kvpNote": "the abstract does not state it. Densities change with the voltage.",
+      "groups": [
+        {"n": 3357, "cutOffs": [{"intercept": 40, "marks": "below", "derivedAgainst": "earlier work cited by the study, as the density that stands for moderate to severe steatosis (6.2 % of the group)"}]}
+      ]
+    },
+    {
+      "id": "park2006LiverMinusSpleen",
+      "study": "park2006",
+      "measurement": "liverMinusSpleenHu",
+      "place": "liver",
+      "unit": "HU",
+      "definition": "Density of the liver less that of the spleen.",
+      "definitionMatch": "close",
+      "definitionDifference": "the abstract does not say how the regions were placed; here the means of the tissue without vessels and foci are taken.",
+      "contrast": "without",
+      "kvpNote": "the abstract does not state it. Densities change with the voltage.",
+      "groups": [
+        {"n": 154, "cutOffs": [{"intercept": -7, "marks": "below", "derivedAgainst": "biopsy, for macrovesicular steatosis of 30 % or more, as the balance between sensitivity and specificity"}, {"intercept": -9, "marks": "below", "derivedAgainst": "biopsy, for macrovesicular steatosis of 30 % or more, with a specificity of 100 % and a sensitivity of 82 %"}]}
+      ]
+    },
+    {
+      "id": "castillo2023Trabecular",
+      "study": "castillo2023",
+      "measurement": "trabecularHu",
+      "place": "L1",
+      "unit": "HU",
+      "definition": "Mean of an oval region of 100 mm² in the trabecular bone of L1 in an axial slice of 5 mm, soft tissue window.",
+      "definitionMatch": "close",
+      "definitionDifference": "the study took one region in one slice; here the mean of the whole inside of the body is taken.",
+      "contrast": "without",
+      "kvp": 120,
+      "groups": [
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 18, "to": 29}], "n": 34, "distribution": {"mean": 219.79, "sd": 44.8}},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 30, "to": 39}], "n": 34, "distribution": {"mean": 179.5, "sd": 43.11}},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 40, "to": 49}], "n": 31, "distribution": {"mean": 185.26, "sd": 46.01}},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 50, "to": 59}], "n": 40, "distribution": {"mean": 166.08, "sd": 45.18}},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 60, "to": 69}], "n": 39, "distribution": {"mean": 129.72, "sd": 33.4}},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 70, "to": 79}], "n": 28, "distribution": {"mean": 113.68, "sd": 44.12}},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 18, "to": 29}], "n": 21, "distribution": {"mean": 244.62, "sd": 48.23}},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 30, "to": 39}], "n": 27, "distribution": {"mean": 217.07, "sd": 38.43}},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 40, "to": 49}], "n": 54, "distribution": {"mean": 188.19, "sd": 47.23}},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 50, "to": 59}], "n": 75, "distribution": {"mean": 145.87, "sd": 40.59}},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 60, "to": 69}], "n": 41, "distribution": {"mean": 118.71, "sd": 37.16}},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 70, "to": 79}], "n": 20, "distribution": {"mean": 106.5, "sd": 39.57}}
+      ]
+    },
+    {
+      "id": "jang2019Trabecular",
+      "study": "jang2019",
+      "measurement": "trabecularHu",
+      "place": "L1",
+      "unit": "HU",
+      "definition": "Mean of a region in the trabecular bone of L1, placed by hand or by a program.",
+      "definitionMatch": "close",
+      "definitionDifference": "the study took a region in one slice; here the mean of the whole inside of the body is taken. In the study a program read 21 HU more than readers did.",
+      "contrast": "any",
+      "kvp": 120,
+      "groups": [
+        {"strata": [{"covariate": "ageYears", "from": 18, "to": 29}], "distribution": {"mean": 226, "sd": 44}},
+        {"strata": [{"covariate": "ageYears", "from": 90}], "distribution": {"mean": 89, "sd": 38}}
+      ]
+    },
+    {
+      "id": "pickhardt2013TrabecularCutOff",
+      "study": "pickhardt2013",
+      "measurement": "trabecularHu",
+      "place": "L1",
+      "unit": "HU",
+      "definition": "Mean of an oval region in the trabecular bone of L1.",
+      "definitionMatch": "close",
+      "definitionDifference": "the study took one region in one slice; here the mean of the whole inside of the body is taken.",
+      "contrast": "any",
+      "kvpNote": "the study does not state it. Densities change with the voltage.",
+      "groups": [
+        {"n": 1867, "cutOffs": [{"intercept": 160, "marks": "below", "derivedAgainst": "bone density by dual-energy X-ray absorptiometry, for osteoporosis, with a sensitivity of about 90 %"}, {"intercept": 135, "marks": "below", "derivedAgainst": "bone density by dual-energy X-ray absorptiometry, for osteoporosis, as the balance between sensitivity and specificity"}, {"intercept": 110, "marks": "below", "derivedAgainst": "bone density by dual-energy X-ray absorptiometry, for osteoporosis, with a specificity of about 90 %"}]}
+      ]
+    },
+    {
+      "id": "rogers2013Descending",
+      "study": "rogers2013",
+      "measurement": "equivalentMm",
+      "place": "descendingAortaAtPulmonaryArtery",
+      "unit": "mm",
+      "definition": "Mean of the depth and the width in an axial slice, from outer wall to outer wall, of the descending aorta at the height of the right pulmonary artery.",
+      "definitionMatch": "close",
+      "definitionDifference": "the study measured in axial slices; here the cross-section lies at right angles to the vessel, which gives a smaller diameter where the vessel runs at a slant.",
+      "contrast": "any",
+      "groups": [
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 40, "to": 44}, {"covariate": "bodySurfaceM2", "to": 1.69}], "percentiles": [{"percent": 25, "value": 19.5}, {"percent": 50, "value": 20.5}, {"percent": 75, "value": 21.4}, {"percent": 90, "value": 22.2}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 40, "to": 44}, {"covariate": "bodySurfaceM2", "from": 1.7, "to": 1.89}], "percentiles": [{"percent": 25, "value": 20.5}, {"percent": 50, "value": 21.4}, {"percent": 75, "value": 22.6}, {"percent": 90, "value": 23.6}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 40, "to": 44}, {"covariate": "bodySurfaceM2", "from": 1.9}], "percentiles": [{"percent": 25, "value": 21.2}, {"percent": 50, "value": 22.1}, {"percent": 75, "value": 23.2}, {"percent": 90, "value": 24.6}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 45, "to": 54}, {"covariate": "bodySurfaceM2", "to": 1.69}], "percentiles": [{"percent": 25, "value": 20.2}, {"percent": 50, "value": 21.5}, {"percent": 75, "value": 22.6}, {"percent": 90, "value": 23.8}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 45, "to": 54}, {"covariate": "bodySurfaceM2", "from": 1.7, "to": 1.89}], "percentiles": [{"percent": 25, "value": 21.5}, {"percent": 50, "value": 22.5}, {"percent": 75, "value": 23.8}, {"percent": 90, "value": 24.8}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 45, "to": 54}, {"covariate": "bodySurfaceM2", "from": 1.9}], "percentiles": [{"percent": 25, "value": 22.2}, {"percent": 50, "value": 23.6}, {"percent": 75, "value": 24.8}, {"percent": 90, "value": 26}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 55, "to": 64}, {"covariate": "bodySurfaceM2", "to": 1.69}], "percentiles": [{"percent": 25, "value": 21.7}, {"percent": 50, "value": 23.1}, {"percent": 75, "value": 24.4}, {"percent": 90, "value": 25.3}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 55, "to": 64}, {"covariate": "bodySurfaceM2", "from": 1.7, "to": 1.89}], "percentiles": [{"percent": 25, "value": 22.6}, {"percent": 50, "value": 24}, {"percent": 75, "value": 25.1}, {"percent": 90, "value": 26.3}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 55, "to": 64}, {"covariate": "bodySurfaceM2", "from": 1.9}], "percentiles": [{"percent": 25, "value": 23.9}, {"percent": 50, "value": 24.8}, {"percent": 75, "value": 26}, {"percent": 90, "value": 27.3}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 65}, {"covariate": "bodySurfaceM2", "to": 1.69}], "percentiles": [{"percent": 25, "value": 23.2}, {"percent": 50, "value": 24.8}, {"percent": 75, "value": 26.1}, {"percent": 90, "value": 27.7}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 65}, {"covariate": "bodySurfaceM2", "from": 1.7, "to": 1.89}], "percentiles": [{"percent": 25, "value": 24.2}, {"percent": 50, "value": 25.3}, {"percent": 75, "value": 27}, {"percent": 90, "value": 28.1}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 65}, {"covariate": "bodySurfaceM2", "from": 1.9}], "percentiles": [{"percent": 25, "value": 25.5}, {"percent": 50, "value": 26.5}, {"percent": 75, "value": 28.4}, {"percent": 90, "value": 30.3}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 35, "to": 44}, {"covariate": "bodySurfaceM2", "to": 1.89}], "percentiles": [{"percent": 25, "value": 21.5}, {"percent": 50, "value": 22.2}, {"percent": 75, "value": 23.4}, {"percent": 90, "value": 25}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 35, "to": 44}, {"covariate": "bodySurfaceM2", "from": 1.9, "to": 2.09}], "percentiles": [{"percent": 25, "value": 22.4}, {"percent": 50, "value": 23.2}, {"percent": 75, "value": 24.4}, {"percent": 90, "value": 25.6}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 35, "to": 44}, {"covariate": "bodySurfaceM2", "from": 2.1}], "percentiles": [{"percent": 25, "value": 23.2}, {"percent": 50, "value": 24.6}, {"percent": 75, "value": 25.9}, {"percent": 90, "value": 27}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 45, "to": 54}, {"covariate": "bodySurfaceM2", "to": 1.89}], "percentiles": [{"percent": 25, "value": 23.2}, {"percent": 50, "value": 24}, {"percent": 75, "value": 25.5}, {"percent": 90, "value": 26.8}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 45, "to": 54}, {"covariate": "bodySurfaceM2", "from": 1.9, "to": 2.09}], "percentiles": [{"percent": 25, "value": 23.6}, {"percent": 50, "value": 24.8}, {"percent": 75, "value": 26.2}, {"percent": 90, "value": 27.5}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 45, "to": 54}, {"covariate": "bodySurfaceM2", "from": 2.1}], "percentiles": [{"percent": 25, "value": 24.6}, {"percent": 50, "value": 26}, {"percent": 75, "value": 27.2}, {"percent": 90, "value": 28.5}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 55, "to": 64}, {"covariate": "bodySurfaceM2", "to": 1.89}], "percentiles": [{"percent": 25, "value": 24.1}, {"percent": 50, "value": 25.6}, {"percent": 75, "value": 27.3}, {"percent": 90, "value": 28.5}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 55, "to": 64}, {"covariate": "bodySurfaceM2", "from": 1.9, "to": 2.09}], "percentiles": [{"percent": 25, "value": 25}, {"percent": 50, "value": 26.3}, {"percent": 75, "value": 27.7}, {"percent": 90, "value": 28.8}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 55, "to": 64}, {"covariate": "bodySurfaceM2", "from": 2.1}], "percentiles": [{"percent": 25, "value": 26.1}, {"percent": 50, "value": 27.9}, {"percent": 75, "value": 29.2}, {"percent": 90, "value": 30.3}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 65}, {"covariate": "bodySurfaceM2", "to": 1.89}], "percentiles": [{"percent": 25, "value": 26.8}, {"percent": 50, "value": 28.2}, {"percent": 75, "value": 29.6}, {"percent": 90, "value": 30.9}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 65}, {"covariate": "bodySurfaceM2", "from": 1.9, "to": 2.09}], "percentiles": [{"percent": 25, "value": 27.2}, {"percent": 50, "value": 28.2}, {"percent": 75, "value": 30.1}, {"percent": 90, "value": 31.6}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 65}, {"covariate": "bodySurfaceM2", "from": 2.1}], "percentiles": [{"percent": 25, "value": 28.4}, {"percent": 50, "value": 29.9}, {"percent": 75, "value": 32}, {"percent": 90, "value": 33}]}
+      ]
+    },
+    {
+      "id": "rogers2013Infrarenal",
+      "study": "rogers2013",
+      "measurement": "equivalentMm",
+      "place": "aorta5cmAboveBifurcation",
+      "unit": "mm",
+      "definition": "Mean of the depth and the width in an axial slice, from outer wall to outer wall, 5 cm above the bifurcation.",
+      "definitionMatch": "close",
+      "definitionDifference": "the study measured in axial slices; here the cross-section lies at right angles to the vessel, which gives a smaller diameter where the vessel runs at a slant.",
+      "contrast": "any",
+      "groups": [
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 40, "to": 44}, {"covariate": "bodySurfaceM2", "to": 1.69}], "percentiles": [{"percent": 25, "value": 14.3}, {"percent": 50, "value": 15.2}, {"percent": 75, "value": 16.1}, {"percent": 90, "value": 16.6}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 40, "to": 44}, {"covariate": "bodySurfaceM2", "from": 1.7, "to": 1.89}], "percentiles": [{"percent": 25, "value": 15}, {"percent": 50, "value": 15.9}, {"percent": 75, "value": 16.8}, {"percent": 90, "value": 17.7}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 40, "to": 44}, {"covariate": "bodySurfaceM2", "from": 1.9}], "percentiles": [{"percent": 25, "value": 15.4}, {"percent": 50, "value": 16.2}, {"percent": 75, "value": 17.2}, {"percent": 90, "value": 17.8}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 45, "to": 54}, {"covariate": "bodySurfaceM2", "to": 1.69}], "percentiles": [{"percent": 25, "value": 15}, {"percent": 50, "value": 15.7}, {"percent": 75, "value": 16.5}, {"percent": 90, "value": 17.5}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 45, "to": 54}, {"covariate": "bodySurfaceM2", "from": 1.7, "to": 1.89}], "percentiles": [{"percent": 25, "value": 15.6}, {"percent": 50, "value": 16.5}, {"percent": 75, "value": 17.6}, {"percent": 90, "value": 18.4}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 45, "to": 54}, {"covariate": "bodySurfaceM2", "from": 1.9}], "percentiles": [{"percent": 25, "value": 16.1}, {"percent": 50, "value": 17}, {"percent": 75, "value": 18}, {"percent": 90, "value": 19}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 55, "to": 64}, {"covariate": "bodySurfaceM2", "to": 1.69}], "percentiles": [{"percent": 25, "value": 15.2}, {"percent": 50, "value": 16.4}, {"percent": 75, "value": 17.5}, {"percent": 90, "value": 18.6}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 55, "to": 64}, {"covariate": "bodySurfaceM2", "from": 1.7, "to": 1.89}], "percentiles": [{"percent": 25, "value": 16.3}, {"percent": 50, "value": 17.3}, {"percent": 75, "value": 18.1}, {"percent": 90, "value": 19}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 55, "to": 64}, {"covariate": "bodySurfaceM2", "from": 1.9}], "percentiles": [{"percent": 25, "value": 16.6}, {"percent": 50, "value": 17.6}, {"percent": 75, "value": 18.5}, {"percent": 90, "value": 19.3}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 65}, {"covariate": "bodySurfaceM2", "to": 1.69}], "percentiles": [{"percent": 25, "value": 16.2}, {"percent": 50, "value": 17.5}, {"percent": 75, "value": 18.7}, {"percent": 90, "value": 20.7}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 65}, {"covariate": "bodySurfaceM2", "from": 1.7, "to": 1.89}], "percentiles": [{"percent": 25, "value": 16.8}, {"percent": 50, "value": 17.7}, {"percent": 75, "value": 18.6}, {"percent": 90, "value": 20}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 65}, {"covariate": "bodySurfaceM2", "from": 1.9}], "percentiles": [{"percent": 25, "value": 17.1}, {"percent": 50, "value": 18.3}, {"percent": 75, "value": 19.5}, {"percent": 90, "value": 21.8}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 35, "to": 44}, {"covariate": "bodySurfaceM2", "to": 1.89}], "percentiles": [{"percent": 25, "value": 16.1}, {"percent": 50, "value": 16.8}, {"percent": 75, "value": 17.8}, {"percent": 90, "value": 18.5}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 35, "to": 44}, {"covariate": "bodySurfaceM2", "from": 1.9, "to": 2.09}], "percentiles": [{"percent": 25, "value": 16.8}, {"percent": 50, "value": 17.5}, {"percent": 75, "value": 18.5}, {"percent": 90, "value": 19.5}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 35, "to": 44}, {"covariate": "bodySurfaceM2", "from": 2.1}], "percentiles": [{"percent": 25, "value": 17.6}, {"percent": 50, "value": 18.5}, {"percent": 75, "value": 19.5}, {"percent": 90, "value": 20.2}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 45, "to": 54}, {"covariate": "bodySurfaceM2", "to": 1.89}], "percentiles": [{"percent": 25, "value": 17.4}, {"percent": 50, "value": 18.5}, {"percent": 75, "value": 19.1}, {"percent": 90, "value": 20.7}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 45, "to": 54}, {"covariate": "bodySurfaceM2", "from": 1.9, "to": 2.09}], "percentiles": [{"percent": 25, "value": 17.8}, {"percent": 50, "value": 18.7}, {"percent": 75, "value": 19.8}, {"percent": 90, "value": 20.9}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 45, "to": 54}, {"covariate": "bodySurfaceM2", "from": 2.1}], "percentiles": [{"percent": 25, "value": 18.5}, {"percent": 50, "value": 19.3}, {"percent": 75, "value": 20.3}, {"percent": 90, "value": 21.2}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 55, "to": 64}, {"covariate": "bodySurfaceM2", "to": 1.89}], "percentiles": [{"percent": 25, "value": 17.5}, {"percent": 50, "value": 18.8}, {"percent": 75, "value": 20.1}, {"percent": 90, "value": 21.5}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 55, "to": 64}, {"covariate": "bodySurfaceM2", "from": 1.9, "to": 2.09}], "percentiles": [{"percent": 25, "value": 18}, {"percent": 50, "value": 19}, {"percent": 75, "value": 20.6}, {"percent": 90, "value": 21.5}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 55, "to": 64}, {"covariate": "bodySurfaceM2", "from": 2.1}], "percentiles": [{"percent": 25, "value": 19}, {"percent": 50, "value": 20.2}, {"percent": 75, "value": 21.7}, {"percent": 90, "value": 22.9}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 65}, {"covariate": "bodySurfaceM2", "to": 1.89}], "percentiles": [{"percent": 25, "value": 19.1}, {"percent": 50, "value": 20.2}, {"percent": 75, "value": 21.7}, {"percent": 90, "value": 24.6}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 65}, {"covariate": "bodySurfaceM2", "from": 1.9, "to": 2.09}], "percentiles": [{"percent": 25, "value": 19.5}, {"percent": 50, "value": 20.7}, {"percent": 75, "value": 22.6}, {"percent": 90, "value": 25.5}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 65}, {"covariate": "bodySurfaceM2", "from": 2.1}], "percentiles": [{"percent": 25, "value": 19.8}, {"percent": 50, "value": 21.4}, {"percent": 75, "value": 23.3}, {"percent": 90, "value": 26}]}
+      ]
+    },
+    {
+      "id": "rogers2013Lower",
+      "study": "rogers2013",
+      "measurement": "equivalentMm",
+      "place": "aortaAboveBifurcation",
+      "unit": "mm",
+      "definition": "Mean of the depth and the width in an axial slice, from outer wall to outer wall, just above the bifurcation.",
+      "definitionMatch": "close",
+      "definitionDifference": "the study measured in axial slices; here the cross-section lies at right angles to the vessel, which gives a smaller diameter where the vessel runs at a slant.",
+      "contrast": "any",
+      "groups": [
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 40, "to": 44}, {"covariate": "bodySurfaceM2", "to": 1.69}], "percentiles": [{"percent": 25, "value": 13.9}, {"percent": 50, "value": 14.7}, {"percent": 75, "value": 15.4}, {"percent": 90, "value": 16.4}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 40, "to": 44}, {"covariate": "bodySurfaceM2", "from": 1.7, "to": 1.89}], "percentiles": [{"percent": 25, "value": 14.7}, {"percent": 50, "value": 15.7}, {"percent": 75, "value": 16.2}, {"percent": 90, "value": 17.1}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 40, "to": 44}, {"covariate": "bodySurfaceM2", "from": 1.9}], "percentiles": [{"percent": 25, "value": 15}, {"percent": 50, "value": 15.7}, {"percent": 75, "value": 16.8}, {"percent": 90, "value": 17.8}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 45, "to": 54}, {"covariate": "bodySurfaceM2", "to": 1.69}], "percentiles": [{"percent": 25, "value": 14.2}, {"percent": 50, "value": 15}, {"percent": 75, "value": 15.9}, {"percent": 90, "value": 16.8}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 45, "to": 54}, {"covariate": "bodySurfaceM2", "from": 1.7, "to": 1.89}], "percentiles": [{"percent": 25, "value": 14.9}, {"percent": 50, "value": 15.7}, {"percent": 75, "value": 16.7}, {"percent": 90, "value": 17.5}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 45, "to": 54}, {"covariate": "bodySurfaceM2", "from": 1.9}], "percentiles": [{"percent": 25, "value": 15.4}, {"percent": 50, "value": 16.2}, {"percent": 75, "value": 17.4}, {"percent": 90, "value": 18.1}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 55, "to": 64}, {"covariate": "bodySurfaceM2", "to": 1.69}], "percentiles": [{"percent": 25, "value": 14.6}, {"percent": 50, "value": 15.6}, {"percent": 75, "value": 16.4}, {"percent": 90, "value": 17.3}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 55, "to": 64}, {"covariate": "bodySurfaceM2", "from": 1.7, "to": 1.89}], "percentiles": [{"percent": 25, "value": 15.2}, {"percent": 50, "value": 16.1}, {"percent": 75, "value": 16.9}, {"percent": 90, "value": 17.4}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 55, "to": 64}, {"covariate": "bodySurfaceM2", "from": 1.9}], "percentiles": [{"percent": 25, "value": 15.7}, {"percent": 50, "value": 16.9}, {"percent": 75, "value": 17.6}, {"percent": 90, "value": 18.9}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 65}, {"covariate": "bodySurfaceM2", "to": 1.69}], "percentiles": [{"percent": 25, "value": 15.2}, {"percent": 50, "value": 16.5}, {"percent": 75, "value": 17.6}, {"percent": 90, "value": 18.4}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 65}, {"covariate": "bodySurfaceM2", "from": 1.7, "to": 1.89}], "percentiles": [{"percent": 25, "value": 15.7}, {"percent": 50, "value": 16.6}, {"percent": 75, "value": 17.5}, {"percent": 90, "value": 18.7}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 65}, {"covariate": "bodySurfaceM2", "from": 1.9}], "percentiles": [{"percent": 25, "value": 16.1}, {"percent": 50, "value": 17}, {"percent": 75, "value": 17.9}, {"percent": 90, "value": 19.4}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 35, "to": 44}, {"covariate": "bodySurfaceM2", "to": 1.89}], "percentiles": [{"percent": 25, "value": 15.7}, {"percent": 50, "value": 16.6}, {"percent": 75, "value": 17.4}, {"percent": 90, "value": 18.1}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 35, "to": 44}, {"covariate": "bodySurfaceM2", "from": 1.9, "to": 2.09}], "percentiles": [{"percent": 25, "value": 16.4}, {"percent": 50, "value": 17.3}, {"percent": 75, "value": 18.1}, {"percent": 90, "value": 18.8}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 35, "to": 44}, {"covariate": "bodySurfaceM2", "from": 2.1}], "percentiles": [{"percent": 25, "value": 17.1}, {"percent": 50, "value": 18.1}, {"percent": 75, "value": 19}, {"percent": 90, "value": 19.8}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 45, "to": 54}, {"covariate": "bodySurfaceM2", "to": 1.89}], "percentiles": [{"percent": 25, "value": 16.4}, {"percent": 50, "value": 17.4}, {"percent": 75, "value": 18.5}, {"percent": 90, "value": 20.2}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 45, "to": 54}, {"covariate": "bodySurfaceM2", "from": 1.9, "to": 2.09}], "percentiles": [{"percent": 25, "value": 17.1}, {"percent": 50, "value": 18.1}, {"percent": 75, "value": 19}, {"percent": 90, "value": 20.2}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 45, "to": 54}, {"covariate": "bodySurfaceM2", "from": 2.1}], "percentiles": [{"percent": 25, "value": 17.8}, {"percent": 50, "value": 18.7}, {"percent": 75, "value": 19.8}, {"percent": 90, "value": 20.7}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 55, "to": 64}, {"covariate": "bodySurfaceM2", "to": 1.89}], "percentiles": [{"percent": 25, "value": 17.1}, {"percent": 50, "value": 18.2}, {"percent": 75, "value": 19.5}, {"percent": 90, "value": 20.8}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 55, "to": 64}, {"covariate": "bodySurfaceM2", "from": 1.9, "to": 2.09}], "percentiles": [{"percent": 25, "value": 17.4}, {"percent": 50, "value": 18.3}, {"percent": 75, "value": 19.3}, {"percent": 90, "value": 20.2}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 55, "to": 64}, {"covariate": "bodySurfaceM2", "from": 2.1}], "percentiles": [{"percent": 25, "value": 18.3}, {"percent": 50, "value": 19.3}, {"percent": 75, "value": 20.9}, {"percent": 90, "value": 22.5}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 65}, {"covariate": "bodySurfaceM2", "to": 1.89}], "percentiles": [{"percent": 25, "value": 18}, {"percent": 50, "value": 19}, {"percent": 75, "value": 20.5}, {"percent": 90, "value": 26.5}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 65}, {"covariate": "bodySurfaceM2", "from": 1.9, "to": 2.09}], "percentiles": [{"percent": 25, "value": 18.5}, {"percent": 50, "value": 19.7}, {"percent": 75, "value": 21.2}, {"percent": 90, "value": 24.9}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 65}, {"covariate": "bodySurfaceM2", "from": 2.1}], "percentiles": [{"percent": 25, "value": 19.3}, {"percent": 50, "value": 20.9}, {"percent": 75, "value": 22.3}, {"percent": 90, "value": 25.3}]}
+      ]
+    },
+    {
+      "id": "kalsch2013Descending",
+      "study": "kalsch2013",
+      "measurement": "equivalentMm",
+      "place": "descendingAortaAtPulmonaryArtery",
+      "unit": "mm",
+      "definition": "Diameter of the descending thoracic aorta.",
+      "definitionMatch": "close",
+      "definitionDifference": "the abstract states neither the height nor whether the wall is included, and it gives the spread rounded to 1 mm.",
+      "contrast": "any",
+      "groups": [
+        {"sex": "M", "distribution": {"mean": 28.2, "sd": 3}},
+        {"sex": "F", "distribution": {"mean": 25.4, "sd": 3}}
+      ]
+    },
+    {
+      "id": "hu2022AboveCeliac",
+      "study": "hu2022",
+      "measurement": "equivalentMm",
+      "place": "aortaAboveCeliacTrunk",
+      "unit": "mm",
+      "definition": "Mean of the largest and the smallest diameter 5 mm above the origin of the coeliac trunk, in a cross-section of the vessel.",
+      "definitionMatch": "close",
+      "definitionDifference": "the study does not say whether the wall is included; here it is.",
+      "contrast": "with",
+      "groups": [
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 45, "to": 54}], "n": 120, "distribution": {"mean": 21.99, "sd": 1.93}},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 55, "to": 64}], "n": 163, "distribution": {"mean": 23.05, "sd": 2.11}},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 65, "to": 74}], "n": 80, "distribution": {"mean": 22.62, "sd": 1.93}},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 45, "to": 54}], "n": 87, "distribution": {"mean": 19.19, "sd": 1.96}},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 65, "to": 74}], "n": 79, "distribution": {"mean": 20.14, "sd": 2.2}},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 75}], "n": 23, "distribution": {"mean": 20.28, "sd": 1.79}}
+      ]
+    },
+    {
+      "id": "hu2022BelowRenal",
+      "study": "hu2022",
+      "measurement": "equivalentMm",
+      "place": "aortaBelowRenalArteries",
+      "unit": "mm",
+      "definition": "Mean of the largest and the smallest diameter 5 mm below the lower renal artery, in a cross-section of the vessel.",
+      "definitionMatch": "close",
+      "definitionDifference": "the study does not say whether the wall is included; here it is.",
+      "contrast": "with",
+      "groups": [
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 55, "to": 64}], "n": 163, "distribution": {"mean": 18.44, "sd": 2.06}},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 65, "to": 74}], "n": 80, "distribution": {"mean": 17.87, "sd": 1.58}},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 45, "to": 54}], "n": 87, "distribution": {"mean": 14.56, "sd": 1.83}},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 65, "to": 74}], "n": 79, "distribution": {"mean": 15.62, "sd": 1.7}},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 75}], "n": 23, "distribution": {"mean": 15.91, "sd": 1.85}}
+      ]
+    },
+    {
+      "id": "hu2022Lower",
+      "study": "hu2022",
+      "measurement": "equivalentMm",
+      "place": "aortaAboveBifurcation",
+      "unit": "mm",
+      "definition": "Mean of the largest and the smallest diameter 5 mm above the bifurcation, in a cross-section of the vessel.",
+      "definitionMatch": "close",
+      "definitionDifference": "the study does not say whether the wall is included; here it is.",
+      "contrast": "with",
+      "groups": [
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 65, "to": 74}], "n": 80, "distribution": {"mean": 16.37, "sd": 1.63}},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 45, "to": 54}], "n": 87, "distribution": {"mean": 13.51, "sd": 1.69}},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 75}], "n": 23, "distribution": {"mean": 14.36, "sd": 1.66}}
+      ]
+    },
+    {
+      "id": "weston2024SubcutaneousFat",
+      "study": "weston2024",
+      "measurement": "subcutaneousFatCm2",
+      "place": "L3",
+      "unit": "cm²/m²",
+      "perHeightSquared": true,
+      "definition": "Area of the fat under the skin by the square of the height.",
+      "definitionMatch": "close",
+      "definitionDifference": "the study averaged the area over 20 cm around L3 with an automatic outline; here it is the mean over a much thinner slab at L3.",
+      "contrast": "any",
+      "groups": [
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 20, "to": 24}], "percentiles": [{"percent": 5, "value": 24.1}, {"percent": 25, "value": 55.4}, {"percent": 50, "value": 94.2}, {"percent": 75, "value": 138.7}, {"percent": 95, "value": 240.8}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 25, "to": 29}], "percentiles": [{"percent": 5, "value": 26.6}, {"percent": 25, "value": 56.9}, {"percent": 50, "value": 103.6}, {"percent": 75, "value": 154.6}, {"percent": 95, "value": 240.9}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 30, "to": 34}], "percentiles": [{"percent": 5, "value": 30.1}, {"percent": 25, "value": 60.9}, {"percent": 50, "value": 110.6}, {"percent": 75, "value": 163}, {"percent": 95, "value": 232.4}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 35, "to": 39}], "percentiles": [{"percent": 5, "value": 32.9}, {"percent": 25, "value": 65.6}, {"percent": 50, "value": 114.8}, {"percent": 75, "value": 164.3}, {"percent": 95, "value": 227.1}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 40, "to": 44}], "percentiles": [{"percent": 5, "value": 34.8}, {"percent": 25, "value": 69.9}, {"percent": 50, "value": 116.4}, {"percent": 75, "value": 160.3}, {"percent": 95, "value": 224.7}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 45, "to": 49}], "percentiles": [{"percent": 5, "value": 36}, {"percent": 25, "value": 73.6}, {"percent": 50, "value": 115.4}, {"percent": 75, "value": 153.9}, {"percent": 95, "value": 225.2}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 50, "to": 54}], "percentiles": [{"percent": 5, "value": 36.3}, {"percent": 25, "value": 76.3}, {"percent": 50, "value": 113.6}, {"percent": 75, "value": 149.1}, {"percent": 95, "value": 228}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 55, "to": 59}], "percentiles": [{"percent": 5, "value": 36.1}, {"percent": 25, "value": 78.3}, {"percent": 50, "value": 112.5}, {"percent": 75, "value": 147.7}, {"percent": 95, "value": 230.8}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 60, "to": 64}], "percentiles": [{"percent": 5, "value": 35.7}, {"percent": 25, "value": 79.2}, {"percent": 50, "value": 111.8}, {"percent": 75, "value": 149.5}, {"percent": 95, "value": 230}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 65, "to": 69}], "percentiles": [{"percent": 5, "value": 35.4}, {"percent": 25, "value": 78.5}, {"percent": 50, "value": 110.1}, {"percent": 75, "value": 150}, {"percent": 95, "value": 224.2}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 70, "to": 74}], "percentiles": [{"percent": 5, "value": 34.8}, {"percent": 25, "value": 75.2}, {"percent": 50, "value": 105.4}, {"percent": 75, "value": 144.2}, {"percent": 95, "value": 213.2}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 75, "to": 79}], "percentiles": [{"percent": 5, "value": 33.3}, {"percent": 25, "value": 69.5}, {"percent": 50, "value": 97.8}, {"percent": 75, "value": 132.3}, {"percent": 95, "value": 197.8}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 80, "to": 84}], "percentiles": [{"percent": 5, "value": 30.6}, {"percent": 25, "value": 62.5}, {"percent": 50, "value": 89.7}, {"percent": 75, "value": 119.8}, {"percent": 95, "value": 178.8}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 85, "to": 89}], "percentiles": [{"percent": 5, "value": 26.8}, {"percent": 25, "value": 55.5}, {"percent": 50, "value": 84}, {"percent": 75, "value": 113.7}, {"percent": 95, "value": 158.6}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 20, "to": 24}], "percentiles": [{"percent": 5, "value": 9}, {"percent": 25, "value": 22.6}, {"percent": 50, "value": 41.8}, {"percent": 75, "value": 71.6}, {"percent": 95, "value": 160.6}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 25, "to": 29}], "percentiles": [{"percent": 5, "value": 14.5}, {"percent": 25, "value": 34.4}, {"percent": 50, "value": 57.8}, {"percent": 75, "value": 92.2}, {"percent": 95, "value": 179.2}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 30, "to": 34}], "percentiles": [{"percent": 5, "value": 17.7}, {"percent": 25, "value": 42.9}, {"percent": 50, "value": 66}, {"percent": 75, "value": 99.8}, {"percent": 95, "value": 183.5}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 35, "to": 39}], "percentiles": [{"percent": 5, "value": 19.9}, {"percent": 25, "value": 48.2}, {"percent": 50, "value": 69.6}, {"percent": 75, "value": 101.2}, {"percent": 95, "value": 184}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 40, "to": 44}], "percentiles": [{"percent": 5, "value": 22}, {"percent": 25, "value": 51}, {"percent": 50, "value": 71.5}, {"percent": 75, "value": 101.9}, {"percent": 95, "value": 181.1}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 45, "to": 49}], "percentiles": [{"percent": 5, "value": 24.1}, {"percent": 25, "value": 51.8}, {"percent": 50, "value": 72}, {"percent": 75, "value": 102.1}, {"percent": 95, "value": 175.4}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 50, "to": 54}], "percentiles": [{"percent": 5, "value": 26.1}, {"percent": 25, "value": 51.8}, {"percent": 50, "value": 71.8}, {"percent": 75, "value": 102}, {"percent": 95, "value": 168.7}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 55, "to": 59}], "percentiles": [{"percent": 5, "value": 28.1}, {"percent": 25, "value": 51.9}, {"percent": 50, "value": 71.6}, {"percent": 75, "value": 101.3}, {"percent": 95, "value": 162.5}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 60, "to": 64}], "percentiles": [{"percent": 5, "value": 30}, {"percent": 25, "value": 52.4}, {"percent": 50, "value": 71.3}, {"percent": 75, "value": 99.8}, {"percent": 95, "value": 156.6}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 65, "to": 69}], "percentiles": [{"percent": 5, "value": 31.3}, {"percent": 25, "value": 52.6}, {"percent": 50, "value": 71.1}, {"percent": 75, "value": 97.3}, {"percent": 95, "value": 150.2}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 70, "to": 74}], "percentiles": [{"percent": 5, "value": 31.7}, {"percent": 25, "value": 52}, {"percent": 50, "value": 70.6}, {"percent": 75, "value": 93.8}, {"percent": 95, "value": 142.3}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 75, "to": 79}], "percentiles": [{"percent": 5, "value": 31}, {"percent": 25, "value": 50.5}, {"percent": 50, "value": 68.7}, {"percent": 75, "value": 88.9}, {"percent": 95, "value": 132.8}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 80, "to": 84}], "percentiles": [{"percent": 5, "value": 29.2}, {"percent": 25, "value": 48}, {"percent": 50, "value": 65}, {"percent": 75, "value": 82.6}, {"percent": 95, "value": 122}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 85, "to": 89}], "percentiles": [{"percent": 5, "value": 26.3}, {"percent": 25, "value": 44.6}, {"percent": 50, "value": 59.3}, {"percent": 75, "value": 74.8}, {"percent": 95, "value": 109.7}]}
+      ]
+    },
+    {
+      "id": "weston2024VisceralFat",
+      "study": "weston2024",
+      "measurement": "visceralFatCm2",
+      "place": "L3",
+      "unit": "cm²/m²",
+      "perHeightSquared": true,
+      "definition": "Area of the fat in the belly by the square of the height.",
+      "definitionMatch": "close",
+      "definitionDifference": "the study averaged the area over 20 cm around L3 with an automatic outline; here it is the mean over a much thinner slab at L3.",
+      "contrast": "any",
+      "groups": [
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 20, "to": 24}], "percentiles": [{"percent": 5, "value": 0.1}, {"percent": 25, "value": 3.9}, {"percent": 50, "value": 12.5}, {"percent": 75, "value": 27.9}, {"percent": 95, "value": 57.9}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 25, "to": 29}], "percentiles": [{"percent": 5, "value": 1.1}, {"percent": 25, "value": 7.1}, {"percent": 50, "value": 19.3}, {"percent": 75, "value": 38.7}, {"percent": 95, "value": 73.1}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 30, "to": 34}], "percentiles": [{"percent": 5, "value": 2.3}, {"percent": 25, "value": 10.2}, {"percent": 50, "value": 25.9}, {"percent": 75, "value": 48.6}, {"percent": 95, "value": 85.3}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 35, "to": 39}], "percentiles": [{"percent": 5, "value": 3.2}, {"percent": 25, "value": 13}, {"percent": 50, "value": 31.6}, {"percent": 75, "value": 56.8}, {"percent": 95, "value": 94.8}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 40, "to": 44}], "percentiles": [{"percent": 5, "value": 3.9}, {"percent": 25, "value": 15.6}, {"percent": 50, "value": 37}, {"percent": 75, "value": 63.5}, {"percent": 95, "value": 103.2}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 45, "to": 49}], "percentiles": [{"percent": 5, "value": 4.4}, {"percent": 25, "value": 18}, {"percent": 50, "value": 41.8}, {"percent": 75, "value": 68.6}, {"percent": 95, "value": 110.1}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 50, "to": 54}], "percentiles": [{"percent": 5, "value": 4.8}, {"percent": 25, "value": 20}, {"percent": 50, "value": 45.6}, {"percent": 75, "value": 72.1}, {"percent": 95, "value": 115.5}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 55, "to": 59}], "percentiles": [{"percent": 5, "value": 5.1}, {"percent": 25, "value": 21.8}, {"percent": 50, "value": 48.6}, {"percent": 75, "value": 74.8}, {"percent": 95, "value": 119.7}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 60, "to": 64}], "percentiles": [{"percent": 5, "value": 5.4}, {"percent": 25, "value": 23.3}, {"percent": 50, "value": 50.8}, {"percent": 75, "value": 76.5}, {"percent": 95, "value": 122.6}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 65, "to": 69}], "percentiles": [{"percent": 5, "value": 5.7}, {"percent": 25, "value": 24.4}, {"percent": 50, "value": 52}, {"percent": 75, "value": 77.4}, {"percent": 95, "value": 124.2}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 70, "to": 74}], "percentiles": [{"percent": 5, "value": 5.9}, {"percent": 25, "value": 25.2}, {"percent": 50, "value": 52.3}, {"percent": 75, "value": 77.3}, {"percent": 95, "value": 124.4}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 75, "to": 79}], "percentiles": [{"percent": 5, "value": 6}, {"percent": 25, "value": 25.6}, {"percent": 50, "value": 51.6}, {"percent": 75, "value": 76.3}, {"percent": 95, "value": 123.3}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 80, "to": 84}], "percentiles": [{"percent": 5, "value": 6.1}, {"percent": 25, "value": 25.7}, {"percent": 50, "value": 50}, {"percent": 75, "value": 74.4}, {"percent": 95, "value": 120.8}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 85, "to": 89}], "percentiles": [{"percent": 5, "value": 6.1}, {"percent": 25, "value": 25.4}, {"percent": 50, "value": 47.4}, {"percent": 75, "value": 71.6}, {"percent": 95, "value": 117}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 20, "to": 24}], "percentiles": [{"percent": 5, "value": 0}, {"percent": 25, "value": 5}, {"percent": 50, "value": 16.4}, {"percent": 75, "value": 33.7}, {"percent": 95, "value": 72.9}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 25, "to": 29}], "percentiles": [{"percent": 5, "value": 2.9}, {"percent": 25, "value": 14.2}, {"percent": 50, "value": 30.7}, {"percent": 75, "value": 53.3}, {"percent": 95, "value": 96.1}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 30, "to": 34}], "percentiles": [{"percent": 5, "value": 6}, {"percent": 25, "value": 22.8}, {"percent": 50, "value": 43.8}, {"percent": 75, "value": 69.7}, {"percent": 95, "value": 109.9}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 35, "to": 39}], "percentiles": [{"percent": 5, "value": 7.7}, {"percent": 25, "value": 30.5}, {"percent": 50, "value": 54.8}, {"percent": 75, "value": 81.7}, {"percent": 95, "value": 119}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 40, "to": 44}], "percentiles": [{"percent": 5, "value": 8.4}, {"percent": 25, "value": 37.5}, {"percent": 50, "value": 63.8}, {"percent": 75, "value": 90.5}, {"percent": 95, "value": 127.3}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 45, "to": 49}], "percentiles": [{"percent": 5, "value": 9}, {"percent": 25, "value": 43.6}, {"percent": 50, "value": 71}, {"percent": 75, "value": 97.2}, {"percent": 95, "value": 134.9}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 50, "to": 54}], "percentiles": [{"percent": 5, "value": 9.6}, {"percent": 25, "value": 48.6}, {"percent": 50, "value": 76.7}, {"percent": 75, "value": 102.8}, {"percent": 95, "value": 141.8}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 55, "to": 59}], "percentiles": [{"percent": 5, "value": 10.1}, {"percent": 25, "value": 52.5}, {"percent": 50, "value": 81.3}, {"percent": 75, "value": 107.6}, {"percent": 95, "value": 147.8}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 60, "to": 64}], "percentiles": [{"percent": 5, "value": 10.8}, {"percent": 25, "value": 55.4}, {"percent": 50, "value": 84.7}, {"percent": 75, "value": 111.7}, {"percent": 95, "value": 152.9}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 65, "to": 69}], "percentiles": [{"percent": 5, "value": 11.4}, {"percent": 25, "value": 57.2}, {"percent": 50, "value": 87}, {"percent": 75, "value": 115}, {"percent": 95, "value": 157}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 70, "to": 74}], "percentiles": [{"percent": 5, "value": 12}, {"percent": 25, "value": 57.9}, {"percent": 50, "value": 87.8}, {"percent": 75, "value": 117.3}, {"percent": 95, "value": 160.1}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 75, "to": 79}], "percentiles": [{"percent": 5, "value": 12.7}, {"percent": 25, "value": 57.6}, {"percent": 50, "value": 87.2}, {"percent": 75, "value": 118.7}, {"percent": 95, "value": 162.3}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 80, "to": 84}], "percentiles": [{"percent": 5, "value": 13.4}, {"percent": 25, "value": 56.2}, {"percent": 50, "value": 84.9}, {"percent": 75, "value": 119.3}, {"percent": 95, "value": 163.7}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 85, "to": 89}], "percentiles": [{"percent": 5, "value": 14.1}, {"percent": 25, "value": 53.7}, {"percent": 50, "value": 80.9}, {"percent": 75, "value": 118.9}, {"percent": 95, "value": 164.3}]}
+      ]
+    },
+    {
+      "id": "baggerman2022VisceralFat",
+      "study": "baggerman2022",
+      "measurement": "visceralFatCm2",
+      "place": "L3",
+      "unit": "cm²/m²",
+      "perHeightSquared": true,
+      "definition": "Area of the visceral fat at L3 by the square of the height.",
+      "definitionMatch": "close",
+      "definitionDifference": "the abstract does not state the density limits of fat.",
+      "contrast": "any",
+      "groups": [
+        {"sex": "M", "cutOffs": [{"intercept": 38.7, "marks": "above", "derivedAgainst": "use of drugs for blood pressure or statins, with a sensitivity of at least 80 %"}]},
+        {"sex": "F", "cutOffs": [{"intercept": 24.9, "marks": "above", "derivedAgainst": "use of drugs for blood pressure or statins, with a sensitivity of at least 80 %"}]}
+      ]
+    },
+    {
+      "id": "vanDerWerf2018Muscle",
+      "study": "vanDerWerf2018",
+      "measurement": "muscleCm2",
+      "place": "L3",
+      "unit": "cm²/m²",
+      "perHeightSquared": true,
+      "definition": "Pixels of -29 to 150 HU in the psoas, back and wall muscles in one slice at L3, by the square of the height.",
+      "definitionMatch": "close",
+      "definitionDifference": "the study used one slice at the transverse processes; here it is the mean over a slab at the middle of L3, outlined by a program.",
+      "contrast": "any",
+      "groups": [
+        {"sex": "M", "n": 174, "percentiles": [{"percent": 5, "value": 41.6}, {"percent": 10, "value": 44.7}, {"percent": 25, "value": 47.7}, {"percent": 50, "value": 52}, {"percent": 75, "value": 58}, {"percent": 90, "value": 63.3}, {"percent": 95, "value": 67.1}]},
+        {"sex": "F", "n": 246, "percentiles": [{"percent": 5, "value": 32}, {"percent": 10, "value": 32.8}, {"percent": 25, "value": 36.4}, {"percent": 50, "value": 40}, {"percent": 75, "value": 43.3}, {"percent": 90, "value": 46.9}, {"percent": 95, "value": 48.9}]}
+      ]
+    },
+    {
+      "id": "vanDerWerf2018MuscleDensityByAge",
+      "study": "vanDerWerf2018",
+      "measurement": "muscleHu",
+      "place": "L3",
+      "unit": "HU",
+      "definition": "Mean density of the pixels of -29 to 150 HU in the muscles at L3. The 5th percentile was calculated for the middle of each age group from a regression.",
+      "definitionMatch": "close",
+      "definitionDifference": "the study used one slice at the transverse processes; here it is the mean over a slab at the middle of L3, outlined by a program.",
+      "contrast": "without",
+      "kvp": 120,
+      "groups": [
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 20, "to": 29}], "percentiles": [{"percent": 5, "value": 35.5}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 30, "to": 39}], "percentiles": [{"percent": 5, "value": 33.5}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 40, "to": 49}], "percentiles": [{"percent": 5, "value": 31.4}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 50, "to": 59}], "percentiles": [{"percent": 5, "value": 29.4}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 60, "to": 69}], "percentiles": [{"percent": 5, "value": 27.3}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 70, "to": 79}], "percentiles": [{"percent": 5, "value": 25.1}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 20, "to": 29}], "percentiles": [{"percent": 5, "value": 34.6}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 30, "to": 39}], "percentiles": [{"percent": 5, "value": 31.1}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 40, "to": 49}], "percentiles": [{"percent": 5, "value": 27.5}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 50, "to": 59}], "percentiles": [{"percent": 5, "value": 23.9}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 60, "to": 69}], "percentiles": [{"percent": 5, "value": 20.2}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 70, "to": 79}], "percentiles": [{"percent": 5, "value": 16.6}]}
+      ]
+    },
+    {
+      "id": "westenberg2023Muscle",
+      "study": "westenberg2023",
+      "measurement": "muscleCm2",
+      "place": "L3",
+      "unit": "cm²/m²",
+      "perHeightSquared": true,
+      "definition": "Pixels of -29 to 150 HU in the psoas, back and wall muscles in one slice at L3, by the square of the height.",
+      "definitionMatch": "close",
+      "definitionDifference": "the study used one slice at the transverse processes; here it is the mean over a slab at the middle of L3, outlined by a program.",
+      "contrast": "any",
+      "groups": [
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 20, "to": 29}], "percentiles": [{"percent": 5, "value": 43.1}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 30, "to": 39}], "percentiles": [{"percent": 5, "value": 41.8}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 40, "to": 49}], "percentiles": [{"percent": 5, "value": 43.1}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 50, "to": 59}], "percentiles": [{"percent": 5, "value": 41.3}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 60, "to": 69}], "percentiles": [{"percent": 5, "value": 40.5}]},
+        {"sex": "M", "strata": [{"covariate": "ageYears", "from": 70, "to": 79}], "percentiles": [{"percent": 5, "value": 33.3}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 20, "to": 29}], "percentiles": [{"percent": 5, "value": 40.7}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 30, "to": 39}], "percentiles": [{"percent": 5, "value": 36.9}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 40, "to": 49}], "percentiles": [{"percent": 5, "value": 35.4}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 50, "to": 59}], "percentiles": [{"percent": 5, "value": 35.4}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 60, "to": 69}], "percentiles": [{"percent": 5, "value": 34.1}]},
+        {"sex": "F", "strata": [{"covariate": "ageYears", "from": 70, "to": 79}], "percentiles": [{"percent": 5, "value": 31.5}]}
+      ]
+    },
+    {
+      "id": "derstine2018Muscle",
+      "study": "derstine2018",
+      "measurement": "muscleCm2",
+      "place": "L3",
+      "unit": "cm²/m²",
+      "perHeightSquared": true,
+      "definition": "Pixels of -29 to 150 HU in the muscles at the lower end of L3, by the square of the height.",
+      "definitionMatch": "close",
+      "definitionDifference": "the study used one slice at the lower end of L3; here it is the mean over a slab at the middle of L3.",
+      "contrast": "any",
+      "groups": [
+        {"sex": "F", "n": 410, "distribution": {"mean": 47.5, "sd": 6.6}},
+        {"sex": "M", "n": 317, "distribution": {"mean": 60.9, "sd": 7.8}}
+      ]
+    },
+    {
+      "id": "derstine2018MuscleDensity",
+      "study": "derstine2018",
+      "measurement": "muscleHu",
+      "place": "L3",
+      "unit": "HU",
+      "definition": "Mean density of the pixels of -29 to 150 HU in the muscles at the lower end of L3.",
+      "definitionMatch": "close",
+      "definitionDifference": "the study used one slice at the lower end of L3; here it is the mean over a slab at the middle of L3.",
+      "contrast": "without",
+      "kvp": 120,
+      "groups": [
+        {"sex": "F", "n": 410, "distribution": {"mean": 44.9, "sd": 5.3}},
+        {"sex": "M", "n": 317, "distribution": {"mean": 49, "sd": 5.3}}
+      ]
+    },
+    {
+      "id": "shin2025AnteriorL1L2",
+      "study": "shin2025",
+      "measurement": "anteriorMm",
+      "place": "L1/L2",
+      "unit": "mm",
+      "definition": "Shortest distance between the endplates at the front edge of the disc space, in a sagittal picture.",
+      "definitionMatch": "close",
+      "definitionDifference": "the study measured by hand in one sagittal picture; here planes are laid through the endplates.",
+      "contrast": "any",
+      "groups": [
+        {"sex": "M", "n": 350, "distribution": {"mean": 6.48, "sd": 1.81}},
+        {"sex": "F", "n": 350, "distribution": {"mean": 4.89, "sd": 1.53}}
+      ]
+    },
+    {
+      "id": "shin2025MiddleL1L2",
+      "study": "shin2025",
+      "measurement": "middleMm",
+      "place": "L1/L2",
+      "unit": "mm",
+      "definition": "Shortest distance between the endplates in the middle of the disc space, in a sagittal picture.",
+      "definitionMatch": "close",
+      "definitionDifference": "the study measured by hand in one sagittal picture; here planes are laid through the endplates.",
+      "contrast": "any",
+      "groups": [
+        {"sex": "M", "n": 350, "distribution": {"mean": 6.86, "sd": 1.49}},
+        {"sex": "F", "n": 350, "distribution": {"mean": 6.36, "sd": 1.24}}
+      ]
+    },
+    {
+      "id": "shin2025PosteriorL1L2",
+      "study": "shin2025",
+      "measurement": "posteriorMm",
+      "place": "L1/L2",
+      "unit": "mm",
+      "definition": "Shortest distance between the endplates at the back edge of the disc space, in a sagittal picture.",
+      "definitionMatch": "close",
+      "definitionDifference": "the study measured by hand in one sagittal picture; here planes are laid through the endplates.",
+      "contrast": "any",
+      "groups": [
+        {"sex": "M", "n": 350, "distribution": {"mean": 3.25, "sd": 1.19}},
+        {"sex": "F", "n": 350, "distribution": {"mean": 2.98, "sd": 1.1}}
+      ]
+    },
+    {
+      "id": "shin2025AnteriorL2L3",
+      "study": "shin2025",
+      "measurement": "anteriorMm",
+      "place": "L2/L3",
+      "unit": "mm",
+      "definition": "Shortest distance between the endplates at the front edge of the disc space, in a sagittal picture.",
+      "definitionMatch": "close",
+      "definitionDifference": "the study measured by hand in one sagittal picture; here planes are laid through the endplates.",
+      "contrast": "any",
+      "groups": [
+        {"sex": "M", "n": 350, "distribution": {"mean": 7.23, "sd": 1.83}},
+        {"sex": "F", "n": 350, "distribution": {"mean": 5.83, "sd": 1.71}}
+      ]
+    },
+    {
+      "id": "shin2025MiddleL2L3",
+      "study": "shin2025",
+      "measurement": "middleMm",
+      "place": "L2/L3",
+      "unit": "mm",
+      "definition": "Shortest distance between the endplates in the middle of the disc space, in a sagittal picture.",
+      "definitionMatch": "close",
+      "definitionDifference": "the study measured by hand in one sagittal picture; here planes are laid through the endplates.",
+      "contrast": "any",
+      "groups": [
+        {"sex": "M", "n": 350, "distribution": {"mean": 8.19, "sd": 1.66}},
+        {"sex": "F", "n": 350, "distribution": {"mean": 7.61, "sd": 1.48}}
+      ]
+    },
+    {
+      "id": "shin2025PosteriorL2L3",
+      "study": "shin2025",
+      "measurement": "posteriorMm",
+      "place": "L2/L3",
+      "unit": "mm",
+      "definition": "Shortest distance between the endplates at the back edge of the disc space, in a sagittal picture.",
+      "definitionMatch": "close",
+      "definitionDifference": "the study measured by hand in one sagittal picture; here planes are laid through the endplates.",
+      "contrast": "any",
+      "groups": [
+        {"sex": "M", "n": 350, "distribution": {"mean": 4.21, "sd": 1.23}},
+        {"sex": "F", "n": 350, "distribution": {"mean": 3.82, "sd": 1.21}}
+      ]
+    },
+    {
+      "id": "shin2025AnteriorL3L4",
+      "study": "shin2025",
+      "measurement": "anteriorMm",
+      "place": "L3/L4",
+      "unit": "mm",
+      "definition": "Shortest distance between the endplates at the front edge of the disc space, in a sagittal picture.",
+      "definitionMatch": "close",
+      "definitionDifference": "the study measured by hand in one sagittal picture; here planes are laid through the endplates.",
+      "contrast": "any",
+      "groups": [
+        {"sex": "M", "n": 350, "distribution": {"mean": 8.32, "sd": 1.94}},
+        {"sex": "F", "n": 350, "distribution": {"mean": 7.12, "sd": 1.76}}
+      ]
+    },
+    {
+      "id": "shin2025MiddleL3L4",
+      "study": "shin2025",
+      "measurement": "middleMm",
+      "place": "L3/L4",
+      "unit": "mm",
+      "definition": "Shortest distance between the endplates in the middle of the disc space, in a sagittal picture.",
+      "definitionMatch": "close",
+      "definitionDifference": "the study measured by hand in one sagittal picture; here planes are laid through the endplates.",
+      "contrast": "any",
+      "groups": [
+        {"sex": "M", "n": 350, "distribution": {"mean": 9.13, "sd": 1.53}},
+        {"sex": "F", "n": 350, "distribution": {"mean": 8.53, "sd": 1.48}}
+      ]
+    },
+    {
+      "id": "shin2025PosteriorL3L4",
+      "study": "shin2025",
+      "measurement": "posteriorMm",
+      "place": "L3/L4",
+      "unit": "mm",
+      "definition": "Shortest distance between the endplates at the back edge of the disc space, in a sagittal picture.",
+      "definitionMatch": "close",
+      "definitionDifference": "the study measured by hand in one sagittal picture; here planes are laid through the endplates.",
+      "contrast": "any",
+      "groups": [
+        {"sex": "M", "n": 350, "distribution": {"mean": 4.88, "sd": 1.35}},
+        {"sex": "F", "n": 350, "distribution": {"mean": 4.44, "sd": 1.38}}
+      ]
+    },
+    {
+      "id": "shin2025AnteriorL4L5",
+      "study": "shin2025",
+      "measurement": "anteriorMm",
+      "place": "L4/L5",
+      "unit": "mm",
+      "definition": "Shortest distance between the endplates at the front edge of the disc space, in a sagittal picture.",
+      "definitionMatch": "close",
+      "definitionDifference": "the study measured by hand in one sagittal picture; here planes are laid through the endplates.",
+      "contrast": "any",
+      "groups": [
+        {"sex": "M", "n": 350, "distribution": {"mean": 9.82, "sd": 2.16}},
+        {"sex": "F", "n": 350, "distribution": {"mean": 8.69, "sd": 2.02}}
+      ]
+    },
+    {
+      "id": "shin2025MiddleL4L5",
+      "study": "shin2025",
+      "measurement": "middleMm",
+      "place": "L4/L5",
+      "unit": "mm",
+      "definition": "Shortest distance between the endplates in the middle of the disc space, in a sagittal picture.",
+      "definitionMatch": "close",
+      "definitionDifference": "the study measured by hand in one sagittal picture; here planes are laid through the endplates.",
+      "contrast": "any",
+      "groups": [
+        {"sex": "M", "n": 350, "distribution": {"mean": 9.62, "sd": 1.65}},
+        {"sex": "F", "n": 350, "distribution": {"mean": 8.99, "sd": 1.8}}
+      ]
+    },
+    {
+      "id": "shin2025PosteriorL4L5",
+      "study": "shin2025",
+      "measurement": "posteriorMm",
+      "place": "L4/L5",
+      "unit": "mm",
+      "definition": "Shortest distance between the endplates at the back edge of the disc space, in a sagittal picture.",
+      "definitionMatch": "close",
+      "definitionDifference": "the study measured by hand in one sagittal picture; here planes are laid through the endplates.",
+      "contrast": "any",
+      "groups": [
+        {"sex": "M", "n": 350, "distribution": {"mean": 5.04, "sd": 1.39}},
+        {"sex": "F", "n": 350, "distribution": {"mean": 4.73, "sd": 1.49}}
+      ]
+    },
+    {
+      "id": "shin2025AnteriorL5S1",
+      "study": "shin2025",
+      "measurement": "anteriorMm",
+      "place": "L5/S1",
+      "unit": "mm",
+      "definition": "Shortest distance between the endplates at the front edge of the disc space, in a sagittal picture.",
+      "definitionMatch": "close",
+      "definitionDifference": "the study measured by hand in one sagittal picture; here planes are laid through the endplates.",
+      "contrast": "any",
+      "groups": [
+        {"sex": "M", "n": 350, "distribution": {"mean": 11.14, "sd": 2.76}},
+        {"sex": "F", "n": 350, "distribution": {"mean": 10.38, "sd": 2.64}}
+      ]
+    },
+    {
+      "id": "shin2025MiddleL5S1",
+      "study": "shin2025",
+      "measurement": "middleMm",
+      "place": "L5/S1",
+      "unit": "mm",
+      "definition": "Shortest distance between the endplates in the middle of the disc space, in a sagittal picture.",
+      "definitionMatch": "close",
+      "definitionDifference": "the study measured by hand in one sagittal picture; here planes are laid through the endplates.",
+      "contrast": "any",
+      "groups": [
+        {"sex": "M", "n": 350, "distribution": {"mean": 8.21, "sd": 1.94}},
+        {"sex": "F", "n": 350, "distribution": {"mean": 8.07, "sd": 1.86}}
+      ]
+    },
+    {
+      "id": "shin2025PosteriorL5S1",
+      "study": "shin2025",
+      "measurement": "posteriorMm",
+      "place": "L5/S1",
+      "unit": "mm",
+      "definition": "Shortest distance between the endplates at the back edge of the disc space, in a sagittal picture.",
+      "definitionMatch": "close",
+      "definitionDifference": "the study measured by hand in one sagittal picture; here planes are laid through the endplates.",
+      "contrast": "any",
+      "groups": [
+        {"sex": "M", "n": 350, "distribution": {"mean": 3.83, "sd": 1.45}},
+        {"sex": "F", "n": 350, "distribution": {"mean": 3.77, "sd": 1.36}}
+      ]
+    }
+  ]
+}

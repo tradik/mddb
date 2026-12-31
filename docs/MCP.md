@@ -271,7 +271,7 @@ and shows its API key field as optional.
 | Env Var | Default | Description |
 |---------|---------|-------------|
 | `MDDB_MCP_CONFIG` | — | Path to YAML file with custom tool definitions |
-| `MDDB_MCP_BUILTIN_TOOLS` | `true` | Set to `false` to hide all 121 built-in tools (only custom tools exposed) |
+| `MDDB_MCP_BUILTIN_TOOLS` | `true` | Set to `false` to hide all 137 built-in tools (only custom tools exposed) |
 | `MDDB_MCP_TOOLSETS` | `all` | Comma-separated toolsets to expose, e.g. `search,code`. See [Toolsets](#toolsets) |
 | `MDDB_MCP_CONFIRM_DESTRUCTIVE` | `off` | `off`, `elicit` or `require`: ask the user, through MCP elicitation, before a destructive tool runs. See [Confirming Destructive Tools](#confirming-destructive-tools) |
 
@@ -892,7 +892,7 @@ to one toolset, and a server or a key can expose only the toolsets it needs:
 | `memory` | `memory_*` |
 | `schema` | `set_schema`, `get_schema`, `delete_schema`, `list_schemas`, `validate_document` |
 | `admin` | stats, reindexing, backups, collection deletion and configs, synonyms, stopwords, curation rules, corpus packs (`corpus_list`, `corpus_install`, `corpus_remove`), chat conversations, read-only (`chat_conversation_list`, `chat_conversation_get`), the chat conversation log, read-only, global admin (`chat_log_list`, `chat_gaps`), chat scenarios (`chat_scenario_list`, `chat_scenario_get`, `chat_scenario_put`, `chat_scenario_delete`), chat skills (`chat_skill_list`, `chat_skill_get`, `chat_skill_put`, `chat_skill_delete`), chat MCP secrets (`chat_mcp_secret_list`, `chat_mcp_secret_put`, `chat_mcp_secret_delete`), module switches (`feature_list`, `feature_set`) |
-| `imaging` | `dicom_timeline`, `dicom_image`, `dicom_measure`, `dicom_compare`, `dicom_segment`; listed while the `dicom` module is on |
+| `imaging` | `dicom_timeline`, `dicom_image`, `dicom_measure`, `dicom_compare`, `dicom_segment`, `dicom_review`, `dicom_spine`, `dicom_spine_compare`, `dicom_aorta`, `dicom_aorta_compare`, `dicom_body`, `dicom_body_compare`, `dicom_wall`, `dicom_wall_compare`, `dicom_bowel`, `dicom_bowel_compare`, `dicom_vessels`, `dicom_vessels_compare`, `dicom_report`, `dicom_history`, `dicom_hypotheses`; listed while the `dicom` module is on |
 | `geo`, `automation`, `webhooks`, `wordpress` | the tools of that area |
 
 - **Server:** `MDDB_MCP_TOOLSETS=search,code` (default `all`).
@@ -954,7 +954,7 @@ stored when a write asks for them: `extract_images` on `upload_file` and
 
 ## Built-in Tool Catalog
 
-All 121 built-in tools, grouped by area. Tool inputs are self-describing via
+All 137 built-in tools, grouped by area. Tool inputs are self-describing via
 MCP schema discovery (`tools/list`); the `semantic_search` tool additionally
 supports `retrieval_mode`/`window_size` (passage-level results) and
 `mmr`/`mmr_lambda` (result diversification).
@@ -1015,12 +1015,14 @@ others only read. Parameters and answers are in [DICOM-API.md](DICOM-API.md).
 No tool sends images to the [describing model](DICOM.md#machine-written-descriptions).
 
 Unless `MDDB_DICOM_MCP_IDENTIFIERS=true`, every MCP tool and resource leaves
-`patientName`, `patientId` and `patientBirthDate` of DICOM documents out of its
-answer. In a collection that holds DICOM documents, a call that names one of
+`patientName`, `patientId`, `patientBirthDate`, `patientSex`, `patientAgeBand`,
+`patientWeightKg` and `patientHeightM` of DICOM documents out of its answer. In a collection that holds DICOM documents, a call that names one of
 these keys in a filter, sort, facet, boost, field list or schema is refused. A
-write keeps the stored values of the three keys, whatever it says about them.
+write keeps the stored values of these keys, whatever it says about them.
+`dicom_body` leaves out the stated weight and height in the same way. `clinicalRecord`,
+what a clinician entered, is left out whatever the setting, and no tool changes clinical events or patient facts.
 Webhooks and automations made over MCP carry `origin: mcp` and send DICOM
-documents without the three keys, and a backup rule made over MCP does not run to an S3 bucket while a
+documents without them, and a backup rule made over MCP does not run to an S3 bucket while a
 collection it covers holds them.
 
 | Tool | Description |
@@ -1029,7 +1031,19 @@ collection it covers holds them.
 | `dicom_image` | Show one slice of a series, or with `plane` (`coronal`, `sagittal`) an image through all slices: the result holds a PNG image, up to 1536 pixels on its longest side, and a text with the plane, the index and the window. `mask` draws the outline of a mask. `MDDB_DICOM_BURNED_IN` decides whether an image that may show a name is refused or sent with a warning ([config.md](config.md#medical-imaging-dicom)). |
 | `dicom_measure` | Measure a series, a part of it or a mask: minimum, maximum, mean, percentiles, histogram, and voxel count and volume per range of values. |
 | `dicom_compare` | Compare one subject's series across dates: the change against the previous date and the baseline, what limits the comparison, and values for a person to review. With `label`, it compares the masks of one structure. |
-| `dicom_segment` | Extract one structure, such as a kidney, as a mask: grow a region from voxels you give over connected voxels in a range of values, measure it and store it with the series for a person to review. |
+| `dicom_segment` | Extract one structure as a mask, measure it and store it with the series for a person to review. `organ` makes the server find the liver, the spleen, a kidney or the gallbladder in a CT of the abdomen; `focus` extracts a dense focus from a review; `seeds` grow a region from voxels you give. |
+| `dicom_review` | List what a clinician may want to look at in a mask: parts of another density, dense foci with a suggestion and its reasons, the density of the liver, changes between dates and, with `novelty`, unusual regions. Dense foci of a kidney come with stone measurements and published success rates. The answer is not a diagnosis; pass on its `caveats` and `disclaimer`. |
+| `dicom_spine` | Measure the thoracic and lumbar spine in a CT series: heights of the vertebral bodies and disc spaces, density, alignment, depth of the canal, and the levels to review. |
+| `dicom_aorta` | Measure the aorta and the common iliac arteries: diameters, length and calcium with their errors, and the places to review. |
+| `dicom_body` | Measure circumference, fat and muscles of the trunk at vertebra L3, with their errors. |
+| `dicom_wall` | List places in the abdominal wall to review, with the distance between the rectus muscles, the groins and the opening of the diaphragm. Pass on `notAssessed` and `limits`: an empty list does not mean that there is no hernia. |
+| `dicom_bowel` | Measure gas, fluid and calibre of the bowel and list the places to review. Read `coverage` first: only a part of the bowel is followed. |
+| `dicom_vessels` | Follow the branches of the aorta, the veins and the portal system in a CT with contrast agent, and list the places to review. Without contrast agent it gives the reason and no branches. |
+| `dicom_wall_compare`, `dicom_bowel_compare`, `dicom_vessels_compare` | Compare two series of one subject, `beforeKey` and `afterKey`. The vessels need two scans at the same phase of the contrast agent. |
+| `dicom_spine_compare`, `dicom_aorta_compare`, `dicom_body_compare` | Compare two series of one subject, `beforeKey` and `afterKey`. The body needs `dicom_spine` on both series first. |
+| `dicom_report` | Everything measured about a study in one answer: organs, findings with the decisions of the clinician, changes and trends, each number with its error and a glossary. Without keys, subject and dates unless `deidentify` is `false`. The answer is not a diagnosis; pass on its `limits` and `disclaimer`. |
+| `dicom_history` | One subject's studies, clinical events, decisions and stored calculations in order of date, with each organ and finding over the studies. It measures nothing. Without keys, subject and dates unless `deidentify` is `false`; results, laboratory values, facts and user names are left out in both cases, unless `MDDB_DICOM_MCP_IDENTIFIERS=true`. Typed text is always left out. |
+| `dicom_hypotheses` | Compare the explanations for a dense focus seen again after a treatment. Every input is published, measured or assumed; the assumed ones come from the clinician and are listed under `missing` until they are given. Stores nothing. The answer is a calculation and not a diagnosis; pass on its `statement`. |
 
 ### Vectors
 

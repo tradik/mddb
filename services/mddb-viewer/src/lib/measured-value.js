@@ -1,0 +1,23 @@
+/** A value of the server that comes with both ends of its error: `{ value, uncertainty: { low, high, sources }, lowerBound }`. */
+import { formatValue } from '@panel/lib/dicom-format';
+import { amountWithError } from './measurement-error';
+
+/** Sides that differ by less than this share are given as one. */
+const EVEN = 0.1;
+
+/** The error as the texts take it: the same to both sides unless they differ. */
+export function rangeOf({ value, uncertainty: { low, high } }) {
+  const [below, above] = [value - low, high - value];
+  const interval = { low, high };
+  return Math.abs(above - below) <= Math.max(above, below) * EVEN ? { plusMinus: Math.max(above, below), interval } : { bias: true, interval };
+}
+
+/** "182 ± 6 cm²", "at least 182 cm²" where the scan does not show all of it, or a dash. */
+export function amountText(amount, unit = '') {
+  if (!amount) return '–';
+  if (amount.lowerBound) return `at least ${formatValue(amount.value)}${unit && ` ${unit}`}`;
+  return amountWithError(formatValue(amount.value), amount.value, unit, rangeOf(amount));
+}
+
+/** What the error comes from. */
+export const sourcesOf = (amount) => (amount?.uncertainty.sources ?? []).map(({ basis }) => basis).join(', ');

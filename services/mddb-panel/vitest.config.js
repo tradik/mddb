@@ -421,6 +421,17 @@ const coverageFiles = [
   'src/components/ImagingStudies.jsx',
   'src/components/ImagingCollectionField.jsx',
   'src/components/ImagingReadOnlyNotice.jsx',
+  // 2.19.16: the logic of the Imaging page that the viewer's own interface uses.
+  'src/lib/client/dicom-import.js',
+  'src/lib/client/dicom-region.js',
+  'src/lib/client/dicom-history.js',
+  'src/lib/client/dicom-systems.js',
+  'src/lib/describe-request.js',
+  'src/lib/dicom-compare.js',
+  'src/lib/dicom-description.js',
+  'src/lib/fetch-surface.js',
+  'src/lib/use-subject-choices.js',
+  'src/lib/use-subject-studies.js',
 ];
 
 export default mergeConfig(

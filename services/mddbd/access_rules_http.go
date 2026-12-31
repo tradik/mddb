@@ -13,29 +13,32 @@ package main
 // here, and a missing pattern is refused at run time while auth is on.
 var httpAccessRules = map[string]accessRule{
 	// Probes and login.
-	"/health":                rulePublic,
-	"/v1/health":             rulePublic,
-	"/v1/auth/login":         rulePublic,
-	"/metrics":               ruleAuthenticated, // public only with MDDB_METRICS_PUBLIC=true (the auth middleware's list)
-	"/v1/endpoints":          ruleAuthenticated,
-	"/v1/system/info":        ruleAuthenticated,
-	"/v1/config":             ruleAuthenticated,
-	"/v1/mcp/config":         ruleAuthenticated,
-	"/v1/compliance-status":  ruleAuthenticated,
-	"/v1/replication/status": ruleAuthenticated,
-	"/v1/fts-languages":      ruleAuthenticated,
-	"/v1/chat/scenarios":     ruleAuthenticated, // #403: the list is filtered to what the caller may read
-	"/v1/vector_stores":      ruleAuthenticated, // #446: the list is filtered to what the caller may read
-	"/v1/chat/mcp/call":      ruleAuthenticated, // MCP-005: the scenario's collections, checked when it is read
-	"/v1/code-languages":     ruleAuthenticated,
-	"/v1/features":           ruleAuthenticated, // GO-049: the module switches
-	"/v1/geo-encode":         ruleAuthenticated, // arithmetic on the request, no collection
-	"/v1/geo-decode":         ruleAuthenticated,
-	"/v1/auth/me":            ruleAuthenticated, // the caller's own account
-	"/v1/auth/api-key":       ruleAuthenticated,
-	"/v1/auth/api-keys":      ruleAuthenticated,
-	"/v1/auth/api-keys/":     ruleAuthenticated, // the handler refuses another user's key
-	"/playground":            ruleAuthenticated,
+	"/health":                        rulePublic,
+	"/v1/health":                     rulePublic,
+	"/v1/auth/login":                 rulePublic,
+	"/metrics":                       ruleAuthenticated, // public only with MDDB_METRICS_PUBLIC=true (the auth middleware's list)
+	"/v1/endpoints":                  ruleAuthenticated,
+	"/v1/system/info":                ruleAuthenticated,
+	"/v1/config":                     ruleAuthenticated,
+	"/v1/mcp/config":                 ruleAuthenticated,
+	"/v1/compliance-status":          ruleAuthenticated,
+	"/v1/replication/status":         ruleAuthenticated,
+	"/v1/fts-languages":              ruleAuthenticated,
+	"/v1/chat/scenarios":             ruleAuthenticated, // #403: the list is filtered to what the caller may read
+	"/v1/dicom/collections":          ruleAuthenticated, // the list is filtered to what the caller may read
+	"/v1/dicom/hypotheses/scenarios": ruleAuthenticated, // the same for everybody
+	"/v1/dicom/references":           ruleAuthenticated, // the same for everybody
+	"/v1/vector_stores":              ruleAuthenticated, // #446: the list is filtered to what the caller may read
+	"/v1/chat/mcp/call":              ruleAuthenticated, // MCP-005: the scenario's collections, checked when it is read
+	"/v1/code-languages":             ruleAuthenticated,
+	"/v1/features":                   ruleAuthenticated, // GO-049: the module switches
+	"/v1/geo-encode":                 ruleAuthenticated, // arithmetic on the request, no collection
+	"/v1/geo-decode":                 ruleAuthenticated,
+	"/v1/auth/me":                    ruleAuthenticated, // the caller's own account
+	"/v1/auth/api-key":               ruleAuthenticated,
+	"/v1/auth/api-keys":              ruleAuthenticated,
+	"/v1/auth/api-keys/":             ruleAuthenticated, // the handler refuses another user's key
+	"/playground":                    ruleAuthenticated,
 	// #450, #451: the request carries its own texts or file and no
 	// collection is read or written, like /v1/geo-encode.
 	"/v1/rerank":          ruleAuthenticated,
@@ -96,11 +99,30 @@ var httpAccessRules = map[string]accessRule{
 	// of a GET and in the body of a POST.
 	"/v1/dicom/timeline": ruleRead,
 	"/v1/dicom/image":    ruleRead,
-	"/v1/dicom/measure":  ruleRead,
-	"/v1/dicom/compare":  ruleRead,
-	"/v1/dicom/surface":  ruleRead,
-	"/v1/dicom/segment":  ruleWrite,
-	"/v1/dicom/describe": ruleWrite,
+	"/v1/dicom/region":   ruleRead,
+	"/v1/dicom/review":   ruleRead,
+	"/v1/dicom/report":   ruleRead,
+	// With storeMasks these need write permission too (mayStoreDicom).
+	"/v1/dicom/spine": ruleRead, "/v1/dicom/aorta": ruleRead, "/v1/dicom/body": ruleRead,
+	"/v1/dicom/spine/compare": ruleRead, "/v1/dicom/aorta/compare": ruleRead, "/v1/dicom/body/compare": ruleRead,
+	"/v1/dicom/wall": ruleRead, "/v1/dicom/wall/compare": ruleRead, "/v1/dicom/bowel": ruleRead, "/v1/dicom/bowel/compare": ruleRead,
+	"/v1/dicom/vessels": ruleRead, "/v1/dicom/vessels/compare": ruleRead,
+	"/v1/dicom/measure":   ruleRead,
+	"/v1/dicom/compare":   ruleRead,
+	"/v1/dicom/surface":   ruleRead,
+	"/v1/dicom/segment":   ruleWrite,
+	"/v1/dicom/segmenter": ruleRead, "/v1/dicom/segmenter/job": ruleRead, "/v1/dicom/segmenter/run": ruleWrite, "/v1/dicom/segmenter/cancel": ruleWrite,
+	"/v1/dicom/mask/current": ruleWrite,
+	"/v1/dicom/describe":     ruleWrite, "/v1/dicom/explain": ruleWrite, "/v1/dicom/explain/approve": ruleWrite,
+	"/v1/dicom/explanations": ruleRead,
+	"/v1/dicom/facts":        ruleRead, "/v1/dicom/facts/needed": ruleRead, "/v1/dicom/facts/set": ruleWrite, "/v1/dicom/facts/delete": ruleWrite,
+	"/v1/dicom/events": ruleRead, "/v1/dicom/events/add": ruleWrite, "/v1/dicom/events/update": ruleWrite, "/v1/dicom/events/delete": ruleWrite,
+	"/v1/dicom/history": ruleRead,
+	"/v1/dicom/card":    ruleRead,
+	"/v1/dicom/attachments": ruleRead, "/v1/dicom/attachments/delete": ruleWrite,
+	// Storing a calculation is a field of the request; the handler checks the
+	// permission for it.
+	"/v1/dicom/hypotheses": ruleRead, "/v1/dicom/hypotheses/stored": ruleRead,
 
 	// Collection settings: GET reads, the other methods write.
 	"/v1/synonyms":  ruleReadWrite,
@@ -147,6 +169,7 @@ var httpAccessRules = map[string]accessRule{
 	"/v1/upload":               ruleHandler, // multipart form field
 	"/v1/import-wiki":          ruleHandler, // multipart form field
 	"/v1/dicom/mask":           ruleHandler, // multipart form field
+	"/v1/dicom/attachments/add": ruleHandler, // multipart form field
 	"/v1/bulk-ingest-job/":     ruleHandler, // the job's collection
 	"/v1/vector-reindex/jobs":  ruleHandler, // the jobs' collections
 	"/v1/vector-reindex/jobs/": ruleHandler,

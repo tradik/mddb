@@ -130,7 +130,7 @@ func (c *DirectClient) UpdateDocument(ctx context.Context, req *MCPUpdateDocumen
 	}
 	saved, err := c.server.updateDocument(req.Collection, req.Key, req.Lang, DocPatch{
 		Meta: meta, HasMeta: req.Meta != nil, Content: req.ContentMD, TTL: req.TTL,
-		ExpectedRevision: req.ExpectedRevision,
+		ExpectedRevision: req.ExpectedRevision, actor: c.server.dicomActor(ctx),
 	})
 	if err != nil {
 		return nil, err

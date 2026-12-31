@@ -12,8 +12,9 @@ import (
 )
 
 // Who a patient is, kept from MCP clients. MDDB_DICOM_KEEP_IDENTIFIERS stores
-// the name, the ID and the birth date in a study's metadata, for the people
-// who may read the collection. An MCP client is usually a model outside the
+// the name, the ID and the birth date in a study's metadata, and
+// MDDB_DICOM_KEEP_DEMOGRAPHICS the sex and an age band, which help to find out
+// who it is, for the people who may read the collection. An MCP client is usually a model outside the
 // server, so what it gets has none of them unless MDDB_DICOM_MCP_IDENTIFIERS
 // says so.
 //
@@ -24,11 +25,12 @@ import (
 // none (mcp_identifiers_outbound.go). The rules hold for documents of a dicom
 // kind, which no write can take from them (dicom_owned.go).
 
-// dicomIdentifierKeys are the metadata keys that say who a patient is.
-var dicomIdentifierKeys = []string{dicomMetaPatientName, dicomMetaPatientID, dicomMetaPatientBirthDate}
+// dicomIdentifierKeys are the metadata keys that say, or help to find out, who a
+// patient is; what a clinician entered may name one.
+var dicomIdentifierKeys = append([]string{dicomMetaPatientName, dicomMetaPatientID, dicomMetaPatientBirthDate, dicomMetaClinicalRecord}, dicomDemographicKeys...)
 
 var (
-	errMCPIdentifierQuery = errors.New("this call names patientName, patientId or patientBirthDate, which are withheld " +
+	errMCPIdentifierQuery = errors.New("this call names " + strings.Join(dicomIdentifierKeys, ", ") + ", which are withheld " +
 		"from MCP clients in a collection with DICOM documents; set " + dicomMcpIdentifiersEnv + "=true to allow it")
 	errMCPIdentifierAnswer = errors.New("the answer is withheld: it holds patient identifiers that could not be taken out; set " +
 		dicomMcpIdentifiersEnv + "=true to show them to MCP clients")
@@ -38,6 +40,9 @@ var (
 // that allows the identifiers or a client without one, changes nothing.
 type identifierGuard struct {
 	server *Server
+	// open: the setting allows identifiers. Only what clinicians entered is taken out
+	// of the answers then, and queries and writes are free.
+	open bool
 	// collections the call names, aliases resolved; none means any.
 	collections []string
 }
@@ -55,11 +60,22 @@ func (s *MCPToolServer) identifierGuard(name string, args map[string]any) *ident
 // collectionsGuard returns the guard of a call on the collections it names.
 func (s *MCPToolServer) collectionsGuard(names []string) *identifierGuard {
 	dc, ok := s.client.(*DirectClient)
-	if !ok || dc.server == nil || dc.server.Dicom.McpIdentifiers {
+	if !ok || dc.server == nil {
 		return nil
 	}
-	return &identifierGuard{server: dc.server, collections: names}
+	return &identifierGuard{server: dc.server, open: dc.server.Dicom.McpIdentifiers, collections: names}
 }
+
+// withheldFromMCP are the keys no MCP client gets. Notes and conclusions are typed
+// text about a patient, which the setting does not open.
+func withheldFromMCP(open bool) []string {
+	if open {
+		return []string{dicomMetaClinicalRecord}
+	}
+	return dicomIdentifierKeys
+}
+
+func (g *identifierGuard) withheld() []string { return withheldFromMCP(g.open) }
 
 // holdsDicom reports whether a collection of the call has a DICOM document. A
 // store that cannot be read counts as one that does.
@@ -95,12 +111,12 @@ func (g *identifierGuard) answer(text string, err error) (string, error) {
 	}
 	if err != nil {
 		// A refusal by a collection's schema quotes the stored value.
-		if namesIdentifier(err.Error()) && g.holdsDicom() {
+		if !g.open && namesIdentifier(err.Error()) && g.holdsDicom() {
 			return "", errMCPIdentifierAnswer
 		}
 		return text, err
 	}
-	if !slices.ContainsFunc(dicomIdentifierKeys, func(key string) bool { return strings.Contains(text, `"`+key+`"`) }) {
+	if !slices.ContainsFunc(g.withheld(), func(key string) bool { return strings.Contains(text, `"`+key+`"`) }) {
 		return text, nil
 	}
 	said, value, ok := splitToolAnswer(text)
@@ -131,8 +147,8 @@ func (g *identifierGuard) strip(value any) bool {
 			changed = g.strip(item) || changed
 		}
 	case map[string]any:
-		if hasIdentifier(v) && g.ofDicom(v) {
-			changed = stripIdentifiers(v)
+		if g.finds(v) && g.ofDicom(v) {
+			changed = stripIdentifiers(v, g.withheld())
 		}
 		for _, item := range v {
 			changed = g.strip(item) || changed
@@ -141,9 +157,9 @@ func (g *identifierGuard) strip(value any) bool {
 	return changed
 }
 
-// hasIdentifier reports whether a decoded object has one of the keys.
-func hasIdentifier(object map[string]any) bool {
-	return slices.ContainsFunc(dicomIdentifierKeys, func(key string) bool { _, held := object[key]; return held })
+// finds reports whether a decoded object has one of the keys.
+func (g *identifierGuard) finds(object map[string]any) bool {
+	return slices.ContainsFunc(g.withheld(), func(key string) bool { _, held := object[key]; return held })
 }
 
 // ofDicom reports whether an object that holds an identifier is the metadata

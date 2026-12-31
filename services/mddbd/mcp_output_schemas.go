@@ -1,5 +1,7 @@
 package main
 
+import "reflect"
+
 // Output schemas of the MCP tools (#461).
 //
 // A tool listed in mcpToolOutputSchemas answers every successful call with
@@ -246,8 +248,26 @@ var mcpToolOutputSchemas = map[string]map[string]interface{}{
 		}))),
 	}),
 	// Medical imaging: mcp_output_schemas_dicom.go.
-	"dicom_timeline": outDicomTimeline(),
-	"dicom_measure":  outDicomMeasure(),
-	"dicom_compare":  outDicomCompare(),
-	"dicom_segment":  outDicomSegment(),
+	"dicom_timeline":  outDicomTimeline(),
+	"dicom_measure":   outDicomMeasure(),
+	"dicom_compare":   outDicomCompare(),
+	"dicom_review":    outDicomReview(),
+	"dicom_report":    outDicomReport(),
+	"dicom_segment":   outDicomSegment(),
+	"dicom_segmenter": mcpSchemaOf(reflect.TypeFor[dicomSegmenterStatus]()), "dicom_segmenter_run": mcpSchemaOf(reflect.TypeFor[dicomSegmenterJobState]()),
+	"dicom_segmenter_job": mcpSchemaOf(reflect.TypeFor[dicomSegmenterJobState]()), "dicom_segmenter_cancel": mcpSchemaOf(reflect.TypeFor[dicomSegmenterJobState]()),
+	"dicom_spine":           outAnalysis(mcpSchemaOf(reflect.TypeFor[dicomSpineToolAnswer]())),
+	"dicom_spine_compare":   mcpSchemaOf(reflect.TypeFor[dicomSpineToolComparison]()),
+	"dicom_aorta":           outAnalysis(mcpSchemaOf(reflect.TypeFor[dicomAortaToolAnswer]())),
+	"dicom_aorta_compare":   mcpSchemaOf(reflect.TypeFor[dicomAortaToolComparison]()),
+	"dicom_body":            outAnalysis(mcpSchemaOf(reflect.TypeFor[dicomBodyToolAnswer]())),
+	"dicom_body_compare":    mcpSchemaOf(reflect.TypeFor[dicomBodyToolComparison]()),
+	"dicom_wall":            mcpSchemaOf(reflect.TypeFor[dicomWallToolAnswer]()),
+	"dicom_wall_compare":    mcpSchemaOf(reflect.TypeFor[dicomWallToolComparison]()),
+	"dicom_bowel":           mcpSchemaOf(reflect.TypeFor[dicomBowelToolAnswer]()),
+	"dicom_bowel_compare":   mcpSchemaOf(reflect.TypeFor[dicomBowelToolComparison]()),
+	"dicom_vessels":         mcpSchemaOf(reflect.TypeFor[dicomVesselsToolAnswer]()),
+	"dicom_vessels_compare": mcpSchemaOf(reflect.TypeFor[dicomVesselsToolComparison]()),
+	"dicom_history":         withoutTypedText(outDicomHypotheses(reflect.TypeFor[dicomPatientHistory]())),
+	"dicom_hypotheses":      outDicomHypotheses(reflect.TypeFor[dicomHypothesesAnswer]()),
 }

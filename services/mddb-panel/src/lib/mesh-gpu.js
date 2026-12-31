@@ -5,7 +5,7 @@
  */
 
 /** The most surfaces one scene holds; the shader has one colour and one shift for each. */
-export const MAX_SURFACES = 4;
+export const MAX_SURFACES = 12;
 
 const VERTEX_SHADER = `#version 300 es
 layout(location = 0) in vec3 position;

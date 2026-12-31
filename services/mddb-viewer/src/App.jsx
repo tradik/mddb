@@ -1,23 +1,21 @@
-import ImagingError from '@panel/components/ImagingError';
-import LoginForm from '@panel/components/LoginForm';
-import { primaryButton } from '@panel/components/training-styles';
-import Message from './components/Message';
-import Workspace from './components/Workspace';
+import { LoaderCircle, RefreshCw } from 'lucide-react';
 import { useSession } from './lib/use-session';
+import Message from './screens/Message';
+import SignedIn from './screens/SignedIn';
+import SignIn from './screens/SignIn';
+import ErrorNote from './ui/ErrorNote';
+import { icon, primary } from './ui/styles';
 
 const TITLE = 'MDDB Imaging Viewer';
 
-/** The viewer app: a sign-in form, and behind it the studies and nothing else. */
+/** The viewer app: the sign-in, and behind it the studies and the reading station. */
 export default function App() {
   const { status, notice, error, end, check, onSignedIn } = useSession();
   switch (status) {
     case 'signedIn':
-      return <Workspace title={TITLE} onEnd={end} />;
+      return <SignedIn title={TITLE} onEnd={end} />;
     case 'signIn':
-      return (
-        <LoginForm onSuccess={onSignedIn} title={TITLE} subtitle="Sign in to read CT and X-ray studies" notice={notice}
-          submitLabel="Sign in" busyLabel="Signing in…" hint="Your administrator gives you the username and password." />
-      );
+      return <SignIn title={TITLE} notice={notice} onSignedIn={onSignedIn} />;
     case 'noAuth':
       return (
         <Message title={TITLE}>
@@ -28,11 +26,11 @@ export default function App() {
       return (
         <Message title={TITLE}>
           <p>The server could not be asked who may sign in.</p>
-          <ImagingError error={error} />
-          <button type="button" className={primaryButton} onClick={() => void check()}>Try again</button>
+          <ErrorNote error={error} />
+          <button type="button" className={primary} onClick={() => void check()}><RefreshCw {...icon} /> Try again</button>
         </Message>
       );
     default:
-      return <Message title={TITLE}><p role="status">Connecting to the server…</p></Message>;
+      return <Message title={TITLE}><p role="status" className="flex items-center gap-2"><LoaderCircle {...icon} className="h-4 w-4 animate-spin motion-reduce:animate-none" /> Connecting to the server…</p></Message>;
   }
 }

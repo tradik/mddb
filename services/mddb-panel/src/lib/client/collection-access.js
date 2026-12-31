@@ -1,15 +1,34 @@
 /**
- * What the signed-in account may do with collections. The server has no route
- * that says so, so both answers are read off routes that check permissions.
+ * What the signed-in account may do with collections. For imaging the server
+ * lists it; the other two answers are read off routes that check permissions.
  */
 
 /** The most collections one answer of the filtered list holds. */
 const LIST_LIMIT = 100;
 
+/** What a server without a route answers. */
+const ABSENT = [404, 405, 501];
+
+/** Whether the server has no such route; one with the feature switched off names the feature. */
+const isAbsent = ({ status, body }) => ABSENT.includes(status) && !body?.feature;
+
 /** Whether an error only says that this way of asking is not open to the caller. */
 const isClosed = ({ status }) => status === 403 || status === 404;
 
 export const collectionAccessMethods = {
+  /**
+   * The collections with imaging studies the caller may read, `[{ name,
+   * studies, canWrite }]`, or null from a server that does not list them.
+   */
+  async listImagingCollections() {
+    try {
+      return await this.request('/dicom/collections', { method: 'GET' });
+    } catch (error) {
+      if (isAbsent(error)) return null;
+      throw error;
+    }
+  },
+
   /**
    * The names of the collections the caller may read, or null when the server
    * does not say. /stats lists all of them and needs read on "*". The list of

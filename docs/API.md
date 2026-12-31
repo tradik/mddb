@@ -2039,7 +2039,7 @@ backups are core and cannot be switched off.
 | `esCompat` | **off**, on with `MDDB_ES_COMPAT=true` | `/es`, `/es/…` (the Elasticsearch-compatible subset; module since v2.19.10) |
 | `qdrantCompat` | **off**, on with `MDDB_QDRANT_COMPAT=true` | `/qdrant`, `/qdrant/…` (v2.19.10, #447) |
 | `modelTraining` | **off** | `/v1/training/profiles`, `/v1/training/datasets`, `/v1/training/datasets/{id}`, `/v1/training/jobs`, `/v1/training/jobs/{id}` (v2.19.11; [Model training](MODEL-TRAINING.md)) |
-| `dicom` | **off** | `/v1/dicom/timeline`, `/v1/dicom/image`, `/v1/dicom/measure`, `/v1/dicom/compare`, `/v1/dicom/surface`, `/v1/dicom/segment`, `/v1/dicom/mask`, `/v1/dicom/describe`, the `imaging` toolset ([Medical imaging](#medical-imaging-v1dicom)) |
+| `dicom` | **off** | `/v1/dicom/collections`, `/v1/dicom/timeline`, `/v1/dicom/image`, `/v1/dicom/measure`, `/v1/dicom/compare`, `/v1/dicom/surface`, `/v1/dicom/region`, `/v1/dicom/segment`, `/v1/dicom/review`, `/v1/dicom/spine`, `/v1/dicom/spine/compare`, `/v1/dicom/aorta`, `/v1/dicom/aorta/compare`, `/v1/dicom/body`, `/v1/dicom/body/compare`, `/v1/dicom/wall`, `/v1/dicom/wall/compare`, `/v1/dicom/bowel`, `/v1/dicom/bowel/compare`, `/v1/dicom/vessels`, `/v1/dicom/vessels/compare`, `/v1/dicom/mask`, `/v1/dicom/report`, `/v1/dicom/describe`, `/v1/dicom/explain`, `/v1/dicom/explain/approve`, `/v1/dicom/explanations`, `/v1/dicom/events`, `/v1/dicom/events/add`, `/v1/dicom/events/update`, `/v1/dicom/events/delete`, `/v1/dicom/facts`, `/v1/dicom/facts/needed`, `/v1/dicom/facts/set`, `/v1/dicom/facts/delete`, `/v1/dicom/history`, `/v1/dicom/card`, `/v1/dicom/hypotheses`, `/v1/dicom/hypotheses/stored`, `/v1/dicom/hypotheses/scenarios`, `/v1/dicom/references`, the `imaging` toolset ([Medical imaging](#medical-imaging-v1dicom)) |
 
 **What "disabled" means.** A REST route of the module answers
 `404 {"error":"feature disabled","feature":"geo"}` (after authentication); an
@@ -2086,7 +2086,7 @@ curl http://localhost:11023/v1/features
      "default": true, "requires": [], "lockedBy": "MDDB_FEATURES_FORCE_OFF"}
   ],
   "version": 3,
-  "providerExcludedKinds": ["dicomStudy", "dicomSeries", "dicomFinding", "dicomMask", "dicomDescription", "dicomFile"]
+  "providerExcludedKinds": ["dicomStudy", "dicomSeries", "dicomFinding", "dicomMask", "dicomDescription", "dicomExplanation", "dicomAnalysis", "dicomEvent", "dicomFact", "dicomHypothesis", "dicomFile"]
 }
 ```
 
@@ -2098,8 +2098,12 @@ are off; `version` grows on every switch, so a consumer polls one number.
 whose documents must not go to a model provider. A client that sends search
 results to a model should leave these documents out. The field is absent with
 `MDDB_DICOM_EMBED=true` ([DICOM.md](DICOM.md#embedding-reranking-and-chat-providers)).
-`dicomDescribe: true` is present while
-[`POST /v1/dicom/describe`](#medical-imaging-v1dicom) can be used.
+`dicomLocate`, `dicomReview`, `dicomNovelty` and `dicomReport` are present and `true` while the `dicom` module
+of this server can find organs, review masks, compare regions by vectors and report on a study.
+`dicomSpine`, `dicomAorta`, `dicomBody`, `dicomWall`, `dicomBowel` and `dicomVessels` say the same of the [analyses](DICOM.md#spine-aorta-and-body) of the spine, the aorta, the body, the abdominal wall, the bowel and the vessels.
+`dicomEvents` says it of [clinical events and the history](DICOM.md#history-of-a-subject), `dicomFacts` of [patient facts](DICOM.md#patient-facts), `dicomCard` of the [patient card](DICOM.md#patient-card) with notes and results of other examinations, and `dicomHypotheses` of the [comparison of explanations](DICOM.md#comparing-explanations).
+`dicomDescribe: true` and `dicomExplain: true` are present while
+[`POST /v1/dicom/describe` and `POST /v1/dicom/explain`](#medical-imaging-v1dicom) can be used.
 
 #### PUT /v1/features/{name}
 
@@ -3608,15 +3612,16 @@ curl -s -X PUT http://localhost:11023/v1/extract/process \
 
 Off by default: enable the `dicom` module at `PUT /v1/features/dicom` or on the panel's Features page.
 
-Five routes read imported CT and X-ray studies (DICOM) and need `read` on the
-collection; `segment`, `mask` and `describe` store something and need `write`.
+These routes read imported CT and X-ray studies (DICOM) and need `read` on the
+collection; `segment`, `mask` and `describe` store something and need `write`,
+and so do the changes of `events`, and `spine`, `aorta`, `body` and `hypotheses` when they store something.
 On a server without authentication the routes answer `403`, unless
 `MDDB_DICOM_ALLOW_NO_AUTH=true`, which does not apply to `describe`; the other settings are in
 [config.md](config.md#medical-imaging-dicom). How to import studies and read
 the results is in [DICOM.md](DICOM.md); the answers, limits and error statuses
-are in [DICOM-API.md](DICOM-API.md). All but `surface`, `mask` and `describe` are also
+are in [DICOM-API.md](DICOM-API.md). All but `collections`, `surface`, `region`, `mask`, `describe`, `explain`, `events`, `references` and the two lists under `hypotheses` are also
 MCP tools ([MCP.md](MCP.md#medical-imaging)). The results are measurements and
-images for a person to interpret; they are not a diagnosis.
+images for a clinician to interpret; they are not a diagnosis.
 
 A series is named by its key, `dicom/{studyUid}/{seriesUid}`, which the
 timeline lists. Slices, rows and columns count from 0, and a range includes
@@ -3624,8 +3629,11 @@ its start and leaves out its end.
 
 Ordinary writes such as `/v1/add` and `/v1/update` get `409` when they change
 metadata that [describes the images](DICOM.md#documents-and-queries) in a
-study, series, mask or description document. A batch lists such documents in
+study, series, mask, description, event or calculation document. A batch lists such documents in
 `errors` and writes the others.
+
+**`GET /v1/dicom/collections`** lists the collections with imaging studies the
+caller may read, by name, each with its number of studies and `canWrite`.
 
 **`GET /v1/dicom/timeline`** lists the studies of one subject by date, oldest
 first, with the series of each study, their technical data, findings, masks
@@ -3665,7 +3673,8 @@ curl -s -X POST http://localhost:11023/v1/dicom/measure \
 **`POST /v1/dicom/compare`** puts the series of one subject in order of date
 and reports how the measured values changed since the previous date and since
 the baseline. Name the subject, body part and modality, or list the `series`.
-With `label`, the masks with that label are compared. The answer says which
+With `label`, the masks with that label are compared, and the answer shows where
+their outlines grew or shrank. It says which
 series cannot be compared, and why, and lists the changes a person should
 review.
 
@@ -3678,20 +3687,89 @@ curl -s -X POST http://localhost:11023/v1/dicom/compare \
 **`GET /v1/dicom/surface`** returns a 3D surface around a `mask`, or around
 the voxels from `huMin` to `huMax`, as a binary glTF file (`.glb`), which common 3D viewers
 open. `box` limits it to a part of the volume and `maxTriangles` its size.
+`reference`, a mask of the same organ on another date, moves it onto that one.
 
 ```bash
 curl -s 'http://localhost:11023/v1/dicom/surface?collection=imaging&key=dicom/2.25.1001/2.25.2001&huMin=300&huMax=3071' \
   -H 'Authorization: Bearer mddb_live_…' -o surface.glb
 ```
 
-**`POST /v1/dicom/segment`** grows a region from seed voxels over connected
-voxels in a range of values, measures it and stores it as a mask of the
-series. The mask is a candidate for a person to review.
+**`GET /v1/dicom/region`** returns a box around a `mask`, sampled in equal cubes
+along the axes of the patient. With the same `reference`, the boxes of several
+dates match sample by sample.
+
+```bash
+curl -s 'http://localhost:11023/v1/dicom/region?collection=imaging&key=dicom/2.25.1001/2.25.2001&mask=dicom/2.25.1001/2.25.2001/masks/left-kidney' \
+  -H 'Authorization: Bearer mddb_live_…' -D - -o region.raw
+```
+
+**`POST /v1/dicom/segment`** marks a structure in a CT series, measures it and
+stores it as a mask. With `organ` the server finds the `liver`, the `spleen`, the
+`leftKidney`, the `rightKidney` or the `gallbladder` in a scan of the abdomen, or refuses with a
+reason. With `seeds` it grows a region over connected voxels in a range of
+values, and with `focus` it extracts a dense focus from a review. The mask is a
+candidate for a person to review.
 
 ```bash
 curl -s -X POST http://localhost:11023/v1/dicom/segment \
   -H 'Authorization: Bearer mddb_live_…' -H 'Content-Type: application/json' \
   -d '{"collection":"imaging","key":"dicom/2.25.1001/2.25.2001","label":"Left kidney","seeds":[{"slice":120,"row":310,"column":350}],"huMin":20,"huMax":220}'
+```
+
+**`POST /v1/dicom/review`** measures a mask and lists places for a clinician to
+look at: parts of another density, dense foci such as possible stones, a low
+density of the liver, and changes between the dates. Every measurement comes with its
+error. With `novelty` it also
+lists regions unlike the rest of the organ, earlier dates or other subjects.
+Each entry is a suggestion to confirm, with its reasons
+([what it can show](DICOM.md#reviewing-a-structure)).
+
+```bash
+curl -s -X POST http://localhost:11023/v1/dicom/review \
+  -H 'Authorization: Bearer mddb_live_…' -H 'Content-Type: application/json' \
+  -d '{"collection":"imaging","key":"dicom/2.25.1001/2.25.2001","mask":"dicom/2.25.1001/2.25.2001/masks/left-kidney"}'
+```
+
+**`POST /v1/dicom/spine`**, **`/v1/dicom/aorta`** and **`/v1/dicom/body`** measure
+a whole CT series without a mask: heights, disc spaces and alignment of the spine;
+diameters, length and calcium of the aorta; circumference, fat and muscles of the
+trunk. What reaches a limit is marked for a clinician to assess. A series that does
+not allow a reliable measurement is refused with `422` and a `reason`.
+The server stores the result and answers the next request from it
+([what is measured](DICOM.md#spine-aorta-and-body)).
+**`POST /v1/dicom/wall`**, **`/v1/dicom/bowel`** and **`/v1/dicom/vessels`** work the
+same way and list places to look at in the
+[abdominal wall](DICOM.md#the-abdominal-wall), the
+[bowel](DICOM.md#reviewing-the-bowel) and the [vessels](DICOM.md#vessels). Their
+answers say what was not assessed.
+
+```bash
+curl -s -X POST http://localhost:11023/v1/dicom/spine \
+  -H 'Authorization: Bearer mddb_live_…' -H 'Content-Type: application/json' \
+  -d '{"collection":"imaging","key":"dicom/2.25.1001/2.25.2001"}'
+```
+
+**`POST /v1/dicom/spine/compare`**, **`/v1/dicom/aorta/compare`**,
+**`/v1/dicom/body/compare`**, **`/v1/dicom/wall/compare`**,
+**`/v1/dicom/bowel/compare`** and **`/v1/dicom/vessels/compare`** measure two series of
+one subject and report what changed.
+
+```bash
+curl -s -X POST http://localhost:11023/v1/dicom/aorta/compare \
+  -H 'Authorization: Bearer mddb_live_…' -H 'Content-Type: application/json' \
+  -d '{"collection":"imaging","beforeKey":"dicom/2.25.1001/2.25.2001","afterKey":"dicom/2.25.1003/2.25.2003"}'
+```
+
+**`GET /v1/dicom/report`** puts everything measured about a study into one
+answer: the organs, the findings with the decisions about them, the analyses of
+a whole series where they were made, and the changes since earlier dates.
+`measureMissing=true` first makes those at the dates where that was not done. `format=text` gives plain text, and
+`deidentify=true` leaves out keys, subject and dates
+([what it holds](DICOM.md#study-report)).
+
+```bash
+curl -s 'http://localhost:11023/v1/dicom/report?collection=imaging&study=dicom/2.25.1001&deidentify=true' \
+  -H 'Authorization: Bearer mddb_live_…'
 ```
 
 **`POST /v1/dicom/mask`** stores masks made by another program, from a label
@@ -3716,6 +3794,78 @@ curl -s -X POST http://localhost:11023/v1/dicom/describe \
   -H 'Authorization: Bearer mddb_live_…' -H 'Content-Type: application/json' \
   -d '{"collection":"imaging","key":"dicom/2.25.1001/2.25.2001","count":8,"language":"en"}'
 ```
+
+**`POST /v1/dicom/explain`** sends the measured results of a study to the same
+model and stores the text it returns as a draft that explains them to the
+patient. A clinician edits the draft and releases it with
+**`POST /v1/dicom/explain/approve`**. **`GET /v1/dicom/explanations`** lists the
+explanations of a study; a caller who may only read gets the approved ones
+([what is sent](DICOM.md#explanation-for-the-patient)).
+
+```bash
+curl -s -X POST http://localhost:11023/v1/dicom/explain \
+  -H 'Authorization: Bearer mddb_live_…' -H 'Content-Type: application/json' \
+  -d '{"collection":"imaging","key":"dicom/2.25.1001","language":"en","readingLevel":"simple"}'
+```
+
+**`GET /v1/dicom/events`** lists the clinical events of a subject, such as a
+treatment or a laboratory value. **`POST /v1/dicom/events/add`**,
+**`/v1/dicom/events/update`** and **`/v1/dicom/events/delete`** change them
+([fields](DICOM-API.md#clinical-events)).
+
+```bash
+curl -s -X POST http://localhost:11023/v1/dicom/events/add \
+  -H 'Authorization: Bearer mddb_live_…' -H 'Content-Type: application/json' \
+  -d '{"collection":"imaging","subjectId":"SUBJ-001","date":"2023-05-12","kind":"shockWave","side":"left","organ":"kidney"}'
+```
+
+**`GET /v1/dicom/facts`** lists facts about a patient, such as the height and the year of
+birth, with their source. **`GET /v1/dicom/facts/needed`** lists the missing ones and
+what a report cannot calculate without them. **`POST /v1/dicom/facts/set`** and
+**`/v1/dicom/facts/delete`** change them ([fields](DICOM-API.md#patient-facts)).
+
+```bash
+curl -s -X POST http://localhost:11023/v1/dicom/facts/set \
+  -H 'Authorization: Bearer mddb_live_…' -H 'Content-Type: application/json' \
+  -d '{"collection":"imaging","subjectId":"SUBJ-001","facts":[{"fact":"patientHeightM","date":"2024-05-01","value":1.65}]}'
+```
+
+**`GET /v1/dicom/history`** puts the studies, events, decisions and stored
+calculations of a subject in order of date, with each organ and finding over the
+studies. It measures nothing. `deidentify=true` leaves out keys, the subject, dates,
+notes and user names ([what it holds](DICOM.md#history-of-a-subject)).
+
+```bash
+curl -s 'http://localhost:11023/v1/dicom/history?collection=imaging&subjectId=SUBJ-001' \
+  -H 'Authorization: Bearer mddb_live_…'
+```
+
+**`GET /v1/dicom/card`** gives the same as a patient card: facts, studies with their
+measurements and notes, events, and the results of other examinations by type with
+their values over time ([what it holds](DICOM.md#patient-card)). Results and notes are
+[clinical events](DICOM-API.md#clinical-events) of the kinds `result` and `note`.
+
+```bash
+curl -s 'http://localhost:11023/v1/dicom/card?collection=imaging&subjectId=SUBJ-001' \
+  -H 'Authorization: Bearer mddb_live_…'
+```
+
+**`POST /v1/dicom/hypotheses`** compares the explanations for a dense focus that is
+seen again after a treatment. Every input is `published`, `measured` or `assumed`, and
+the assumed ones come from the clinician. The result is a calculation for a clinician
+to assess and not a diagnosis ([how it works](DICOM.md#comparing-explanations)).
+**`GET /v1/dicom/hypotheses/stored`** lists stored calculations, and
+**`GET /v1/dicom/hypotheses/scenarios`** the inputs each scenario needs.
+
+```bash
+curl -s -X POST http://localhost:11023/v1/dicom/hypotheses \
+  -H 'Authorization: Bearer mddb_live_…' -H 'Content-Type: application/json' \
+  -d '{"collection":"imaging","subjectId":"SUBJ-001","focus":{"mask":"dicom/2.25.1003/2.25.2003/masks/left-kidney","centre":{"slice":40,"row":210,"column":310}}}'
+```
+
+**`GET /v1/dicom/references`** lists the published reference values that the review, the
+analyses and the report set beside their measurements
+([how to read them](DICOM.md#published-reference-values)).
 
 ---
 

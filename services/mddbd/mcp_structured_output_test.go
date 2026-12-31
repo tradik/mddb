@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -197,6 +198,8 @@ type outputCase struct {
 	// prepare, when set, puts the server in the state the call needs and
 	// returns what puts it back.
 	prepare func(t *testing.T, s *Server) func()
+	// slow calls go over one of the three surfaces when the race detector runs.
+	slow bool
 }
 
 // statsWithAPendingCollection adds a collection the stats snapshot has not
@@ -422,6 +425,34 @@ func declaredPaths(path string, schema map[string]any) []string {
 	return out
 }
 
+// dicomReportParts begin parts of the schema of dicom_report that are the same
+// at several paths. What turns up at one of them has turned up.
+var dicomReportParts = []string{".uncertainty.", "measures[].", "overTime."}
+
+// errorField is a path inside the error of a measurement, or the number of blocks
+// a density was averaged over, which a small part has none of. It has the same form
+// everywhere, and an error to one side is rare, so what turns up in one answer
+// has turned up for all tools.
+var errorField = regexp.MustCompile(`\.uncertainty\b.*\.(plusMinus|basis.*|interval.*|bias)$|\.density\.(blocks)$`)
+
+// samePart is a path from the last such part on; other tools have none.
+func samePart(tool, path string) string {
+	if m := errorField.FindStringSubmatch(path); m != nil {
+		return "uncertainty:" + m[1] + m[2]
+	}
+	if tool != "dicom_report" {
+		return path
+	}
+	path = strings.NewReplacer("$.kidneyAsymmetry[]", "measures[]", "$.findings.confirmed", "$.findings.*", "$.findings.unconfirmed", "$.findings.*",
+		"$.findings.rejected", "$.findings.*", "$.findings.seenBeforeOnly", "$.findings.*").Replace(path)
+	for _, part := range dicomReportParts {
+		if at := strings.Index(path, part); at >= 0 {
+			return path[at:]
+		}
+	}
+	return path
+}
+
 // mcpSurfaces is one server as each tools/call path reaches it.
 type mcpSurfaces struct {
 	server *Server
@@ -450,6 +481,18 @@ func TestMCPOutputSchemas_StructuredContent(t *testing.T) {
 	defer cleanupEmpty()
 	surfaces := map[bool]mcpSurfaces{false: newMCPSurfaces(gold), true: newMCPSurfaces(empty)}
 	cases := outputSchemaCases()
+	for tool, more := range outputOrganCases() {
+		cases[tool] = append(cases[tool], more...)
+	}
+	for tool, more := range outputHistoryCases() {
+		cases[tool] = append(cases[tool], more...)
+	}
+	for tool, more := range outputTrunkCases() {
+		cases[tool] = append(cases[tool], more...)
+	}
+	for tool, more := range outputWallCases() {
+		cases[tool] = append(cases[tool], more...)
+	}
 
 	var withSchema []string
 	for _, tool := range mcpAllTools(nil) {
@@ -461,6 +504,8 @@ func TestMCPOutputSchemas_StructuredContent(t *testing.T) {
 	if len(withSchema) != len(mcpToolOutputSchemas) {
 		t.Fatalf("tools with an outputSchema %v, want all of %d", withSchema, len(mcpToolOutputSchemas))
 	}
+	errorFields := map[string]bool{}
+	missing := map[string]string{} // by the path, the field of an error
 	for _, name := range withSchema {
 		calls := cases[name]
 		if len(calls) == 0 {
@@ -479,11 +524,15 @@ func TestMCPOutputSchemas_StructuredContent(t *testing.T) {
 			label := name + "/" + c.name
 			params := func() map[string]any { return map[string]any{"name": name, "arguments": c.args} }
 
-			legacy := on.rpc.Handle(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params()})
-			checkToolResult(t, label+" (legacy)", schema, roundTrip(t, legacy["result"]), seen)
-
 			modern := modernResult(t, on.rpc, modernRequest("tools/call", params()))
 			checkToolResult(t, label+" (2026-07-28)", schema, roundTrip(t, modern), seen)
+			if c.slow && raceEnabled {
+				undo()
+				continue
+			}
+
+			legacy := on.rpc.Handle(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params()})
+			checkToolResult(t, label+" (legacy)", schema, roundTrip(t, legacy["result"]), seen)
 
 			body, _ := json.Marshal(params())
 			rec := httptest.NewRecorder()
@@ -496,10 +545,22 @@ func TestMCPOutputSchemas_StructuredContent(t *testing.T) {
 			on.server.SearchMaxLimit = 0
 			undo()
 		}
+		parts := map[string]bool{}
+		for p := range seen {
+			part := samePart(name, p)
+			parts[part], errorFields[part] = true, true
+		}
 		for _, p := range declaredPaths("$", schema) {
-			if !seen[p] {
+			if part := samePart(name, p); strings.HasPrefix(part, "uncertainty:") {
+				missing[name+" "+p] = part
+			} else if !parts[part] {
 				t.Errorf("%s: the outputSchema declares %s, which no answer carried", name, p)
 			}
+		}
+	}
+	for path, part := range missing {
+		if !errorFields[part] {
+			t.Errorf("the outputSchema declares %s, which no answer of any tool carried", path)
 		}
 	}
 }

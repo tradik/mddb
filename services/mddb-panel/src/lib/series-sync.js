@@ -29,6 +29,12 @@ function overlap(a, b) {
   return fromA <= toB && fromB <= toA;
 }
 
+/** Each way of matching positions, in words. */
+export const SYNC_RULES = {
+  millimetres: 'Matched by slice position in millimetres: the series share a frame of reference and a grid.',
+  relative: 'Matched by share of the scanned range only. The series do not share a frame of reference and a grid, so the same place in the body can lie elsewhere.',
+};
+
 /** `millimetres` or `relative`: how positions of two series are matched. */
 export function syncRule(seriesA, volumeA, seriesB, volumeB) {
   const sameFrame = Boolean(seriesA.frameOfReferenceUid) && seriesA.frameOfReferenceUid === seriesB.frameOfReferenceUid;

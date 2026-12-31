@@ -1,8 +1,9 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
+import { CONFIG_PATH, viewerConfig } from './viewer-config.js'
 
-// The imaging interface has one source, the panel's: `@panel/…` is a file of
+// The imaging logic without a look of its own has one source, the panel's: `@panel/…` is a file of
 // services/mddb-panel/src. A checkout and the Docker build keep the two
 // services side by side.
 const panelSrc = path.resolve(import.meta.dirname, '../mddb-panel/src')
@@ -14,9 +15,18 @@ const proxy = {
   },
 }
 
+// The settings server.js gives in production.
+const answerConfig = ({ middlewares }) => {
+  middlewares.use(CONFIG_PATH, (_req, res) => {
+    res.setHeader('Content-Type', 'application/json')
+    res.end(JSON.stringify(viewerConfig(process.env)))
+  })
+}
+const settings = { name: 'viewer-config', configureServer: answerConfig, configurePreviewServer: answerConfig }
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), settings],
   resolve: {
     alias: { '@panel': panelSrc },
     // The shared files take their packages from this app's node_modules. That

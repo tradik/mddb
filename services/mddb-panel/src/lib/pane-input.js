@@ -56,7 +56,7 @@ function keyAction(event, pane) {
 }
 
 /** What a drag from `start` by `dx`, `dy` pixels does, by tool. */
-const DRAGS = {
+export const DRAGS = {
   crosshair: (pane, start, _travel, point) => pane.pointTo(point),
   scroll: (pane, start, { dy }) => pane.moveTo(start.index + Math.round(dy / SCROLL_STEP)),
   window: (pane, start, travel) => start.window && pane.setWindow(draggedWindow(start.window, travel)),
@@ -64,15 +64,22 @@ const DRAGS = {
   pan: (pane, start, travel) => pane.setView(panned(start.view, travel, pane.area)),
 };
 
+/** What a tool does where a drag begins. */
+export const PRESSES = { crosshair: (pane, point) => pane.pointTo(point) };
+
 /**
  * Connects `element` to the pane that `current()` returns: its state (`tool`,
  * `index`, `last`, `view`, `area`, `window`) and what can be done with it
  * (`moveTo`, `pointTo`, `setView`, `setWindow`, `setTool`, and, when they are
  * available, `toggleOnly` and `mark`).
  *
+ * An app with tools of its own passes them in `options`: `drags` by tool, in
+ * the form of DRAGS, `presses` with what a tool does at the first point of a
+ * drag, and `keys`, which gives the action of a key or undefined.
+ *
  * @returns {() => void} disconnects it again
  */
-export function attachPaneInput(element, current) {
+export function attachPaneInput(element, current, { drags = DRAGS, presses = PRESSES, keys = keyAction } = {}) {
   let drag = null;
   let travelled = 0;
   const pointOf = (event) => {
@@ -101,12 +108,12 @@ export function attachPaneInput(element, current) {
       element.setPointerCapture(event.pointerId);
       const point = pointOf(event);
       drag = { id: event.pointerId, tool: pane.tool, point, index: pane.index, view: pane.view, window: pane.window };
-      if (pane.tool === 'crosshair') pane.pointTo(point);
+      presses[pane.tool]?.(pane, point);
     },
     pointermove(event) {
       if (!drag || drag.id !== event.pointerId) return;
       const point = pointOf(event);
-      DRAGS[drag.tool](current(), drag, { dx: point.x - drag.point.x, dy: point.y - drag.point.y }, point);
+      drags[drag.tool]?.(current(), drag, { dx: point.x - drag.point.x, dy: point.y - drag.point.y }, point);
     },
     pointerup(event) {
       if (drag?.id === event.pointerId) drag = null;
@@ -115,7 +122,7 @@ export function attachPaneInput(element, current) {
       handlers.pointerup(event);
     },
     keydown(event) {
-      const action = keyAction(event, current());
+      const action = keys(event, current());
       if (!action) return;
       event.preventDefault();
       action();

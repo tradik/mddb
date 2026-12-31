@@ -36,14 +36,16 @@ type candidates struct {
 	box     Box
 	values  valueRange
 	padding *int16
-	raw     []int16
+	// within has the voxels that may be in the set; nil lets all in.
+	within *Mask
+	raw    []int16
 	// paddingExcluded is true once a voxel was left out only because it holds
 	// the padding value.
 	paddingExcluded bool
 }
 
 func (c *candidates) build(ctx context.Context, slice int) (plane, error) {
-	if !c.box.Slices.contains(slice) {
+	if !c.box.Slices.contains(slice) || c.within != nil && c.within.planes[slice] == nil {
 		return nil, nil
 	}
 	if err := readSlice(ctx, c.reader, slice, c.raw); err != nil {
@@ -63,6 +65,9 @@ func (c *candidates) build(ctx context.Context, slice int) (plane, error) {
 			}
 			c.set(out, row, c.box.Columns.Start+i)
 		}
+	}
+	if c.within != nil {
+		out.keep(c.within.planes[slice])
 	}
 	return out.orNil(), nil
 }

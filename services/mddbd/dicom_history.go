@@ -9,7 +9,7 @@ import (
 )
 
 // Every version of a document stays in its history. An import on a server
-// that keeps no identifiers, or no descriptions, replaces a document that has
+// that keeps no identifiers, demographics or descriptions, replaces a document that has
 // them; this removes the earlier versions, which would still have them.
 
 // withheldMeta are the metadata keys the settings of the server leave out.
@@ -17,6 +17,9 @@ func (im *dicomImport) withheldMeta() []string {
 	var keys []string
 	if !im.s.Dicom.KeepIdentifiers {
 		keys = append(keys, dicomMetaPatientName, dicomMetaPatientID, dicomMetaPatientBirthDate)
+	}
+	if !im.s.Dicom.KeepDemographics {
+		keys = append(keys, dicomDemographicKeys...)
 	}
 	if !im.s.Dicom.KeepDescriptions {
 		keys = append(keys, dicomMetaDescription)

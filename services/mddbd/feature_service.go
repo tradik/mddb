@@ -25,8 +25,13 @@ func (s *Server) featureEnabled(name string) bool { return s.Features.Enabled(na
 // FeaturesList describes every module, with the store's version.
 func (s *Server) FeaturesList() featureList {
 	_, describeErr := s.describingModel()
+	_, segmenterErr := s.segmenter()
+	imaging := s.featureEnabled(FeatureDicom)
 	return featureList{Features: s.Features.List(), Version: s.Features.Version(), ProviderExcludedKinds: s.providerExcludedKinds(),
-		DicomDescribe: describeErr == nil}
+		DicomDescribe: describeErr == nil, DicomExplain: describeErr == nil, DicomLocate: imaging, DicomReview: imaging, DicomNovelty: imaging, DicomReport: imaging,
+		DicomSpine: imaging, DicomAorta: imaging, DicomBody: imaging, DicomWall: imaging, DicomBowel: imaging, DicomVessels: imaging,
+		DicomEvents: imaging, DicomFacts: imaging, DicomCard: imaging, DicomAttachments: imaging, DicomHypotheses: imaging,
+		DicomSegmenter: segmenterErr == nil, DicomStoneFacts: imaging, DicomReferences: imaging}
 }
 
 // SetFeature switches a module on or off, recording who did it, and returns

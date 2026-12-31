@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"mddb/internal/stats"
 )
 
 // Contrast says whether a contrast agent was recorded for a series.
@@ -75,6 +77,9 @@ type Measurements struct {
 	VolumeMm3 *float64 `json:"volumeMm3,omitempty"`
 	// Scalars are optional named values such as "mean", "sd" or "p95".
 	Scalars map[string]float64 `json:"scalars,omitempty"`
+	// Errors are the uncertainties of values, by the ID of the measure. A value
+	// without one is compared as if it were exact.
+	Errors map[string]*stats.Uncertainty `json:"errors,omitempty"`
 }
 
 // Series describes one time point. A zero or non-finite number and an empty

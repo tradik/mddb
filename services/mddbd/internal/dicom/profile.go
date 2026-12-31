@@ -58,7 +58,7 @@ var technicalNames = func() map[string]bool {
 // only as a yes or no.
 var withheldNames = map[string]bool{
 	"PatientName": true, "PatientID": true, "IssuerOfPatientID": true, "ContrastBolusAgent": true, "PatientBirthDate": true, "PatientSex": true,
-	"PatientAge": true, "AccessionNumber": true, "InstitutionName": true, "ReferringPhysicianName": true,
+	"PatientAge": true, "PatientSize": true, "PatientWeight": true, "AccessionNumber": true, "InstitutionName": true, "ReferringPhysicianName": true,
 }
 
 // profileName returns the keyword of a profile attribute, "" for others.

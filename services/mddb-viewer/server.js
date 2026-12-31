@@ -4,6 +4,7 @@ import express from 'express';
 import { createProxyMiddleware } from 'http-proxy-middleware';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
+import { CONFIG_PATH, viewerConfig } from './viewer-config.js';
 
 const distDir = join(dirname(fileURLToPath(import.meta.url)), 'dist');
 
@@ -35,6 +36,10 @@ app.use((_req, res, next) => {
     'X-Content-Type-Options': 'nosniff',
   });
   next();
+});
+
+app.get(CONFIG_PATH, (_req, res) => {
+  res.set('Cache-Control', 'no-store').json(viewerConfig(process.env));
 });
 
 app.use(express.static(distDir));

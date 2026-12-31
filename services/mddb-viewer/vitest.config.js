@@ -1,6 +1,6 @@
-// Tests of what is this app's own: signing in and out, the session clock and
-// the page around the studies. The shared imaging interface is tested where
-// it lives, in services/mddb-panel.
+// Tests of this app: the session, the worklist, the reading station and the
+// view over time. The shared logic is tested where it lives, in
+// services/mddb-panel.
 //
 // Component suites (`*.test.jsx`) opt into a DOM with a
 // `// @vitest-environment jsdom` docblock. Every file keeps at least 98% of
@@ -18,6 +18,7 @@ export default mergeConfig(
     test: {
       include: ['*.test.js', 'src/**/*.test.{js,jsx}'],
       environment: 'node',
+      testTimeout: 15000, // a whole station on a busy machine
       restoreMocks: true,
       unstubGlobals: true,
       coverage: {

@@ -1,0 +1,179 @@
+[
+  {
+    "id": "tripleD2015",
+    "name": "Triple D score",
+    "treatment": "shock wave lithotripsy",
+    "outcome": "stone free after a single session",
+    "criteria": [
+      {"measure": "ellipsoidVolumeMm3", "below": 150},
+      {"measure": "meanDensityHu", "below": 600},
+      {"measure": "skinToStoneMm", "below": 120}
+    ],
+    "scoring": "count",
+    "rates": [
+      {"score": 0, "percent": 21.4},
+      {"score": 1, "percent": 41.3},
+      {"score": 2, "percent": 78.7},
+      {"score": 3, "percent": 96.1}
+    ],
+    "population": {
+      "patients": 133,
+      "description": "Patients treated from 2011 to 2014 at one centre who had a CT before; 76 of the 133 were stone free. The abstract gives no limits of stone size or place."
+    },
+    "citation": {
+      "authors": "Tran TY, McGillen K, Cone EB, Pareek G",
+      "title": "Triple D Score is a reportable predictor of shockwave lithotripsy stone-free rates",
+      "journal": "J Endourol", "year": 2015, "volume": "29(2)", "pages": "226-230",
+      "doi": "10.1089/end.2014.0212", "pmid": "25046472"
+    },
+    "checkedAgainst": "abstract"
+  },
+  {
+    "id": "tripleD2019",
+    "name": "Triple D score, renal stones of 10 to 20 mm",
+    "treatment": "shock wave lithotripsy",
+    "outcome": "complete clearance 3 months after the last session",
+    "criteria": [
+      {"measure": "ellipsoidVolumeMm3", "below": 150},
+      {"measure": "meanDensityHu", "below": 600},
+      {"measure": "skinToStoneMm", "below": 120}
+    ],
+    "scoring": "count",
+    "rates": [
+      {"score": 0, "percent": 40.0},
+      {"score": 1, "percent": 51.9},
+      {"score": 2, "percent": 73.0},
+      {"score": 3, "percent": 100.0}
+    ],
+    "population": {
+      "patients": 226, "minDiameterMm": 10, "maxDiameterMm": 20,
+      "description": "Consecutive patients in Japan with kidney stones of 10 to 20 mm; 124 of the 226 were stone free."
+    },
+    "citation": {
+      "authors": "Ichiyanagi O, Fukuhara H, Kurokawa M, Izumi T, Suzuki H, Naito S, Nishida H, Kato T, Tsuchiya N",
+      "title": "Reinforcement of the Triple D score with simple addition of the intrarenal location for the prediction of the stone-free rate after shockwave lithotripsy for renal stones 10-20 mm in diameter",
+      "journal": "Int Urol Nephrol", "year": 2019, "volume": "51(2)", "pages": "239-245",
+      "doi": "10.1007/s11255-018-02066-1", "pmid": "30604235"
+    },
+    "checkedAgainst": "abstract"
+  },
+  {
+    "id": "quadrupleD2019",
+    "name": "Quadruple D score, renal stones of 10 to 20 mm",
+    "treatment": "shock wave lithotripsy",
+    "outcome": "complete clearance 3 months after the last session",
+    "criteria": [
+      {"measure": "ellipsoidVolumeMm3", "below": 150},
+      {"measure": "meanDensityHu", "below": 600},
+      {"measure": "skinToStoneMm", "below": 120},
+      {"measure": "lowerThird", "below": 0.5}
+    ],
+    "scoring": "count",
+    "rates": [
+      {"score": 0, "percent": 0.0},
+      {"score": 1, "percent": 37.9},
+      {"score": 2, "percent": 54.5},
+      {"score": 3, "percent": 84.4},
+      {"score": 4, "percent": 100.0}
+    ],
+    "population": {
+      "patients": 226, "minDiameterMm": 10, "maxDiameterMm": 20,
+      "description": "Consecutive patients in Japan with kidney stones of 10 to 20 mm; 124 of the 226 were stone free."
+    },
+    "citation": {
+      "authors": "Ichiyanagi O, Fukuhara H, Kurokawa M, Izumi T, Suzuki H, Naito S, Nishida H, Kato T, Tsuchiya N",
+      "title": "Reinforcement of the Triple D score with simple addition of the intrarenal location for the prediction of the stone-free rate after shockwave lithotripsy for renal stones 10-20 mm in diameter",
+      "journal": "Int Urol Nephrol", "year": 2019, "volume": "51(2)", "pages": "239-245",
+      "doi": "10.1007/s11255-018-02066-1", "pmid": "30604235"
+    },
+    "checkedAgainst": "abstract"
+  },
+  {
+    "id": "tripleD2022",
+    "name": "Triple D score, renal stones of 1 to 2 cm, prospective",
+    "treatment": "shock wave lithotripsy",
+    "outcome": "stone free on a plain radiograph 3 weeks after a single session",
+    "criteria": [
+      {"measure": "ellipsoidVolumeMm3", "below": 150},
+      {"measure": "meanDensityHu", "below": 600},
+      {"measure": "skinToStoneMm", "below": 120}
+    ],
+    "scoring": "count",
+    "rates": [
+      {"score": 0, "percent": 38.46, "successes": 5, "patients": 13},
+      {"score": 1, "percent": 63.52, "successes": 54, "patients": 85},
+      {"score": 2, "percent": 75.0, "successes": 15, "patients": 20},
+      {"score": 3, "percent": 100.0, "successes": 2, "patients": 2}
+    ],
+    "population": {
+      "patients": 120, "minDiameterMm": 10, "maxDiameterMm": 20, "minAgeYears": 18,
+      "description": "Adults at one centre in eastern India with a first session for a renal stone of 1 to 2 cm, without staghorn stones, diverticular stones or obstruction."
+    },
+    "citation": {
+      "authors": "Sengupta S, Basu S, Ghosh K",
+      "title": "A prospective observational study on the predictability of Triple-D score versus Quadruple-D score in the success rate of extracorporeal shock wave lithotripsy of renal stones 1-2 cm in diameter",
+      "journal": "Urol Ann", "year": 2022, "volume": "14(1)", "pages": "37-42",
+      "doi": "10.4103/UA.UA_1_21", "pmid": "35197701"
+    },
+    "checkedAgainst": "fullText"
+  },
+  {
+    "id": "quadrupleD2022",
+    "name": "Quadruple D score, renal stones of 1 to 2 cm, prospective",
+    "treatment": "shock wave lithotripsy",
+    "outcome": "stone free on a plain radiograph 3 weeks after a single session",
+    "criteria": [
+      {"measure": "ellipsoidVolumeMm3", "below": 150},
+      {"measure": "meanDensityHu", "below": 600},
+      {"measure": "skinToStoneMm", "below": 120},
+      {"measure": "lowerThird", "below": 0.5}
+    ],
+    "scoring": "count",
+    "rates": [
+      {"score": 0, "percent": 0.0, "successes": 0, "patients": 5},
+      {"score": 1, "percent": 45.83, "successes": 11, "patients": 24},
+      {"score": 2, "percent": 68.05, "successes": 49, "patients": 72},
+      {"score": 3, "percent": 82.35, "successes": 14, "patients": 17},
+      {"score": 4, "percent": 100.0, "successes": 2, "patients": 2}
+    ],
+    "population": {
+      "patients": 120, "minDiameterMm": 10, "maxDiameterMm": 20, "minAgeYears": 18,
+      "description": "Adults at one centre in eastern India with a first session for a renal stone of 1 to 2 cm, without staghorn stones, diverticular stones or obstruction."
+    },
+    "citation": {
+      "authors": "Sengupta S, Basu S, Ghosh K",
+      "title": "A prospective observational study on the predictability of Triple-D score versus Quadruple-D score in the success rate of extracorporeal shock wave lithotripsy of renal stones 1-2 cm in diameter",
+      "journal": "Urol Ann", "year": 2022, "volume": "14(1)", "pages": "37-42",
+      "doi": "10.4103/UA.UA_1_21", "pmid": "35197701"
+    },
+    "checkedAgainst": "fullText"
+  },
+  {
+    "id": "attenuationAndDistance2008",
+    "name": "Groups by density and skin-to-stone distance",
+    "treatment": "shock wave lithotripsy",
+    "outcome": "stone free or fragments under 5 mm on a radiograph 2 weeks after the first session",
+    "criteria": [
+      {"measure": "meanDensityHu", "below": 900},
+      {"measure": "skinToStoneMm", "below": 90}
+    ],
+    "scoring": "combination",
+    "rates": [
+      {"met": ["meanDensityHu", "skinToStoneMm"], "percent": 91},
+      {"met": ["meanDensityHu"], "percent": 79},
+      {"met": ["skinToStoneMm"], "percent": 58},
+      {"met": [], "percent": 41}
+    ],
+    "population": {
+      "patients": 111, "minDiameterMm": 5, "maxDiameterMm": 20, "solitary": true,
+      "description": "Patients at one centre in Canada with a first treatment of a single renal stone of 5 to 20 mm. The abstract does not say how the distance to the skin was measured."
+    },
+    "citation": {
+      "authors": "Perks AE, Schuler TD, Lee J, Ghiculete D, Chung DG, D'A Honey RJ, Pace KT",
+      "title": "Stone attenuation and skin-to-stone distance on computed tomography predicts for stone fragmentation by shock wave lithotripsy",
+      "journal": "Urology", "year": 2008, "volume": "72(4)", "pages": "765-769",
+      "doi": "10.1016/j.urology.2008.05.046", "pmid": "18674803"
+    },
+    "checkedAgainst": "abstract"
+  }
+]

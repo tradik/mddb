@@ -24,13 +24,16 @@ type dicomSurfaceRequest struct {
 	// Mask is the key of a mask of the series: the surface is that of its
 	// voxels, and HuMin and HuMax are not used.
 	Mask string
+	// Reference is the key of the same organ's mask in another study; the
+	// surface is moved onto it.
+	Reference string
 }
 
 func (q *dicomSurfaceRequest) validate() error {
 	if err := checkDicomSeries(q.Collection, q.Key); err != nil {
 		return err
 	}
-	if err := cmp.Or(checkDicomMaskKey(q.Mask), q.checkInterval()); err != nil {
+	if err := cmp.Or(checkDicomMaskKey(q.Mask), q.checkReference(), q.checkInterval()); err != nil {
 		return err
 	}
 	q.MaxTriangles = cmp.Or(q.MaxTriangles, mesh.DefaultMaxTriangles)
@@ -38,6 +41,13 @@ func (q *dicomSurfaceRequest) validate() error {
 		return dicomInvalid("maxTriangles must be %d to %d", mesh.MinMaxTriangles, dicomSurfaceMaxTriangles)
 	}
 	return nil
+}
+
+func (q *dicomSurfaceRequest) checkReference() error {
+	if q.Reference != "" && q.Mask == "" {
+		return dicomInvalid("reference goes with mask")
+	}
+	return checkDicomText("reference", q.Reference, dicomMaxMaskKeyLength, false)
 }
 
 // checkInterval requires the interval of a surface that is not of a mask.
@@ -58,7 +68,7 @@ func decodeDicomSurface(r *http.Request) (*dicomSurfaceRequest, error) {
 	req := &dicomSurfaceRequest{
 		Collection: q.values.Get("collection"), Key: q.values.Get("key"),
 		HuMin: q.integer("huMin"), HuMax: q.integer("huMax"), Box: q.box("box"),
-		Mask: q.values.Get("mask"),
+		Mask: q.values.Get("mask"), Reference: q.values.Get("reference"),
 	}
 	if n := q.integer("maxTriangles"); n != nil {
 		req.MaxTriangles = *n

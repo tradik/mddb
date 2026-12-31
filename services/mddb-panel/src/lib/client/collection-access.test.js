@@ -39,6 +39,22 @@ describe('listReadableCollections', () => {
   });
 });
 
+describe('listImagingCollections', () => {
+  test('is the answer of the server, or null from one without the route', async () => {
+    const list = [{ name: 'scans', studies: 2, canWrite: true }];
+    const fetchMock = stubFetch(jsonResponse(list), refusal(404));
+    await expect(client.listImagingCollections()).resolves.toEqual(list);
+    expect(lastRequest(fetchMock)).toMatchObject({ url: '/v1/dicom/collections', method: 'GET' });
+    await expect(client.listImagingCollections()).resolves.toBeNull();
+  });
+
+  test('a module that is off and any other failure are reported', async () => {
+    stubFetch(jsonResponse({ error: 'feature disabled', feature: 'dicom' }, { status: 404 }), refusal(403));
+    await expect(client.listImagingCollections()).rejects.toMatchObject({ status: 404 });
+    await expect(client.listImagingCollections()).rejects.toMatchObject({ status: 403 });
+  });
+});
+
 describe('mayWriteCollection', () => {
   test.each([[405, true], [403, false], [500, true]])('%s means %s', async (status, expected) => {
     const fetchMock = stubFetch(refusal(status));

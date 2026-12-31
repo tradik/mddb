@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"maps"
 
 	"mddb/internal/storage"
 	"mddb/internal/webhooks"
@@ -25,9 +26,9 @@ var errMCPBackupIdentifiers = errors.New("this backup rule was made over MCP and
 
 // stripIdentifiers takes the identifiers out of metadata, stored or decoded from
 // an answer, and reports whether there were any.
-func stripIdentifiers[V any](meta map[string]V) bool {
+func stripIdentifiers[V any](meta map[string]V, keys []string) bool {
 	before := len(meta)
-	for _, key := range dicomIdentifierKeys {
+	for _, key := range keys {
 		delete(meta, key)
 	}
 	return len(meta) != before
@@ -36,11 +37,15 @@ func stripIdentifiers[V any](meta map[string]V) bool {
 // docForMCP is a document as an MCP client may have it: itself, or a copy
 // without the identifiers.
 func (s *Server) docForMCP(doc *storage.Doc) *storage.Doc {
-	if doc == nil || s.Dicom.McpIdentifiers || !hasDicomKind(doc.Meta) || !namesPatient(doc.Meta) {
+	if doc == nil || !hasDicomKind(doc.Meta) {
+		return doc
+	}
+	meta := maps.Clone(doc.Meta)
+	if !stripIdentifiers(meta, withheldFromMCP(s.Dicom.McpIdentifiers)) {
 		return doc
 	}
 	shown := *doc
-	shown.Meta = keepIdentifiers(nil, doc.Meta)
+	shown.Meta = meta
 	return &shown
 }
 

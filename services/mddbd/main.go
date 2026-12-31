@@ -160,6 +160,7 @@ type Server struct {
 	BulkIngest      *BulkIngestManager        // Async bulk ingest job manager
 	Training        *trainingManager          // Model training: datasets and runs of the operator's trainers
 	Dicom           dicomConfig               // Settings of the dicom module
+	segmenterJobs   dicomSegmenterJobs        // Jobs of the segmentation model
 	MCPInfo         MCPServerInfo             // Customizable MCP server profile
 	MCPInstructions string                    // System prompt for LLM — how to use this server
 	codeProbe       codeProbe                 // whether any collection holds code, for the default MCP instructions
@@ -396,6 +397,7 @@ func runServer(srvCfg ServerConfig) int {
 	mustStep(searchMaxLimitEnv, err)
 	dicomCfg, err := parseDicomConfig(os.Getenv)
 	mustStep("DICOM settings", err)
+	growDicomMemory(dicomCfg.MaxAnalysisBytes)
 
 	// GO-032: say plainly what durability this data directory can offer before
 	// accepting a single write. bbolt fsyncs every commit, but that promise is

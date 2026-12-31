@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"sync/atomic"
 
 	"mddb/internal/audit"
@@ -73,6 +74,10 @@ type dicomAuditDetail struct {
 	SubjectID string `json:"subjectId,omitempty"`
 	// APIKeyID is the start of the hash of the API key that was used.
 	APIKeyID string `json:"apiKeyId,omitempty"`
+	// SeriesRef and Host say which series left for a segmentation model, and for
+	// which host (dicom_segmenter_run.go).
+	SeriesRef string `json:"seriesRef,omitempty"`
+	Host      string `json:"host,omitempty"`
 	dicomSentImages
 }
 
@@ -87,7 +92,7 @@ func (s *Server) auditDicomRequest(r *http.Request, action, collection, subjectI
 // auditDicomTool records a call of an MCP tool that ended with err.
 func (s *Server) auditDicomTool(ctx context.Context, action, collection, subjectID string, err error) {
 	s.auditDicom(ctx, audit.AuditEvent{
-		Action: "dicom." + action, Resource: "dicom_" + action, Collection: collection, IP: mcpCallerFrom(ctx).clientIP,
+		Action: "dicom." + action, Resource: dicomToolPrefix + strings.ReplaceAll(action, ".", "_"), Collection: collection, IP: mcpCallerFrom(ctx).clientIP,
 	}, dicomAuditDetail{Status: dicomErrorStatus(err), SubjectID: subjectID})
 }
 

@@ -276,8 +276,48 @@ func (s *MCPToolServer) dispatchTool(ctx context.Context, name string, args map[
 		return s.toolDicomMeasure(ctx, args)
 	case "dicom_compare":
 		return s.toolDicomCompare(ctx, args)
+	case "dicom_review":
+		return s.toolDicomReview(ctx, args)
+	case "dicom_report":
+		return s.toolDicomReport(ctx, args)
+	case "dicom_segmenter":
+		return s.toolDicomSegmenter(ctx, args)
+	case "dicom_segmenter_run":
+		return s.toolDicomSegmenterRun(ctx, args)
+	case "dicom_segmenter_job":
+		return s.toolDicomSegmenterJob(ctx, args)
+	case "dicom_segmenter_cancel":
+		return s.toolDicomSegmenterCancel(ctx, args)
 	case "dicom_segment":
 		return s.toolDicomSegment(ctx, args)
+	case "dicom_spine":
+		return s.toolDicomSpine(ctx, args)
+	case "dicom_spine_compare":
+		return s.toolDicomSpineCompare(ctx, args)
+	case "dicom_aorta":
+		return s.toolDicomAorta(ctx, args)
+	case "dicom_aorta_compare":
+		return s.toolDicomAortaCompare(ctx, args)
+	case "dicom_body":
+		return s.toolDicomBody(ctx, args)
+	case "dicom_body_compare":
+		return s.toolDicomBodyCompare(ctx, args)
+	case "dicom_wall":
+		return s.toolDicomWall(ctx, args)
+	case "dicom_wall_compare":
+		return s.toolDicomWallCompare(ctx, args)
+	case "dicom_bowel":
+		return s.toolDicomBowel(ctx, args)
+	case "dicom_bowel_compare":
+		return s.toolDicomBowelCompare(ctx, args)
+	case "dicom_vessels":
+		return s.toolDicomVessels(ctx, args)
+	case "dicom_vessels_compare":
+		return s.toolDicomVesselsCompare(ctx, args)
+	case "dicom_history":
+		return s.toolDicomHistory(ctx, args)
+	case "dicom_hypotheses":
+		return s.toolDicomHypotheses(ctx, args)
 	// WordPress publishing tools
 	case "wordpress_publish":
 		return s.toolWordPressPublish(ctx, args)

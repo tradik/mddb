@@ -14,13 +14,15 @@ type Identity struct {
 	PatientID   string
 	// IssuerOfPatientID names who assigned PatientID; numbers of different
 	// issuers may coincide.
-	IssuerOfPatientID      string
-	PatientBirthDate       string
-	PatientSex             string
-	PatientAge             string
-	AccessionNumber        string
-	InstitutionName        string
-	ReferringPhysicianName PersonName
+	IssuerOfPatientID string
+	PatientBirthDate  string
+	PatientSex        string
+	PatientAge        string
+	// PatientWeight is in kg, PatientSize in m; nil when not stated.
+	PatientWeight, PatientSize *float64
+	AccessionNumber            string
+	InstitutionName            string
+	ReferringPhysicianName     PersonName
 }
 
 // String keeps the values out of anything that formats an Instance with %v.

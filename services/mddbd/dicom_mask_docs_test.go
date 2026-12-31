@@ -73,7 +73,7 @@ func TestDicomMaskDocument(t *testing.T) {
 	}
 	doc := &storage.Doc{ID: "id", Key: serKey + "/masks/left-kidney", Meta: meta}
 	info := dicomMaskInfo{Key: doc.Key, SeriesKey: serKey, StudyDate: "2025-01-10", Label: "Left kidney", Method: "regionGrow", VoxelCount: 192,
-		VolumeMm3: &mm3, MeanHu: 500.25, ReviewStatus: "candidate", Grown: &dicomMaskGrowth{400, 600, 1}, docID: "id", digest: "d", bits: "b"}
+		VolumeMm3: &mm3, MeanHu: 500.25, ReviewStatus: "candidate", Grown: &dicomMaskGrowth{400, 600, 1}, docID: "id", digest: "d", bits: "b", subject: "S1"}
 	if got := newDicomMaskInfo(doc); !reflect.DeepEqual(got, info) {
 		t.Errorf("read back:\n got %+v\nwant %+v", got, info)
 	}

@@ -19,7 +19,7 @@ var mcpFreeTextArgs = []string{"content", "content_md", "contentMd", "query", "q
 // filter, an order, a facet or a schema on one would tell, by what it finds,
 // what the answer does not show.
 func (g *identifierGuard) checkQuery(args map[string]any) error {
-	if g == nil || !asksByIdentifier(args) || !g.holdsDicom() {
+	if g == nil || g.open || !asksByIdentifier(args) || !g.holdsDicom() {
 		return nil
 	}
 	return errMCPIdentifierQuery

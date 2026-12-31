@@ -35,6 +35,9 @@ func (s *Server) dicomDocsByMeta(collection, kind string, meta map[string][]stri
 // match in all.
 func (s *Server) dicomSortedDocs(collection, kind string, meta map[string][]string, sort string, asc bool, limit int) ([]storage.Doc, int, error) {
 	filter := filterMetaAsFilter(meta)
+	if filter == nil {
+		filter = MetaFilter{}
+	}
 	filter[metaKind] = MetaCondition{In: []string{kind}, hasIn: true}
 	page, total, err := s.searchDocuments(collection, filter, sort, asc, 0, limit)
 	docs := make([]storage.Doc, len(page))
