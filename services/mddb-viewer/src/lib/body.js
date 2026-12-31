@@ -1,6 +1,6 @@
 /** The build of the trunk as numbers with their errors, sentences and the points of its chart. */
 import { formatDifference, formatPercent, formatValue } from '@panel/lib/dicom-format';
-import { WITHIN, withError } from './measurement-error';
+import { WITHIN, differenceWithError } from './measurement-error';
 import { amountText, rangeOf, sourcesOf, unitOf } from './measured-value';
 import { measurementText } from './systems';
 
@@ -55,7 +55,7 @@ export const statedTexts = (body) => statedFacts(body).map(([name, value]) => `$
 /** The changes at the level or over the range: `{ name, before, after, change, isWithin, note }`. */
 export const bodyChanges = (list) => list.map(({ measure, unit, before, after, change, uncertainty, percent, beyondMeasurementError, notJudged }) => ({
   name: measurementText(measure), before: amountText(before, unit), after: amountText(after, unit), isWithin: !notJudged && !beyondMeasurementError,
-  change: `${withError(formatDifference(change), unit, rangeOf({ value: change, uncertainty }))}${percent === null ? '' : ` (${formatPercent(percent)})`}${notJudged || beyondMeasurementError ? '' : `, ${WITHIN}`}`,
+  change: `${differenceWithError(change, unit, rangeOf({ value: change, uncertainty }))}${percent === null ? '' : ` (${formatPercent(percent)})`}${notJudged || beyondMeasurementError ? '' : `, ${WITHIN}`}`,
   note: notJudged ? `Not judged: ${notJudged}.` : '',
 }));
 

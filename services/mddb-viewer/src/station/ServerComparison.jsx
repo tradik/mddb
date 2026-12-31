@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
 import { OUTCOME_LABELS, STATUS_LABELS, basisText, measureName } from '@panel/lib/dicom-compare';
-import { formatDifference, formatPercent, formatValue } from '@panel/lib/dicom-format';
+import { formatPercent, formatValue } from '@panel/lib/dicom-format';
 import mddbClient from '@panel/lib/mddb-client';
 import { useLatest } from '@panel/lib/use-latest';
-import { WITHIN, withError } from '../lib/measurement-error';
+import { WITHIN, differenceWithError, withError } from '../lib/measurement-error';
 import { isDoubtful, registrationText } from '../lib/registration';
 import ErrorNote from '../ui/ErrorNote';
 
@@ -13,7 +13,7 @@ function Measure({ measure }) {
   return (
     <li className="border-t border-line py-1">
       <span className="flex justify-between gap-2"><span>{measureName(measure)}</span><span className="font-mono">{withError(formatValue(measure.value), '', measure.uncertainty)}</span></span>
-      {change && <span className="block font-mono text-ink-soft">{withError(formatDifference(change.difference), '', change.uncertainty)} ({formatPercent(change.percent)}) from {change.studyDate}{change.beyondMeasurementError === false && `, ${WITHIN}`}; rule: {basisText(measure)}</span>}
+      {change && <span className="block font-mono text-ink-soft">{differenceWithError(change.difference, '', change.uncertainty)} ({formatPercent(change.percent)}) from {change.studyDate}{change.beyondMeasurementError === false && `, ${WITHIN}`}; rule: {basisText(measure)}</span>}
       {measure.reviewCandidate && <strong className="block font-semibold text-warn">Candidate for review. {measure.statement}</strong>}
     </li>
   );

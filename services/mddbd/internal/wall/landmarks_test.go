@@ -198,9 +198,10 @@ func TestSternumWithGaps(t *testing.T) {
 func TestUmbilicusOnTheFront(t *testing.T) {
 	p := upper()
 	p.aside = 24
+	stated := ""
 	lying := func(way [3]Vec) *Umbilicus {
 		t.Helper()
-		w, err := Analyse(t.Context(), p.scan(way, usual, wide), Options{Spine: p.column()})
+		w, err := Analyse(t.Context(), p.scan(way, usual, wide), Options{Spine: p.column(), PatientPosition: stated})
 		if err != nil || w.Umbilicus == nil {
 			t.Fatalf("%+v %v", w, err)
 		}
@@ -218,6 +219,16 @@ func TestUmbilicusOnTheFront(t *testing.T) {
 	}
 	if u := lying(supine); u.Certain || u.Reason != "" {
 		t.Errorf("flat on the back: %+v", u)
+	}
+	// What is stated counts more than which way up the pictures are.
+	for position, want := range map[string]string{"HFP": reasonFlatNavel, "FFS": "", "HFDL": ""} {
+		stated = position
+		if u := lying(supine); u.Reason != want {
+			t.Errorf("%s: %+v", position, u)
+		}
+	}
+	if u := lying(prone); u.Certain || (u.Reason != "") != (stated == "HFP") {
+		t.Errorf("stated %s: %+v", stated, u)
 	}
 }
 

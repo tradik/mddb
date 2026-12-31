@@ -5,7 +5,7 @@
  */
 import { formatDifference, formatValue } from '@panel/lib/dicom-format';
 import { MEASURE_NAMES } from './measure-names';
-import { amountWithError, basisText, falseMarkText, isSignedMeasure, withError } from './measurement-error';
+import { amountWithError, basisText, changeRange, differenceWithError, falseMarkText, isSignedMeasure } from './measurement-error';
 import { setText } from './novelty';
 import { SYSTEMS } from './systems';
 
@@ -49,7 +49,7 @@ export function measureRow({ name, at, signed, value, unit, uncertainty, ci95, c
   };
 }
 
-const valueText = (part, unit) => (part ? withError(formatDifference(part.value), unit, part.uncertainty) : '–');
+const valueText = (part, unit) => (part ? differenceWithError(part.value, unit, part.uncertainty) : '–');
 
 /** The changes between the dates: `{ id, title, limits, rows }`, each row `{ name, difference, percent, perYear, isWithin, isMarked }`. */
 export function changeTables({ changes }) {
@@ -63,7 +63,7 @@ export function changeTables({ changes }) {
 
 /** The trends as sentences, or why there is none. */
 export function trendTexts({ trends, trendNote }) {
-  const lines = trends.map(({ name, at, unit, points, slopePerYear, standardError, ci95 }) => `${partText({ name, at })}: ${formatDifference(slopePerYear)} ${unit} over ${points} dates, standard error ${formatValue(standardError)}, 95 % confidence interval ${rangeText(ci95)}.`);
+  const lines = trends.map(({ name, at, unit, points, slopePerYear, standardError, ci95 }) => `${partText({ name, at })}: ${formatDifference(slopePerYear)} ${unit} over ${points} dates, standard error ${formatValue(standardError)}, 95 % confidence interval ${changeRange(ci95)}.`);
   return trendNote ? [...lines, trendNote] : lines;
 }
 

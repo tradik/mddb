@@ -178,7 +178,7 @@ describe('the aorta', () => {
     await settle(12);
     expect(client.getDicomSpine.mock.calls.map(([{ key: series }]) => series)).toContain('dicom/s1/a');
     const view = dock('Aorta');
-    expect(view.getAllByText('+12 ± 3 mm a year, 9 to 15')).toHaveLength(2);
+    expect(view.getAllByText('+12 ± 3 mm a year, +9 to +15')).toHaveLength(2);
     expect(view.getByText('+1 ± 3 mm, within the measurement error')).toBeTruthy();
     expect(view.getByText('Places along the vessel were matched by the division into the iliac arteries, to about 9.1 mm.')).toBeTruthy();
     await press('Calcium in the wall', view);

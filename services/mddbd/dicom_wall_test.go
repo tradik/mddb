@@ -111,8 +111,13 @@ func TestDicomBowelTakesTheOrgans(t *testing.T) {
 	doc.Meta[dicomMetaSeriesDigest] = []string{"old"}
 	addTestDoc(t, s, "docs", broken, dicomDocumentLang, "", doc.Meta)
 	defer fullResults(t, 0)()
-	original := analyseBowel
+	original, originalWall := analyseBowel, analyseWall
 	var got bowel.Input
+	var ofWall wall.Options
+	analyseWall = func(ctx context.Context, in wall.Series, o wall.Options) (*wall.Wall, error) {
+		ofWall = o
+		return originalWall(ctx, in, o)
+	}
 	analyseBowel = func(ctx context.Context, in bowel.Input, o bowel.Options) (*bowel.Bowel, error) {
 		got = in
 		return original(ctx, in, o)
@@ -120,6 +125,9 @@ func TestDicomBowelTakesTheOrgans(t *testing.T) {
 	ask := func() []string { return anaAsk[dicomBowelAnswer](t, s, "bowel", `"key":"`+bellyBefore+`"`).OrgansUsed }
 	if used := ask(); !reflect.DeepEqual(used, []string{"liver"}) || got.Liver == nil || got.Spleen != nil || got.PatientPosition != "HFS" || got.Wall == nil {
 		t.Errorf("%v %+v", used, got)
+	}
+	if ofWall.PatientPosition != "HFS" {
+		t.Errorf("the wall got the position %q", ofWall.PatientPosition)
 	}
 	if kept := notRejected([]dicomMaskInfo{{Key: "a", ReviewStatus: dicomReviewRejected}, {Key: "b", ReviewStatus: dicomReviewCandidate}}); len(kept) != 1 || kept[0].Key != "b" {
 		t.Errorf("%+v", kept)

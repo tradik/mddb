@@ -214,7 +214,8 @@ func (s *Server) readAnalysis(ref maskRef) ([]byte, error) {
 	return io.ReadAll(z)
 }
 
-// deleteAnalysesOf removes the stored results of a deleted series.
+// deleteAnalysesOf removes the stored results of a series that is deleted or that
+// another import describes differently.
 func (s *Server) deleteAnalysesOf(collection string, deleted *storage.Doc) {
 	if first(deleted.Meta[metaKind]) != dicomKindSeries {
 		return
@@ -227,7 +228,7 @@ func (s *Server) deleteAnalysesOf(collection string, deleted *storage.Doc) {
 				err = s.deleteDocumentInternal(collection, key, dicomDocumentLang)
 			}
 			if err != nil && !errors.Is(err, errDocNotFound) {
-				slog.Warn("removing an analysis of a deleted series failed", "analysis", kind, "err", err)
+				slog.Warn("removing an analysis of a series failed", "analysis", kind, "err", err)
 			}
 		}
 	}

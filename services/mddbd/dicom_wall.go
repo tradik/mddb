@@ -91,7 +91,7 @@ func dicomWallAnalyser(options wall.Options) dicomAnalyser[wall.Wall] {
 		},
 		run: func(ctx context.Context, in *dicomAnalysisInput) (*wall.Wall, []*dicomNewMask, error) {
 			o := options
-			o.Spine, o.MaxBytes = in.spine, in.maxBytes
+			o.Spine, o.PatientPosition, o.MaxBytes = in.spine, in.meta.text(dicomMetaPosition), in.maxBytes
 			result, err := analyseWall(ctx, in.volume, o)
 			if err != nil {
 				return nil, nil, err

@@ -46,7 +46,7 @@ describe('the statistics', () => {
     ]);
     expect(cells(kidney.getByRole('table', { name: '2025-01-10 to 2025-07-09' })).slice(1)).toEqual([['Volumewithin the measurement error', '-3 ± 8 ml', '-1.8 ± 5 %', '-6 ± 16 ml'], ['Mean', '+20 ± 5 HU', '–', '–']]);
     expect(kidney.getByText('From earlier to this scan')).toBeTruthy();
-    expect(kidney.getByText('Volume: -2 ml/year over 3 dates, standard error 1.1, 95 % confidence interval -16 to 12.')).toBeTruthy();
+    expect(kidney.getByText('Volume: -2 ml/year over 3 dates, standard error 1.1, 95 % confidence interval -16 to +12.')).toBeTruthy();
     const stone = fold('F1, possible stone, left kidney, middle third: confirmed by a clinician');
     expect(stone.getByText('about 6 months before this scan, not seen, but the density at its place is raised')).toBeTruthy();
     expect(stone.getByText('2 % of 140 comparable places without a finding were marked the same way; the true share may be up to 5 %.')).toBeTruthy();

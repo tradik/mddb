@@ -5,7 +5,7 @@
  */
 import { formatDifference, formatPercent, formatValue } from '@panel/lib/dicom-format';
 import { amountText, rangeOf, sourcesOf } from './measured-value';
-import { WITHIN, rounded, withError } from './measurement-error';
+import { WITHIN, changeRange, differenceWithError, rounded, withError } from './measurement-error';
 import { clarityTexts } from './places';
 
 /** The three systems, and what has no name, each in its colour on the images and in 3D. */
@@ -129,13 +129,13 @@ export const vesselFacts = (data) => [
 
 function changedText(change, unit) {
   const share = typeof change.percent === 'number' && change.percent !== 0 ? ` (${formatPercent(change.percent)})` : '';
-  return `${withError(formatDifference(rounded(change.change)), unit, rangeOf({ value: change.change, uncertainty: change.uncertainty }))}${share}${change.notJudged || change.beyondMeasurementError ? '' : `, ${WITHIN}`}`;
+  return `${differenceWithError(rounded(change.change), unit, rangeOf({ value: change.change, uncertainty: change.uncertainty }))}${share}${change.notJudged || change.beyondMeasurementError ? '' : `, ${WITHIN}`}`;
 }
 function changeRow({ vessel, measurement, unit: given, values, perYear, marked }) {
   const unit = unitOf({ measurement, unit: given });
   return {
     id: `${vessel} ${measurement}`, isMarked: marked, isMuted: !values.notJudged && !values.beyondMeasurementError, note: values.notJudged ? `Not judged: ${values.notJudged}.` : '',
-    cells: [measureText(measurement), amountText(values.before, unit), amountText(values.after, unit), changedText(values, unit), perYear ? `${formatDifference(perYear.perYear)} ${unit} (${formatDifference(perYear.low)} to ${formatDifference(perYear.high)})` : '–'],
+    cells: [measureText(measurement), amountText(values.before, unit), amountText(values.after, unit), changedText(values, unit), perYear ? `${formatDifference(perYear.perYear)} ${unit} (${changeRange(perYear)})` : '–'],
   };
 }
 const sentenceList = (names) => names.map(vesselName).join(', ');

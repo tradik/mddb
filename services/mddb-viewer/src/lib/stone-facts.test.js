@@ -86,3 +86,12 @@ describe('the dates of a focus', () => {
     expect(short.at(-1)).toBe(facts.statement);
   });
 });
+
+test('a change with an uneven error has its signs in the table and in the text', () => {
+  const side = (value) => ({ value, uncertainty: { low: value - 5, high: value + 5 } });
+  const step = { from: '2024-01-10', to: '2025-01-10', days: 366, changes: [{ measure: 'meanHu', unit: 'HU', before: side(400), after: side(468), change: 68, uncertainty: { low: -1013, high: 223 }, percent: 17, beyondMeasurementError: false, perYear: { perYear: 68, low: -1013, high: 223 } }] };
+  const [{ rows: [{ cells }] }] = historyChanges({ intervals: [step], overall: null });
+  expect(cells.slice(3)).toEqual([expect.stringMatching(/^\+68 HU \(-1,013 to \+223\)/), '+68 HU (-1,013 to +223)']);
+  const text = stoneLines(facts, { ...stoneHistory, intervals: [step], overall: null }, false).join('\n');
+  expect(text).toMatch(/change \+68 HU \(-1,013 to \+223\).*per year \+68 HU \(-1,013 to \+223\)/);
+});

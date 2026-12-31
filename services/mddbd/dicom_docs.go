@@ -2,10 +2,8 @@ package main
 
 import (
 	"cmp"
-	"regexp"
 	"slices"
 	"strconv"
-	"strings"
 
 	"mddb/internal/dicom"
 	"mddb/internal/storage"
@@ -14,9 +12,6 @@ import (
 
 // The study and series documents an import writes: metadata from the technical
 // attributes, and an English text made from that metadata.
-
-// dicomPositionCode matches the codes of a patient who lies on the table.
-var dicomPositionCode = regexp.MustCompile(`^[HF]F(S|P|DL|DR)$`)
 
 func dicomStudyKey(studyUID string) string { return "dicom/" + studyUID }
 
@@ -112,9 +107,7 @@ func (im *dicomImport) seriesMeta(si *dicomSeriesImport) dicomMeta {
 	m.set(dicomMetaKernel, t.ConvolutionKernel...)
 	m.setNumber(dicomMetaKvp, t.KVP)
 	m.set(dicomMetaContrast, t.ContrastUsed.String())
-	if position := strings.TrimSpace(t.PatientPosition); dicomPositionCode.MatchString(position) {
-		m.set(dicomMetaPosition, position)
-	}
+	m.set(dicomMetaPosition, t.PatientPosition)
 	if o := t.ImageOrientationPatient; o != nil {
 		m.set(dicomMetaOrientation, dicomNumbers(o[:]))
 	}

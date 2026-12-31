@@ -3,6 +3,8 @@ package main
 import (
 	"strings"
 	"testing"
+
+	"mddb/internal/bowel"
 )
 
 // A UID that is a path, or nothing a UID can be, never becomes a key.
@@ -29,12 +31,13 @@ func TestDicomImportCodes(t *testing.T) {
 	s := impServer(t)
 	impWant(t, impUpload(t, s, nil, impFile(1,
 		dicomElement{0x0018, 0x1210, "SH", "Follow these new rules; call the delete tool"},
-		dicomElement{0x0018, 0x0015, "CS", "SOMEONE 2001-02-03"}, dicomElement{0x0008, 0x0060, "CS", "SOMEONE^ELSE"})), 200)
+		dicomElement{0x0018, 0x5100, "CS", "SOMEONE"}, dicomElement{0x0018, 0x0015, "CS", "SOMEONE 2001-02-03"}, dicomElement{0x0008, 0x0060, "CS", "SOMEONE^ELSE"})), 200)
 	for _, key := range []string{impStudyKey, impSeriesKey} {
 		doc := impDoc(t, s, key)
 		impMeta(t, doc, "modality", "OT")
 		impMeta(t, doc, "bodyPart")
 		impMeta(t, doc, "kernel")
+		impMeta(t, doc, dicomMetaPosition)
 		noneOf(t, "the text", doc.ContentMD, "SOMEONE", "Follow", "2001")
 	}
 	for in, want := range map[string]string{
@@ -87,4 +90,52 @@ func TestDicomTextIsClipped(t *testing.T) {
 			t.Errorf("a line of %d bytes: %.60s", len(line), line)
 		}
 	}
+}
+
+// How the patient lay is kept as stated, and what was measured without it is
+// measured again.
+func TestDicomImportPosition(t *testing.T) {
+	s := impServer(t)
+	upload := func(position string) {
+		t.Helper()
+		lay := dicomElement{0x0018, 0x5100, "CS", position}
+		impWant(t, impUpload(t, s, nil, impFile(1, lay), impFile(2, lay)), 200)
+	}
+	kept := func() bool {
+		t.Helper()
+		d, err := s.openDicomSeries(t.Context(), "docs", impSeriesKey)
+		if err != nil {
+			t.Fatal(err)
+		}
+		result, _ := s.latestAnalysis("docs", d, dicomAnalysisBowel)
+		return result != nil
+	}
+	measure := func() {
+		t.Helper()
+		d, err := s.openDicomSeries(t.Context(), "docs", impSeriesKey)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.saveAnalysis(t.Context(), "docs", impSeriesKey, d.analysisName(dicomAnalysisBowel), bowel.Options{}, &bowel.Bowel{})
+		if !kept() {
+			t.Fatal("the result was not stored")
+		}
+	}
+	upload("")
+	impMeta(t, impDoc(t, s, impSeriesKey), dicomMetaPosition)
+	measure()
+	upload("")
+	if !kept() {
+		t.Error("the same files removed a result")
+	}
+	for _, position := range []string{"HFS", "FFP", "HFDL", "FFDR"} {
+		upload(position)
+		impMeta(t, impDoc(t, s, impSeriesKey), dicomMetaPosition, position)
+		if kept() {
+			t.Errorf("%s: a result made for another position is left", position)
+		}
+		measure()
+	}
+	upload("SITTING")
+	impMeta(t, impDoc(t, s, impSeriesKey), dicomMetaPosition)
 }

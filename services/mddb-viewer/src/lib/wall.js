@@ -1,6 +1,6 @@
 /** The layer of muscle and fascia around the abdomen as numbers with their errors, sentences and the points of its chart. */
-import { formatDifference, formatPercent, formatValue } from '@panel/lib/dicom-format';
-import { WITHIN, amountWithError, basisText, isSignedMeasure, withError } from './measurement-error';
+import { formatPercent, formatValue } from '@panel/lib/dicom-format';
+import { WITHIN, amountWithError, basisText, differenceWithError, isSignedMeasure, withError } from './measurement-error';
 import { clarityTexts, heightAxis, nearestTo } from './places';
 import { measurementText, systemOf } from './systems';
 
@@ -165,7 +165,7 @@ export function heightAt({ contour, midline }, volume, voxel) {
 const changeRow = ({ measurement, unit, before, after, change, changePercent, uncertainty, beyondMeasurementError }) => ({
   id: measurement, isMuted: beyondMeasurementError === false,
   cells: [measurementText(measurement), `${formatValue(before)} ${unitText(unit)}`.trim(), `${formatValue(after)} ${unitText(unit)}`.trim(),
-    `${withError(formatDifference(change), unitText(unit), uncertainty ?? undefined)}${changePercent === null ? '' : ` (${formatPercent(changePercent)})`}${beyondMeasurementError === false ? `, ${WITHIN}` : ''}`],
+    `${differenceWithError(change, unitText(unit), uncertainty ?? undefined)}${changePercent === null ? '' : ` (${formatPercent(changePercent)})`}${beyondMeasurementError === false ? `, ${WITHIN}` : ''}`],
 });
 const ON_ONE_DATE = { onlyBefore: 'Listed on the earlier date only.', onlyAfter: 'Listed on the later date only.' };
 

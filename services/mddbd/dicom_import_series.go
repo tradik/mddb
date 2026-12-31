@@ -178,8 +178,11 @@ func (si *dicomSeriesImport) writeDocument(state string) error {
 	si.facts.state = state
 	meta := si.im.seriesMeta(si)
 	var cond writeCondition
+	outdated := false
 	if si.written != nil {
 		cond.ExpectedRevision = docRevision(si.written)
+	} else if previous, err := si.im.s.loadDocByRef(si.im.req.collection, si.key, dicomDocumentLang); err == nil {
+		outdated = dicomMeta(previous.Meta).analysedFacts() != meta.analysedFacts()
 	}
 	var doc storage.Doc
 	var isNew bool
@@ -196,6 +199,11 @@ func (si *dicomSeriesImport) writeDocument(state string) error {
 	}
 	if si.written == nil {
 		si.facts.isNew = isNew
+	}
+	if outdated {
+		// The slices may be the same, and what was measured with other facts would
+		// still be taken for theirs. Now, because a repeated import sees no change.
+		si.im.s.deleteAnalysesOf(si.im.req.collection, &doc)
 	}
 	si.written = &doc
 	si.result.ImportState, si.result.SliceCount, si.result.HasPixels = state, si.facts.sliceCount, si.facts.hasPixels

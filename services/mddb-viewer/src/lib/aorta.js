@@ -1,6 +1,6 @@
 /** The measured aorta as numbers, sentences and the points of its chart. */
 import { formatValue } from '@panel/lib/dicom-format';
-import { changeText, measured, rounded, withError } from './measurement-error';
+import { changeRange, changeText, measured, rounded, withError } from './measurement-error';
 import { zoneName } from './system-reviews';
 import { measurementText } from './systems';
 
@@ -64,7 +64,7 @@ export function stationFacts({ maxMm, minMm, equivalentMm, areaMm2, diameterUnce
   ];
 }
 
-const rateText = (perYear, unit) => (perYear ? `${changeText(perYear.value, `${unit} a year`, { uncertainty: perYear })}, ${formatValue(perYear.low)} to ${formatValue(perYear.high)}` : '–');
+const rateText = (perYear, unit) => (perYear ? `${changeText(perYear.value, `${unit} a year`, { uncertainty: perYear })}, ${changeRange(perYear)}` : '–');
 const changeRow = (place) => ({ measurement, unit, before, after, change, uncertainty, changePercent, beyondMeasurementError, perYear, marked }) => ({
   place, isCalcium: measurement === 'calciumMm3', name: measurementText(measurement), before: formatValue(before), after: formatValue(after), isMarked: marked, isWithin: !beyondMeasurementError,
   change: changeText(change, unit, { uncertainty, percent: changePercent }), perYear: rateText(perYear, unit),

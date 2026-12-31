@@ -53,10 +53,9 @@ changes these:
 | Possible stones | Suggested | Not suggested, because contrast agent can hide them |
 | Density of the liver | Measured, and marked when low | Measured, and never marked |
 
-### What leaves the server
+### Data sent to models
 
-Nothing, unless an operator switches on one of three functions that use a model
-outside the server:
+Three functions send patient data to a model outside the server. All are off by default:
 
 - [Machine-written descriptions](#machine-written-descriptions) send images of a patient
   to a language model.
@@ -64,6 +63,10 @@ outside the server:
   without images.
 - A [segmentation model](#using-a-segmentation-model) that you run gets the voxels of a
   CT series.
+
+An AI client connected over MCP is a separate path: the measurements and
+[images it asks for](DICOM-API.md#images-for-an-ai-client) reach the model behind it. Give
+its account `read` on the collection only if that is intended.
 
 Patient names, IDs, birth dates, sex, weight and height are left out at the import
 unless a [`KEEP` setting](#settings) says otherwise. [What is stored](#what-is-stored)
@@ -334,8 +337,12 @@ in front of the server must allow the same body size and a long enough upload.
 
 ### Importing again
 
-Importing the same files again replaces them. A series may also arrive in
-parts: a second upload adds its slices to those already stored, and
+Importing the same files again replaces them and the values read from them. This also
+fills in `patientPosition` where a series lacks it although its files state it. When the
+position, the slice thickness or the contrast agent of a series changes this way, its
+stored [analyses](#stored-results) are removed and measured again when next asked for.
+
+A series may also arrive in parts: a second upload adds its slices to those already stored, and
 `sliceCount` gives the total.
 
 While its pixels are being written, a series has `importState: partial` and
@@ -398,7 +405,7 @@ body parts lists all of them. A series also has:
 | `sliceCount`, `sliceThickness`, `coverageMm` | Number of slices, thickness and scanned length in mm |
 | `pixelSpacing` | Distance between rows and between columns in mm, as `0.8\0.8` |
 | `orientation` | Six direction cosines, joined the same way |
-| `patientPosition` | How the patient lay in the scanner, such as `HFS` for head first on the back |
+| `patientPosition` | How the patient lay in the scanner, such as `HFS` for head first on the back. After `HF` or `FF` stands `S` for the back, `P` for the front, `DL` for the left and `DR` for the right side; other values are left out |
 | `kernel`, `kvp`, `contrast` | Reconstruction kernel, tube voltage in kV, and `yes`, `no` or `unknown` |
 | `geometryIssues` | `sliceGap`, `irregularSpacing`, `duplicatePosition` |
 | `burnedIn` | Whether the file says that text is part of the picture: `yes`, `no` or `unknown` |
@@ -1408,7 +1415,7 @@ for this.
 
 ## Spine, aorta and body
 
-Three analyses measure a whole CT series, without a mask and without a point from
+These analyses measure a whole CT series, without a mask and without a point from
 you:
 
 | Analysis | What it measures |
@@ -1417,8 +1424,9 @@ you:
 | [Aorta](#aorta) | Diameters, length and calcium of the aorta and the common iliac arteries |
 | [Body](#body) | Circumference, fat and muscles of the trunk |
 
-The [abdominal wall](#the-abdominal-wall), the [bowel](#reviewing-the-bowel) and the
-[vessels](#vessels) have analyses of the same kind. The sections below on stored
+The [abdominal wall](#the-abdominal-wall), the [bowel](#reviewing-the-bowel), the
+[vessels](#vessels), the [appendix](#the-appendix) and the
+[attachments of tendons](#attachments-of-tendons) have analyses of the same kind. The sections below on stored
 results, masks, refusals and large series hold for them too.
 
 ```bash
@@ -1755,7 +1763,8 @@ across a muscle too large.
 `umbilicus` and `xiphoid` hold the landmarks with the `checks` they went through. When
 one check failed, `certain` is `false` there and in every distance taken from the
 landmark. In a patient who lies on the front the umbilicus is pressed flat; when it is
-doubtful for that, `umbilicus.reason` says so. The sternum is followed to where its bone
+doubtful for that, `umbilicus.reason` says so. How the patient lay comes from
+`patientPosition`, and from the pictures when the scan does not state it. The sternum is followed to where its bone
 ends; a tip of cartilage does not show.
 
 `aboveReference` lists the parts of the midline over which the muscles are farther
@@ -1796,6 +1805,11 @@ curl -s -X POST http://localhost:11023/v1/dicom/bowel \
 
 `mddb-cli dicom bowel` and the MCP tool `dicom_bowel` give the same results. The fields
 are listed under [`POST /v1/dicom/bowel`](DICOM-API.md#post-v1dicombowel).
+
+Fluid collects on the lower side, so the analysis has to know how the patient lay.
+`gravityBasis` says from where: `patientPosition` is what the scan states. Without it
+the direction is taken from the pictures, and a warning says that the position is not
+stated ([Importing again](#importing-again)).
 
 **Read `coverage` first.** It says how much of what may be bowel was followed. That can
 be a small part, and nothing is known about the rest. Collapsed bowel and loops with

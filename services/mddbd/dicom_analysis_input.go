@@ -78,11 +78,17 @@ func (in *dicomAnalysisInput) useSpine() {
 	}
 }
 
+// analysedFacts are what the analyses use of a series document besides its slices.
+func (m dicomMeta) analysedFacts() [3]string {
+	return [3]string{m.text(dicomMetaSliceThickness), m.text(dicomMetaContrast), m.text(dicomMetaPosition)}
+}
+
 // name is that of the result of an analysis of this series.
 func (in *dicomAnalysisInput) name(kind string, options any) dicomAnalysisName {
 	name := in.series.analysisName(kind)
+	facts := in.meta.analysedFacts()
 	name.options = strings.Join(append([]string{
-		dicomAnalysisText(options), in.meta.text(dicomMetaSliceThickness), in.meta.text(dicomMetaContrast), in.meta.text(dicomMetaPosition),
+		dicomAnalysisText(options), facts[0], facts[1], facts[2],
 		dicomAnalysisText(in.kidneyPolesMm), in.spineName,
 	}, in.more...), "\n")
 	return name

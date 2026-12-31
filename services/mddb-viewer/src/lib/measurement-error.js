@@ -20,12 +20,16 @@ export const rounded = (value) => Math.round(value * TENTH) / TENTH;
 /** An error with two digits, so that a small one does not become 0. */
 const errorText = (value) => formatValue(Number(value.toPrecision(2)));
 
-/** "160.2 ± 5.9 ml". Where the error is larger on one side, "800 HU (780 to 1,100)". `scale` turns the error into the unit shown. */
-export function withError(text, unit, uncertainty, scale = 1) {
+const rangeText = (low, high, format) => `${format(low)} to ${format(high)}`;
+/** The range of a change, with the sign on both ends: "-1,013 to +223". */
+export const changeRange = ({ low, high }) => rangeText(low, high, formatDifference);
+
+/** "160.2 ± 5.9 ml". Where the error is larger on one side, "800 HU (780 to 1,100)". `scale` turns the error into the unit shown, and `format` writes the ends of a range. */
+export function withError(text, unit, uncertainty, scale = 1, format = formatValue) {
   const tail = unit && ` ${unit}`;
   if (!uncertainty) return `${text}${tail}`;
   const { plusMinus, interval, bias } = uncertainty;
-  if (bias) return `${text}${tail} (${formatValue(rounded(interval.low * scale))} to ${formatValue(rounded(interval.high * scale))})`;
+  if (bias) return `${text}${tail} (${rangeText(rounded(interval.low * scale), rounded(interval.high * scale), format)})`;
   return `${text} ± ${errorText(plusMinus * scale)}${tail}`;
 }
 
@@ -63,10 +67,13 @@ export const errorBetween = (before, after, more = 0) => (before && after ? { pl
 
 export const isWithin = (difference, uncertainty) => uncertainty !== undefined && Math.abs(difference) <= uncertainty.plusMinus;
 
+/** A change or a difference with its sign, on the ends of its range as well: "+68 HU (-1,013 to +223)". */
+export const differenceWithError = (difference, unit, uncertainty) => withError(formatDifference(difference), unit, uncertainty, 1, formatDifference);
+
 /** A change with its error and its share: "+1.2 ± 1.5 mm (+30 %), within the measurement error". */
 export function changeText(difference, unit, { uncertainty, percent } = {}) {
   if (difference === undefined) return '–';
-  return `${withError(formatDifference(rounded(difference)), unit, uncertainty)}${percent === undefined || percent === null ? '' : ` (${formatPercent(percent)})`}${isWithin(difference, uncertainty) ? `, ${WITHIN}` : ''}`;
+  return `${differenceWithError(rounded(difference), unit, uncertainty)}${percent === undefined || percent === null ? '' : ` (${formatPercent(percent)})`}${isWithin(difference, uncertainty) ? `, ${WITHIN}` : ''}`;
 }
 
 /** What an error comes from: "voxel size 5.2, limit of the outline 2.8". */

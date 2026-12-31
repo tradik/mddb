@@ -7,7 +7,7 @@
 import { formatDifference, formatPercent, formatValue } from '@panel/lib/dicom-format';
 import { citationText } from './citation';
 import { amountText, rangeOf, sourcesOf } from './measured-value';
-import { WITHIN, withError } from './measurement-error';
+import { WITHIN, changeRange, differenceWithError } from './measurement-error';
 
 const MEASURES = {
   largestDiameterMm: ['Largest diameter', 'mm'], volumeMm3: ['Volume', 'mm³'], ellipsoidVolumeMm3: ['Volume from the three diameters', 'mm³'], meanHu: ['Mean density', 'HU'], meanDensityHu: ['Mean density', 'HU'],
@@ -137,8 +137,8 @@ function changeRow({ measure, unit: given, before, after, change, uncertainty, p
   const share = typeof percent === 'number' ? ` (${formatPercent(percent)})` : '';
   return {
     id: measure, isMuted: isWithin, note: notJudged ? `Not judged: ${notJudged}.` : '',
-    cells: [nameOf(measure), amountText(before, unit), amountText(after, unit), `${withError(formatDifference(change), unit, rangeOf({ value: change, uncertainty }))}${share}${isWithin ? `, ${WITHIN}` : ''}`,
-      perYear ? `${formatDifference(perYear.perYear)} ${unit} (${formatDifference(perYear.low)} to ${formatDifference(perYear.high)})` : '–'],
+    cells: [nameOf(measure), amountText(before, unit), amountText(after, unit), `${differenceWithError(change, unit, rangeOf({ value: change, uncertainty }))}${share}${isWithin ? `, ${WITHIN}` : ''}`,
+      perYear ? `${formatDifference(perYear.perYear)} ${unit} (${changeRange(perYear)})` : '–'],
   };
 }
 /** What changed from the first date to the last, and between two measured dates: `{ id, title, rows }`. */

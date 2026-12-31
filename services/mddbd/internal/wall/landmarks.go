@@ -153,9 +153,12 @@ func (a *analysis) rectusMiddle(z int) float64 {
 	return all[len(all)/2]
 }
 
-// lyingOnTheFront reads it off the pictures: the last row of a slice is next to the
-// table.
+// lyingOnTheFront is what the scan states, and else read off the pictures: the last
+// row of a slice is next to the table.
 func (a *analysis) lyingOnTheFront() bool {
+	if position := a.opts.PatientPosition; len(position) > 2 {
+		return position[2:] == "P"
+	}
 	const most = -0.7 // of the length of a step, for a patient turned to the side a little
 	step := a.Steps[1]
 	return step[1] < most*math.Hypot(math.Hypot(step[0], step[1]), step[2])

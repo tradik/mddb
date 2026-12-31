@@ -9,7 +9,7 @@ status: publish
 
 Reference of the routes and MCP tools of the `dicom` module. How to switch it
 on, import studies and read the results is in [DICOM.md](DICOM.md); every
-field is in [openapi.yaml](openapi.yaml).
+field is in [openapi.yaml](/docs/api/openapi.yaml).
 
 ## Common rules
 
@@ -1684,7 +1684,7 @@ All but the first route need `write`.
 | `organ` | An organ the server finds, such as `leftKidney`, or `kidney`, `ureter`, `bladder`, `aorta`, `spine`, `lung`, `heart`, `pancreas`, `bowel`, `other` |
 | `finding` | Key of the finding or the mask the event belongs to |
 | `clearedConfirmedByImaging` | `yes`, `no` or `unknown`, for a treatment or a passage |
-| `test`, `value`, `unit` | For `laboratory`, which needs `test`. `value` needs `unit`. The allowed tests and units are in [openapi.yaml](openapi.yaml) |
+| `test`, `value`, `unit` | For `laboratory`, which needs `test`. `value` needs `unit`. The allowed tests and units are in [openapi.yaml](/docs/api/openapi.yaml) |
 | `study`, `event` | Key of a study, and of an event or a result, of the same subject that the entry belongs to |
 | `examination`, `items`, `conclusion` | For `result`, which needs `examination` and `items` or a `conclusion` of at most 5000 characters |
 | `note` | Free text, at most 2000 characters. Required for `note` |

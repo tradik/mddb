@@ -60,6 +60,9 @@ type Options struct {
 	// Spine names the heights and gives the front of the vertebral column. It is
 	// the result of the same series, nil when there is none.
 	Spine *spine.Spine `json:"-"`
+	// PatientPosition is the DICOM attribute of that name, such as "HFS" or "FFP".
+	// Without it the pictures tell how the patient lay.
+	PatientPosition string `json:"-"`
 }
 
 func (o Options) resolve() (Options, error) {

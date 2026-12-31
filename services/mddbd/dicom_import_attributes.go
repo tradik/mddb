@@ -1,6 +1,7 @@
 package main
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -24,6 +25,9 @@ const (
 	dicomMaxKernels  = 4
 )
 
+// dicomPositionCode matches the codes of a patient who lies on the table.
+var dicomPositionCode = regexp.MustCompile(`^[HF]F(S|P|DL|DR)$`)
+
 // sliceHeader keeps the attributes that place a slice and describe its
 // values. A position in space is kept only when it is usable.
 func sliceHeader(t *dicom.Technical) *dicom.Instance {
@@ -38,6 +42,9 @@ func sliceHeader(t *dicom.Technical) *dicom.Instance {
 		PixelPaddingValue:         t.PixelPaddingValue,
 		RescaleSlope:              t.RescaleSlope, RescaleIntercept: t.RescaleIntercept,
 		RescaleType: clipDicomText(t.RescaleType, dicomMaxAttribute),
+	}
+	if position := dicomCode(t.PatientPosition); dicomPositionCode.MatchString(position) {
+		cut.PatientPosition = position
 	}
 	if kernels := dicomKernels(t.ConvolutionKernel); kernels != nil {
 		cut.ConvolutionKernel = []string{strings.Clone(strings.Join(kernels, `\`))}

@@ -3,8 +3,8 @@
  * the spleen of the same scan. A low value is a suggestion to look at, which
  * the clinician confirms or rejects.
  */
-import { formatDifference, formatValue } from '@panel/lib/dicom-format';
-import { changeText, measured, withError } from './measurement-error';
+import { formatValue } from '@panel/lib/dicom-format';
+import { changeText, differenceWithError, measured, withError } from './measurement-error';
 import { slug } from './slug';
 
 const NOT_KNOWN = '–';
@@ -14,7 +14,7 @@ const rounded = (value, scale = 10) => Math.round(value * scale) / scale;
 const huText = (value, uncertainty) => measured(value, 'HU', uncertainty);
 const differenceText = (value, uncertainty) => changeText(value, 'HU', { uncertainty });
 /** Liver minus spleen on one date, which is no change over time. */
-const signedText = (value, uncertainty) => (value === undefined ? NOT_KNOWN : withError(formatDifference(rounded(value)), 'HU', uncertainty));
+const signedText = (value, uncertainty) => (value === undefined ? NOT_KNOWN : differenceWithError(rounded(value), 'HU', uncertainty));
 const ratioText = (value, uncertainty) => (value === undefined ? NOT_KNOWN : withError(formatValue(rounded(value, 100)), '', uncertainty));
 
 export const isLiver = (label) => label.toLowerCase() === LIVER;
