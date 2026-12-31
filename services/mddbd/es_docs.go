@@ -75,7 +75,7 @@ func (s *Server) esIndexDoc(w http.ResponseWriter, r *http.Request, index, id st
 	if id == "" {
 		id = esNewID()
 	}
-	status, result, err := s.esPut(index, id, doc, esLang(r), create)
+	status, result, err := s.esPut(index, id, doc, esLang(r), create, s.dicomActor(r.Context()))
 	if err != nil {
 		esFail(w, err)
 		return
@@ -86,13 +86,13 @@ func (s *Server) esIndexDoc(w http.ResponseWriter, r *http.Request, index, id st
 
 // esPut writes a mapped document and reports the Elasticsearch status and
 // result: 201 created or 200 updated.
-func (s *Server) esPut(index, id string, doc *esDocument, lang string, create bool) (int, string, error) {
+func (s *Server) esPut(index, id string, doc *esDocument, lang string, create bool, actor string) (int, string, error) {
 	if doc.Lang != "" {
 		lang = doc.Lang
 	}
 	// _create is a conditional create (#423): checked inside the write, so
 	// two creates of one id cannot both succeed.
-	_, isNew, err := s.addDocumentIf(docWrite{collection: index, key: id, lang: lang, meta: doc.Meta, contentMD: doc.Content, ttl: 0, saveRevision: true, cond: writeCondition{IfAbsent: create}})
+	_, isNew, err := s.addDocumentIf(docWrite{collection: index, key: id, lang: lang, meta: doc.Meta, contentMD: doc.Content, ttl: 0, saveRevision: true, cond: writeCondition{IfAbsent: create}, actor: actor})
 	var conflict *RevisionConflictError
 	if errors.As(err, &conflict) {
 		return 0, "", &esUpstreamError{Status: http.StatusConflict,

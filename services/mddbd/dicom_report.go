@@ -115,7 +115,7 @@ func (s *Server) dicomReport(ctx context.Context, req *dicomReportRequest) (*dic
 		return nil, err
 	}
 	apart := derefBool(req.Deidentify, false)
-	req.References.bandOnly = apart
+	req.References.deidentify = apart
 	var missed dicomMissed
 	if req.MeasureMissing {
 		if missed, err = s.measureMissing(ctx, req.Collection, study); err != nil {

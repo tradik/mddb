@@ -128,6 +128,8 @@ func TestCurrentOutline(t *testing.T) {
 // another one, whoever chose it.
 func TestCurrentOutlineIsNotOutOfDate(t *testing.T) {
 	s, m := smtPhantom(t)
+	smtMeta(t, s, serKey, map[string]string{metaParent: smtStudy})
+	addTestDoc(t, s, "docs", smtStudy, dicomDocumentLang, "A study.", dicomMeta{metaKind: {dicomKindStudy}, dicomMetaSubjectID: {"S1"}, dicomMetaStudyDate: {"2025-01-10"}})
 	own := smtOrgans(t, s, m, serKey, locate.Liver)[locate.Liver]
 	model := smtModelMask(t, s, serKey)
 	smtChoose(t, s, own)

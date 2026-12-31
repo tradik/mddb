@@ -103,6 +103,8 @@ type dicomDerivedInput struct {
 	// MeasuredDaysFromStudy and OutsideWindow are those of the fact.
 	MeasuredDaysFromStudy *int `json:"measuredDaysFromStudy,omitempty"`
 	OutsideWindow         bool `json:"outsideWindow,omitempty"`
+	// Uncertainty is that of a measured one.
+	Uncertainty *stats.Uncertainty `json:"uncertainty,omitempty"`
 }
 
 // dicomMeasuredInput is a measurement; At is the organ.
@@ -156,7 +158,7 @@ func (p *dicomPerson) value(kind *dicomDerivedKind, from *dicomMeasuredInput) *d
 	v := &dicomDerived{Name: kind.name, At: from.At, Unit: dicomReportCatalog[kind.name].unit, Formula: kind.formula, LowerBound: from.lowerBound}
 	for _, fact := range kind.facts {
 		f := p.facts[fact]
-		v.Inputs = append(v.Inputs, dicomDerivedInput{fact, dicomInputStated, f.Source, *f.Value, f.Unit, f.Date, f.MeasuredDaysFromStudy, f.OutsideWindow})
+		v.Inputs = append(v.Inputs, dicomDerivedInput{fact, dicomInputStated, f.Source, *f.Value, f.Unit, f.Date, f.MeasuredDaysFromStudy, f.OutsideWindow, nil})
 	}
 	switch {
 	case kind.name == dicomDerivedAge:
@@ -170,7 +172,7 @@ func (p *dicomPerson) value(kind *dicomDerivedKind, from *dicomMeasuredInput) *d
 	default:
 		by := p.sized(kind)
 		v.Value, v.Uncertainty = roundTo(from.Value/by, kind.digits), from.Uncertainty.Times(1/by, kind.digits+1)
-		v.Inputs = append(v.Inputs, dicomDerivedInput{Name: from.Name, Kind: dicomInputMeasured, Value: from.Value, Unit: from.Unit})
+		v.Inputs = append(v.Inputs, dicomDerivedInput{Name: from.Name, Kind: dicomInputMeasured, Value: from.Value, Unit: from.Unit, Uncertainty: from.Uncertainty})
 	}
 	return v
 }
@@ -194,17 +196,4 @@ func missingFacts(missing map[string][]string) (limits []string) {
 		}
 	}
 	return limits
-}
-
-// deidentifyDerived takes the dates out of a list, and the age, which is given as a
-// band instead, and rounds the sizes the values were calculated from.
-func deidentifyDerived(values []dicomDerived) []dicomDerived {
-	values = slices.DeleteFunc(values, func(v dicomDerived) bool { return v.Name == dicomDerivedAge })
-	for i := range values {
-		for j := range values[i].Inputs {
-			in := &values[i].Inputs[j]
-			in.Date, in.Value = "", *coarseSize(in.Name, &in.Value)
-		}
-	}
-	return values
 }

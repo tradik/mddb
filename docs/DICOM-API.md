@@ -876,6 +876,7 @@ that a published study has values for:
 | `results` | One for each entry of the table, also those that do not apply |
 | `agreement` | With two studies or more: the `lowest` and `highest` percentile, and `differ` |
 | `statement` | The sentence to show with the values |
+| `outsideWindow`, `warning` | Present when the comparison uses a weight or a height taken [too long before or after the scan](DICOM.md#which-value-is-used) |
 
 | Field of `results` | Meaning |
 |---|---|

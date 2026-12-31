@@ -483,12 +483,12 @@ limits. The key ends with the `centre`, each number rounded:
 before it, and has the decisions in `decisions` of the section. A confirmed place that a
 later measurement does not list is named, too.
 
-The [MDDB Viewer](VIEWER.md) writes its decisions this way. When a decision is written
-or changed as a single document, the server adds the user name as `decidedBy` and the
-time in Unix seconds as `decidedAt`. It replaces what a client sends for these two keys.
-Both stay when the document is written again with the same `reviewStatus`. A decision
-written in a batch or by an update by filter has neither key; its user is in the
-[audit log](#audit-trail).
+The [MDDB Viewer](VIEWER.md) writes its decisions this way. When a client writes or
+changes a decision, as a single document, in a batch or by an update by filter, the
+server adds the user name as `decidedBy` and the time in Unix seconds as `decidedAt`. It
+replaces what the client sends for these two keys. Both stay when the document is
+written again with the same `reviewStatus`. Without authentication there is no
+`decidedBy`.
 
 ## Marking a structure
 
@@ -2714,8 +2714,8 @@ at any date.
 
 An entered value outside these 180 days gives way to one from the files inside them. When
 there is none, it is still used. It then has `outsideWindow: true` and a `warning`,
-which the report repeats under `limits`, and `GET /v1/dicom/facts/needed` keeps asking
-for a newer value.
+which the report repeats under `limits`. A comparison with published values that uses it
+has the same two fields. `GET /v1/dicom/facts/needed` keeps asking for a newer value.
 
 ### Calculated values
 
@@ -2749,10 +2749,10 @@ out, and so do the `limits` of the report.
 De-identified answers keep the sex and the flags. They give the age band in place of the
 year of birth and the age, and leave out all dates and years. The height is rounded to
 5 cm, the weight to 5 kg and the waist to 5 cm, in a report, a history and a card alike.
-The [calculated values](#calculated-values) are not rounded. Somebody who has the body
-mass index and the body surface area can work out the height and the weight from them, so
-take the calculated values out too before you give such an answer to people who must not
-learn these.
+The [calculated values](#calculated-values) are worked out from the rounded height and
+weight and given with two significant figures, and the comparison with
+[published values](#published-reference-values) uses the rounded sizes too. The exact
+height and weight cannot be worked out from such an answer.
 
 MCP clients and the
 [explanation for the patient](#explanation-for-the-patient) get none of the facts and

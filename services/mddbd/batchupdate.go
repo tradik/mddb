@@ -80,7 +80,7 @@ func (bu *BatchUpdater) parallelProcess(ctx context.Context, collection string, 
 		go func() {
 			defer wg.Done()
 			for idx := range jobs {
-				updated[idx] = bu.processDocument(collection, updateDocs[idx], now)
+				updated[idx] = bu.processDocument(ctx, collection, updateDocs[idx], now)
 			}
 		}()
 	}
@@ -96,7 +96,7 @@ func (bu *BatchUpdater) parallelProcess(ctx context.Context, collection string, 
 }
 
 // processDocument processes a single update
-func (bu *BatchUpdater) processDocument(collection string, updateDoc *proto.UpdateDocument, now int64) *UpdatedDoc {
+func (bu *BatchUpdater) processDocument(ctx context.Context, collection string, updateDoc *proto.UpdateDocument, now int64) *UpdatedDoc {
 	result := &UpdatedDoc{
 		Key:          updateDoc.Key,
 		Lang:         updateDoc.Lang,
@@ -169,6 +169,7 @@ func (bu *BatchUpdater) processDocument(collection string, updateDoc *proto.Upda
 		if effectiveMeta, result.Error = ownedMeta(existing.Meta, meta); result.Error != nil {
 			return result
 		}
+		effectiveMeta = signDecision(existing.Meta, effectiveMeta, bu.server.decisionActor(ctx), now)
 	}
 
 	doc := storage.Doc{

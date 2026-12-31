@@ -41,6 +41,9 @@ func RenderText(a Assessment, lang string) string {
 		}
 		b.WriteString("\n")
 	}
+	if a.Warning != "" {
+		b.WriteString(a.Warning + "\n")
+	}
 	b.WriteString(w.statement + "\n")
 	return b.String()
 }

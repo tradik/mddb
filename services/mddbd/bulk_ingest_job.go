@@ -66,6 +66,7 @@ type bulkWorkItem struct {
 	docs       []*proto.BatchDocument
 	// identityLocked: a guarded MCP call submitted the job.
 	identityLocked bool
+	actor          string // who submitted it
 }
 
 // BulkIngestManager owns the job store and the single worker that drains
@@ -147,7 +148,7 @@ func (m *BulkIngestManager) Submit(ctx context.Context, collection string, docs 
 		return nil, err
 	}
 	select {
-	case m.queue <- bulkWorkItem{jobID: job.ID, collection: collection, docs: docs, identityLocked: identityLocked(ctx)}:
+	case m.queue <- bulkWorkItem{jobID: job.ID, collection: collection, docs: docs, identityLocked: identityLocked(ctx), actor: m.server.dicomActor(ctx)}:
 		return job, nil
 	default:
 		// Queue full — record failure so the caller sees consistent status.
@@ -249,7 +250,7 @@ func (m *BulkIngestManager) process(item bulkWorkItem) {
 	_ = m.saveJob(job)
 	m.publishJobEvent(SSEJobStarted, job)
 
-	ctx := context.Background()
+	ctx := withDecisionActor(context.Background(), item.actor)
 	if item.identityLocked {
 		ctx = (&identifierGuard{}).lockIdentity(ctx)
 	}

@@ -18769,7 +18769,7 @@ components:
         reasons: { type: array, items: { type: string } }
         confidence: { type: number, format: double, description: How clearly the rules are met; no probability }
         decidedAt: { type: string, description: When the decision was made }
-        decidedBy: { type: string, description: User who decided; absent for a decision written in a batch }
+        decidedBy: { type: string, description: User who decided; absent without authentication }
         decisionKey: { type: string }
         place:
           type: object
@@ -19071,6 +19071,8 @@ components:
         results: { type: array, items: { $ref: "#/components/schemas/DicomReferenceResult" }, description: "`results` has every entry for the measurement, also those that do not apply" }
         agreement: { allOf: [{ $ref: "#/components/schemas/DicomReferenceAgreement" }], description: "`agreement` is null with fewer than two studies that give a percentile" }
         statement: { type: string }
+        outsideWindow: { type: boolean, description: "The comparison uses a weight or a height taken too long before or after the scan" }
+        warning: { type: string, description: The sentence to show with it }
     DicomReferenceEntry:
       type: object
       description: "What a study says about one measurement"
@@ -19312,7 +19314,7 @@ components:
         place: { type: string, description: The place in words, as in `notes` }
         status: { type: string, enum: [confirmed, rejected] }
         decidedAt: { type: string, format: date-time }
-        decidedBy: { type: string, description: User who decided; absent for a decision written in a batch }
+        decidedBy: { type: string, description: User who decided; absent without authentication }
         decisionKey: { type: string }
     DicomReport:
       type: object
@@ -19676,6 +19678,7 @@ components:
               date: { type: string }
               measuredDaysFromStudy: { type: integer }
               outsideWindow: { type: boolean }
+              uncertainty: { allOf: [{ $ref: "#/components/schemas/DicomUncertainty" }], description: Of a measured input }
     DicomHistoryPatient:
       type: object
       required: [facts, studies]
@@ -20056,7 +20059,7 @@ components:
         studyRef: { type: string }
         findingRef: { type: string }
         place: { $ref: '#/components/schemas/DicomHistoryPlace' }
-        decidedBy: { type: string, description: User; absent for a decision written in a batch }
+        decidedBy: { type: string, description: User; absent without authentication }
     DicomHistoryPlace:
       type: object
       description: >

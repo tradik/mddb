@@ -26,8 +26,9 @@ type dicomReferenceChoice struct {
 	// personHidden: the answer goes to a client that may not have facts about the
 	// patient. They are then not looked up, so that no result can tell them.
 	personHidden bool
-	// bandOnly: the answer has the age only as a band.
-	bandOnly bool
+	// deidentify: the answer has the age only as a band, and rounded sizes. The
+	// comparison uses these, so that its numbers do not tell the exact ones.
+	deidentify bool
 }
 
 func (c *dicomReferenceChoice) UnmarshalJSON(data []byte) error {
@@ -63,6 +64,7 @@ type dicomReferences struct {
 	table   []reference.Entry
 	choice  dicomReferenceChoice
 	subject reference.Subject
+	old     []dicomOldFact
 }
 
 // dicomScanFacts are what the reference values need to know about a scan, nil for
@@ -109,7 +111,8 @@ func (s *Server) newReferences(c dicomReferenceChoice, person func() (*dicomPers
 	}
 	p, err := person()
 	if err == nil {
-		r.subject = p.referenceSubject(c.bandOnly)
+		r.subject = p.referenceSubject(c.deidentify)
+		r.old = p.outsideWindow()
 	}
 	return r, err
 }
@@ -160,12 +163,16 @@ func (p *dicomPerson) ageRange(bandOnly bool) *reference.Age {
 	return reference.ParseAge(p.ageBand)
 }
 
-func (p *dicomPerson) referenceSubject(bandOnly bool) reference.Subject {
-	s := reference.Subject{Age: p.ageRange(bandOnly), WeightKg: p.number(dicomMetaPatientWeight)}
+func (p *dicomPerson) referenceSubject(deidentify bool) reference.Subject {
+	weight, height := p.number(dicomMetaPatientWeight), p.number(dicomMetaPatientHeight)
+	if deidentify {
+		weight, height = coarseSize(dicomMetaPatientWeight, weight), coarseSize(dicomMetaPatientHeight, height)
+	}
+	s := reference.Subject{Age: p.ageRange(deidentify), WeightKg: weight}
 	if sex := p.facts[dicomMetaPatientSex]; sex != nil {
 		s.Sex = sex.Answer
 	}
-	if height := p.number(dicomMetaPatientHeight); height != nil {
+	if height != nil {
 		s.HeightCm = new(roundTo(*height*100, 1)) // stated in metres
 	}
 	return s
@@ -189,6 +196,7 @@ func (r *dicomReferences) of(scan dicomScanFacts, list []reference.Measurement) 
 		if r.choice.personHidden {
 			hidePerson(&a)
 		}
+		r.warn(&a, scan)
 		out = append(out, a)
 	}
 	return out

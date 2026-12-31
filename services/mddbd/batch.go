@@ -198,6 +198,7 @@ func (s *Server) batchMeta(ctx context.Context, collection string, existing *sto
 	if err != nil {
 		return nil, err
 	}
+	meta = signDecision(existing.Meta, meta, s.decisionActor(ctx), time.Now().Unix())
 	// GO-003: schema validation (opt-in) — the batch path previously skipped it.
 	return meta, s.checkKeptMeta(collection, existing.Meta, meta)
 }

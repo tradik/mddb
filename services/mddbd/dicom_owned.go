@@ -175,7 +175,8 @@ func (c *ownedCheck) check(docID string, meta map[string][]string) error {
 		return err
 	}
 	kept, err := ownedMeta(stored.Meta, meta)
-	if err == nil && len(kept) != len(meta) {
+	// Who decided about a finding was settled when the batch was prepared.
+	if err == nil && len(withDecisionAuthor(kept, nil, nil)) != len(withDecisionAuthor(meta, nil, nil)) {
 		return errOwnedRace
 	}
 	return err

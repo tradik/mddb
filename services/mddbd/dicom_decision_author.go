@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"maps"
 	"slices"
 	"strconv"
@@ -11,9 +12,8 @@ import (
 // decidedBy and decidedAt to it: what a client sends for them is not kept, so
 // nobody can decide in the name of somebody else.
 //
-// ownedMeta keeps both while the decision stays the same. A new one is signed by the
-// writes that know the caller: adding and updating one document. A batch does not
-// sign, and a decision made by one has neither key.
+// ownedMeta keeps both while the decision stays the same. A new one is signed by every
+// write of a client: of one document, a batch or an update by filter.
 
 const (
 	dicomMetaDecidedBy = "decidedBy" // user name, absent without authentication
@@ -23,6 +23,21 @@ const (
 // dicomDecisionStates are the values of reviewStatus that decide, true for those
 // that confirm.
 var dicomDecisionStates = map[string]bool{"confirmed": true, "relevant": true, "rejected": false, "notRelevant": false}
+
+type decisionActorKey struct{}
+
+// withDecisionActor names the user for writes that run after the request has ended.
+func withDecisionActor(ctx context.Context, actor string) context.Context {
+	return context.WithValue(ctx, decisionActorKey{}, actor)
+}
+
+// decisionActor is the user whose decisions a batch signs.
+func (s *Server) decisionActor(ctx context.Context) string {
+	if actor, ok := ctx.Value(decisionActorKey{}).(string); ok {
+		return actor
+	}
+	return s.dicomActor(ctx)
+}
 
 func isDicomFinding(meta map[string][]string) bool {
 	return hasKind(meta, []string{dicomKindFinding})

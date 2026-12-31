@@ -157,18 +157,15 @@ func (p *dicomPerson) ageForModels() *stonefacts.AgeRange {
 	return out
 }
 
-// stonesLeftOut says how many foci of a date were not measured, empty when all were.
-// The foci are sorted by their volume.
+// stonesLeftOut says how many foci were not measured of a date with more than
+// dicomStoneMaxFoci. They are sorted by their volume.
 func stonesLeftOut(found int) string {
-	if found <= dicomStoneMaxFoci {
-		return ""
-	}
 	return fmt.Sprintf("only the %d largest by volume of the %d dense foci of this date were measured as possible stones, and %d were not",
 		dicomStoneMaxFoci, found, found-dicomStoneMaxFoci)
 }
 
-// stonesLeftOut is the same for a date of a review; empty too where nothing could be
-// measured, which every focus says.
+// stonesLeftOut is the same for a date of a review; empty when none was left out, and
+// where nothing could be measured, which every focus says.
 func (r *dicomReviewed) stonesLeftOut() string {
 	if r == nil || len(r.stones) <= dicomStoneMaxFoci || r.stones[dicomStoneMaxFoci].reason != stonesLeftOut(len(r.stones)) {
 		return ""

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"mddb/internal/reference"
+	"mddb/internal/stats"
 	"net/http"
 	"strings"
 	"testing"
@@ -80,7 +82,12 @@ func TestDicomSizesAreRoundedWithoutIdentification(t *testing.T) {
 	} {
 		noneOf(t, name, text, "1.68", "76.5", `"value":88`)
 	}
-	allOf(t, "the derived values stay", hisJSON(r.Patient.Derived), "bodyMassIndex", `"value":27.1`)
+	allOf(t, "the derived values stay", hisJSON(r.Patient.Derived), "bodyMassIndex", `"value":26`)
+	for v, want := range map[float64]float64{0: 0, 789.2: 790, 26.53: 27, 1.94: 1.9, 0.123: 0.12} {
+		if got := twoFigures(v); got != want {
+			t.Errorf("%g: %g", v, got)
+		}
+	}
 	small, other, tall := 1.0, 1.23, 1.98
 	for name, c := range map[string]struct {
 		fact     string
@@ -118,5 +125,82 @@ func TestDicomEntryOfAnEarlierFocus(t *testing.T) {
 	r := repOf(t, s, "")
 	if len(r.Entered) != 2 || r.Entered[0].Finding == "" || r.Entered[0].Finding != r.Entered[1].Finding {
 		t.Errorf("%s", hisJSON(r.Entered))
+	}
+}
+
+// Two patients whose height and weight differ, but not after rounding, have the same
+// answers without identification to the last digit. So nobody can tell from one of
+// them which of the two it is about.
+func TestDicomExactSizesCannotBeWorkedOut(t *testing.T) {
+	s := trunkServer(t)
+	for _, key := range []string{trunkBefore, trunkAfter} {
+		for _, analysis := range []string{"spine", "aorta", "body"} {
+			anaAsk[map[string]any](t, s, analysis, `"key":"`+key+`"`)
+		}
+	}
+	of := func(height, weight string) (exact string, answers map[string]string) {
+		outputFacts(t, s, "S7", `{"fact":"patientBirthYear","value":1970},{"fact":"patientSex","answer":"M"},{"fact":"patientHeightM","date":"2025-01-09","value":`+height+
+			`},{"fact":"patientWeightKg","date":"2025-01-09","value":`+weight+`}`)
+		report := func(more string) string {
+			return hisJSON(hisGet[dicomReport](t, s, "report", "study=dicom/72"+more, http.StatusOK))
+		}
+		return report(""), map[string]string{
+			"report":  report("&deidentify=true"),
+			"history": hisJSON(hisGet[dicomPatientHistory](t, s, "history", "subjectId=S7&deidentify=true", http.StatusOK)),
+			"card":    hisJSON(hisGet[dicomPatientCard](t, s, "card", "subjectId=S7&deidentify=true", http.StatusOK)),
+		}
+	}
+	exact, one := of("1.78", "91")
+	exactOther, other := of("1.82", "88")
+	allOf(t, "report", one["report"], "bodySurfaceAreaM2", "muscleIndex", "aortaHeightIndex", `"percentile"`, `"compared"`)
+	if exact == exactOther {
+		t.Error("the reports with identification do not tell the two apart")
+	}
+	for name, text := range one {
+		if text != other[name] {
+			t.Errorf("the %s tells the two apart", name)
+		}
+	}
+}
+
+func TestDicomReferencesWarnOfAnOldWeight(t *testing.T) {
+	s := trunkServer(t)
+	defer outputOldWeight(t, s)()
+	facts := `{"fact":"patientBirthYear","value":1970},{"fact":"patientSex","answer":"M"},{"fact":"patientHeightM","date":"2020-01-02","value":1.78}`
+	outputFacts(t, s, "S9", facts)
+	person, err := s.personOfSeries(t.Context(), "docs", outputOld)
+	if err != nil {
+		t.Fatal(err)
+	}
+	weight := person.facts[dicomMetaPatientWeight].Warning
+	anaAsk[map[string]any](t, s, "spine", `"key":"`+outputOld+`"`)
+	body := anaAsk[dicomBodyAnswer](t, s, "body", `"key":"`+outputOld+`"`)
+	warned, silent := 0, 0
+	for _, a := range body.References {
+		if !a.OutsideWindow {
+			silent++
+			continue
+		}
+		if warned++; a.Warning != weight || !strings.Contains(reference.RenderText(a, "en"), weight) {
+			t.Errorf("%+v", a)
+		}
+	}
+	if weight == "" || warned == 0 || silent == 0 {
+		t.Errorf("%q: %d with a warning, %d without", weight, warned, silent)
+	}
+	s.Dicom.McpIdentifiers = true
+	allOf(t, "tool", hisJSON(anaTool(t, s, "dicom_body", map[string]any{"key": outputOld})["references"]), weight)
+
+	// A child has grown since.
+	child := personAt([]dicomFactEntry{facEntry(dicomSourceClinician, "", dicomFactBirthYear, "", 2010), facEntry(dicomSourceClinician, "", dicomMetaPatientHeight, "2020-01-01", 1.2),
+		facEntry(dicomSourceClinician, "", dicomMetaPatientWeight, "2020-01-01", 30)}, "", "2024-01-01")
+	refs := &dicomReferences{table: s.Dicom.referenceEntries(), subject: child.referenceSubject(false), old: child.outsideWindow()}
+	if len(refs.old) != 2 {
+		t.Fatalf("%+v", refs.old)
+	}
+	area := reference.Assessment{Measurement: reference.Measurement{Name: reference.MuscleCm2, Place: reference.LevelL3, Value: referenceValue(100, stats.Combine(2, stats.Term{Source: "test", PlusMinus: 5}))}}
+	refs.subject.Age, refs.subject.Sex = reference.ParseAge("50"), "F"
+	if refs.warn(&area, dicomScanFacts{}); strings.Count(area.Warning, "days from the study") != 2 {
+		t.Errorf("%q", area.Warning)
 	}
 }

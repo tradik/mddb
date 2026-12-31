@@ -60,6 +60,9 @@ func shortReferences(list any) map[string]any {
 		if agreement := assessment["agreement"]; agreement != nil {
 			short["agreement"] = agreement
 		}
+		if warning := assessment["warning"]; warning != nil {
+			short["outsideWindow"], short["warning"] = true, warning
+		}
 		results := []any{}
 		for _, result := range objectsIn(assessment["results"]) {
 			study, _ := result["study"].(map[string]any)
@@ -146,7 +149,7 @@ func outShort(description string) map[string]interface{} {
 }
 
 func outReferences() map[string]interface{} {
-	return outShort("Measurements beside published values: measurements, each with name, place, value, the range low to high of its error and a result for every entry with applicable, reasons, " +
+	return outShort("Measurements beside published values: measurements, each with name, place, value, the range low to high of its error an outsideWindow with a warning when the weight or height it uses was taken too long from the scan, and a result for every entry with applicable, reasons, " +
 		"percentile, range, cutOffs and the id of the study; studies with citation and population; and the statement to give with them")
 }
 

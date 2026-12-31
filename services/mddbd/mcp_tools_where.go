@@ -61,6 +61,6 @@ func (s *MCPToolServer) toolWhere(ctx context.Context, op WhereOp, args map[stri
 
 // Where runs an operation by metadata filter (GO-045).
 func (c *DirectClient) Where(ctx context.Context, op WhereOp, req WhereRequest) (*WhereResult, error) {
-	req.identityLocked = identityLocked(ctx)
+	req.identityLocked, req.actor = identityLocked(ctx), c.server.dicomActor(ctx)
 	return c.server.RunWhere(op, req)
 }

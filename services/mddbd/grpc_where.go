@@ -23,7 +23,7 @@ func (g *GRPCServer) where(ctx context.Context, op WhereOp, req *proto.WhereRequ
 	}
 	wr := WhereRequest{Collection: req.Collection, FilterMeta: metaValuesFromProto(req.FilterMeta),
 		Filter: metaFilterFromProto(req.Filter), Limit: int(req.Limit), Cursor: req.Cursor, DryRun: req.DryRun,
-		Meta: metaValuesFromProto(req.Meta), TTL: req.Ttl}
+		Meta: metaValuesFromProto(req.Meta), TTL: req.Ttl, actor: g.server.dicomActor(ctx)}
 	res, err := g.server.RunWhere(op, wr)
 	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())

@@ -64,7 +64,7 @@ var dicomAnalysisCodecs = map[string]dicomAnalysisCodec{
 	dicomAnalysisBowel:    {1, json.Marshal, decodeAnalysis[bowel.Bowel]},
 	dicomAnalysisVessels:  {1, json.Marshal, decodeAnalysis[vessels.Vessels]},
 	dicomAnalysisAppendix: {1, json.Marshal, decodeAnalysis[appendix.Appendix]},
-	dicomAnalysisEntheses: {1, json.Marshal, decodeAnalysis[entheses.Entheses]},
+	dicomAnalysisEntheses: {2, json.Marshal, decodeAnalysis[entheses.Entheses]}, // 1 listed bone as dense foci
 }
 
 // dicomSavedAnalysis is what is stored. Options is the text a result is found by,

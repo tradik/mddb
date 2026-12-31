@@ -30,6 +30,10 @@ type Assessment struct {
 	// Agreement is nil with fewer than two studies that give a percentile.
 	Agreement *Agreement `json:"agreement,omitempty"`
 	Statement string     `json:"statement"`
+	// OutsideWindow and Warning are set by a caller who took a fact about the patient
+	// far from the scan.
+	OutsideWindow bool   `json:"outsideWindow,omitempty"`
+	Warning       string `json:"warning,omitempty"`
 }
 
 // Result is a measurement held against one entry.

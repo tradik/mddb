@@ -57,6 +57,7 @@ type WhereRequest struct {
 	// identityLocked: the request comes from a guarded MCP call, see
 	// keepIdentifiers.
 	identityLocked bool
+	actor          string // see docWrite.actor
 }
 
 // WhereResult reports what a call matched and did.
@@ -168,7 +169,7 @@ func (s *Server) applyWhere(op WhereOp, req WhereRequest, doc *storage.Doc) erro
 			_, err := ownedMeta(doc.Meta, merged)
 			return err
 		}
-		_, err := s.updateDocument(req.Collection, doc.Key, doc.Lang, DocPatch{HasMeta: true, Meta: merged})
+		_, err := s.updateDocument(req.Collection, doc.Key, doc.Lang, DocPatch{HasMeta: true, Meta: merged, actor: req.actor})
 		return err
 	default: // WhereSetTTL
 		_, err := s.updateDocument(req.Collection, doc.Key, doc.Lang, DocPatch{TTL: req.TTL})
@@ -197,6 +198,7 @@ func (s *Server) handleWhere(w http.ResponseWriter, r *http.Request) {
 		if !s.permitted(w, r, req.Collection, perm) {
 			return
 		}
+		req.actor = s.dicomActor(r.Context())
 		res, err := s.RunWhere(op, req)
 		if err != nil {
 			bad(w, err)

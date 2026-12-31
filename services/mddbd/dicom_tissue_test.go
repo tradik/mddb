@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"reflect"
 	"strings"
@@ -238,5 +239,38 @@ func TestBriefOfTissue(t *testing.T) {
 	b := newDicomEnthesesBrief(fullEntheses(true))
 	if b.OtherFoci[entheses.KindPhlebolith] != 1 || b.SitesAssessed != 3 || len(b.SitesNotAssessed) != 1 || len(b.Iliopsoas.Measures) != 6 {
 		t.Errorf("%+v", b)
+	}
+}
+
+// Version 1 listed parts of the bone as foci. Such a result is not shown, and the next
+// request measures again.
+func TestEnthesesOfAnOlderVersionAreNotServed(t *testing.T) {
+	s := trunkServer(t)
+	made := 0
+	defer fullResults(t, 0)()
+	analyseEntheses = func(context.Context, entheses.Input, entheses.Options) (*entheses.Entheses, error) {
+		made++
+		return fullEntheses(true), nil
+	}
+	const key = `"key":"` + trunkAfter + `"`
+	anaAsk[dicomEnthesesAnswer](t, s, "entheses", key)
+	doc := savedDoc(t, s, trunkAfter, dicomAnalysisEntheses)
+	doc.Meta = maps.Clone(doc.Meta)
+	doc.Meta[dicomMetaAnalysisVersion] = []string{"1"}
+	addTestDoc(t, s, "docs", doc.Key, doc.Lang, string(doc.ContentMD), doc.Meta)
+	restarted()
+	d, err := s.openDicomSeries(t.Context(), "docs", trunkAfter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result, _ := s.latestAnalysis("docs", d, dicomAnalysisEntheses); result != nil {
+		t.Error("a report would show the older result")
+	}
+	for range 2 { // measured once more, and stored
+		anaAsk[dicomEnthesesAnswer](t, s, "entheses", key)
+		restarted()
+	}
+	if made != 2 {
+		t.Errorf("measured %d times", made)
 	}
 }

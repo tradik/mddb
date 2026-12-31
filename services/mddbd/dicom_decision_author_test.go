@@ -1,6 +1,9 @@
 package main
 
 import (
+	"errors"
+	"maps"
+	proto "mddb/proto"
 	"net/http"
 	"strconv"
 	"strings"
@@ -56,12 +59,12 @@ func TestDicomDecisionsAreSigned(t *testing.T) {
 	if by, at = decAuthor(t, s, key); by != "" || at != "" {
 		t.Errorf("no decision by %q at %q", by, at)
 	}
-	// A batch does not sign, and does not keep what a client claims.
+	// A batch signs too, and does not keep what a client claims.
 	batch := `{"collection":"docs","documents":[{"key":"` + key + `","lang":"en_US","contentMd":"x","meta":{"kind":["dicomFinding"],"reviewStatus":["confirmed"]` + forged + `}}]}`
 	if rec := mskCall(t, s, "/v1/add-batch", "application/json", batch); rec.Code != http.StatusOK {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
-	if by, at = decAuthor(t, s, key); by != "" || at != "" {
+	if by, at = decAuthor(t, s, key); by != "alice" || at == "" || at == "5" {
 		t.Errorf("a batch: by %q at %q", by, at)
 	}
 	res := mcpCallAs(s, &JWTClaims{Username: "alice"}, "add_document", map[string]any{"collection": "docs", "key": key, "lang": "en_US", "content_md": "x",
@@ -96,4 +99,86 @@ func TestDicomDecisionAuthorInAnswers(t *testing.T) {
 	noneOf(t, "de-identified report", hisJSON(repOf(t, s, "&deidentify=true")), "alice", "decidedBy")
 	noneOf(t, "de-identified history", hisJSON(hisGet[dicomPatientHistory](t, s, "history", "subjectId=S1&deidentify=true", http.StatusOK)), "alice", "decidedBy")
 	noneOf(t, "report over MCP", hisJSON(mcpCallAs(s, &JWTClaims{Username: "alice"}, "dicom_report", map[string]any{"collection": "docs", "study": expStudy, "deidentify": false})), "alice")
+}
+
+// Every way to write several documents signs a changed decision with the user, and
+// takes no other name.
+func TestDicomDecisionsOfBatchesAreSigned(t *testing.T) {
+	s := evtServer(t)
+	const key = "dicom/1/2/findings/focus-1-2-3"
+	alice := asContext(&JWTClaims{Username: "alice"})
+	forged := map[string][]string{metaKind: {dicomKindFinding}, dicomMetaDecidedBy: {"mallory"}, dicomMetaDecidedAt: {"5"}}
+	with := func(status string) map[string][]string {
+		meta := maps.Clone(forged)
+		meta[dicomMetaReviewStatus] = []string{status}
+		return meta
+	}
+	batch := func(status string) []*proto.BatchDocument {
+		return []*proto.BatchDocument{{Key: key, Lang: "en_US", ContentMd: "x", Meta: protoMetaOf(with(status))}}
+	}
+	client := &DirectClient{server: s}
+	s.BulkIngest = NewBulkIngestManager(s, 1)
+	s.BulkIngest.Start()
+	defer s.BulkIngest.Stop()
+	filter := map[string][]string{metaKind: {dicomKindFinding}}
+	for _, c := range []struct {
+		name, status string
+		write        func(status string) error
+	}{
+		{"batch", "confirmed", func(status string) error {
+			_, err := NewBatchProcessor(s, 1).ProcessBatch(alice, "docs", batch(status))
+			return err
+		}},
+		{"a batch with the document twice", "rejected", func(status string) error {
+			resp, err := NewBatchProcessor(s, 1).ProcessBatch(alice, "docs", append(batch("open"), batch(status)...))
+			if err == nil && resp.Failed > 0 {
+				err = errors.New(strings.Join(resp.Errors, "; "))
+			}
+			return err
+		}},
+		{"batch update", "confirmed", func(status string) error {
+			resp, err := NewBatchUpdater(s, 1).ProcessBatchUpdate(alice, "docs", []*proto.UpdateDocument{{Key: key, Lang: "en_US", Meta: protoMetaOf(with(status))}})
+			if err == nil && resp.Failed > 0 {
+				err = errors.New(strings.Join(resp.Errors, "; "))
+			}
+			return err
+		}},
+		{"update by filter over MCP", "rejected", func(status string) error {
+			_, err := client.Where(alice, WhereUpdate, WhereRequest{Collection: "docs", FilterMeta: filter, Meta: with(status)})
+			return err
+		}},
+		{"update by filter over gRPC", "confirmed", func(status string) error {
+			_, err := NewGRPCServer(s).UpdateWhere(alice, &proto.WhereRequest{Collection: "docs", FilterMeta: protoMetaOf(filter), Meta: protoMetaOf(with(status))})
+			return err
+		}},
+		{"after the request has ended", "rejected", func(status string) error {
+			_, _, err := s.processBatchWithDocs(withDecisionActor(t.Context(), "alice"), "docs", batch(status))
+			return err
+		}},
+		{"background job", "confirmed", func(status string) error {
+			job, err := s.BulkIngest.Submit(alice, "docs", batch(status), "")
+			for err == nil && (job.Status == BulkJobPending || job.Status == BulkJobProcessing) {
+				time.Sleep(time.Millisecond)
+				job, err = s.BulkIngest.Get(job.ID)
+			}
+			return err
+		}},
+		{"search engine API", "rejected", func(status string) error {
+			_, _, err := s.esPut("docs", key, &esDocument{Content: "x", Meta: with(status)}, "en_US", false, "alice")
+			return err
+		}},
+	} {
+		before := time.Now().Unix()
+		if err := c.write(c.status); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		by, at := decAuthor(t, s, key)
+		if seconds, _ := strconv.ParseInt(at, 10, 64); by != "alice" || seconds < before {
+			t.Errorf("%s: by %q at %q", c.name, by, at)
+		}
+		doc, err := s.loadDocByRef("docs", key, "en_US")
+		if err != nil || first(doc.Meta[dicomMetaReviewStatus]) != c.status {
+			t.Errorf("%s: %v %v", c.name, doc, err)
+		}
+	}
 }

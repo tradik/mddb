@@ -331,3 +331,9 @@ func TestReportSaysWhoseOutlineItUsed(t *testing.T) {
 	allOf(t, "the de-identified report", hidden.text(), "  another outline, not used: grown from given voxels, not checked\n")
 	allOf(t, "a report without a source", (&dicomReport{Organs: []dicomReportOrgan{{Organ: "liver", Method: dicomMaskGrown}}}).text(), "  outline: grown from a marked place\n")
 }
+
+// Who decided about a place in an analysis is a name as well.
+func TestReportHasNoNamesOfDeciders(t *testing.T) {
+	r := &dicomReport{Spine: &dicomReportSection{Decisions: []dicomMarkDecision{{DecidedBy: "Somebody"}}}}
+	noneOf(t, "the de-identified report", hisJSON(r.deidentified(nil)), "Somebody")
+}
