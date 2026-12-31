@@ -15,10 +15,8 @@ The documentation is published at: https://mddb.tradik.com/docs/readme/
 
 Every `.md` file in this directory is rendered to a static page by the SSG
 build (`make docs-build`) and deployed to Cloudflare Pages. A file's URL comes
-from its front-matter `slug` — e.g. `QUICKSTART.md` (`slug: docs/quickstart`)
+from its front-matter `slug`: `QUICKSTART.md` (`slug: docs/quickstart`), for example,
 is served at https://mddb.tradik.com/docs/quickstart/.
-
-Welcome to the MDDB documentation! This guide will help you understand, deploy, and use MDDB effectively.
 
 ## 📖 Documentation Index
 
@@ -93,7 +91,7 @@ Welcome to the MDDB documentation! This guide will help you understand, deploy, 
 MDDB (Markdown Database) is an **AI-native embedded document database** for markdown content. Single ~36MB binary, embedded BoltDB storage, zero external dependencies. Core capabilities at a glance (full list in [FEATURES.md](FEATURES.md) and the root [README.md](../README.md)):
 
 - **Triple protocol** — HTTP/JSON REST, gRPC/Protobuf, GraphQL, all over TCP or Unix Domain Sockets
-- **Built-in [MCP server](MCP.md)** — 120 MCP tools, [MCP 2026-07-28 and 2025-11-25](MCP-REVISIONS.md) served side by side, stdio + Streamable HTTP + SSE transports for Claude / Cursor / Windsurf / ChatGPT / Ollama / DeepSeek
+- **Built-in [MCP server](MCP.md)** — 121 MCP tools, [MCP 2026-07-28 and 2025-11-25](MCP-REVISIONS.md) served side by side, stdio + Streamable HTTP + SSE transports for Claude / Cursor / Windsurf / ChatGPT / Ollama / DeepSeek
 - **[Vector / semantic search](SEARCH.md)** — 8 index algorithms (Flat / HNSW / IVF / PQ / OPQ / SQ / SQ4 / BQ), or `auto` to let the server choose, with per-collection int8/int4 quantization; OpenAI / Ollama / Cohere / Voyage embeddings or the offline lexical provider
 - **[Reference coding](REFERENCE-CODING.md)** — index other projects' code as reference collections and ask how they solved it (`mddb-cli reference`, `reference_*` MCP tools)
 - **[Code intelligence](CODE-INTELLIGENCE.md)** — where a symbol is defined, who calls it, what implements it: heuristic symbols for 13 programming languages, and precise facts from gopls, basedpyright, phpactor, clangd and rust-analyzer with `autoindex --semantic`
@@ -108,8 +106,9 @@ MDDB (Markdown Database) is an **AI-native embedded document database** for mark
 - **[Replication](REPLICATION.md)** — leader-follower binlog streaming for read scaling
 - **[Backup, restore & repair](BACKUP.md)** — consistent, integrity-checked backups; `mddbd -verify-db` and `-repair-db` for a damaged database file
 - **[Corpus packs](CORPUS-PACKS.md)** — a collection built once and installed read-only anywhere, without re-embedding or reindexing
-- **[Work Tracking for Agents](WORK-TRACKING.md)** - A read-only mirror of issues and pull requests, a plan and backlog collection, and session hand-over through the memory tools
+- **[Work Tracking for Agents](WORK-TRACKING.md)** — a read-only mirror of issues and pull requests, a plan and backlog collection, and session hand-over through the memory tools
 - **[Model training](MODEL-TRAINING.md)** — collections exported as a training dataset, and the trainer commands your operator configured started as jobs, with trial runs and before/after evaluation; MDDB itself trains nothing. New to model files? [The step-by-step guide](MODEL-TRAINING-GUIDE.md)
+- **[Medical imaging](DICOM.md)** — CT and X-ray studies in DICOM format: import, images in three planes, measurements, masks of single structures, comparison of a subject's studies over time and 3D surfaces; a module that starts off. Requests and answers: [DICOM-API.md](DICOM-API.md)
 - **[Open WebUI engines](OPENWEBUI.md)** — Open WebUI's external web search, reranker and document loader settings pointed at MDDB (`/v1/web-search`, `/v1/rerank`, `/v1/extract`), each a module that starts off
 - **[Elasticsearch-compatible subset](ELASTICSEARCH-COMPAT.md)** — Elasticsearch clients search and write MDDB under `/es` (`MDDB_ES_COMPAT=true`), with every unsupported clause refused by name
 - **[Qdrant-compatible point query](QDRANT_COMPAT.md)** — `qdrant-client`'s `query_points`, and so Open WebUI's External Knowledge Source (Qdrant provider), searches a collection under `/qdrant` (`MDDB_QDRANT_COMPAT=true`)
@@ -138,11 +137,11 @@ MDDB (Markdown Database) is an **AI-native embedded document database** for mark
 
 ## 🔧 Key Features
 
-The full feature matrix is maintained in [FEATURES.md](FEATURES.md). Storage internals (buckets, data flow, design decisions) are in [ARCHITECTURE.md](ARCHITECTURE.md). Don't duplicate them here.
+The full feature matrix is maintained in [FEATURES.md](FEATURES.md). Storage internals (buckets, data flow, design decisions) are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## 📊 Performance
 
-Numbers, methodology and benchmarks live in their own document — see **[BENCHMARK.md](BENCHMARK.md)** or run the bench suite under `tools/bench/`. This index intentionally does not pin throughput targets that would drift from reality.
+Numbers and methodology are in **[BENCHMARK.md](BENCHMARK.md)**; the bench suite is under `tools/bench/`.
 
 ## 🔒 Security
 
@@ -153,7 +152,7 @@ For the security model (the layers a request passes through, trust boundaries, w
 - **[config.md](config.md#unix-domain-socket-transport)** — Unix Domain Socket transport
 - **[DEPLOYMENT.md](DEPLOYMENT.md)** — production hardening checklist
 
-Version-by-version changes for any of these layers live in [CHANGELOG.md](https://github.com/tradik/mddb/blob/main/CHANGELOG.md), not here.
+Version-by-version changes for any of these layers are in [CHANGELOG.md](https://github.com/tradik/mddb/blob/main/CHANGELOG.md).
 
 ## 🛠️ Development
 
@@ -241,6 +240,3 @@ See [LICENSE](https://github.com/tradik/mddb/blob/main/LICENSE) file for details
 - Open new issue with details
 - Include version and OS information
 
----
-
-**Happy documenting with MDDB!** 🚀

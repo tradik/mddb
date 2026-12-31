@@ -11,9 +11,9 @@
 [![codecov](https://codecov.io/gh/tradik/mddb/branch/main/graph/badge.svg)](https://codecov.io/gh/tradik/mddb)
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=tradik_mddb&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=tradik_mddb)
 
-**AI-native document database with built-in MCP server, file upload (PDF/DOCX/XLSX/PPTX/EPUB/EML/HTML/ODT/RTF/TEX/YAML/Wikipedia XML to Markdown), vector search, RAG pipelines, and 120 MCP tools. Plugs directly into Claude, ChatGPT, Cursor, Windsurf, and any MCP-compatible agent.**
+**AI-native document database with built-in MCP server, file upload (PDF/DOCX/XLSX/PPTX/EPUB/EML/HTML/ODT/RTF/TEX/YAML/Wikipedia XML to Markdown), vector search, RAG pipelines, and 121 MCP tools. Plugs directly into Claude, ChatGPT, Cursor, Windsurf, and any MCP-compatible agent.**
 
-MDDB is a document database purpose-built for AI agents and LLM workflows. Upload files (PDF, DOCX, XLSX, CSV, PPTX, EPUB, EML/MBOX, HTML, ODT, ODS, ODP, RTF, TEX, YAML, TXT). They are auto-converted to Markdown and embedded for semantic search. Expose everything to AI agents via 120 built-in MCP tools. Integrates with [Docling](docs/INTEGRATIONS.md#1-docling--mddb-document-ingestion), [Langflow](docs/INTEGRATIONS.md#2-langflow--mddb-visual-rag-orchestration), [OpenSearch](docs/INTEGRATIONS.md#3-opensearch--mddb-scalable-search), [SSG](docs/INTEGRATIONS.md#4-ssg--static-site-generator-from-mddb), [wpexporter](docs/INTEGRATIONS.md#5-wpexporter--wordpress-to-mddb-migration), [Airbyte](docs/INTEGRATIONS.md#6-airbyte--mddb-elt-destination-connector), [WordPress Sync](docs/INTEGRATIONS.md#7-wordpress--mddb-sync-plugin), a [GitHub Action](docs/INTEGRATIONS.md#8-github-action--mddb-ci-sync), a [Grafana datasource](docs/INTEGRATIONS.md#9-grafana--mddb-datasource-plugin), and a [Chrome browser extension](docs/INTEGRATIONS.md#10-chrome-extension--mddb-browser-toolbar) for production pipelines. Single ~36MB binary, zero configuration, BoltDB embedded storage, triple-protocol APIs (HTTP + gRPC + GraphQL).
+MDDB is a document database purpose-built for AI agents and LLM workflows. Upload files (PDF, DOCX, XLSX, CSV, PPTX, EPUB, EML/MBOX, HTML, ODT, ODS, ODP, RTF, TEX, YAML, TXT). They are auto-converted to Markdown and embedded for semantic search. Expose everything to AI agents via 121 built-in MCP tools. Integrates with [Docling](docs/INTEGRATIONS.md#1-docling--mddb-document-ingestion), [Langflow](docs/INTEGRATIONS.md#2-langflow--mddb-visual-rag-orchestration), [OpenSearch](docs/INTEGRATIONS.md#3-opensearch--mddb), [SSG](docs/INTEGRATIONS.md#4-ssg--static-site-generator-from-mddb), [wpexporter](docs/INTEGRATIONS.md#5-wpexporter--wordpress-to-mddb-migration), [Airbyte](docs/INTEGRATIONS.md#6-airbyte--mddb-elt-destination-connector), [WordPress Sync](docs/INTEGRATIONS.md#7-wordpress--mddb-sync-plugin), a [GitHub Action](docs/INTEGRATIONS.md#8-github-action--mddb-ci-sync), a [Grafana datasource](docs/INTEGRATIONS.md#9-grafana--mddb-datasource-plugin), and a [Chrome browser extension](docs/INTEGRATIONS.md#10-chrome-extension--mddb-browser-toolbar) for production pipelines. Single ~36MB binary, zero configuration, BoltDB embedded storage, triple-protocol APIs (HTTP + gRPC + GraphQL).
 
 **MCP quick start:** MDDB is in the [MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/com.tradik%2Fmddb/versions/latest) as `com.tradik/mddb`, and the whole client configuration is one `docker run` line.
 The snippet for Claude, Cursor and Windsurf is in [Connect to Claude / Cursor / Windsurf (MCP)](#connect-to-claude--cursor--windsurf-mcp);
@@ -25,7 +25,7 @@ MDDB gives your AI agents a persistent, searchable knowledge base:
 
 - **File Upload** - Upload PDF, DOCX, XLSX, CSV, PPTX, EPUB, EML/MBOX, HTML, ODT, ODS, ODP, RTF, TEX, YAML, TXT files, auto-converted to Markdown and indexed, each with a conversion confidence score
 - **Wikipedia Import** - Stream and import MediaWiki XML dumps (`.xml.bz2`). Wikitext is auto-converted to Markdown, with namespace filtering, and multi-GB files are handled
-- **Built-in MCP Server** - 120 tools for Claude Desktop, Cursor, Windsurf, or any MCP client
+- **Built-in MCP Server** - 121 tools for Claude Desktop, Cursor, Windsurf, or any MCP client
 - **Vector Search** - Auto-embed documents, semantic similarity with 8 index algorithms (Flat, HNSW, IVF, PQ, OPQ, SQ, SQ4, BQ, or `auto` to let the server choose) + per-collection quantization (int8/int4) + [disk-only low-memory mode](docs/QUANTIZATION.md#disk-only-vectors--low-memory-mode) + ARM NEON/SME hardware acceleration + goroutine parallel search
 - **Embedding Providers** - Pluggable: OpenAI, Ollama, Voyage, Cohere, plus an offline lexical provider (spelling, not meaning), configured per server or per collection ([guide](docs/EMBEDDING_PROVIDERS.md))
 - **[Geo Search](docs/GEOSEARCH.md)** - R-tree and geohash indexes for radius/bounding-box queries, composable with FTS/vector via `hybrid-search`, optional postcode lookup
@@ -40,14 +40,14 @@ MDDB gives your AI agents a persistent, searchable knowledge base:
 - **Code Symbols** - Each code document records what it `defines`, `uses` and `imports` in its meta, so `meta.defines=.hero-banner` returns the stylesheet that declares the selector instead of the twelve templates that apply it. CSS, JavaScript/TypeScript, HTML, C, C++ and assembly (with `#include` resolved against per-collection include paths), Go, Rust, Java, Python, Ruby and PHP, plus Terraform, Kubernetes/OpenShift manifests, Kustomize and Ansible ([language table in API.md](docs/API.md#symbols-which-file-declares-this), [blog](blog/2026-10-24-mddb-reads-c-code.md))
 - **Code Connection Graph** - What breaks if this selector changes, which pages load this script, what calls this C function, what does nothing reference any more. Edges are derived from the symbol meta, never stored, so a reindex reproduces the graph exactly ([API.md](docs/API.md#the-connection-graph))
 - **Per-Collection Retrieval Profiles** - Search type, topK, granularity, hybrid strategy and a context token budget stored with the collection instead of repeated by every client; an explicit request parameter always wins ([API.md](docs/API.md#retrieval-defaults))
-- **Embedding Cache** - Repeated queries never reach the provider twice, and a reindex reuses the vectors of chunks whose text is unchanged. Editing one paragraph of a 50-chunk document embeds one chunk, not fifty ([config.md](docs/config.md))
+- **Embedding Cache** - Repeated queries never reach the provider twice, and a reindex reuses the vectors of chunks whose text is unchanged. Editing one paragraph of a 50-chunk document embeds one chunk ([config.md](docs/config.md))
 - **Answer Formatting per Collection** - A `responsePrompt` stored with the collection tells every consumer how its answers should be shaped; MCP agents receive it with their search results, in the same round trip ([API.md](docs/API.md#answer-formatting))
-- **`fast` Ingest Profile** - One named trade-off instead of a combination of flags to reverse-engineer: text-only parsing, no revisions, no webhooks, and 43x faster on HTML. Embeddings and full-text stay on, because *fast* should not mean *unsearchable* ([API.md](docs/API.md#the-fast-ingest-profile))
+- **`fast` Ingest Profile** - Text-only parsing, no revisions and no webhooks under one name, 43x faster on HTML. Embeddings and full-text stay on, so the documents remain searchable ([API.md](docs/API.md#the-fast-ingest-profile))
 - **`oversample` Knob** - Recall/latency dial per query or per collection, where the `topK * 3` constant used to be. At 1x a chunked collection returns half the documents you asked for; at 10x it returns all of them, for about 1% more time on a flat index ([SEARCH.md](docs/SEARCH.md#oversampling))
 - **Passages, not files** - `format: "passages"` on every search returns a path, the lines, the enclosing function or type and the text. On 15 find-the-code tasks over this repository, vector passages reached the same answers as grep-and-read with 0.6x the tokens of grep's best case ([BENCHMARK.md](docs/BENCHMARK.md#finding-code-grep-and-read-vs-mddb-passages))
 - **Line answers for agents (v2.19.13)** - The `code_search` MCP tool (`exact`, `words`, `meaning`) and `code_symbol` with `format: "lines"` answer like grep: `path:line` lines and a count that says whether the list is complete ([MCP.md](docs/MCP.md#line-answers-for-agents-v21913))
 - **A missing collection says so** - A search or symbol lookup of a collection that does not exist answers `404` over HTTP (`collectionExists: false` over MCP) instead of an empty result that looks like no match, and `/v1/stats` lists a collection from its first document ([API.md](docs/API.md#post-v1fts)).
-- **Measured, not guessed** - Evaluation sets score search configurations on your own questions (recall@k, nDCG@k, MRR, latency, tokens), `mddb-cli eval --fail-below` gates CI, and the advisor recommends from the measurement, BM25 `k1`/`b` included. `mddb-cli gain` reports the tokens retrieval returned and saved ([SEARCH.md](docs/SEARCH.md#measuring-instead-of-guessing))
+- **Search Evaluation** - Evaluation sets score search configurations on your own questions (recall@k, nDCG@k, MRR, latency, tokens), `mddb-cli eval --fail-below` gates CI, and the advisor recommends from the measurement, BM25 `k1`/`b` included. `mddb-cli gain` reports the tokens retrieval returned and saved ([SEARCH.md](docs/SEARCH.md#measuring-instead-of-guessing))
 - **Safe for many agents** - Conditional writes with `expectedRevision`, collection aliases for blue/green rebuilds (`mddb-cli reindex-swap`), and delete/update/TTL by metadata filter with a dry run ([API.md](docs/API.md#collection-aliases-v1aliases))
 - **Agent Instructions** - Ready-made guidance for Claude Code, Cursor and Windsurf on which tool fits a question and how to ask for chunks instead of whole documents ([integrations/agent-instructions/](integrations/agent-instructions/)), measured at 60x fewer tokens for the same search
 - **Full-Text Search** - Built-in inverted index with TF-IDF, BM25, BM25F, PMISparse, 8 search modes (simple, boolean, phrase, wildcard, proximity, **expression**, range, fuzzy), typo tolerance, multi-language stemming (17 languages), synonyms, per-query metadata boost/demote, prefix autocomplete, **search-result highlighting with fragments**, incremental re-indexing (an update writes only the fields it changed) and per-collection `excludeMetaKeys`
@@ -90,7 +90,7 @@ make dev-start-with-ollama
 > HTTP, gRPC and MCP. So the compose file turns authentication on and reads
 > `MDDB_AUTH_JWT_SECRET` and `MDDB_AUTH_ADMIN_PASSWORD` from `.env` with no
 > fallback: leave either unset and compose stops with an error naming the
-> variable, rather than quietly starting an open database.
+> variable.
 >
 > Every port is published on `127.0.0.1` by default. A reverse proxy or
 > cloudflared reaches the containers over `mddb-network` and needs no published
@@ -128,7 +128,7 @@ hook install` re-indexes after each commit in the background. See
 [Bulk Import](docs/BULK-IMPORT.md#autoindex-one-command).
 
 Add `--semantic` to take definitions, references and implementations from a
-language server — gopls, basedpyright, phpactor, clangd (C/C++) or rust-analyzer — instead of heuristics; see
+language server (gopls, basedpyright, phpactor, clangd for C/C++, or rust-analyzer) instead of heuristics; see
 [semantic facts](docs/BULK-IMPORT.md#semantic-facts-from-a-language-server---semantic-v2193).
 
 Learning from another project before implementing something:
@@ -157,7 +157,7 @@ MDDB has a built-in MCP server, so no extra service is needed. Add to your MCP c
 }
 ```
 
-That is it. Your AI agent now has full access to your knowledge base with 120 built-in tools (add, search, vector search, classify, and more).
+Your AI agent now has full access to your knowledge base with 121 built-in tools (add, search, vector search, classify, and more).
 
 The stdio config above starts a separate local database; it does not connect to a running server. To connect Claude Code to a running server, use its MCP URL (`MDDB_MCP_PUBLIC_URL` + `/mcp`, or `http://<host>:9000/mcp`), with the header when `MDDB_MCP_API_KEY_ENABLED=true`:
 
@@ -238,18 +238,14 @@ mddb-cli fts blog --query="getting started" --algorithm=bm25
 | **windows/amd64** | ❌ build from source | ✅ every push |
 | windows/arm64 | ❌ | ❌ not a target |
 
-Two things this table is precise about on purpose.
-
 **macOS and FreeBSD ship binaries that no CI job executes.** They are built and
-type-checked on every push, including test files, which catches a platform-split
-that fails to compile. The FreeBSD build broke once on a `Statfs_t` field width
-and that is exactly what it catches. It does not catch a syscall that compiles
-and returns the wrong thing.
+type-checked on every push, including test files, so a platform split that fails
+to compile is caught. A syscall that compiles and returns the wrong thing is not.
 
-**Windows runs the suite but ships nothing.** The full test suite runs
-on `windows-latest` on every push (in three parallel shards), and native `windows/amd64` binaries build from
-source with `make build-windows`. There are no Windows release artifacts, and
-Unix domain sockets are refused there by design, because the listener's security model
+**Windows has no release artifacts.** The full test suite runs
+on `windows-latest` on every push, and native `windows/amd64` binaries build from
+source with `make build-windows`.
+Unix domain sockets are refused on Windows by design, because the listener's security model
 is owner-only mode bits, which Windows cannot express. WSL2 remains the route
 that runs the same binary every release is built and tested against. See the
 [Installation Guide](docs/INSTALLATION.md#windows).
@@ -274,7 +270,7 @@ MDDB is a Go monorepo with multiple modules (`services/mddbd`, `services/mddb-cl
 
 #### `services/mddbd` internal package structure (GO-015)
 
-The daemon was refactored from one flat ~58k-LOC `package main` into importable, independently-testable `internal/` packages. Server-independent leaves and dependency-inverted subsystems now live behind compilation boundaries:
+The daemon is split into importable `internal/` packages that can be tested on their own:
 
 | Area | Packages |
 |---|---|
@@ -283,7 +279,7 @@ The daemon was refactored from one flat ~58k-LOC `package main` into importable,
 | Subsystems | `internal/cache`, `internal/metrics` (inverted via `StatsProvider`), `internal/indexqueue` (inverted via `Store`), `internal/ttl` (inverted via `Reaper`), `internal/encryption`, `internal/webhooks`, `internal/automationlog`, `internal/schema`, `internal/temporal`, `internal/audit` |
 | Shared utilities | `internal/envconf`, `internal/sliceutil`, `internal/httpclient` (pooled SSRF-safe client), `internal/wikitext`, `internal/sentiment` |
 
-HTTP/gRPC/MCP/GraphQL handlers stay in `package main` as thin transport over these packages. The HTTP API client is a separate shared module, [`clients/go/mddb`](clients/go/mddb/) (`github.com/tradik/mddb/clients/go/mddb/v2`), consumed by `mddb-cli` and external Go integrations.
+HTTP/gRPC/MCP/GraphQL handlers are in `package main`, as thin transport over these packages. The HTTP API client is a separate shared module, [`clients/go/mddb`](clients/go/mddb/) (`github.com/tradik/mddb/clients/go/mddb/v2`), consumed by `mddb-cli` and external Go integrations.
 
 **CI runs in module-isolation mode** (`GOWORK=off` in [`.github/workflows/test.yml`](.github/workflows/test.yml) and [`release.yml`](.github/workflows/release.yml)) so each module builds and tests independently. This catches missing `require` entries that workspace mode would transparently resolve from sibling modules.
 
@@ -376,10 +372,10 @@ There is no CLI image. `mddb-cli` ships in the release archives (`.tar.gz`, `.de
 ## 💡 Key Features
 
 ### AI & Search
-- ✅ **MCP Server** - 120 built-in tools via Model Context Protocol 2026-07-28 and 2025-11-25, served side by side (stdio + Streamable HTTP + SSE) with `server/discover`, tool annotations, prompts, completion, and structured output
+- ✅ **MCP Server** - 121 built-in tools via Model Context Protocol 2026-07-28 and 2025-11-25, served side by side (stdio + Streamable HTTP + SSE) with `server/discover`, tool annotations, prompts, completion, and structured output
 - ✅ **Chat Scenarios** (2.19.0) - An assistant's prompt, guardrails, allowed collections, style, LLM parameters and limits stored in MDDB (`/v1/chat/scenarios`, gRPC and MCP alike), edited in the panel, with a composed-prompt preview and one version counter a chat service polls to pick up changes without a restart ([API.md](docs/API.md#chat-scenarios-v1chatscenarios))
 - ✅ **Chat Skills** (2.19.0) - Reusable `SKILL.md` instruction blocks attached to scenarios in a chosen order and composed after the guardrails; paste or import from an https URL (full text shown before saving, GitHub URLs pinned to a commit), versioned with a diff on update, a "used by" list and size limits; admin only ([API.md](docs/API.md#chat-skills-v1chatskills))
-- ✅ **WordPress Publishing** - `wordpress_publish` / `wordpress_set_status` MCP tools create, update and (un)publish posts & pages on sites running the [mddb-sync plugin](integrations/wordpress-plugin/README.md), including tags, categories, meta fields and Polylang/WPML translations included ([docs](docs/MCP.md#wordpress-publishing-tools))
+- ✅ **WordPress Publishing** - `wordpress_publish` / `wordpress_set_status` MCP tools create, update and (un)publish posts & pages on sites running the [mddb-sync plugin](integrations/wordpress-plugin/README.md), including tags, categories, meta fields and Polylang/WPML translations ([docs](docs/MCP.md#wordpress-publishing-tools))
 - ✅ **File Upload** - Upload PDF, DOCX, XLSX, CSV, PPTX, EPUB, EML/MBOX, HTML, ODT, ODS, ODP, RTF, TEX, YAML, TXT, auto-converted to Markdown (single, batch, ingest and `mddb-cli autoindex`; `meta.conversionConfidence` flags scans and broken files)
 - ✅ **Wikipedia Import** - Stream MediaWiki XML dumps (`.xml.bz2`) with wikitext to Markdown conversion, namespace filtering, batch processing
 - ✅ **Vector Search** - Semantic similarity with auto-embeddings (OpenAI, Ollama, Cohere, Voyage), ARM NEON/SME SIMD acceleration
@@ -393,7 +389,7 @@ There is no CLI image. `mddb-cli` ships in the release archives (`.tar.gz`, `.de
 - ✅ **Custom MCP Tools** - Define YAML-based AI tools for domain-specific workflows
 - ✅ **RAG Pipeline** - Built-in support for retrieval-augmented generation workflows
 - ✅ **Integrations** - Docling, Langflow, OpenSearch, SSG, wpexporter, Airbyte, WordPress Sync, GitHub Action, Grafana datasource, Chrome browser extension ([guide](docs/INTEGRATIONS.md))
-- ✅ **Elasticsearch-compatible subset** - the `esCompat` module (System → Features, or `MDDB_ES_COMPAT=true`) mounts `_search`, `_count`, `_doc`, `_bulk` under `/es`, translated onto MDDB's full-text, vector (`auto`), hybrid (`rrf`) and metadata paths with the same auth, permissions and limits as `/v1`; tested in CI with the unmodified `elasticsearch-py` — **[Details](docs/ELASTICSEARCH-COMPAT.md)**
+- ✅ **Elasticsearch-compatible subset** - the `esCompat` module (System → Features, or `MDDB_ES_COMPAT=true`) mounts `_search`, `_count`, `_doc`, `_bulk` under `/es`, translated onto MDDB's full-text, vector (`auto`), hybrid (`rrf`) and metadata paths with the same auth, permissions and limits as `/v1`; works with the unmodified `elasticsearch-py` ([details](docs/ELASTICSEARCH-COMPAT.md))
 
 ### Core Functionality
 - ✅ **Document Management** - Full CRUD with metadata and collections
@@ -410,6 +406,7 @@ There is no CLI image. `mddb-cli` ships in the release archives (`.tar.gz`, `.de
 - ✅ **Per-Collection Storage Backends** - Choose BoltDB (default), in-memory (ephemeral), or S3/MinIO per collection
 - ✅ **Persistent Chat Conversations** (2.19.0) - Per-user conversations for `mddb-chat` stored in mddbd: a host API over REST and gRPC (create, resume with the last N messages, end, export and delete everything of a user for GDPR), every call bound to the user id (`sub`) of the host's signed join token, per-scenario retention, tenant-scoped, read-only MCP tools ([API](docs/API.md#chat-conversations-v1chatconversations))
 - ✅ **Corpus Packs** - Build a collection once (documents, full-text index, vectors) and install it read-only on any server with `mddb-cli corpus install`, no re-embedding or reindexing; licences mandatory
+- ✅ **Medical Imaging** - The `dicom` module (off by default) imports CT and X-ray studies, marks and measures structures, and compares one subject's studies over time ([docs](docs/DICOM.md))
 
 ### APIs & Protocols
 - ✅ **HTTP/JSON REST** - Easy debugging, extensive docs
@@ -432,13 +429,13 @@ There is no CLI image. `mddb-cli` ships in the release archives (`.tar.gz`, `.de
 - ✅ **[TLS / HTTPS](docs/TLS.md)** - `MDDB_TLS_ENABLED=true`, `MDDB_TLS_CERT`, `MDDB_TLS_KEY`, taking a user-supplied PEM cert and key, TLS 1.2 minimum
 - ✅ **[Mutual TLS (mTLS)](docs/TLS.md#quick-start-mtls--clients-must-present-certificates)** - `MDDB_TLS_CLIENT_CA` points to a PEM bundle of trusted client CAs; `MDDB_TLS_CLIENT_AUTH=require` (default) or `request`. Rejects unauthenticated clients when `require`
 - ✅ **Unix Domain Socket transport** - `MDDB_HTTP_ADDR=unix:/tmp/mddb-http.sock` and `MDDB_GRPC_ADDR=unix:/tmp/mddb-grpc.sock`, a zero-network local transport with `0600` filesystem perms. Clients in Python (`MDDB.connect('unix:/tmp/mddb-http.sock')`), PHP (`mddb::connect('unix:/tmp/mddb-http.sock')`), Node/Python gRPC (`unix:/tmp/mddb-grpc.sock` channel target)
-- ✅ **Audit log (ISO 27001 / SOC 2)** - `MDDB_AUDIT_ENABLED=true` persists structured JSON events (auth attempts, writes, deletes) to a dedicated BoltDB bucket. Admin-only `GET /v1/audit` query with actor / action / result / time-window filters. Retention configurable via `MDDB_AUDIT_RETENTION_DAYS` (default 90)
+- ✅ **Audit log (ISO 27001 / SOC 2)** - `MDDB_AUDIT_ENABLED=true` persists structured JSON events (auth attempts, writes, deletes, every request to the medical imaging module) to a dedicated BoltDB bucket. Admin-only `GET /v1/audit` query with actor / action / result / time-window filters. Retention configurable via `MDDB_AUDIT_RETENTION_DAYS` (default 90)
 - ✅ **Incident webhook events** - subscribe on `/v1/webhooks` to `security.auth_failure_burst`, `security.rate_limit_exceeded`, `ops.replication_lag_high`, `ops.panic_recovered`, `ops.disk_usage_high`. Panic-recovery middleware turns handler crashes into structured 500 + event instead of process kill
 - ✅ **At-rest encryption (opt-in per collection)** - AES-256-GCM on document values. Enable globally with `MDDB_ENCRYPTION_KEY` (32 B base64) and flip `CollectionConfig.encrypted=true` per collection. Legacy plaintext stays readable after flip. FTS / vector indexes remain plaintext (queryable). Losing the key is terminal, so store it in an HSM with escrow
 - ✅ **Encryption key rotation** - V2 ciphertext format prefixes the keyID byte so the encryptor can hold a primary plus any number of read-only previous keys. Rotate by setting a fresh `MDDB_ENCRYPTION_KEY` + `MDDB_ENCRYPTION_KEY_ID` and listing every superseded key in `MDDB_ENCRYPTION_KEYS_PREVIOUS` (JSON `[{"id":1,"key":"..."}]`). Old documents stay readable; the admin endpoint `POST /v1/encryption/rotate` (or panel "Encryption", then "Start rotation") rewrites every encrypted entry under the new primary in the background. V1 ciphertexts continue to decrypt, so the change is non-breaking
 - ✅ **Audit log export to SIEM / syslog** - `MDDB_AUDIT_EXPORT_WEBHOOK_URL` mirrors every audit event as JSON to a SIEM (Splunk HEC, Datadog Logs, ELK) with custom auth headers from `MDDB_AUDIT_EXPORT_WEBHOOK_HEADER`. `MDDB_AUDIT_EXPORT_SYSLOG_ADDR=host:port` (or `tcp://host:port`) sends RFC 5424 framed messages to a syslog collector. Both can run together. Per-sink delivered/failed/dropped counters at `GET /v1/audit/exporters` and in the Security panel
-- ✅ **HTTP + gRPC rate limiting** - `MDDB_RATE_LIMIT_ENABLED=true` enforces a single sliding-window budget across both transports (per-IP by default, `MDDB_RATE_LIMIT_BY=user` keys on authenticated username). Emits `X-RateLimit-*` headers + `429 Retry-After` on HTTP; `ResourceExhausted` on gRPC. Health / metrics endpoints are always exempt. The client IP header (`MDDB_CLIENT_IP_HEADER`: `X-Forwarded-For` by default, `Forwarded`, `CF-Connecting-IP`, `X-Real-IP`, ...) and PROXY protocol v1/v2 (`MDDB_PROXY_PROTOCOL=on`) count only from proxies listed in `MDDB_TRUSTED_PROXIES` (IPs/CIDRs, empty = trust nobody); setup for nginx, Traefik, Caddy, HAProxy, F5, NetScaler, vTM, Cloudflare/cloudflared and AWS ALB/NLB in [config.md](docs/config.md#proxies-and-load-balancers) — **[Details](docs/config.md#client-ip-and-trusted-proxies)**
-- ✅ **Server-side result cap** - every search returns at most `MDDB_SEARCH_MAX_LIMIT` results (default 1000) on REST, gRPC, MCP and GraphQL, lowered further per collection by `retrieval.maxTopK`; a capped response says `"limitCapped": true` with the `limit` used — **[Details](docs/SEARCH.md#result-limits)**
+- ✅ **HTTP + gRPC rate limiting** - `MDDB_RATE_LIMIT_ENABLED=true` enforces a single sliding-window budget across both transports (per-IP by default, `MDDB_RATE_LIMIT_BY=user` keys on authenticated username). Emits `X-RateLimit-*` headers + `429 Retry-After` on HTTP; `ResourceExhausted` on gRPC. Health / metrics endpoints are always exempt. The client IP header (`MDDB_CLIENT_IP_HEADER`: `X-Forwarded-For` by default, `Forwarded`, `CF-Connecting-IP`, `X-Real-IP`, ...) and PROXY protocol v1/v2 (`MDDB_PROXY_PROTOCOL=on`) count only from proxies listed in `MDDB_TRUSTED_PROXIES` (IPs/CIDRs, empty = trust nobody); setup for nginx, Traefik, Caddy, HAProxy, F5, NetScaler, vTM, Cloudflare/cloudflared and AWS ALB/NLB in [config.md](docs/config.md#proxies-and-load-balancers) ([details](docs/config.md#client-ip-and-trusted-proxies))
+- ✅ **Server-side result cap** - every search returns at most `MDDB_SEARCH_MAX_LIMIT` results (default 1000) on REST, gRPC, MCP and GraphQL, lowered further per collection by `retrieval.maxTopK`; a capped response says `"limitCapped": true` with the `limit` used ([details](docs/SEARCH.md#result-limits))
 - ✅ **Production hardening switch** - `MDDB_PRODUCTION=true` fails startup unless every compliance guardrail is satisfied (auth on, JWT secret of 32 bytes or more, TLS on, CORS explicit, audit + rate limit enabled). Unset = silent warning; no breaking change for existing deployments. **[Details](docs/config.md#production-hardening-iso-27001--soc-2)**
 
 **[Full compliance map, threat model, operational checklist](docs/SECURITY.md)**
@@ -462,7 +459,7 @@ There is no CLI image. `mddb-cli` ships in the release archives (`.tar.gz`, `.de
 
 ## 🔄 Replication Architecture
 
-MDDB supports leader-follower replication allowing you to scale read operations horizontally.
+MDDB supports leader-follower replication, so you can scale reads horizontally.
 
 ```mermaid
 graph LR
@@ -495,25 +492,25 @@ Modern React-based UI for managing documents, users, and search with REST/GraphQ
 ```bash
 # Upload a PDF, auto-converted to Markdown
 curl -X POST http://localhost:11023/v1/upload \
-  -F "file=@report.pdf" \
   -F "collection=docs" \
-  -F "lang=en_US"
+  -F "lang=en_US" \
+  -F "file=@report.pdf"
 
 # Upload with custom key and metadata
 curl -X POST http://localhost:11023/v1/upload \
-  -F "file=@manual.docx" \
   -F "collection=docs" \
   -F "key=user-manual" \
   -F "lang=en_US" \
-  -F 'meta={"category":["documentation"]}'
+  -F 'meta={"category":["documentation"]}' \
+  -F "file=@manual.docx"
 
 # Batch upload multiple files
 curl -X POST http://localhost:11023/v1/upload \
+  -F "collection=docs" \
+  -F "lang=en_US" \
   -F "files[]=@doc1.pdf" \
   -F "files[]=@doc2.html" \
-  -F "files[]=@doc3.txt" \
-  -F "collection=docs" \
-  -F "lang=en_US"
+  -F "files[]=@doc3.txt"
 ```
 
 ### Add and Retrieve Documents
@@ -560,8 +557,8 @@ curl -X POST http://localhost:11023/v1/vector-search \
 ### Hybrid Search (Sparse + Dense)
 
 Combine keyword (BM25/BM25F) and semantic (vector) search in a single query. Two merge strategies:
-- **Alpha Blending**: `combined = (1-a) * BM25_score + a * vector_score` -- configurable weight
-- **RRF (Reciprocal Rank Fusion)**: rank-based fusion that is robust to different score distributions
+- **Alpha Blending**: `combined = (1-a) * BM25_score + a * vector_score`, with a configurable weight
+- **RRF (Reciprocal Rank Fusion)**: rank-based fusion that tolerates different score distributions
 
 ```bash
 curl -X POST http://localhost:11023/v1/hybrid-search \
@@ -654,6 +651,9 @@ mddb-cli stats
 # Share a collection as a read-only corpus pack
 mddb-cli corpus build blog --license CC-BY-4.0 --version 1.0
 mddb-cli corpus install ./blog-1.0.mddbpack    # on another server
+
+# Import CT or X-ray studies (needs the dicom module)
+mddb-cli dicom import ./study -c imaging --subject SUBJ-001
 ```
 
 **[API reference](docs/API.md)** | **[Use case examples](docs/USE_CASES.md)** | **[Client libraries](docs/EXAMPLES.md)**
@@ -705,6 +705,7 @@ mddb-cli corpus install ./blog-1.0.mddbpack    # on another server
 - **[Storage Tuning](docs/STORAGE-TUNING.md)** - Disks, filesystems, WSL2, macOS, FreeBSD, ZFS; fast restarts of large databases
 - **[Storage Layout](docs/STORAGE-LAYOUT.md)** - One file, or one file per collection (`MDDB_STORAGE_LAYOUT`)
 - **[Corpus Packs](docs/CORPUS-PACKS.md)** - Portable read-only collections: `mddb-cli corpus build` / `install` / `list` / `remove`
+- **[Medical Imaging](docs/DICOM.md)** - CT and X-ray studies in DICOM format: import, mark structures, measure, compare over time, view in 3D; [API reference](docs/DICOM-API.md)
 - **[Telemetry](docs/TELEMETRY.md)** - Prometheus metrics (with query-shape counters), Grafana, OpenTelemetry traces over OTLP (`MDDB_OTEL_ENDPOINT`), and the diagnose bundle without user data (`mddb-cli diagnose`) to attach to an issue
 - **[Health Checks](docs/HEALTHCHECK.md)** - Docker & Kubernetes
 - **[Benchmarks](docs/BENCHMARK.md)** - FTS algorithm comparison, measured; `make bench-profile PROFILE=small|full` measures search latency and recall@10 per vector algorithm, ingest, start-up, kill -9 recovery and follower catch-up into [docs/benchmarks/](docs/benchmarks/) (TEST-005)
@@ -747,7 +748,7 @@ mddb-cli corpus install ./blog-1.0.mddbpack    # on another server
 
 ## 🏁 Used by
 
-- **[daemonports.org](https://daemonports.org/)** — about 120,000 pages from the
+- **[daemonports.org](https://daemonports.org/)**: about 120,000 pages from the
   ports trees of five BSD systems in one collection, refreshed every 30 minutes;
   its public full-text search and autocomplete (`POST /v1/fts`,
   `GET /v1/autocomplete` behind nginx) are served by mddb on FreeBSD with ZFS. Its

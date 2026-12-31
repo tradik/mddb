@@ -49,8 +49,8 @@ Configure default language: `MDDB_FTS_DEFAULT_LANG=en` (default). Query supporte
 
 A write re-indexes only what it changed (#367). The index keeps a signature
 of each document: a hash of its content, language and kind, and one of each
-meta field's text. Every write path — add, update, batch, ingest, the
-scheduled sync, gRPC and MCP — compares the document with it:
+meta field's text. Every write path (add, update, batch, ingest, the
+scheduled sync, gRPC and MCP) compares the document with it:
 
 | What changed | What is written |
 |---|---|
@@ -60,8 +60,8 @@ scheduled sync, gRPC and MCP — compares the document with it:
 | content emptied | the content postings, positions and BM25 length are removed; the `meta.<key>` fields stay searchable unless excluded |
 
 The result is the index a full rebuild would produce, byte for byte,
-statistics included, so ranking does not change. On a database larger than
-memory this is what makes a metadata-only update cheap: adding one meta key
+statistics included, so ranking does not change. Metadata-only updates stay
+cheap even on a database larger than memory: adding one meta key
 to a document of a few hundred words writes 5 keys instead of rewriting about
 300, and 15 pages instead of about 580.
 
@@ -70,8 +70,8 @@ after changing stop words, stemming or `fts.excludeMetaKeys`: those change
 the postings without changing the documents.
 
 **Keeping filter keys out of FTS.** A collection's
-`fts.excludeMetaKeys` names meta keys that get no full-text postings — keys
-such as `url` or `license` that are filtered on but never searched as text.
+`fts.excludeMetaKeys` names meta keys that get no full-text postings, such as
+`url` or `license`, which are filtered on but never searched as text.
 Changing them then costs no full-text work, and `filterMeta` and facets still
 work on them. See [API.md](API.md#put-v1collection-config).
 
@@ -156,7 +156,7 @@ When `mode` is omitted or set to `"auto"`, the query parser inspects the query s
 
 #### Expression Search
 
-`mode: "expression"` runs the query through a proper recursive-descent parser that understands parenthesized grouping, operator precedence (NOT > AND > OR), and mixed atom types in a single query.
+`mode: "expression"` runs the query through a recursive-descent parser that understands parenthesized grouping, operator precedence (NOT > AND > OR), and mixed atom types in a single query.
 
 Supported atoms inside an expression:
 
@@ -181,7 +181,7 @@ Precedence from tightest to loosest: `NOT` > `AND` > `OR`. So `a AND b OR c` par
 
 A phrase with no closing quote is an error rather than a phrase running to the end of the query.
 
-The parser normalises what it reads, so `expr.String()` returns a query that parses back to the same expression — worth knowing when a query is logged and pasted back. Double negation collapses (`NOT NOT rust` and `NOT(NOT rust)` are both `rust`), implicit AND is printed explicitly, and grouping is printed where precedence needs it.
+The parser normalises what it reads, so `expr.String()` returns a query that parses back to the same expression, so a logged query can be pasted back. Double negation collapses (`NOT NOT rust` and `NOT(NOT rust)` are both `rust`), implicit AND is printed explicitly, and grouping is printed where precedence needs it.
 
 Examples:
 
@@ -192,11 +192,11 @@ rust AND (systems OR async) AND NOT deprecated
 markdwn~1 OR markdown
 ```
 
-Evaluation reuses the existing scorers — each leaf atom calls through to the same `SearchBM25` / `SearchPhrase` / `SearchProximity` / `SearchWildcard` / `SearchBM25Fuzzy` path that the legacy modes use. AND intersects matched doc sets and sums scores; OR unions and sums; NOT subtracts from its sibling without affecting scores. So scoring stays consistent across modes.
+Each leaf atom is scored by the same `SearchBM25` / `SearchPhrase` / `SearchProximity` / `SearchWildcard` / `SearchBM25Fuzzy` path that the other modes use, so scores are consistent across modes. AND intersects matched doc sets and sums scores; OR unions and sums; NOT subtracts from its sibling without affecting scores.
 
 #### Boolean Search
 
-Supports flat boolean logic with AND, OR, NOT operators and required/excluded term prefixes. No parenthesized grouping — use `mode: "expression"` when you need nesting.
+Supports flat boolean logic with AND, OR, NOT operators and required/excluded term prefixes. It has no parenthesized grouping; use `mode: "expression"` when you need nesting.
 
 ```bash
 # AND (implicit between terms)
@@ -235,7 +235,7 @@ curl -X POST http://localhost:11023/v1/fts \
   -d '{"collection":"docs","query":"\"markdown database\"~5","mode":"proximity"}'
 ```
 
-**Scoring:** Based on the minimum span between matched terms — closer matches score higher.
+**Scoring:** Based on the minimum span between matched terms: closer matches score higher.
 
 #### Wildcard Search
 
@@ -331,7 +331,7 @@ needs no reindex.
 - **Where they apply.** `bm25` and `bm25f`, their fuzzy variants, and the
   full-text half of hybrid search.
 
-Don't change them by feel. On the MDDB docs, lowering either one made
+On the MDDB docs, lowering either one made
 ranking worse and raising `k1` to 2 helped slightly. The numbers are in
 [BENCHMARK.md](BENCHMARK.md#bm25-parameters-on-the-mddb-docs). Try
 values on your own questions with `mddb-cli eval --config fts/bm25:k1=2:b=0.75`.
@@ -391,7 +391,7 @@ PMISparse combines BM25 scoring with automatic query expansion using Pointwise M
 
 The PPMI (Positive PMI) matrix is trained lazily on first use and automatically invalidated when the index changes.
 
-**When to use:** When recall matters more than precision — e.g., exploratory search, knowledge discovery, or queries where users might not know the exact terminology used in documents.
+**When to use:** When recall matters more than precision, e.g., exploratory search, knowledge discovery, or queries where users might not know the exact terminology used in documents.
 
 ```bash
 curl -X POST http://localhost:11023/v1/fts \
@@ -440,8 +440,8 @@ curl -X POST http://localhost:11023/v1/fts \
 
 ### Filter Operators
 
-`filterMeta` asks one question: is the value one of these? `filter` asks the
-rest — "path starts with `internal/`", "modified after September", "smaller
+`filterMeta` asks whether a value is one of a list. `filter` asks everything
+else: "path starts with `internal/`", "modified after September", "smaller
 than 10 kB", "not a test", "has a summary". It is accepted by `/v1/fts`,
 `/v1/vector-search`, `/v1/hybrid-search`, `/v1/cross-search`, `/v1/search`
 and `/v1/aggregate`, by the matching MCP tools (`filter` argument) and by the
@@ -483,7 +483,7 @@ curl -X POST http://localhost:11023/v1/fts \
 - `rangeMeta` on `/v1/fts` still works. A range on a
   metadata key is folded into `filter` and answered from the index; ranges on
   `addedAt` / `updatedAt` are still checked on the document. A multi-valued
-  key now matches when any value is in range, not only the first.
+  key matches when any value is in range.
 
 ### Per-Query Boost/Demote
 
@@ -510,7 +510,7 @@ curl -X POST http://localhost:11023/v1/fts \
 
 ### Highlighting with Fragments
 
-Set `highlight: true` on `/v1/fts` and each result carries a `highlights` array with text snippets taken from the document around matched terms. Works uniformly across every FTS mode — `simple`, `boolean`, `phrase`, `wildcard`, `proximity`, and `expression` — because the highlighter reuses `matchedTerms` from the existing FTS pipeline rather than adding its own index.
+Set `highlight: true` on `/v1/fts` and each result carries a `highlights` array with text snippets taken from the document around matched terms. It works in every FTS mode (`simple`, `boolean`, `phrase`, `wildcard`, `proximity`, and `expression`), because the highlighter reuses the search's `matchedTerms` and needs no index of its own.
 
 Each `Highlight` has:
 
@@ -522,12 +522,12 @@ Each `Highlight` has:
 
 Tunables on the request:
 
-- `highlight` — enable (default off so legacy callers see no payload growth).
+- `highlight` — enable (default off).
 - `highlightTag` — open tag, e.g. `"<mark>"` (default), `"<strong>"`, `"**"`, `"[h]"`. Close tag is derived automatically (HTML-style `</mark>` for angle brackets, or mirror for symmetric delimiters).
 - `maxHighlights` — cap fragments per result (default 3).
 - `fragmentSize` — approx chars per fragment (default 150, snapped to word boundaries).
 
-Selection strategy: the extractor clusters nearby matches into one fragment so adjacent hits don't fragment into N tiny snippets, ranks clusters by hit count, trims to `maxHighlights`, then re-sorts the final list by document offset so UIs display them in reading order. Matching is case-insensitive and on whole words in any script: `"rust"` matches `Rust` and `RUST` but not the `rust` inside `rustic`, and `"кот"` does not match inside `скот`. A word is marked when it matched the query, in whatever form it stands in the text: a search for `needle` marks `needles`, stemmed in the request's `lang`. With `fuzzy`, the word that was found is marked, so `neddle` marks `needle`; a term PMISparse added to the query is marked too.
+Selection strategy: the extractor clusters nearby matches into one fragment so adjacent hits don't split into many tiny snippets, ranks clusters by hit count, trims to `maxHighlights`, then re-sorts the final list by document offset so UIs display them in reading order. Matching is case-insensitive and on whole words in any script: `"rust"` matches `Rust` and `RUST` but not the `rust` inside `rustic`, and `"кот"` does not match inside `скот`. A word that matched the query is marked in whatever form the text has it: a search for `needle` marks `needles`, stemmed in the request's `lang`. With `fuzzy`, the word that was found is marked, so `neddle` marks `needle`; a term PMISparse added to the query is marked too.
 
 ```bash
 curl -X POST http://localhost:11023/v1/fts \
@@ -544,7 +544,7 @@ curl -X POST http://localhost:11023/v1/fts \
 
 ### Prefix Autocomplete
 
-Return up to `topN` terms starting with the given prefix, ranked by document frequency. Scans the existing FTS inverted index — no additional storage or indexing step is required.
+Return up to `topN` terms starting with the given prefix, ranked by document frequency. It scans the existing FTS inverted index, so it needs no additional storage or indexing step.
 
 ```bash
 # Global autocomplete across the whole collection
@@ -627,12 +627,11 @@ curl -X POST http://localhost:11023/v1/fts \
 ## Result Limits
 
 Every search returns at most `MDDB_SEARCH_MAX_LIMIT` results (default
-**1000**), whatever the request asks for. One public `POST /v1/fts` with
-`"limit": 100000` used to return 21 MB; a rate limit counts requests, not bytes,
-so the cap is the server's own guard.
+**1000**), whatever the request asks for. A rate limit counts requests, not
+bytes; this cap bounds the size of an answer.
 
-The cap applies to every endpoint that takes a result count — `limit`, `topK`
-or `topN` — on REST, MCP, gRPC and GraphQL alike, through one function:
+The cap applies to every endpoint that takes a result count (`limit`, `topK`
+or `topN`) on REST, MCP, gRPC and GraphQL alike:
 
 | Endpoint | Field | Default | Own bound |
 |----------|-------|---------|-----------|
@@ -678,17 +677,15 @@ When the cap lowered a request's limit, the response says so:
 - GraphQL `fts`, `vectorSearch`, `search` and `codeSymbol` have `limitCapped`
   and `limit`; both are `null` when nothing was capped.
 
-A request under the cap gets exactly the answer it always got: neither field
-appears. A default above the cap (for example the FTS default of 50 with
+In the answer to a request under the cap neither field appears. A default above the cap (for example the FTS default of 50 with
 `MDDB_SEARCH_MAX_LIMIT=20`) is capped and reported the same way.
 
 Response size has two other levers, bounded the same way:
 
-- `facetMaxValues` (full-text search) never exceeds the cap; `0`, which used
-  to mean "every value", now means the cap.
+- `facetMaxValues` (full-text search) never exceeds the cap; `0` means the
+  cap.
 - Highlights: `maxHighlights` is at most 20 fragments per result and
-  `fragmentSize` at most 1000 characters. The defaults (3 and 150) are
-  unchanged.
+  `fragmentSize` at most 1000 characters. The defaults are 3 and 150.
 
 ## Result Caching
 
@@ -705,17 +702,16 @@ curl -X POST http://localhost:11023/v1/fts \
 The response carries `X-MDDB-Cache: hit` or `miss`.
 
 Caching is **opt-in per request**. A search without `cacheTtl` is neither
-served from the cache nor stored in it, so the default behaviour and the
-default freshness are exactly what they were — there is no silent staleness to
-reason about. The caller decides how stale an answer may be, per query.
+served from the cache nor stored in it, so its answer is always current. The
+caller decides how stale an answer may be, per query.
 
 Two requests share an entry when they ask the same question of the same
 collection: the key covers the whole request except `cacheTtl` itself, so a
 caller willing to hold an answer for ten minutes and one willing to hold it for
 ten seconds still share one.
 
-**Writing to a collection invalidates its cached results immediately** — adds,
-updates, deletes, batch operations and FTS reindexing all do. Invalidation is a
+**Writing to a collection invalidates its cached results immediately**, and so
+do updates, deletes, batch operations and FTS reindexing. Invalidation is a
 per-collection counter mixed into the key, so it costs nothing on the write
 path and never serves a result set from before your write.
 
@@ -732,8 +728,8 @@ memory at every start: each stored vector went into every algorithm's index
 (flat, HNSW, IVF, PQ, OPQ, SQ, SQ4, BQ), and IVF, PQ and OPQ trained with
 k-means on each collection, so the load time grew with the number of
 vectors, and HNSW insertion and the training dominated it. Since v2.19.8 the
-built structures are also kept on disk and read back at start — see
-[Index checkpoints](#index-checkpoints-v2198) below. Collections with vectors
+built structures are also kept on disk and read back at start (see
+[Index checkpoints](#index-checkpoints-v2198) below). Collections with vectors
 enabled but none stored cost nothing. A disk-only collection keeps only its
 quantized vectors in memory.
 
@@ -773,8 +769,7 @@ Since v2.19.15 the checkpoint of a collection configured with
 does not compute again. A disk-only collection has no other index in memory,
 so its checkpoint holds the quantized vectors alone.
 
-**The store stays the truth.** The checkpoint is never trusted because of
-when it was written. It records, for every vector a structure was built
+**The store stays the truth.** The checkpoint records, for every vector a structure was built
 from, a 64-bit fingerprint of the vector, and at load each structure is
 matched against the stored vectors one by one:
 
@@ -793,8 +788,8 @@ matched against the stored vectors one by one:
   from the store. After a change between `int8` and `int4` that is all of
   them, and with `quantization` turned off none is loaded.
 
-Anything that cannot be verified is built exactly as before, and never stops
-the start: a missing, truncated or damaged file (any failed checksum),
+Anything that cannot be verified is built from the stored vectors, and never
+stops the start: a missing, truncated or damaged file (any failed checksum),
 another format version, another embedding model or variant (the collection's
 recorded provenance), another dimension, or other HNSW `m` /
 `efConstruction` or PQ / OPQ subspace settings. Indexes are decided one by
@@ -811,17 +806,17 @@ collection is written when its indexes changed and either
 `MDDB_VECTOR_INDEX_CHECKPOINT_INTERVAL_SEC` (300) has passed, or
 `MDDB_VECTOR_INDEX_CHECKPOINT_CHANGES` (50,000) vector writes have
 accumulated and the last checkpoint is at least 10 seconds and twenty times
-its own duration old — so a collection under constant writes spends at most
+its own duration old, so a collection under constant writes spends at most
 a twentieth of the time being written out. A clean shutdown writes every
 collection that changed, after the embedding queue has drained. Collections
 still training wait for it, except at shutdown. One checkpoint is written at
 a time.
 
-**What it costs.** Each index is captured under its own read lock — searches
-go on, writes to that index wait for the capture, which copies slice headers
-and per-node flags (about 50–70 bytes per vector; measured at 200,000
-vectors of 128 dimensions: 26 ms for the HNSW graph, 16 ms for IVF) — and is
-then written with no lock held. The memory held is one index's capture plus
+**What it costs.** Each index is captured under its own read lock and then
+written with no lock held. During the capture searches go on and writes to
+that index wait. The capture copies slice headers and per-node flags (about
+50–70 bytes per vector; measured at 200,000 vectors of 128 dimensions: 26 ms
+for the HNSW graph, 16 ms for IVF). The memory held is one index's capture plus
 a 1 MiB frame buffer. The file is about the size of the HNSW links plus 10
 bytes per vector per trained index, and the codebooks; tombstones carry their
 full vector, since the graph routes through them. Quantized vectors add one
@@ -896,7 +891,7 @@ Approximate nearest neighbor search using a multi-layer graph structure. Each la
 | Parameters | M=16 (32 links on layer 0), efConstruction=200, efSearch=64 (raised to the number of candidates asked for) |
 | Filters | applied during the graph walk; a filter admitting too little is scored exactly instead (v2.19.8, [Filtered search](#filtered-search-v2198)) |
 
-**When to use:** Best general-purpose algorithm for medium to large collections (10K-1M documents). Excellent speed/accuracy trade-off.
+**When to use:** The general-purpose choice for medium to large collections (10K-1M documents).
 
 > **The graph (SRCH-013)** is part of MDDB
 > (`internal/vector/vector_hnsw_graph.go`). It uses the paper's
@@ -920,12 +915,10 @@ Clusters vectors using k-means, then searches only the nearest clusters.
 
 > **Two embedding models in one collection.** After a model change a
 > collection holds both models' vectors until a reindex replaces the old ones.
-> Every algorithm now compares a query only with vectors of its own dimension;
-> before, the others came back with a score of 0, and a threshold of 0 let
-> them through as matches. Trained indexes train on the dimension most vectors
+> Every algorithm compares a query only with vectors of its own dimension.
+> Trained indexes train on the dimension most vectors
 > have. A quantized collection whose quantization was changed holds int8 and
-> int4 vectors side by side, and each is scored as its own type — scoring them
-> all as the original type panicked on every search (#269). Reindex after
+> int4 vectors side by side, and each is scored as its own type. Reindex after
 > changing the model to bring every document back into one space.
 
 | Property | Value |
@@ -941,7 +934,7 @@ Clusters vectors using k-means, then searches only the nearest clusters.
 
 ### PQ (Product Quantization)
 
-Compresses vectors by splitting them into subspaces and quantizing each subspace independently. Dramatically reduces memory usage at the cost of some accuracy.
+Compresses vectors by splitting them into subspaces and quantizing each subspace independently. Uses much less memory at the cost of some accuracy.
 
 | Property | Value |
 |----------|-------|
@@ -1005,8 +998,7 @@ Two design decisions distinguish it from a naive 4-bit quantizer:
   quantized, so the query contributes no quantization error of its own.
 
 Measured on 2 000 clustered 384-dimension vectors, 200 queries, recall@10
-against exact cosine search (`go test ./internal/vector -run
-TestQuantizerRecallCurve -v`):
+against exact cosine search:
 
 | Quantizer | recall@10 | bytes/vector | vs float32 |
 |---|---|---|---|
@@ -1087,8 +1079,8 @@ collection the filter admits, and the request:
   `flat`. The reason says so. An index still training after a restart is not
   a candidate either, and the plan says `ivf: training`.
 - **The prefilter costs what the filter admits.** It looks up the
-  admitted documents' vectors and scores those alone. Where the prefilter stops paying is measured, not a
-  fixed 5% (v2.19.8): see [Filtered search](#filtered-search-v2198).
+  admitted documents' vectors and scores those alone. Where the prefilter stops paying depends
+  on the collection size (v2.19.8): see [Filtered search](#filtered-search-v2198).
 - **Large collections with real embeddings get a quantized index, for
   memory.** At 64 dimensions or more, a few million vectors pass 256 MB of
   float32 and `auto` asks for `sq`, or `sq4` above 1 GB, if trained. On the
@@ -1103,7 +1095,7 @@ collection the filter admits, and the request:
   leave 3 results for `topK: 10`; when that happens under `auto`, the planner
   scans further, asking for more candidates, up to 8× the default. The plan
   then shows `iterativeScan: true`.
-- **No `algorithm` means `flat`, exactly as before.** `auto` is opt-in, on
+- **No `algorithm` means `flat`.** `auto` is opt-in, on
   the request or in the collection profile (`retrieval.vectorAlgorithm:
   "auto"`). The request wins over the profile.
 - **One table.** The search advisor (`GET /v1/search-advisor`) decides from
@@ -1170,11 +1162,11 @@ it.
 **A selective filter is scored exactly.** The walk passes about 1/share nodes
 for every admitted one it keeps, so it slows as the filter narrows; the exact
 scan costs one lookup and one comparison per admitted document and speeds up.
-HNSW estimates both — the scan at one unit per admitted document, the walk at
-`2000 × (vectors ÷ 200k)^0.4 ÷ share` — and takes the cheaper: the scan under
+HNSW estimates both (the scan at one unit per admitted document, the walk at
+`2000 × (vectors ÷ 200k)^0.4 ÷ share`) and takes the cheaper: the scan under
 about 20% of 20k vectors, 10% of 200k and 5% of 2M, the walk otherwise.
 An explicit `"algorithm": "hnsw"` follows this rule, and `explain` shows what
-ran as `strategy`. The whole-collection fallback is gone: if a walk comes back
+ran as `strategy`. If a walk comes back
 with fewer than topK (the filter admits documents that have no vector yet,
 or the graph is in pieces), the admitted documents are scored exactly and
 `mddb_operations_total{operation="vector_filter_fallback"}` counts it.
@@ -1208,7 +1200,7 @@ vectors and gained nothing at 1%. Moving only through admitted nodes, one
 or two hops away, lost recall (0.89 at 20k and 0.94 at 200k vectors for a
 1% filter) and stayed 7–30× slower than the exact scan. An allow-list built
 as a bitmap over node ids before the walk costs one lookup per admitted
-document — the exact scan's cost before any walk — where asking per node
+document, which is the exact scan's cost before any walk; asking per node
 costs only for the nodes the walk reaches.
 
 **`auto` compares three costs.** For a filter on a collection HNSW would
@@ -1225,10 +1217,10 @@ clusters whatever the filter; behind a 2% filter those hold a handful of
 admitted vectors, and recall@10 was 0.77. A filtered IVF search now probes at
 least 10 clusters, and more, nearest first, until the probed clusters are
 expected to hold 10 × topK admitted vectors: recall@10 1.000 at 1, 2, 10, 25
-and 50% on the recall gate's corpus (`TestIVFFilteredRecall`), where 10
+and 50% on the recall gate's corpus, where 10
 clusters alone found 0.55 and 0.77 at 1 and 2%. On the harness's corpus at
 200k, where a 1% filter leaves two documents per topic, IVF still finds
-0.65 — `auto` scores such filters exactly.
+0.65; `auto` scores such filters exactly.
 
 ### API Examples
 
@@ -1360,7 +1352,7 @@ curl -X POST http://localhost:11023/v1/vector-search \
   before selection, so diverse results can surface from beyond the raw top-K.
 - `mmrLambda` (default `0.5`): `1.0` reproduces the pure relevance order,
   `0.0` maximizes diversity.
-- Composes with `retrievalMode` — in `chunk`/`window` modes diversification
+- Composes with `retrievalMode`: in `chunk`/`window` modes diversification
   applies across chunks, in `parent` mode across documents.
 - Also available on the `semantic_search` MCP tool (`mmr`, `mmr_lambda`).
 
@@ -1625,11 +1617,10 @@ passages alike) attaches each hit's images:
 
 It is one metadata-index lookup for all the hits of a collection. Without
 `includeImages` nothing is looked up and nothing is added: the response is
-byte-for-byte what a search without images returns (a golden test holds every surface
-to that).
+byte-for-byte what a search without images returns.
 
 **Searching by picture.** With a provider that embeds images (Voyage's
-multimodal models, Cohere Embed v3 and newer — see
+multimodal models, Cohere Embed v3 and newer; see
 [EMBEDDING_PROVIDERS.md](EMBEDDING_PROVIDERS.md#images)), the embedding
 worker embeds each image document's picture into the image space, after its
 text. Then:
@@ -1686,7 +1677,7 @@ curl -X POST http://localhost:11023/v1/fts -H "Content-Type: application/json" \
 }], "total": 1}
 ```
 
-That is the whole answer to "where is the hero background set" in 292 bytes,
+This answers "where is the hero background set" in 292 bytes,
 against 4 KB for the stylesheet it came from.
 
 | Search | Where the passage is cut |
@@ -1701,7 +1692,7 @@ against 4 KB for the stylesheet it came from.
 - `tokens` uses the same estimate as the context budget, and the budget counts
   passages in this format, not the documents they came from.
 - The document body is never included. Without `format`, or with
-  `"results"`, responses are exactly as before.
+  `"results"`, a search returns documents.
 - A collection's retrieval profile may set `format: "passages"` as its
   default; the search advisor recommends it for code collections.
 - (v2.19.13) A passage cut around a hit holds at most 500 tokens.
@@ -1722,7 +1713,7 @@ against 4 KB for the stylesheet it came from.
 A write returns once the document, its full text and its metadata are
 committed, so a full-text search finds it at once. Its embedding is computed
 afterwards by the embedding worker, so a vector search finds it only when that
-job finishes — usually well under a second, longer under a bulk import or a
+job finishes: usually well under a second, longer under a bulk import or a
 slow provider.
 
 | Need | Use |
@@ -1738,7 +1729,7 @@ slow provider.
 - `readLevel: "indexedPlusPending"` appends documents whose embedding is still
   queued and whose text matches the query, after the ranked results, marked
   `pendingEmbedding: true`. They have no vector score.
-- Hybrid search has always found queued documents through its full-text half;
+- Hybrid search finds queued documents through its full-text half;
   such results are marked `pendingEmbedding: true` too.
 - `failedEmbeddings` counts documents left without vectors by a provider
   failure or a full queue. They stay unsearchable by meaning until
@@ -1781,17 +1772,13 @@ curl -X POST http://localhost:11023/v1/vector-search \
 - A collection's retrieval profile may set `groupBy` as its default; a
   request's own `groupBy` wins. `/v1/cross-search` has no single profile and
   uses only the request.
-- Without `groupBy` responses are exactly as before.
 
 ## Oversampling
 
-Every search that post-processes its results — deduplicating chunks of one
-document, merging two rankings, rescoring quantized candidates — asks the index
-for more than it will return, then trims. That multiplier was the literal
-`topK * 3` in five places, so the recall/latency trade-off was fixed at whatever
-those constants said.
-
-`oversample` exposes it: how many candidates to fetch per requested result.
+Every search that post-processes its results (deduplicating chunks of one
+document, merging two rankings, rescoring quantized candidates) asks the index
+for more than it will return, then trims. `oversample` sets how many
+candidates to fetch per requested result.
 
 ```bash
 # A navigational lookup: cheapest path to the obvious answer.
@@ -1802,10 +1789,8 @@ curl -X POST "$MDDB/v1/vector-search" -d '{"collection":"docs","query":"why did 
 ```
 
 Range 1.0–10.0. Omitted, it uses the collection's `retrieval.oversample`
-profile, then MDDB's default of 3.0 — the constant the code has always used, so
-an unset parameter reproduces earlier results exactly. Out of range is a `422`
-(gRPC `InvalidArgument`), never a silent clamp: quietly halving a caller's
-recall setting is worse than telling them it was impossible.
+profile, then MDDB's default of 3.0. Out of range is a `422`
+(gRPC `InvalidArgument`), never a silent clamp.
 
 ### What it actually buys, measured
 
@@ -1817,20 +1802,18 @@ recall setting is worse than telling them it was impossible.
 | 3× (default) | 30 | 9 | 1.74 ms |
 | 10× | 100 | 10 | 1.77 ms |
 
-Two things worth reading twice.
-
 **At 1× you get half the documents you asked for.** With chunk-level indexing,
 several chunks of the same document occupy the top of the ranking, and
 deduplication collapses them into one result. Without spare candidates there is
-nothing left to fill the gap — `topK=10` returns 5 documents. This is why the
+nothing left to fill the gap, so `topK=10` returns 5 documents. This is why the
 default is 3 and not 1.
 
 **On a flat index the latency cost is about 1%.** A flat search scans every
 vector regardless; `topK` only sizes the result heap. So raising `oversample`
 there is nearly free, and there is little reason to leave it low. The trade-off
-becomes real on approximate indexes — HNSW, IVF, and the quantized ones — where
+becomes real on approximate indexes (HNSW, IVF, and the quantized ones), where
 the candidate count drives graph traversal and rescoring work. Measure on the
-index you actually run.
+index you run.
 
 ### Per-collection default
 
@@ -1851,13 +1834,13 @@ collection profile > default.
 
 HNSW's `efSearch` stays a build-time parameter. It lives on the graph object
 shared by every concurrent search, so setting it per query would have one
-request silently change another's beam width — a data race producing wrong
-results rather than a crash. Raising `oversample` moves HNSW recall through the
+request change another's beam width: a data race that produces wrong
+results. Raising `oversample` moves HNSW recall through the
 requested neighbour count instead, which is per-call and safe.
 
 ## Hybrid Search
 
-Hybrid search combines FTS (keyword) and vector (semantic) search into a single query, producing results ranked by a fused score. This gives you the best of both worlds: exact keyword matching plus semantic understanding.
+Hybrid search combines FTS (keyword) and vector (semantic) search into a single query, producing results ranked by a fused score, so exact keyword matches and matches by meaning both count.
 
 ### How It Works
 
@@ -1931,7 +1914,7 @@ curl -X POST http://localhost:11023/v1/hybrid-search \
   }'
 ```
 
-The server returns an error if `sort: "distance"` is used without a `geo` filter, because every item would otherwise carry `distanceMeters=0` and the ordering would be arbitrary. gRPC callers must stay on `combined` — the gRPC `HybridSearchRequest` has no geo field; use the HTTP endpoint for distance sorting.
+The server returns an error if `sort: "distance"` is used without a `geo` filter, because every item would otherwise carry `distanceMeters=0` and the ordering would be arbitrary. gRPC callers must stay on `combined`, because the gRPC `HybridSearchRequest` has no geo field; use the HTTP endpoint for distance sorting.
 
 ### API Examples
 
@@ -2023,15 +2006,15 @@ curl -X POST http://localhost:11023/v1/hybrid-search \
 
 ## Model reranking (v2.19.8)
 
-Every ordering stage above — fusion, boosts, MMR, feedback rescoring, the
-exact pass after binary quantization — scores the query and a document from
+Every ordering stage above (fusion, boosts, MMR, feedback rescoring, the
+exact pass after binary quantization) scores the query and a document from
 vectors or term statistics computed separately. A reranking model reads the
 query and a candidate passage together and returns one relevance number. It
 is slower and costs a provider call, so MDDB runs it as an optional stage on a
 short list a search has already found.
 
 **Off by default.** Without a configured provider (`MDDB_RERANK_*`, or a stored
-configuration of kind `rerank` — see [config.md](config.md#model-reranking-v2198-rag-011))
+configuration of kind `rerank`; see [config.md](config.md#model-reranking-v2198-rag-011))
 and without a request or profile asking for it, no search changes.
 
 ### Asking for it
@@ -2062,7 +2045,7 @@ order.
 
 **Passages, not documents.** The model reads the chunk a chunk- or window-mode
 search cut, or the window of a document where the query's words (or the
-full-text half's matched terms) meet — at most 2048 characters per candidate.
+full-text half's matched terms) meet, at most 2048 characters per candidate.
 A call's size is bounded by `candidates × 2048` whatever the documents weigh.
 
 ### What the response says
@@ -2089,13 +2072,23 @@ search's own order:
 
 A provider can never fail a search.
 
+### Documents that are not sent
+
+Documents of the medical imaging module (`kind` `dicomStudy`, `dicomSeries`,
+`dicomFinding`, `dicomMask`, `dicomDescription` or `dicomFile`) are not sent to
+the reranking provider. They keep their place in the results, and the model orders the
+others around them. When all candidates are of these kinds, no call is made
+and the answer has neither `rerank` nor `rerankSkipped`.
+`MDDB_DICOM_EMBED=true` sends them like any other document
+([DICOM.md](DICOM.md#embedding-reranking-and-chat-providers)).
+
 ### Cost and cache
 
 Each call counts one call and its estimated tokens (characters ÷ 4 of the
 query and the passages) against the collection's daily embedding budget
 (`quota.embeddingCallsPerDay`, `quota.embeddingTokensPerDay`); a cross-search
 charges each collection for its own passages. Scores are cached per (model,
-query, passage) — `MDDB_RERANK_CACHE_SIZE` pairs, one hour each — and a search
+query, passage), `MDDB_RERANK_CACHE_SIZE` pairs for one hour each, and a search
 whose pairs are all cached makes no call and is not charged. `cached` in the
 report counts them. Calls are counted as `rerank|applied` and
 `rerank|skipped|<reason>` in the operation metrics, and timed as the
@@ -2131,12 +2124,11 @@ only when nDCG improves, stating the gain and the p95 it costs.
 
 ### The provider
 
-One transport, as a fact about the code: `POST {apiUrl}/rerank` with
+MDDB speaks one transport: `POST {apiUrl}/rerank` with
 `{"model", "query", "documents": [...], "top_n"}`, answered with
 `{"index", "relevance_score"}` (or `"score"`) entries under `results`, under
 `data`, or as the whole body. Services that implement this shape, hosted or
-running on the same machine, work without code changes; choosing one is the
-operator's decision.
+running on the same machine, work without code changes.
 
 ## Measuring Instead of Guessing
 
@@ -2145,8 +2137,7 @@ is best for a collection depends on its documents and on the questions people
 ask, and only those questions can settle it. An **evaluation set** holds them:
 queries with the keys of the documents that should answer them. `POST
 /v1/eval` scores search configurations on the set: recall@k, nDCG@k, MRR,
-latency and returned tokens. No model judges anything. Relevance is what the
-set says it is.
+latency and returned tokens. No model judges relevance; the set defines it.
 
 ```bash
 mddb-cli eval docs --queries tools/bench/evalsets/docs.json \
@@ -2177,17 +2168,15 @@ That is the MDDB documentation measured with its own 20-question set (see
   a threshold, or fails to run.
 
 Twenty to fifty real questions are enough to tell configurations apart.
-Collect them from what people actually asked, not from document titles.
-Queries written from a title favour keyword search.
+Collect them from what people asked; queries written from document titles
+favour keyword search.
 
 ## Which algorithm should I use?
 
 MDDB offers eight vector algorithms, four ranking algorithms, three fusion
-strategies and four retrieval modes. That is a lot of menu and no basis for
-choosing — especially for an agent connecting over MCP, which sees the names
-and nothing else.
-
-Ask the server. It can measure the collection:
+strategies and four retrieval modes. An agent connecting over MCP sees only
+their names. The server can measure the collection and recommend a
+configuration:
 
 ```bash
 curl -s "$MDDB/v1/search-advisor?collection=theme"
@@ -2233,16 +2222,15 @@ Three collections on the same server, three different answers:
 | Vector bytes at float32 | Whether a quantized index is worth the recall it costs |
 
 **Terms per document, not type-token ratio.** Type-token ratio pooled over a
-corpus falls towards zero as the corpus grows — vocabulary saturates while
+corpus falls towards zero as the corpus grows, because vocabulary saturates while
 tokens accumulate. The same text measured over 100 documents and over 100 000
 gives wildly different numbers, and every large collection would look
 repetitive. Vocabulary divided by document count is stable.
 
-**Every recommendation carries its reasons.** "Use bm25" is an instruction;
-"bm25, because a median document of 8 words is short and bm25's length
-normalisation is what stops a one-line note outranking a real answer" is
-something you can disagree with. Disagreeing with it is a legitimate outcome —
-this measures the corpus, not your queries.
+**Every recommendation carries its reasons**, for example "bm25, because a
+median document of 8 words is short and bm25's length normalisation is what
+stops a one-line note outranking a real answer". You may have grounds to
+disagree: the advisor measures the corpus, not your queries.
 
 ### Storing the answer
 
@@ -2253,15 +2241,13 @@ it and every client inherits it without being told:
 curl -s "$MDDB/v1/search-advisor?collection=theme&apply=true"
 ```
 
-`apply` needs write permission, and merges into the existing configuration
-rather than replacing it — a collection's response prompt and encryption flag
-have nothing to do with retrieval and must survive.
+`apply` needs write permission, and merges into the existing configuration, so
+settings such as the collection's response prompt and encryption flag are kept.
 
 ### For agents
 
 The same thing is the `search_advisor` MCP tool, annotated read-only. An agent
-should call it once per collection before its first search, rather than
-guessing from algorithm names or defaulting forever.
+should call it once per collection before its first search.
 
 ## Graph retrieval
 
@@ -2269,9 +2255,8 @@ guessing from algorithm names or defaulting forever.
 which documents are *reached*.
 
 A query about a checkout bug matches `checkout.js`. The stylesheet whose
-selector it manipulates and the template that loads it match nothing — and an
-agent has to notice the gap and ask again, two or three round trips to assemble
-what one traversal already knows.
+selector it manipulates and the template that loads it match nothing, so an
+agent needs two or three more round trips to find what one traversal returns.
 
 ```bash
 curl -s -X POST "$MDDB/v1/vector-search" -d '{
@@ -2304,36 +2289,34 @@ and cannot tell whether the search is working.
 | `graphKinds` | — | Expand by symbol relation instead: `callers`, `callees`, `tests`, `siblings` (code in the same directory), and (v2.19.3) `implementations` (documents implementing an interface a result defines; needs semantic facts). Each expansion reports its `kind`. Unknown values are a 422 |
 
 (v2.19.3) A result carrying semantic facts (`mddb-cli autoindex --semantic`)
-expands `callers`, `callees`, `tests` and `implementations` from its facts —
-the documents whose `symRefs` point at what it defines, the documents its own
-`symRefs` point at, the documents whose `symImpls` name its interfaces — one
+expands `callers`, `callees`, `tests` and `implementations` from its facts
+(the documents whose `symRefs` point at what it defines, the documents its own
+`symRefs` point at, the documents whose `symImpls` name its interfaces), one
 hop, with the qualified name as the expansion's `symbol`. A result without
-facts expands as before. The same reader answers `/v1/symbol`, so a graph
+facts expands from the connection graph. The same reader answers `/v1/symbol`, so a graph
 search and a symbol lookup agree. In passage results (`format: "passages"`),
 `symbol` is the qualified name from the facts (`Server.Close`) when the
 document has them.
 
 With `graphKinds` the question changes from "what is connected" to "what do I
 need next to change this": `["tests", "callers"]` adds the tests that call a
-matching function and the code that calls it. Without it expansion behaves as
-before.
+matching function and the code that calls it.
 
 Neighbours are appended rather than merged into the ranking: a document that
 matched the query and one merely adjacent to a match are different kinds of
 answer, and sorting them together hides which is which.
 
-A collection with no edges — most prose — expands to nothing, which is the
-right answer rather than an error.
+A collection with no edges, such as most prose, expands to nothing; this is not
+an error.
 
 ### Weighted (multi-signal fusion)
 
-`alpha` and `rrf` both answer one question: how well does this document match
-the query. There are cheap signals they cannot see, and the one that matters
-most is duplication.
+`alpha` and `rrf` score how well a document matches the query. They do not see
+duplication.
 
 If a runbook was forked per environment, the four copies score almost
-identically — and a vector score makes it worse, because near-copies have
-near-identical embeddings, so similarity *rewards* the duplication. An agent
+identically, by keywords and by vector, because near-copies have
+near-identical embeddings. An agent
 reading the top four results reads the same document four times.
 
 `weighted` takes alpha's blend and adjusts it:
@@ -2358,20 +2341,19 @@ curl -s -X POST "$MDDB/v1/hybrid-search" -d '{
 | `freshness` | Rewards recently updated documents, exponential decay | 0.05–0.2 |
 
 **A weight is a fraction of the result's own score.** `proximity: 0.1` means
-"up to 10% better". That keeps the signals scale-free, and makes large weights
-genuinely powerful — at 1.0 a proximity bonus can carry a result past one
-scoring half again as much. Weights are clamped to [0, 1].
+"up to 10% better". Large weights are strong: at 1.0 a proximity bonus can
+carry a result past one scoring half again as much. Weights are clamped to [0, 1].
 
 Measured on a corpus with one document forked into four near-copies plus three
-distinct answers (`go test -run TestDiversitySignalImprovesTopKCoverage -v`):
+distinct answers:
 
 | | Distinct documents in the top 4 |
 |---|---|
 | Without the signal | **1** |
 | `diversity: 0.8` | **4** |
 
-The response carries a `signalBreakdown` in the same order as the results, so
-what each signal contributed is visible rather than inferred:
+The response carries a `signalBreakdown` in the same order as the results,
+showing what each signal contributed:
 
 ```json
 { "base": 0.94, "diversity": -0.71, "final": 0.23 }
@@ -2380,8 +2362,7 @@ what each signal contributed is visible rather than inferred:
 Freshness is off by default and should stay off for reference material: an API
 specification does not become less true with age.
 
-**Nothing changes unless you ask.** `alpha` and `rrf` are untouched, and a
-`weighted` request with no signals behaves exactly like `alpha`.
+A `weighted` request with no signals behaves exactly like `alpha`.
 
 ### Strategy Selection Guide
 
@@ -2448,7 +2429,7 @@ For best results, combine search methods:
 2. **Vector + Metadata**: Use `filterMeta` in vector search to narrow semantic results by category
 3. **FTS + Metadata**: Use `filterMeta` in FTS to scope keyword search to specific metadata values
 4. **FTS for keywords, Vector for meaning**: Use FTS when users search for specific terms, vector when queries are natural language questions
-5. **BM25F for structured docs**: Use BM25F when documents have meaningful titles and tags — matches in titles will rank higher than body-only matches
+5. **BM25F for structured docs**: Use BM25F when documents have meaningful titles and tags; matches in titles rank higher than body-only matches
 
 ## Search Stats
 
@@ -2762,7 +2743,7 @@ curl -X POST http://localhost:11023/v1/find-duplicates \
 Results are returned as **groups** of duplicate documents. Each group contains 2+ documents.
 
 - **Exact groups**: Documents with identical SHA256 content hashes (score = 1.0)
-- **Similar groups**: Documents clustered by transitive similarity — if A is similar to B and B to C, all three are grouped together even if A and C are below threshold directly
+- **Similar groups**: Documents clustered by transitive similarity: if A is similar to B and B to C, all three are grouped together even if A and C are below threshold directly
 
 The response includes summary counts:
 - `exactDuplicates` — total documents that are exact duplicates
@@ -2921,7 +2902,7 @@ curl -X POST http://localhost:11023/v1/classify \
 
 ## Inline Facets on Search
 
-Facets can now be computed inline with `/v1/fts` and `/v1/hybrid-search` so UIs don't need a separate `/v1/aggregate` round-trip. Pass `facetBy` with the metadata keys to aggregate; the response grows a `facets` map keyed by the same names, with per-value counts ordered by count desc, value asc.
+`/v1/fts` and `/v1/hybrid-search` can compute facets inline, so UIs don't need a separate `/v1/aggregate` round-trip. Pass `facetBy` with the metadata keys to aggregate; the response grows a `facets` map keyed by the same names, with per-value counts ordered by count desc, value asc.
 
 ```bash
 curl -X POST http://localhost:11023/v1/fts \
@@ -2982,7 +2963,7 @@ curl -X POST http://localhost:11023/v1/fts \
 }
 ```
 
-`total` keeps its meaning — the number of results returned. Counts come from
+`total` is still the number of results returned. Counts come from
 the metadata index, not from loading each document, so they stay cheap on a
 large match set (19,823 matches over 20,000 documents: 11 ms). Curation does
 not change them. HybridSearch has no `all` scope: its vector half ranks every
@@ -3071,6 +3052,6 @@ curl -X DELETE "http://localhost:11023/v1/curation?id=cur_f0a1…"
 
 ### Precedence
 
-Curation runs **after** filtering, range filters, and boost multipliers, but **before** the `limit`/`topK` trim and before facet counting. Facets therefore reflect what the user actually sees, including pinned docs. A pin can pull a doc from beyond the organic cutoff into the visible window.
+Curation runs **after** filtering, range filters, and boost multipliers, but **before** the `limit`/`topK` trim and before facet counting. Facets therefore reflect what the user sees, including pinned docs. A pin can pull a doc from beyond the organic cutoff into the visible window.
 
 **[← Back to README](../README.md)**

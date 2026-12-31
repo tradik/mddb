@@ -13,8 +13,6 @@ Connect MDDB to AI agents and LLM tools for RAG (Retrieval-Augmented Generation)
 
 ## Overview
 
-MDDB provides multiple integration paths:
-
 | Method | Best For | Protocol |
 |--------|----------|----------|
 | **MCP Server (stdio)** | Claude Desktop, Windsurf, IDE agents | MCP stdio |
@@ -25,7 +23,7 @@ MDDB provides multiple integration paths:
 
 ## Domain Configuration
 
-Set `MDDB_MCP_DOMAIN` to your server hostname. The Panel's **LLM Connections** page reads this value and pre-fills it in the domain field — all generated configs use it automatically.
+Set `MDDB_MCP_DOMAIN` to your server hostname. The Panel's **LLM Connections** page reads this value and pre-fills it in the domain field, and all generated configs use it.
 
 | Env Var | Default | Example |
 |---------|---------|---------|
@@ -41,7 +39,7 @@ docker run -d -p 11023:11023 -p 9000:9000 \
 MDDB_MCP_DOMAIN=myserver.com ./mddbd
 ```
 
-You can also change the domain directly in the Panel — the input field is above the config tabs on the LLM Connections page. The field takes a host name (`myserver.com`) or, since v2.19.9, a full URL (`https://myserver.com`, `https://myserver.com:8443`) for a server behind a TLS proxy or tunnel: then its scheme, host and port are used as they are, without the listen port. The page shows the MCP URL the examples use under the field.
+You can also change the domain directly in the Panel; the input field is above the config tabs on the LLM Connections page. The field takes a host name (`myserver.com`) or, since v2.19.9, a full URL (`https://myserver.com`, `https://myserver.com:8443`) for a server behind a TLS proxy or tunnel: then its scheme, host and port are used as they are, without the listen port. The page shows the MCP URL the examples use under the field.
 
 ### Public MCP URL (v2.19.9)
 
@@ -55,7 +53,7 @@ It must be an absolute `http` or `https` URL; a trailing slash is removed, and a
 
 ## MCP Streamable HTTP Transport (Recommended)
 
-MDDB implements the Streamable HTTP transport for both revisions it speaks: the stateless [2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http) and the handshake-based [2025-11-25](https://spec.modelcontextprotocol.io/specification/2025-11-25/transport/streamable-http/). A single `/mcp` endpoint handles all communication — simpler than the legacy SSE transport. Which revision a request gets is decided per request; see [Protocol revisions](MCP-REVISIONS.md).
+MDDB implements the Streamable HTTP transport for both revisions it speaks: the stateless [2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http) and the handshake-based [2025-11-25](https://spec.modelcontextprotocol.io/specification/2025-11-25/transport/streamable-http/). A single `/mcp` endpoint handles all communication. Which revision a request gets is decided per request; see [Protocol revisions](MCP-REVISIONS.md).
 
 ### How It Works
 
@@ -149,7 +147,6 @@ The legacy [MCP-over-SSE transport](https://modelcontextprotocol.io/docs/concept
 | MCP (9000) | `/mcp` | POST (GET/DELETE for handshake clients) | **Streamable HTTP** (2026-07-28 + 2025-11-25) — recommended |
 | MCP (9000) | `/sse` | GET | **Legacy SSE** — SSE connection, returns `endpoint` event |
 | MCP (9000) | `/message?sessionId=X` | POST | **Legacy SSE** — send JSON-RPC request to a session |
-```
 
 ## Per-Protocol Access Modes
 
@@ -179,7 +176,7 @@ In read-only mode, MCP tools with `readOnlyHint=false` (write, delete, destructi
 
 ### Disabling Built-in Tools
 
-Set `MDDB_MCP_BUILTIN_TOOLS=false` to hide all built-in tools, exposing only custom YAML tools (to keep some groups, use `MDDB_MCP_TOOLSETS=search,code` — see [MCP.md](MCP.md#toolsets)):
+Set `MDDB_MCP_BUILTIN_TOOLS=false` to hide all built-in tools, exposing only custom YAML tools (to keep some groups, use `MDDB_MCP_TOOLSETS=search,code`; see [MCP.md](MCP.md#toolsets)):
 
 ```bash
 docker run -d \
@@ -188,11 +185,11 @@ docker run -d \
   tradik/mddb:latest
 ```
 
-This restricts AI agents to domain-specific tools only — no direct access to `add_document`, `delete_collection`, etc.
+AI agents then see your own tools only, with no direct access to `add_document`, `delete_collection`, etc.
 
 ### Custom Tools in Read-Only Mode
 
-Custom tools that use read-only actions (`semantic_search`, `search_documents`, `full_text_search`, `fts_languages`) work in read-only and follower modes. This enables public MCP endpoints on follower instances:
+Custom tools that use read-only actions (`semantic_search`, `search_documents`, `full_text_search`, `fts_languages`) work in read-only and follower modes, so a follower can serve a public MCP endpoint:
 
 ```bash
 # Follower with read-only custom tools only
@@ -260,19 +257,19 @@ Log output (to stderr):
 
 The same switch also writes one record per `tools/call`, with the
 tool name, the `query` argument and whether the result carried any document
-(`hits`, `found`). This is the line to read when asking what clients query
-and which lookups come back empty — see [MCP.md](MCP.md#request-logging).
+(`hits`, `found`). It shows what clients query and which lookups come back
+empty; see [MCP.md](MCP.md#request-logging).
 ```json
 {"time":"2026-10-11T18:54:33Z","level":"INFO","msg":"MCP tool call","tool":"version_check","query":"alloy","duration_ms":3,"hits":0,"found":false,"key_name":"claude-prod","client_ip":"1.2.3.4"}
 ```
 
 ## MCP Protocol Features
 
-MDDB implements both MCP revisions in full — see [Protocol revisions](MCP-REVISIONS.md) for what each requires:
+MDDB implements both MCP revisions in full; see [Protocol revisions](MCP-REVISIONS.md) for what each requires.
 
 | Feature | Description |
 |---------|-------------|
-| **Tool Annotations** | All 120 built-in tools have `readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint` — enables AI clients to auto-approve safe tools |
+| **Tool Annotations** | All 121 built-in tools have `readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint` — enables AI clients to auto-approve safe tools |
 | **Structured Output** | `outputSchema` on key tools (stats, search, classification, aggregation), and `structuredContent` conforming to it on every successful call of those tools (v2.19.12+; before, a client that checks the schema refused their answers, #461) |
 | **5 Built-in Prompts** | `analyze-collection`, `search-help`, `summarize-collection`, `import-guide`, `rag-pipeline` |
 | **Completion** | Autocomplete for collection names and prompt arguments |
@@ -293,7 +290,7 @@ MDDB implements both MCP revisions in full — see [Protocol revisions](MCP-REVI
 
 ## Claude Desktop / Claude Code
 
-MCP is built directly into the MDDB server — no separate service needed. The Panel's **LLM Connections → Claude** tab generates each of the configurations below for the server it is connected to, with the MCP URL resolved and, when MCP API keys are on, the key typed into its **API key** field (or one just created in the **API Keys** tab).
+MCP is built into the MDDB server, so you do not need a separate service. The Panel's **LLM Connections → Claude** tab generates each of the configurations below for the server it is connected to, with the MCP URL resolved and, when MCP API keys are on, the key typed into its **API key** field (or one just created in the **API Keys** tab).
 
 The first three connect to a running server. Replace `https://mcp.example.com/mcp` with your MCP URL (`<MDDB_MCP_PUBLIC_URL>/mcp`, or `http://<host>:9000/mcp`). Leave out the key when `MDDB_MCP_API_KEY_ENABLED` is off.
 
@@ -382,7 +379,7 @@ Use the `mddbd` binary directly. Like the Docker variant, this starts a separate
 }
 ```
 
-### Available MCP Tools (120)
+### Available MCP Tools (121)
 
 Once connected, your LLM agent has access to all built-in tools (with annotations for auto-approve). They come in twelve toolsets; `MDDB_MCP_TOOLSETS` or a per-key `toolsets` list exposes only some of them ([MCP.md](MCP.md#toolsets)):
 
@@ -420,7 +417,7 @@ Once connected, your LLM agent has access to all built-in tools (with annotation
 `wordpress_publish` `wordpress_set_status`
 
 **imaging** (while the `dicom` module is on)
-`dicom_timeline` `dicom_image` `dicom_measure` `dicom_compare`
+`dicom_timeline` `dicom_image` `dicom_measure` `dicom_compare` `dicom_segment`
 
 ## VS Code (v2.19.10)
 
@@ -717,7 +714,7 @@ In Open WebUI, *Admin → Settings → Connections → OpenAI API*, add a connec
 | Key | an mddbd API key (`mddb_live_…`, from `POST /v1/auth/api-key` as the user whose read permissions decide which scenarios appear) |
 | Prefix ID (optional) | e.g. `mddb` — keeps scenario names apart from other connections' model ids |
 
-Each answer runs the scenario exactly as the widget does: its composed prompt
+Each answer runs the scenario as the widget does: its composed prompt
 and guardrails, its collections and tools, its LLM settings. Open WebUI's own
 system prompt, tools and images are not passed on (images are refused with
 400). Details and limits: [mddb-chat README](../services/mddb-chat/README.md#openai-compatible-api).
@@ -752,12 +749,12 @@ See the [REST API reference](/docs/api/reference/), generated from the OpenAPI s
 ## Panel Configuration
 
 The MDDB Panel includes an **LLM Connections** page (sidebar → LLM Connections) with:
-- **Server Domain** input field — a host name or a full URL; set once, all configs update automatically. The MCP URL the examples use is shown under it (`MDDB_MCP_PUBLIC_URL` when the server reports one)
+- **Server Domain** input field: a host name or a full URL, used by all configs. The MCP URL the examples use is shown under it (`MDDB_MCP_PUBLIC_URL` when the server reports one)
 - Ready-to-use configuration templates for each agent
 - A **Claude** tab with five variants: Claude Code command (default), project `.mcp.json`, custom connector, local stdio (Docker) and local stdio (binary)
 - An **API key** field on the Claude tab when MCP API keys are on: empty, the examples show the placeholder `mcp_…` and a **Create a key** link; a key created in the **API Keys** tab fills it. The key stays in the page only (not stored, not in the URL) and is gone when you leave the page
 - Copy (exactly the shown variant) and Download (only for variants that are files)
 - Setup instructions per agent; the **Open WebUI** tab has the External Knowledge Source steps with this server's `/v1` endpoint, then the function's
-- **API Keys** tab — create, disable and delete MCP API keys; a new key takes an optional scope (collections, read-only, a chat scenario, v2.19.9; the read-only collections among the chosen ones and a memory namespace, v2.19.11) and the list shows each key's scope ([MCP.md](MCP.md#scoped-keys-collections-read-only-a-chat-scenario-v2199))
+- **API Keys** tab: create, disable and delete MCP API keys; a new key takes an optional scope (collections, read-only, a chat scenario, v2.19.9; the read-only collections among the chosen ones and a memory namespace, v2.19.11) and the list shows each key's scope ([MCP.md](MCP.md#scoped-keys-collections-read-only-a-chat-scenario-v2199))
 
 **[← Back to README](../README.md)**

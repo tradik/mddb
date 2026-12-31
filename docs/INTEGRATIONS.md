@@ -423,7 +423,7 @@ tool, how to move between them, and how to run both.
 | Full text | TF-IDF, BM25, BM25F, PMISparse; 8 query modes (simple, boolean, phrase, wildcard, proximity, range, fuzzy, expression); stemming for 17 languages; synonyms, stop words, typo tolerance, per-query BM25 `k1`/`b`. One index per document, covering the body and metadata values; no custom analyzers | Analyzer chains per field (tokenizers, token filters, ICU, language analyzers), per-field mappings |
 | Aggregations | Facet counts (`facetBy`, `facetScope: "all"`) and date histograms (`/v1/aggregate`) | The full aggregation framework: metrics, buckets, pipelines, nested |
 | Hybrid search | Built in: `/v1/hybrid-search` with alpha blending or RRF | Hybrid query with a search pipeline that normalises and combines scores |
-| For agents | 120 MCP tools, passages with path and line ranges, code symbols and graph, conversation memory ([AGENTS.md](AGENTS.md)) | Not built in |
+| For agents | 121 MCP tools, passages with path and line ranges, code symbols and graph, conversation memory ([AGENTS.md](AGENTS.md)) | Not built in |
 | Around it | One binary, embedded storage, web panel, Prometheus metrics | Dashboards, ingest pipelines, alerting, security plugin, a large client and tooling ecosystem |
 
 ### When MDDB alone is enough
@@ -461,9 +461,8 @@ every clause outside it is a `400` that names it, so nothing is silently
 ignored. Mappings, analyzers, scroll and aggregations beyond `terms` are out
 of scope.
 
-CI runs the official `elasticsearch-py` against it. `opensearch-py` is not
-tested in CI. It was checked by hand against a build with the
-lexical embedding provider: `opensearch-py` 3.2.0 ran `info`, `ping`,
+The official `elasticsearch-py` works against it. `opensearch-py` 3.2.0 runs
+`info`, `ping`,
 `index`, `helpers.bulk`, `indices.refresh`, `indices.exists`, `get`, `search`
 with `match`, with `bool` + `term` and with Elasticsearch's top-level `knn`,
 a `terms` aggregation, `count` and `delete`. OpenSearch's own k-NN syntax,
@@ -1104,7 +1103,7 @@ Airbyte record `{"id":"u-42","email":"a@b.c","tags":["pro","beta"]}` on stream `
 
 - HTTP retry 3× with exponential backoff on `429`/`5xx` (`urllib3.Retry`).
 - Flush on every `AirbyteMessage(STATE)` so partial syncs don't lose in-flight batches.
-- 40 unit tests, 97% coverage, CI matrix on Python 3.13 & 3.14.
+- Runs on Python 3.13 and 3.14.
 
 ### Example flow: Postgres → MDDB
 
@@ -1181,7 +1180,7 @@ Since plugin 0.2.0 the bridge is **two-way**: the plugin's opt-in `mddb-sync/v1`
 
 ### Build & release
 
-The workflow [`.github/workflows/wordpress-plugin.yml`](https://github.com/tradik/mddb/blob/main/.github/workflows/wordpress-plugin.yml) runs `composer audit` + PHPCS (WordPress security ruleset) + PHPStan level 5 + PHPUnit on PHP 8.1 / 8.2 / 8.3 / 8.4 on every PR and push touching `integrations/wordpress-plugin/**`. The 8.3 leg enforces ≥90 % line coverage. Pushing a `wp-v*` tag builds the runtime zip and attaches it to a GitHub Release — that asset is what the in-plugin updater downloads.
+The workflow [`.github/workflows/wordpress-plugin.yml`](https://github.com/tradik/mddb/blob/main/.github/workflows/wordpress-plugin.yml) runs `composer audit` + PHPCS (WordPress security ruleset) + PHPStan level 5 + PHPUnit on PHP 8.1 / 8.2 / 8.3 / 8.4 on every PR and push touching `integrations/wordpress-plugin/**`. Pushing a `wp-v*` tag builds the runtime zip and attaches it to a GitHub Release — that asset is what the in-plugin updater downloads.
 
 ---
 
@@ -1259,7 +1258,7 @@ Markdown and plain-text (`.md`, `.markdown`, `.mdx`, `.txt`, `.rst`, `.adoc`) ar
 
 ### Tests & release
 
-57 unit tests with 90%+ Jest coverage (statements / branches / functions / lines). The workflow [`.github/workflows/github-action.yml`](https://github.com/tradik/mddb/blob/main/.github/workflows/github-action.yml) runs format check + ESLint + Jest with coverage on a Node 24 & 26 matrix, rebuilds `dist/` and asserts it matches the committed bundle (`verify-dist`), and dry-runs the action against the integration's own README (`smoke`). Pushing a `gha-v*` tag verifies `package.json.version`, force-moves floating `gha-v<major>` / `gha-v<major>.<minor>` tags, and publishes a GitHub Release — so consumers can pin to `@gha-v0`, `@gha-v0.1`, or `@gha-v0.1.0`.
+The workflow [`.github/workflows/github-action.yml`](https://github.com/tradik/mddb/blob/main/.github/workflows/github-action.yml) runs format check + ESLint + Jest with coverage on a Node 24 & 26 matrix, rebuilds `dist/` and asserts it matches the committed bundle (`verify-dist`), and dry-runs the action against the integration's own README (`smoke`). Pushing a `gha-v*` tag verifies `package.json.version`, force-moves floating `gha-v<major>` / `gha-v<major>.<minor>` tags, and publishes a GitHub Release — so consumers can pin to `@gha-v0`, `@gha-v0.1`, or `@gha-v0.1.0`.
 
 ---
 
@@ -1322,7 +1321,7 @@ Yields a time series plottable on any Grafana time-series panel; combine with a 
 
 ### Tests & release
 
-Pure-logic Jest tests on `query.ts`, `transform.ts`, `client.ts`, and `datasource.ts` enforce ≥90% coverage. `make package` produces a versioned plugin zip; tag-driven releases use `grafana-v<version>` and ship the zip as a GitHub Release asset for `grafana-cli plugins install --pluginUrl` or signing-service submission.
+`make package` produces a versioned plugin zip; tag-driven releases use `grafana-v<version>` and ship the zip as a GitHub Release asset for `grafana-cli plugins install --pluginUrl` or signing-service submission.
 
 ---
 
@@ -1364,7 +1363,7 @@ Both are sent with `credentials: 'omit'`; the optional API key is forwarded as `
 
 ### Tests & release
 
-98 Jest (jsdom) unit tests covering the client, refresh worker, popup/options DOM, and background service worker with ≥90% coverage enforced. The workflow [`.github/workflows/chrome-extension.yml`](https://github.com/tradik/mddb/blob/main/.github/workflows/chrome-extension.yml) runs format check + ESLint + tests with coverage on a Node 24 & 26 matrix, runs `npm audit --omit=dev --audit-level=high`, builds + packages the extension, smoke-validates the packaged manifest, and uploads the zip as an artefact. Pushing a `chrome-ext-v<version>` tag verifies that `package.json` and `manifest.json` versions match the tag, rebuilds + repackages from source, force-moves floating `chrome-ext-v<major>` / `chrome-ext-v<major>.<minor>` tags, and publishes a GitHub Release with the zip attached.
+The workflow [`.github/workflows/chrome-extension.yml`](https://github.com/tradik/mddb/blob/main/.github/workflows/chrome-extension.yml) runs format check + ESLint + tests with coverage on a Node 24 & 26 matrix, runs `npm audit --omit=dev --audit-level=high`, builds + packages the extension, smoke-validates the packaged manifest, and uploads the zip as an artefact. Pushing a `chrome-ext-v<version>` tag verifies that `package.json` and `manifest.json` versions match the tag, rebuilds + repackages from source, force-moves floating `chrome-ext-v<major>` / `chrome-ext-v<major>.<minor>` tags, and publishes a GitHub Release with the zip attached.
 
 ---
 
@@ -1417,7 +1416,7 @@ graph TB
 4. **Search** — Langflow orchestrates RAG over MDDB's hybrid search (BM25 + vectors in one call); OpenSearch only where it holds what MDDB does not
 5. **Answer** — LLM generates answers from retrieved context, cites sources
 6. **Publish** — SSG renders static sites from MDDB collections, deploys to CDN
-7. **Manage** — Claude Desktop via MCP (120 tools), Panel UI, REST/gRPC APIs
+7. **Manage** — Claude Desktop via MCP (121 tools), Panel UI, REST/gRPC APIs
 
 ### When to Use What
 
@@ -1430,7 +1429,7 @@ graph TB
 | One index larger than a machine, custom analyzers, full aggregations | MDDB + OpenSearch ([§3](#3-opensearch--mddb)) |
 | Existing Elasticsearch-style client code | MDDB `/es` subset ([ELASTICSEARCH-COMPAT.md](ELASTICSEARCH-COMPAT.md)) |
 | Visual workflow building | MDDB + Langflow |
-| AI agent integration | MDDB MCP (120 tools, [AGENTS.md](AGENTS.md)) |
+| AI agent integration | MDDB MCP (121 tools, [AGENTS.md](AGENTS.md)) |
 | AI-assisted migration | wpmcp + mddb-mcp via Claude |
 | Full production pipeline | All together |
 
@@ -1579,9 +1578,8 @@ agent.invoke({"messages": [("user", "what do I drink?")]},
              {"configurable": {"thread_id": "t2"}}, context=Context(user_id="alice"))
 ```
 
-Run locally against a live server (with a scripted model), the second thread
-reads the file the first one wrote, and another user's namespace does not see
-it. On LangGraph Platform the user comes from `rt.server_info.user.identity`
+The second thread reads the file the first one wrote, and another user's
+namespace does not see it. On LangGraph Platform the user comes from `rt.server_info.user.identity`
 instead of the context.
 
 Install with `pip install "langchain-mddb[client,store]"`.

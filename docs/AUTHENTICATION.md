@@ -7,14 +7,13 @@ status: publish
 
 # MDDB Authentication & Authorization
 
-Complete guide to JWT authentication and RBAC (Role-Based Access Control) in MDDB.
+How to set up JWT authentication and RBAC (Role-Based Access Control) in MDDB.
 
-> Authentication is compliance-aware:
-> - **Timing-safe error unification** — "user disabled or not found" now returns the same `invalid token` response as a bad JWT, so an attacker can no longer probe user existence via differential error messages ([services/mddbd/auth_middleware.go](https://github.com/tradik/mddb/blob/main/services/mddbd/auth_middleware.go)).
-> - **Audit trail of every auth event** — every login, JWT verification, API-key check, and missing/invalid/disabled attempt is recorded to a dedicated audit bucket with actor, IP, user agent, and outcome. Enable with `MDDB_AUDIT_ENABLED=true` and query via admin-only `GET /v1/audit`.
-> - **`security.auth_failure_burst` incident event** — the new `AuthFailureTracker` integrates with the auth middleware. When the configured number of failures lands from the same `actor@ip` inside the sliding window (`MDDB_INCIDENT_AUTH_*`), MDDB fires a webhook to every subscriber on `/v1/webhooks` with detail `{actor, ip, count, windowSec}` so your SIEM / PagerDuty / Slack receives an alert without polling.
+> - A disabled or unknown user gets the same `invalid token` response as a bad JWT, so error messages do not reveal whether a user exists ([services/mddbd/auth_middleware.go](https://github.com/tradik/mddb/blob/main/services/mddbd/auth_middleware.go)).
+> - Every login, JWT verification, API-key check, and missing/invalid/disabled attempt is recorded to a dedicated audit bucket with actor, IP, user agent, and outcome. Enable with `MDDB_AUDIT_ENABLED=true` and query via admin-only `GET /v1/audit`.
+> - When the configured number of failures comes from the same `actor@ip` inside the sliding window (`MDDB_INCIDENT_AUTH_*`), MDDB sends the `security.auth_failure_burst` event to every subscriber on `/v1/webhooks` with detail `{actor, ip, count, windowSec}`.
 >
-> See [SECURITY.md](SECURITY.md) for the compliance map and [config.md](config.md#audit-log-iso-27001--soc-2) for every related environment variable.
+> See [SECURITY.md](SECURITY.md) for the control map and [config.md](config.md#audit-log-iso-27001--soc-2) for every related environment variable.
 
 ## Table of Contents
 
@@ -33,14 +32,13 @@ Complete guide to JWT authentication and RBAC (Role-Based Access Control) in MDD
 
 ## Overview
 
-MDDB supports optional authentication and authorization to secure your markdown database. Key features:
+Authentication is off by default; turn it on with `MDDB_AUTH_ENABLED=true`.
 
-- **Disabled by default** - Opt-in via `MDDB_AUTH_ENABLED=true`
 - **JWT tokens** - Stateless authentication with configurable expiry
 - **API keys** - Long-lived credentials for services and CI/CD
 - **RBAC** - Per-collection read/write/admin permissions
-- **BoltDB storage** - Auth data stored alongside your documents
-- **All protocols** - Works with HTTP and gRPC
+
+It covers HTTP and gRPC, and auth data is stored in the same BoltDB database as your documents.
 
 ---
 
@@ -127,7 +125,7 @@ curl -H "Authorization: Bearer YOUR_TOKEN" \
 **Best for:** Services, CI/CD pipelines, MCP servers
 
 > The MCP listener has its own keys (`MDDB_MCP_API_KEYS`, `/v1/mcp/keys`)
->, OAuth 2.1 for clients that cannot send a key, such as
+> and OAuth 2.1 for clients that cannot send a key, such as
 > claude.ai connectors. See [MCP.md](MCP.md#oauth-21-for-claudeai-connectors).
 > Since v2.19.9 an MCP key can be scoped to collections, to reads, or to a chat
 > scenario ([MCP.md](MCP.md#scoped-keys-collections-read-only-a-chat-scenario-v2199)).
@@ -154,7 +152,7 @@ Response:
 }
 ```
 
-**⚠️ Important:** The full API key is shown only once! Save it securely.
+**⚠️ Important:** The full API key is shown only once. Save it securely.
 
 Use API key:
 
@@ -181,7 +179,7 @@ header `qdrant-client` sends; see [QDRANT_COMPAT.md](QDRANT_COMPAT.md#authentica
 
 ## Authorization (RBAC)
 
-MDDB implements Role-Based Access Control with per-collection permissions.
+Permissions are granted per collection.
 
 ### Permission Types
 
@@ -232,8 +230,7 @@ applying on the next request, also to login tokens and API keys issued before
 the removal. That holds for removing admin on `"*"` as well: the `admin` flag
 a login token carries is checked against the user's grants on every request
 and dropped when the grant is gone, so the token keeps working with whatever
-grants remain. (A flag is only ever taken away this way; a global admin grant
-given after login needs a new login.)
+grants remain. A global admin grant given after login needs a new login.
 
 | Status | When |
 |---|---|
@@ -286,9 +283,9 @@ scenario's *Access* card. See [API.md](API.md#chat-scenarios-v1chatscenarios).
 
 ### Where permissions are enforced
 
-Every entry point of every surface — each REST route, gRPC method, MCP tool
-and resource, and GraphQL root field — has one rule in a table, and a gate
-applies that rule **before** the entry point runs.
+Each REST route, gRPC method, MCP tool and resource, and GraphQL root field
+has one rule in a table, and a gate applies that rule before the entry point
+runs.
 
 The tables live next to the gates:
 
@@ -316,28 +313,41 @@ the messages it holds) on gRPC; the tool's arguments on MCP; the field's
 arguments and input objects on GraphQL. All of them are checked, after alias
 resolution, so a cross-collection search needs read on its source and on every
 target, and a `role:<role>` target needs read on each collection it expands to.
+A role that no collection has stands for none; a request that names nothing else
+needs read on `"*"`.
+A REST body on such a route must be a single JSON object, whatever its
+`Content-Type`; anything else is refused with `400`.
 
 A request that names **no** collection is about all of them and needs the
-permission on `"*"`. A tenant user may make such a request only where the
-answer is filtered to its tenant (`/v1/stats`, `/v1/vector-stats`,
-`/v1/storage`, `/v1/collection-configs`, `/v1/corpus`, gRPC `ListSchemas` and
+permission on `"*"`. So does one that names a collection only where the
+operation does not look for it. `POST /v1/webhooks`, for example, reads it
+from the body, so `?collection=docs` does not limit the webhook to `docs`:
+
+| Where the collection counts | Routes and tools |
+|---|---|
+| Body | `POST /v1/webhooks`, `/v1/spell-suggest`, `/v1/spell-cleanup`, writes to `/v1/spell-dictionary` |
+| Query string | `/v1/storage`, `/v1/indexing-status`, `/v1/bulk-ingest-jobs`, reads of `/v1/spell-dictionary` |
+| `collection` argument | MCP `register_webhook`, `bulk_ingest_list`, `list_curation_rules`, `get_indexing_status` |
+| `collections` argument | MCP `reference_search`, `reference_symbol`, `reference_examples`, `reference_dependencies` |
+
+A tenant user may make a request without a collection only where the answer is
+filtered to its tenant (`/v1/stats`, `/v1/vector-stats`, `/v1/storage`,
+`/v1/collection-configs`, `/v1/corpus`, gRPC `ListSchemas` and
 `ListCollectionConfigs`); everywhere else it must name its collection.
 
 The memory store (`/v1/memory/*`, `memory_*` tools) keeps three shared
-collections — `memory_sessions`, `memory_messages`, `memory_summaries` — and
+collections (`memory_sessions`, `memory_messages`, `memory_summaries`) and
 needs the permission on all three.
 
-An entry point missing from its table is refused while auth is on, and the
-completeness tests (`TestEvery*IsClassified`) fail, so a new route, RPC, tool
-or field cannot ship without a rule. With `MDDB_AUTH_ENABLED=false` the gates
+An entry point missing from its table is refused while auth is on. With `MDDB_AUTH_ENABLED=false` the gates
 do nothing.
 
 MCP calls authenticated by an **MCP API key** (`MDDB_MCP_API_KEY_ENABLED=true`)
 or arriving over stdio carry no user. Over stdio and on a key without a scope
-they are limited by the key's toolsets only, as before. Since v2.19.9 a key can
-carry a scope — `collections` (aliases and `role:` targets resolved as RBAC
+they are limited by the key's toolsets only. Since v2.19.9 a key can
+carry a scope: `collections` (aliases and `role:` targets resolved as RBAC
 resolves them), `readOnly`, or a chat `scenario` whose `allowedCollections`
-it reaches, read-only — and every `tools/call` and `resources/read` on it is
+it reaches, read-only. Every `tools/call` and `resources/read` on it is
 checked against that scope, also with main auth off: a collection outside it,
 a call naming no collection, a write on a read-only key, and the
 every-collection, administration and handler tools are refused with
@@ -347,15 +357,14 @@ and a key limited to collections or a scenario uses the memory tools inside
 its own memory namespace (other keys' and older sessions answer `session not
 found`); a key that is only read-only is still refused them. An OAuth token
 minted from the key has its scope. See
-[MCP.md — Scoped keys](MCP.md#scoped-keys-collections-read-only-a-chat-scenario-v2199).
+[MCP.md: Scoped keys](MCP.md#scoped-keys-collections-read-only-a-chat-scenario-v2199).
 With main auth on and MCP keys off, the MCP listener requires the main
 credentials and every tool call is gated by RBAC.
 
 ### Permissions per endpoint
 
-What each HTTP route needs while `MDDB_AUTH_ENABLED=true`. The tables are
-`httpAccessRules` written out; `TestPermissionTableMatchesAccessRules` fails
-when a route has no row here, or a row says something its rule does not.
+What each HTTP route needs while `MDDB_AUTH_ENABLED=true`, as defined in
+`httpAccessRules`.
 
 **Permission** column:
 
@@ -413,7 +422,7 @@ a code-specific permission: `read` on the collection is enough.
 | `/v1/classify`, `/v1/find-duplicates`, `/v1/aggregate`, `/v1/vector-projection`, `/v1/geo-search`, `/v1/geo-within`, `/v1/geo-polygon`, `/v1/eval`, `/v1/temporal/query`, `/v1/temporal/hot`, `/v1/temporal/histogram`, `/v1/spell-suggest`, `/v1/spell-cleanup`, `/v1/dicom/timeline`, `/v1/dicom/image`, `/v1/dicom/measure`, `/v1/dicom/compare`, `/v1/dicom/surface` | `read` | `its collections` | |
 | `/v1/documents:deleteWhere`, `/v1/documents:updateWhere`, `/v1/documents:setTTLWhere` | `read` | `its collections` | `read` for `dryRun`; the handler requires `write` for a real run |
 | `/v1/bulk-ingest-jobs` | `read` | `its collections` | Name `?collection=`; without it the route lists every job and needs `read` on `"*"` |
-| `/v1/add`, `/v1/add-batch`, `/v1/ingest`, `/v1/bulk-ingest-job`, `/v1/update`, `/v1/set-ttl`, `/v1/import-url`, `/v1/delete`, `/v1/delete-batch`, `/v1/delete-collection`, `/v1/truncate`, `/v1/revisions/restore` | `write` | `its collections` | |
+| `/v1/add`, `/v1/add-batch`, `/v1/ingest`, `/v1/bulk-ingest-job`, `/v1/update`, `/v1/set-ttl`, `/v1/import-url`, `/v1/delete`, `/v1/delete-batch`, `/v1/delete-collection`, `/v1/truncate`, `/v1/revisions/restore`, `/v1/dicom/segment`, `/v1/dicom/describe` | `write` | `its collections` | |
 | `/v1/schema/set`, `/v1/schema/delete`, `/v1/vector-reindex`, `/v1/vector-compact`, `/v1/fts-reindex`, `/v1/sync/refresh` | `write` | `its collections` | `/v1/sync/refresh` runs only the sync rules that write to the named collection |
 | `/v1/synonyms`, `/v1/stopwords`, `/v1/spell-dictionary`, `/v1/collection-config`, `/v1/eval-queries` | `write (GET: read)` | `its collections` | |
 | `/v1/webhooks` | `write (GET: admin)` | `its collections (GET: no)` | `POST` registers a hook on its collection (`"*"` when none); the `GET` list shows every hook's URL |
@@ -423,7 +432,7 @@ a code-specific permission: `read` on the collection is enough.
 | `/v1/geo-stats`, `/v1/schema/list`, `/v1/gain` | `read *` | `no` | |
 | `/v1/memory/recall`, `/v1/memory/sessions`, `/v1/memory/history` | `read memory` | `memory grants` | |
 | `/v1/memory/session`, `/v1/memory/message`, `/v1/memory/summarize` | `write memory` | `memory grants` | |
-| `/v1/upload`, `/v1/import-wiki` | `handler` | `per handler` | `write` on the multipart form's `collection` |
+| `/v1/upload`, `/v1/import-wiki`, `/v1/dicom/mask` | `handler` | `per handler` | `write` on the multipart form's `collection` |
 | `/v1/bulk-ingest-job/`, `/v1/vector-reindex/jobs`, `/v1/vector-reindex/jobs/`, `/v1/curation`, `/v1/aliases`, `/v1/aliases/` | `handler` | `per handler` | The collection of the job, rule or alias looked up |
 | `/v1/chat/scenarios/`, `/v1/chat/conversations`, `/v1/chat/conversations/`, `/v1/features/`, `/v1/tenants/` | `handler` | `per handler` | Scenario writes and `/access` need a global admin, reads the scenario's collections; conversations live in the caller's tenant's chat collection; `PUT /v1/features/{name}` needs a global admin; a tenant's own admin may read its tenant |
 | `/v1/web-search`, `/v1/events`, `/events` | `handler` | `per handler` | Every collection the caller may read, checked one by one; events are filtered per event |
@@ -456,8 +465,7 @@ handler, so a `403` says nothing about whether the collection exists.
 A client can tell the cases apart by status alone: `401` means the credential
 was not accepted (log in again or fix the key), `403` means it was accepted
 and lacks a grant, `400` means the server could not read a collection name
-from the body. `TestCodeEndpointsRefusals` checks this table on `/v1/symbol` and
-`/v1/fts`.
+from the body.
 
 #### A least-privilege client for code search
 
@@ -505,7 +513,7 @@ scoped to collections, `readOnly` or a chat scenario may call the read tools
 on the collections in its scope, and never the every-collection,
 administration or handler tools; tools it can never call are left out of
 `tools/list`. Details, including how an unscoped key is limited by toolsets
-only: [MCP.md — Scoped keys](MCP.md#scoped-keys-collections-read-only-a-chat-scenario-v2199).
+only: [MCP.md: Scoped keys](MCP.md#scoped-keys-collections-read-only-a-chat-scenario-v2199).
 
 ### Example Scenarios
 
@@ -730,7 +738,7 @@ removes their own admin on `"*"`. The group counterpart is
 #### DELETE /v1/auth/users/:username
 Delete user (admin only).
 
-Removes the account and everything that grants it access — the record, its API
+Removes the account and everything that grants it access: the record, its API
 keys, its per-collection permissions, and its membership of any group. The
 username is free immediately, so rotating a tenant's credentials by deleting and
 registering the same name works.
@@ -742,20 +750,17 @@ registering the same name works.
 }
 ```
 
-> Group membership and permissions are removed rather than carried over
-> deliberately. Had the record been reused on re-registration instead, a name
-> that looked free would have handed whoever claimed it the privileges of
-> whoever held it before.
+> Whoever registers the name next does not inherit the old account's groups or
+> permissions.
 >
-> The audit log is untouched: that is where the record of who existed, and who
-> removed them, belongs.
+> The audit log keeps its entries about the deleted user and who removed it.
 
 ### Public Endpoints (No Authentication Required)
 
 - `GET /health`
 - `GET /v1/health`
 - `POST /v1/auth/login`
-- `GET /metrics` — only with `MDDB_METRICS_PUBLIC=true` (SEC-009)
+- `GET /metrics`, only with `MDDB_METRICS_PUBLIC=true` (SEC-009)
 
 ---
 
@@ -811,7 +816,7 @@ The Panel automatically detects if authentication is enabled:
 4. Includes `Authorization: Bearer TOKEN` in all requests
 5. Logout button clears token and reloads page
 
-**No configuration needed!**
+The panel needs no configuration for this.
 
 ---
 
@@ -825,7 +830,7 @@ Generate a cryptographically secure secret:
 openssl rand -hex 32
 ```
 
-Never use a weak or default secret in production!
+Never use a weak or default secret in production.
 
 ### 2. **Change Default Admin Password**
 
@@ -879,7 +884,7 @@ curl -H "Authorization: Bearer $TOKEN" \
 
 ### 5. **Use HTTPS in Production**
 
-Never send credentials over unencrypted HTTP in production. Use a reverse proxy like nginx or Caddy:
+Never send credentials over unencrypted HTTP in production. Use a reverse proxy that terminates TLS. An nginx example:
 
 ```nginx
 server {
@@ -919,7 +924,7 @@ In production:
 
 ### Automated Tests
 
-Run the comprehensive test suite:
+Run the test scripts:
 
 ```bash
 # Test authentication, RBAC, and CLI
@@ -1042,7 +1047,7 @@ curl -H "Authorization: Bearer $ADMIN_TOKEN" \
    tail -f /var/log/mddb.log | grep "bootstrap admin"
    ```
 
-3. If needed, recreate database:
+3. On a new installation with no data yet, recreate the database. This deletes every collection, document and user in the file:
    ```bash
    rm mddb.db
    # Restart server to recreate bootstrap admin
@@ -1117,7 +1122,7 @@ Authentication data is stored in three BoltDB buckets:
 
 6. **Update all clients** (CLI, MCP, Panel, custom apps)
 
-7. **Test thoroughly** before promoting to production
+7. **Test every client** before promoting to production
 
 ### Rolling Back
 

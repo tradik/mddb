@@ -362,8 +362,8 @@ streaming calls, the answer is `FAILED_PRECONDITION` with a
 collections of several groups gets `FAILED_PRECONDITION`.
 
 **Not routed.** GraphQL, the Elasticsearch-compatible API (`/es`), MCP and
-multipart uploads (`/v1/upload`, `/v1/import-wiki`) are answered by the node
-they reach. Send them to a node of the group holding the collection
+multipart uploads (`/v1/upload`, `/v1/import-wiki`, `/v1/dicom/mask`) are
+answered by the node they reach. Send them to a node of the group holding the collection
 (`GET /v1/placement` shows it). A write through them to another group's
 collection is refused by the node's log with an error naming the group and
 its leader's address, so no stray copy is created; a read there sees nothing

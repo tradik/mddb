@@ -7,15 +7,15 @@ status: publish
 
 # Using MDDB from AI Agents
 
-This page ties together what MDDB offers an agent — Claude Code, Cursor,
-Windsurf, Claude Desktop or your own loop — and links to the page that covers
+This page describes what MDDB offers an agent (Claude Code, Cursor,
+Windsurf, Claude Desktop or your own loop) and links to the page that covers
 each part in full. The order follows a typical setup: connect, load the
 agent's instructions, index the material, search it cheaply, then operate and
 measure.
 
 ## 1. Connect over MCP
 
-`mddbd` has a built-in MCP server with 120 tools ([MCP.md](MCP.md)). It serves
+`mddbd` has a built-in MCP server with 121 tools ([MCP.md](MCP.md)). It serves
 the 2026-07-28 and 2025-11-25 revisions side by side
 ([MCP-REVISIONS.md](MCP-REVISIONS.md)).
 
@@ -43,8 +43,8 @@ key ([MCP.md](MCP.md#oauth-21-for-claudeai-connectors)).
 
 Each built-in tool belongs to one of twelve toolsets: `search` (16 tools),
 `code` (7), `documents` (13), `ingest` (8), `memory` (6), `schema` (5),
-`admin` (42), `geo` (6), `automation` (8), `webhooks` (3), `wordpress` (2), `imaging`
-(4, listed while the `dicom` module is on).
+`admin` (42), `geo` (6), `automation` (8), `webhooks` (3), `wordpress` (2),
+`imaging` (5, listed while the `dicom` module is on).
 Every tool schema is in the model's context on every turn, so give an agent
 only what its work needs:
 
@@ -131,11 +131,11 @@ TSV, EML and MBOX. Every converted document has `meta.conversionConfidence`
 `filter: {"conversionConfidence": {"lt": 0.5}}` finds the ones worth checking.
 
 With `--semantic` (2.19.3+) autoindex also runs a language server over the
-checkout — gopls for Go, basedpyright or pyrefly for Python, phpactor or
+checkout: gopls for Go, basedpyright or pyrefly for Python, phpactor or
 PHPantom for PHP, clangd for C and C++ (2.19.4; it needs the build's
 `compile_commands.json`, found in the root or `build/` or named with
 `--compile-commands`), rust-analyzer for Rust (2.19.4; run it on the crate or
-workspace directory, where `Cargo.toml` is) — and sends where each symbol is defined, referenced and
+workspace directory, where `Cargo.toml` is). It sends where each symbol is defined, referenced and
 implemented with the documents. `code_symbol` and graph retrieval then answer
 from the compiler's view instead of name matching; files without facts keep
 the heuristics. Alone the flag means `auto` (a missing server is a warning);
@@ -144,16 +144,16 @@ cannot be indexed. `mddb-cli diagnose` lists the servers it finds
 ([BULK-IMPORT.md](BULK-IMPORT.md#semantic-facts-from-a-language-server---semantic-v2193)).
 
 There is no MCP tool for this: the server never reads its own filesystem on
-request, so an agent runs `mddb-cli autoindex` like any other command. For the
-same reason `--semantic` is not offered to agents over MCP: starting language
-servers from a tool call is a separate security decision.
+request, so an agent runs `mddb-cli autoindex` like any other command.
+`--semantic` is not offered over MCP either, so a tool call cannot start
+language servers.
 
 ## 4. Ask for less: passages and the context budget
 
 `format: "passages"` on `/v1/fts`, `/v1/vector-search`, `/v1/hybrid-search`,
 `/v1/cross-search` and the matching MCP tools returns, per hit, the path, a
 line range, the innermost enclosing definition, the text and its token
-estimate — never the whole document ([SEARCH.md](SEARCH.md#passages--what-an-agent-gets)):
+estimate, never the whole document ([SEARCH.md](SEARCH.md#passages--what-an-agent-gets)):
 
 ```json
 {"passages": [{
@@ -234,8 +234,8 @@ licence of each hit ([REFERENCE-CODING.md](REFERENCE-CODING.md)).
 ## 6. Knowledge that is not in the repository: corpus packs
 
 A library's documentation, an RFC or a specification can be built into a
-collection once and shipped as a `.mddbpack` — documents, full-text index and
-vectors — so another machine installs it without re-embedding or reindexing
+collection once and shipped as a `.mddbpack` with its documents, full-text
+index and vectors, so another machine installs it without re-embedding or reindexing
 ([CORPUS-PACKS.md](CORPUS-PACKS.md)):
 
 ```bash

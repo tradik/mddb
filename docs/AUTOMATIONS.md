@@ -190,6 +190,7 @@ All automation rules are stored as `AutomationRule` in the `automation` BoltDB b
 | `enabled` | bool | Whether the rule is active |
 | `createdAt` | int64 | Unix timestamp of creation |
 | `updatedAt` | int64 | Unix timestamp of last update |
+| `origin` | string | `"mcp"` for a rule made, or pointed at another destination, over MCP; set by the server (2.19.16). It sends DICOM documents without the patient's name, ID and birth date ([unless allowed](DICOM.md#identifiers-and-ai-clients)) |
 
 ### Webhook Fields
 

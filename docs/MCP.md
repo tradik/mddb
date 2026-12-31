@@ -9,7 +9,7 @@ status: publish
 
 MDDB has a built-in MCP (Model Context Protocol) server implementing both the
 stateless **2026-07-28** specification and the handshake-based **2025-11-25**,
-side by side. This document covers all MCP configuration options.
+side by side.
 
 **[→ Protocol revisions: what each one requires](MCP-REVISIONS.md)** | **[→ LLM client setup (Claude, Cursor, ChatGPT, Ollama)](LLM_CONNECTIONS.md)** | **[→ Custom YAML tools](CUSTOM-TOOLS.md)**
 
@@ -43,11 +43,11 @@ transports:
 
 MDDB serves two revisions at once, and **each request declares its own**: one
 carrying `io.modelcontextprotocol/protocolVersion` in `params._meta` is served
-statelessly under 2026-07-28, and one without it is served under 2025-11-25 as
-before. A handshake client and a stateless client can share a port, a
+statelessly under 2026-07-28, and one without it is served under 2025-11-25.
+A handshake client and a stateless client can share a port, a
 connection, or a stdio process.
 
-**[→ Full details of both revisions](MCP-REVISIONS.md)** — required `_meta`
+**[→ Full details of both revisions](MCP-REVISIONS.md)**: required `_meta`
 fields, `server/discover`, the mirrored HTTP headers, caching hints, error
 codes, and what 2026-07-28 removed.
 
@@ -59,9 +59,8 @@ revision that has a handshake:
 | a handshake revision MDDB speaks | that revision |
 | anything else (including 2026-07-28) | its own newest handshake revision, and the client decides whether to continue |
 
-`GET /v1/config` reports the current state without a request, which cannot be
-learned from a handshake — that answers for one client, and cannot show that a
-pin is in force or what else would have been accepted:
+`GET /v1/config` reports the current state, including whether a revision is
+pinned and which others are accepted:
 
 ```json
 {
@@ -82,25 +81,23 @@ pin is in force or what else would have been accepted:
 ### Pinning a revision
 
 `MDDB_MCP_PROTOCOL_VERSION` forces one revision and disables negotiation
-entirely. Set it when a client's own version handling is the thing that is
-broken; leave it unset otherwise, because a pin also stops MDDB from serving
-clients that ask for anything else.
+entirely. Set it only when a client's own version handling is broken: a pin
+also stops MDDB from serving clients that ask for anything else.
 
 ```bash
 MDDB_MCP_PROTOCOL_VERSION=2026-07-28
 ```
 
-Pinning the stateless revision takes the handshake off the table: `initialize`
-is then refused with `-32022` naming what the server does serve.
+When the stateless revision is pinned, `initialize` is refused with `-32022`
+naming what the server does serve.
 
 A pin naming a revision this build does not implement stops the server at
-startup, listing what it can speak. Accepting it would produce a handshake that
-succeeds and a session that then misbehaves, far from the cause.
+startup, listing what it can speak.
 
 ### The MCP-Protocol-Version header
 
 Required on every stateless POST, where it must also match the revision in the
-body's `_meta` — a disagreement is `-32020`. For a handshake client the header
+body's `_meta`; a disagreement is `-32020`. For a handshake client the header
 stays optional, and naming a revision MDDB cannot speak (or one that disagrees
 with a pin) is refused with `400` and a body naming what would work.
 
@@ -125,7 +122,7 @@ curl -X POST http://localhost:9000/mcp \
         "io.modelcontextprotocol/clientCapabilities":{}}}}'
 ```
 
-A handshake client (2025-11-25) opens as it always did:
+A handshake client (2025-11-25) starts with `initialize`:
 
 ```bash
 # Initialize
@@ -160,10 +157,9 @@ MDDB is listed in the official [MCP Registry](https://registry.modelcontextproto
 as **`com.tradik/mddb`**. The entry is `server.json` at the root of the
 repository: one OCI package, `docker.io/tradik/mddb:<version>`, served over
 stdio with `MDDB_MCP_STDIO=true`, run with `--network host` and a volume on
-`/app/data` — the same command as the README's
+`/app/data`. This is the same command as the README's
 [Connect to Claude / Cursor / Windsurf (MCP)](https://github.com/tradik/mddb#connect-to-claude--cursor--windsurf-mcp)
-snippet, so a host that reads the registry and a user who pastes the snippet
-start the same server. The description is the one-liner from
+snippet. The description is the one-liner from
 [LISTING.md](https://github.com/tradik/mddb/blob/main/docs/LISTING.md), which every catalogue uses.
 
 **Installing from the registry.** A host or a client that browses the registry
@@ -181,7 +177,6 @@ What the host then runs is `docker run -i --rm --network host -v mddb-data:/app/
 -e MDDB_MCP_STDIO=true docker.io/tradik/mddb:<version>`; the registry's
 `runtimeArguments` and `environmentVariables` spell it out, and a host may ask
 for a different volume name or a `MDDB_MCP_TOOLSETS` value before starting.
-Without a registry-aware host, the README snippet is the same thing by hand.
 
 **Refreshed with every tag.** The `publish-mcp-registry` job in
 `.github/workflows/release.yml` runs after the Docker image is on Docker Hub:
@@ -217,8 +212,8 @@ PRIVATE_KEY="$(openssl pkey -in mcp-registry-key.pem -noout -text | grep -A3 'pr
 2. In the repository settings, environment `mcp-registry` (GitHub creates it
    on the job's first run; create it earlier to set the rules), add the secret
    `MCP_DNS_PRIVATE_KEY` with the value of `PRIVATE_KEY` (hex), and restrict the
-   environment's deployment branches and tags to `v*`. The key goes nowhere
-   else: not into the repository, not into a repository-level secret.
+   environment's deployment branches and tags to `v*`. Do not store
+   the key in the repository or in a repository-level secret.
 3. Until the secret exists, the job validates `server.json` and ends with a
    notice saying nothing was published; the release is not held back. With
    the secret, the first tag publishes the entry.
@@ -227,8 +222,7 @@ PRIVATE_KEY="$(openssl pkey -in mcp-registry-key.pem -noout -text | grep -A3 'pr
 
 The fallback, should DNS block a release, is the GitHub namespace
 `io.github.tradik/mddb` with `mcp-publisher login github-oidc` and no secret;
-a change of namespace later is a new entry, with the old one marked deprecated,
-which is why the DNS name was chosen first.
+a change of namespace later is a new entry, with the old one marked deprecated.
 
 ## Environment Variables
 
@@ -277,7 +271,7 @@ and shows its API key field as optional.
 | Env Var | Default | Description |
 |---------|---------|-------------|
 | `MDDB_MCP_CONFIG` | — | Path to YAML file with custom tool definitions |
-| `MDDB_MCP_BUILTIN_TOOLS` | `true` | Set to `false` to hide all 120 built-in tools (only custom tools exposed) |
+| `MDDB_MCP_BUILTIN_TOOLS` | `true` | Set to `false` to hide all 121 built-in tools (only custom tools exposed) |
 | `MDDB_MCP_TOOLSETS` | `all` | Comma-separated toolsets to expose, e.g. `search,code`. See [Toolsets](#toolsets) |
 | `MDDB_MCP_CONFIRM_DESTRUCTIVE` | `off` | `off`, `elicit` or `require`: ask the user, through MCP elicitation, before a destructive tool runs. See [Confirming Destructive Tools](#confirming-destructive-tools) |
 
@@ -303,8 +297,8 @@ and shows its API key field as optional.
 | `false` | `false` | **No authentication.** If MCP is bound beyond loopback (e.g. the default `:9000`), the server logs a prominent startup warning. Use only on a trusted/loopback bind, or set one of the flags above. |
 
 Two sources of keys:
-- **Static** — `MDDB_MCP_API_KEYS` env var (defined at startup, no restart needed to validate)
-- **Dynamic** — REST API (`/v1/mcp/keys`) stored in BoltDB, persists across restarts, managed without downtime
+- **Static**: `MDDB_MCP_API_KEYS` env var (defined at startup, no restart needed to validate)
+- **Dynamic**: REST API (`/v1/mcp/keys`) stored in BoltDB, persists across restarts, managed without downtime
 
 Clients authenticate via:
 - `X-API-Key: <key>` header
@@ -355,20 +349,19 @@ curl -X POST http://localhost:11023/v1/mcp/keys/disable \
   -d '{"key": "mcp_a1b2c3d4e5f6..."}'
 ```
 
-Key features:
-- **TTL support** — `expiresAt` Unix timestamp (0 = never expires)
-- **Disable without delete** — revoke instantly, keep for audit
-- **Cache** — lookups cached for `MDDB_MCP_API_KEY_CACHE_TTL` (default 60s), auto-invalidated on create/delete/disable
-- **Panel UI** — manage keys from the web panel (LLM Connections → API Keys tab); each key is listed as `mcp_… · <fingerprint>` with its scope, and its Disable and Delete buttons name it by that fingerprint. The create form takes an optional scope (collections, read-only, chat scenario, and from 2.19.11 the read-only collections among the chosen ones and a memory namespace); Chat → a scenario lists the keys bound to it, with create and delete. When `/v1/config` reports `protocols.mcp.apiKeyEnabled: false`, both places say the server does not check MCP keys, name `MDDB_MCP_API_KEY_ENABLED=true` and disable *Create*; a `warning` returned with a new key is shown with it (2.19.10, #445)
+- `expiresAt` is a Unix timestamp (0 = never expires)
+- Disabling a key revokes it at once and keeps it for audit
+- Lookups are cached for `MDDB_MCP_API_KEY_CACHE_TTL` (default 60s), auto-invalidated on create/delete/disable
+- Keys can be managed from the web panel (LLM Connections → API Keys tab); each key is listed as `mcp_… · <fingerprint>` with its scope, and its Disable and Delete buttons name it by that fingerprint. The create form takes an optional scope (collections, read-only, chat scenario, and from 2.19.11 the read-only collections among the chosen ones and a memory namespace); Chat → a scenario lists the keys bound to it, with create and delete. When `/v1/config` reports `protocols.mcp.apiKeyEnabled: false`, both places say the server does not check MCP keys, name `MDDB_MCP_API_KEY_ENABLED=true` and disable *Create*; a `warning` returned with a new key is shown with it (2.19.10, #445)
 
   ![LLM Connections page, API Keys tab: a new key shown once with a copy button, and the stored key docs-agent](panel-mcp-api-keys.png)
 
 #### Scoped keys: collections, read-only, a chat scenario (v2.19.9)
 
 A key can be confined to some collections, to reads, or to the reach of one
-chat scenario. All three fields are optional; a key with none of them —
-every key stored before 2.19.9 and every static key in an older format —
-behaves exactly as before: limited by its toolsets only.
+chat scenario. All three fields are optional; a key with none of them,
+including every key stored before 2.19.9 and every static key in an older
+format, is limited by its toolsets only.
 
 ```bash
 # Reads of one collection only
@@ -418,10 +411,6 @@ tools for a key with no namespace (the memory writes too for a read-only
 key). A key with `readOnlyCollections` that may still write to one collection
 sees the write tools.
 
-A test (`TestKeyScopeTablePinned`) pins the verdict of every built-in tool for
-each kind of key, so a tool added later, or an edit that opens one, fails it
-until the table says so.
-
 #### Memory namespaces (v2.19.11)
 
 A key limited to collections or a scenario reads and writes its own part of
@@ -439,7 +428,7 @@ the next one ([Work tracking](WORK-TRACKING.md#4-hand-a-session-over)).
   found`, as for one that does not exist.
 - Sessions stored before 2.19.11, or by an unscoped key or a main-auth user,
   carry no namespace: they are the global namespace, which no limited key
-  sees. An unscoped key and a main-auth user see every session, as before.
+  sees. An unscoped key and a main-auth user see every session.
 - Deleting a key keeps its memory. A new key gets a new namespace, unless it
   names the same `memoryNamespace`.
 - `memory_recall` finds the messages written with a key of the namespace; a
@@ -450,7 +439,7 @@ A scenario-bound key follows the scenario: while it is disabled or deleted, or
 the `chat` module is off, every `tools/call` and `resources/read` of the key is
 refused, and `initialize` (and `server/discover`) answer with the server's own
 instructions. While the scenario is served, the `instructions` are its composed
-prompt — the text of `GET /v1/chat/scenarios/{name}/prompt`, skills and
+prompt: the text of `GET /v1/chat/scenarios/{name}/prompt`, skills and
 guardrails included. An empty `allowedCollections` reaches no collection:
 mddb-chat falls back to its own `default_collection`, which mddbd does not
 know, so the key fails closed. The scenario's external MCP servers are not
@@ -475,9 +464,9 @@ MDDB_MCP_API_KEYS=sk-ref:ref-reader:code:role:reference
 
 Toolsets and collections are `|`-separated and either may be empty. The
 collections field runs to the end of the entry (so it may hold `role:`
-targets); `:ro` at the end makes the key read-only — `key:name:search::ro` is
-read-only on every collection. `key`, `key:name` and `key:name:toolsets` read
-as they always did. Static keys cannot be bound to a scenario.
+targets); `:ro` at the end makes the key read-only: `key:name:search::ro` is
+read-only on every collection. `key`, `key:name` and `key:name:toolsets` are
+valid too. Static keys cannot be bound to a scenario.
 
 ### OAuth 2.1 for claude.ai connectors
 
@@ -487,16 +476,16 @@ With OAuth on, the MCP listener is its own minimal authorization server, as
 the MCP authorization spec describes:
 
 - `GET /.well-known/oauth-protected-resource` and
-  `GET /.well-known/oauth-authorization-server` — discovery metadata
+  `GET /.well-known/oauth-authorization-server`: discovery metadata
   (RFC 9728, RFC 8414). A request to `/mcp` without credentials gets a 401
   whose `WWW-Authenticate` header points at the first one.
-- `POST /oauth/register` — dynamic client registration (RFC 7591). Public
+- `POST /oauth/register`: dynamic client registration (RFC 7591). Public
   clients only; a redirect URI must be in `MDDB_MCP_OAUTH_REDIRECT_URIS` or an
   `http://localhost` / `127.0.0.1` / `[::1]` URI on any port.
-- `GET|POST /oauth/authorize` — authorization code with PKCE (S256 only). The
+- `GET|POST /oauth/authorize`: authorization code with PKCE (S256 only). The
   consent page asks for an **MCP API key**: mddb has no user accounts, so the
   key is what identifies the person authorizing.
-- `POST /oauth/token` — `authorization_code` and `refresh_token` grants.
+- `POST /oauth/token`: `authorization_code` and `refresh_token` grants.
 
 Every token stands for the API key entered on the consent page, and the
 listener checks it as that key. A token can do what its key can; deleting or
@@ -519,8 +508,8 @@ on every replica that shares the secret. Without the secret a random one is
 used and every token dies with the process. Authorization codes live in memory
 for one minute and are single-use. Refresh tokens are not rotated server-side
 (nothing is stored to rotate); they expire after
-`MDDB_MCP_OAUTH_REFRESH_TTL`. Expose the listener over HTTPS — through
-cloudflared or a reverse proxy — since the issuer must be an `https` URL.
+`MDDB_MCP_OAUTH_REFRESH_TTL`. Expose the listener over HTTPS, for example
+through a tunnel or a reverse proxy, since the issuer must be an `https` URL.
 
 ### Rate Limiting
 
@@ -542,15 +531,15 @@ Returns `429 Too Many Requests` with `Retry-After` header when exceeded.
 | `MDDB_MCP_LOGGING_ENABLED` | `false` | Enable structured JSON audit logs |
 | `MDDB_MCP_LOGGING_LEVEL` | `info` | Log level: `debug`, `info`, `warn`, `error` |
 
-Two records exist, both behind the same switch.
+The switch turns on two records.
 
-**Request record** — one line per HTTP request on the MCP listener:
+**Request record**: one line per HTTP request on the MCP listener:
 
 ```json
 {"timestamp":"2026-03-26T10:30:00Z","method":"POST","path":"/mcp","status":200,"duration_ms":45,"client_ip":"1.2.3.4","key_name":"claude-prod","session_id":"abc123","user_agent":"claude-code/1.0"}
 ```
 
-**Tool-call record** — one line per `tools/call`, on every transport
+**Tool-call record**: one line per `tools/call`, on every transport
 (Streamable HTTP, SSE, `/tools/call`, stdio). Every tool call is a
 `POST /mcp` with status 200, so the request record cannot tell a lookup that
 found something from one that did not. This record can:
@@ -578,14 +567,13 @@ Three counters land in `/metrics` whether or not the log is on (see
 
 ## Agent Instructions
 
-The tool schemas say what each tool accepts; they do not say which one fits a
-question, or that asking for a projection instead of whole documents changes
-the cost by more than an order of magnitude. Measured on this engine, the same
+The tool schemas say what each tool accepts, but not which one fits a
+question or how much a response costs. Measured on this engine, the same
 `full_text_search` over five 12 KB documents returns ~19 700 tokens by default
 and ~327 with `fields: ["key"]`.
 
 [`integrations/agent-instructions/`](https://github.com/tradik/mddb/tree/main/integrations/agent-instructions)
-ships that guidance in the formats agents read:
+has that guidance in the formats agents read:
 
 | File | For |
 |---|---|
@@ -616,10 +604,9 @@ css/style.css:158-163
 ```
 
 `fields` drops the document body and `highlight` says where to look, so the two
-together answer the question without carrying the file — under 800 bytes for a
+together answer the question without returning the file: under 800 bytes for a
 164-line stylesheet, against ~20 000 tokens for the same search returning whole
-documents. Projections keep the fragments deliberately: dropping them would
-leave a caller with neither the text nor its location.
+documents. A projection keeps the fragments.
 
 Lower `fragment_size` for source. The default of 150 is a byte budget tuned for
 prose; code lines are short, so it covers about fifteen lines of CSS.
@@ -644,7 +631,7 @@ Full semantics: [Filter Operators](SEARCH.md#filter-operators).
 
 `semantic_search`, `full_text_search`, `hybrid_search` and `cross_search` also
 take `group_by`, which keeps at most `per_group` results for each value of a
-key — one passage per file instead of five from the same one:
+key, for example one passage per file:
 
 ```json
 {"name": "semantic_search", "arguments": {
@@ -674,7 +661,7 @@ less favours a quantized index on a large collection.
 ```
 
 Send `auto` rather than guessing an index. Without `algorithm`, the search is
-flat, as before. The table behind the choice is in
+flat. The table behind the choice is in
 [`auto`: the server chooses](SEARCH.md#auto-the-server-chooses).
 
 ## Telling the Search Which Results Were Right
@@ -735,15 +722,15 @@ orders them by reading the query and each passage together, and `top_k` (or
 The answer carries `rerank` (model, candidates, cached, durationMs, and with
 `explain` each candidate's `before`/`after` rank). When the model times out,
 fails or the collection's budget is spent, the search's own order comes back
-with `rerankSkipped` naming why — the tool never fails because of the model.
+with `rerankSkipped` naming why; the tool does not fail because of the model.
 Off unless asked for here or in the collection's retrieval profile. See
 [Model reranking](SEARCH.md#model-reranking-v2198).
 
 ## Result Limits
 
-Every tool that takes a result count — `limit`, `top_k` or `top_n` on
+Every tool that takes a result count (`limit`, `top_k` or `top_n` on
 `full_text_search`, `search_documents`, `autocomplete`, `semantic_search`,
-`hybrid_search`, `cross_search`, `code_symbol` and `geo_search` — returns at
+`hybrid_search`, `cross_search`, `code_symbol` and `geo_search`) returns at
 most `MDDB_SEARCH_MAX_LIMIT` results (default 1000), or the collection's
 `retrieval.maxTopK` when that is lower. A capped call still succeeds; its JSON
 text adds `"limit"` (the count used) and `"limitCapped": true`, and the tool
@@ -768,7 +755,7 @@ Nine tools declare an `outputSchema` in `tools/list`: `search_documents`,
 `get_stats`, `aggregate`, `semantic_search`, `vector_stats`,
 `full_text_search`, `classify_document`, `hybrid_search` and `get_checksum`.
 Every successful call of one of them returns the answer twice: as text in
-`content`, as before, and as the same JSON object in `structuredContent`,
+`content` and as the same JSON object in `structuredContent`,
 which conforms to the declared schema. This holds on both protocol revisions
 and on plain `POST /tools/call`. A `get_checksum` call, for example:
 
@@ -784,11 +771,9 @@ tool with an output schema must return `structuredContent`, and a client that
 receives it may give the model that JSON instead of the text, so the
 [line answers](#line-answers-for-agents-v21913) are on tools without one.
 
-Before 2.19.12 the nine tools answered with `content` only. The MCP
-specification requires `structuredContent` from a tool with an output schema,
-and a client that checks refused every such answer with "Tool X has an output
-schema but did not return structured content" (#461). Clients that read the
-text are unaffected by the change: a field is added and nothing is removed.
+Before 2.19.12 the nine tools answered with `content` only, and a client that
+checks refused the answer with "Tool X has an output schema but did not return
+structured content" (#461).
 
 ## Passages for Code
 
@@ -884,7 +869,7 @@ count (`0 of 0 hits`).
 ## Unknown Collections
 
 `search_documents`, `full_text_search`, `semantic_search`, `hybrid_search`
-and `code_symbol` answer a collection that does not exist as before, with an
+and `code_symbol` answer a collection that does not exist with an
 empty list, and add `"collectionExists": false`, in the text and in
 `structuredContent`, in the results and the passages format and with
 `fields`. The field is in the output schemas of the four search tools, and is
@@ -894,8 +879,8 @@ status code; the HTTP endpoints answer `404` instead, see
 
 ## Toolsets
 
-Every tool's schema sits in the model's context on every turn, and a long menu
-makes the choice worse as well as more expensive. Each built-in tool belongs
+Every tool's schema is in the model's context on every turn, so a long list
+costs more and makes the choice harder. Each built-in tool belongs
 to one toolset, and a server or a key can expose only the toolsets it needs:
 
 | Toolset | Tools |
@@ -907,7 +892,7 @@ to one toolset, and a server or a key can expose only the toolsets it needs:
 | `memory` | `memory_*` |
 | `schema` | `set_schema`, `get_schema`, `delete_schema`, `list_schemas`, `validate_document` |
 | `admin` | stats, reindexing, backups, collection deletion and configs, synonyms, stopwords, curation rules, corpus packs (`corpus_list`, `corpus_install`, `corpus_remove`), chat conversations, read-only (`chat_conversation_list`, `chat_conversation_get`), the chat conversation log, read-only, global admin (`chat_log_list`, `chat_gaps`), chat scenarios (`chat_scenario_list`, `chat_scenario_get`, `chat_scenario_put`, `chat_scenario_delete`), chat skills (`chat_skill_list`, `chat_skill_get`, `chat_skill_put`, `chat_skill_delete`), chat MCP secrets (`chat_mcp_secret_list`, `chat_mcp_secret_put`, `chat_mcp_secret_delete`), module switches (`feature_list`, `feature_set`) |
-| `imaging` | `dicom_timeline`, `dicom_image`, `dicom_measure`, `dicom_compare`; listed while the `dicom` module is on |
+| `imaging` | `dicom_timeline`, `dicom_image`, `dicom_measure`, `dicom_compare`, `dicom_segment`; listed while the `dicom` module is on |
 | `geo`, `automation`, `webhooks`, `wordpress` | the tools of that area |
 
 - **Server:** `MDDB_MCP_TOOLSETS=search,code` (default `all`).
@@ -916,13 +901,13 @@ to one toolset, and a server or a key can expose only the toolsets it needs:
   third field in a static key: `MDDB_MCP_API_KEYS=key:name:search|code`. A key
   sees the intersection of its toolsets and the server's.
 - A tool outside the caller's toolsets is not listed, and calling it anyway is
-  answered with JSON-RPC `-32601` — the list is not the authorisation.
+  answered with JSON-RPC `-32601`.
 - Custom tools are never filtered by toolset: they are the operator's explicit
   choice.
 - A [scoped key](#scoped-keys-collections-read-only-a-chat-scenario-v2199)
-  (v2.19.9) also does not list the tools its scope can never call — writes for a
+  (v2.19.9) also does not list the tools its scope can never call (writes for a
   read-only key; every-collection, administration, handler and memory tools for
-  a key limited to collections or a scenario — and a custom tool by the action
+  a key limited to collections or a scenario), and a custom tool by the action
   it wraps. Calling one anyway is answered `tool "<name>": forbidden`.
 
 Measured on a full list of 93 tools, the `tools/list` schemas take about
@@ -969,7 +954,7 @@ stored when a write asks for them: `extract_images` on `upload_file` and
 
 ## Built-in Tool Catalog
 
-All 120 built-in tools, grouped by area. Tool inputs are self-describing via
+All 121 built-in tools, grouped by area. Tool inputs are self-describing via
 MCP schema discovery (`tools/list`); the `semantic_search` tool additionally
 supports `retrieval_mode`/`window_size` (passage-level results) and
 `mmr`/`mmr_lambda` (result diversification).
@@ -1025,14 +1010,26 @@ supports `retrieval_mode`/`window_size` (passage-level results) and
 ### Medical imaging
 
 These tools are listed while the `dicom` module is on; it is off by default
-([API.md](API.md#medical-imaging-v1dicom)). All of them only read.
+([DICOM.md](DICOM.md)). `dicom_segment` stores a mask and needs `write`; the
+others only read. Parameters and answers are in [DICOM-API.md](DICOM-API.md).
+No tool sends images to the [describing model](DICOM.md#machine-written-descriptions).
+
+Unless `MDDB_DICOM_MCP_IDENTIFIERS=true`, every MCP tool and resource leaves
+`patientName`, `patientId` and `patientBirthDate` of DICOM documents out of its
+answer. In a collection that holds DICOM documents, a call that names one of
+these keys in a filter, sort, facet, boost, field list or schema is refused. A
+write keeps the stored values of the three keys, whatever it says about them.
+Webhooks and automations made over MCP carry `origin: mcp` and send DICOM
+documents without the three keys, and a backup rule made over MCP does not run to an S3 bucket while a
+collection it covers holds them.
 
 | Tool | Description |
 |------|-------------|
-| `dicom_timeline` | List one subject's CT and X-ray studies by date with their series, technical data and findings. Start here: the other three tools take the series keys it returns. |
-| `dicom_image` | Show one slice of a series: the result holds a PNG image, up to 1536 pixels on its longest side, and a text with the slice and the window. `MDDB_DICOM_BURNED_IN` decides whether an image that may show a name is refused or sent with a warning ([config.md](config.md#medical-imaging-dicom)). |
-| `dicom_measure` | Measure a series or a part of it: minimum, maximum, mean, percentiles, histogram, and voxel count and volume per range of values. |
-| `dicom_compare` | Compare one subject's series across dates: the change against the previous date and the baseline, what limits the comparison, and values for a person to review. |
+| `dicom_timeline` | List one subject's CT and X-ray studies by date with their series, technical data, findings, masks and descriptions. Start here: the other tools take the series keys it returns. |
+| `dicom_image` | Show one slice of a series, or with `plane` (`coronal`, `sagittal`) an image through all slices: the result holds a PNG image, up to 1536 pixels on its longest side, and a text with the plane, the index and the window. `mask` draws the outline of a mask. `MDDB_DICOM_BURNED_IN` decides whether an image that may show a name is refused or sent with a warning ([config.md](config.md#medical-imaging-dicom)). |
+| `dicom_measure` | Measure a series, a part of it or a mask: minimum, maximum, mean, percentiles, histogram, and voxel count and volume per range of values. |
+| `dicom_compare` | Compare one subject's series across dates: the change against the previous date and the baseline, what limits the comparison, and values for a person to review. With `label`, it compares the masks of one structure. |
+| `dicom_segment` | Extract one structure, such as a kidney, as a mask: grow a region from voxels you give over connected voxels in a range of values, measure it and store it with the series for a person to review. |
 
 ### Vectors
 
@@ -1084,7 +1081,7 @@ These tools are listed while the `dicom` module is on; it is off by default
 | `get_automation_logs` | List automation execution logs with optional filtering by rule ID and status. |
 | `run_automation` | (2.19.0) Run a cron rule's sync or backup now, as its schedule would; returns the run's `jobId`. Fails while the previous run is still going. |
 
-`create_automation` takes `source: "issues"` since 2.19.11 — a read-only mirror of a forge's issues and pull requests, with `state`, `since`, `include` (`issues`, `pulls`), `comments` and `repositoryFrom` — see [AUTOMATIONS.md](AUTOMATIONS.md#issues-and-pull-requests).
+`create_automation` takes `source: "issues"` since 2.19.11: a read-only mirror of a forge's issues and pull requests, with `state`, `since`, `include` (`issues`, `pulls`), `comments` and `repositoryFrom`. See [AUTOMATIONS.md](AUTOMATIONS.md#issues-and-pull-requests).
 
 ### Webhooks
 
@@ -1207,7 +1204,7 @@ docker run -d \
 ## Confirming Destructive Tools
 
 `destructiveHint` is advice to the client, and a client may ignore it. With
-`MDDB_MCP_CONFIRM_DESTRUCTIVE` set, MDDB asks for itself: before a destructive
+`MDDB_MCP_CONFIRM_DESTRUCTIVE` set, MDDB asks as well: before a destructive
 tool runs, it sends the client an elicitation, which the client shows its user
 as a question. Nothing happens unless the answer is yes.
 
@@ -1220,7 +1217,8 @@ as a question. Nothing happens unless the answer is yes.
 **Gated tools** are the built-in tools annotated destructive and not
 idempotent: `delete_collection`, `delete_documents_batch`, `delete_where`,
 `truncate_revisions`, `restore_backup`, `corpus_remove`,
-`chat_scenario_delete`, `chat_skill_delete` and `chat_mcp_secret_delete` (all four v2.19.0). Deleting one named object
+`chat_scenario_delete`, `chat_skill_delete` and `chat_mcp_secret_delete` (all four v2.19.0).
+Deleting one named object
 (`delete_document`, `delete_schema`, …) is not gated. The read-only mode check
 comes first: a read-only server refuses these tools without asking.
 
@@ -1259,8 +1257,8 @@ Whether a handshake client can be asked is read from the `capabilities` it sent
 in `initialize`; a stateless client declares it per request in
 `io.modelcontextprotocol/clientCapabilities`.
 
-The default stays `off` throughout 2.18.x and 2.19.x so existing deployments see
-no change; `elicit` is the intended future default.
+The default is `off` throughout 2.18.x and 2.19.x; `elicit` is the intended
+future default.
 
 ## Protocol Features
 
@@ -1285,7 +1283,7 @@ no change; `elicit` is the intended future default.
 
 ## Async Bulk Ingest Tools
 
-Queue long-running bulk ingest jobs from LLMs without blocking on the tool call. The worker drains jobs FIFO in 500-document chunks; status records persist across restarts.
+These tools queue long-running bulk ingest jobs without blocking the tool call. The worker drains jobs FIFO in 500-document chunks; status records persist across restarts.
 
 | Tool | Description | Write? |
 |------|-------------|--------|
@@ -1302,14 +1300,14 @@ Queue long-running bulk ingest jobs from LLMs without blocking on the tool call.
 
 ## WordPress Publishing Tools
 
-Publish straight from MCP into WordPress sites running the [mddb-sync plugin](https://github.com/tradik/mddb/blob/main/integrations/wordpress-plugin/README.md) with **Remote publishing** enabled. Posts and pages, tags/categories/custom taxonomies, post meta ("metafields") and Polylang/WPML language assignment + translation linking are all supported.
+Publish from MCP to WordPress sites running the [mddb-sync plugin](https://github.com/tradik/mddb/blob/main/integrations/wordpress-plugin/README.md) with **Remote publishing** enabled. Posts and pages, tags/categories/custom taxonomies, post meta ("metafields") and Polylang/WPML language assignment + translation linking are all supported.
 
 | Tool | Description | Write? |
 |------|-------------|--------|
 | `wordpress_publish` | Create or update a post/page (upsert by `post_id`, else `post_type`+`slug`) with content (Markdown or HTML), status, tags, categories, taxonomies, meta and language | Yes |
 | `wordpress_set_status` | Change publishing status: `publish`, `draft`, `pending`, `private`, `future` (with `date`) or `trash` | Yes |
 
-The target site comes from the collection's config — one collection per WordPress site, matching how the sync plugin pushes content in:
+The target site comes from the collection's config, one collection per WordPress site:
 
 ```json
 // 1. Pin the WordPress target to the collection (once)
@@ -1337,7 +1335,7 @@ The target site comes from the collection's config — one collection per WordPr
 
 The site URL must be `https://` (plain `http://` only for localhost). Both tools also accept explicit `site_url` + `api_key` arguments to skip the collection config. Translations: pass `lang` plus `translation_of: <post id>` to link a new post as a translation via Polylang or WPML.
 
-> **Projection note:** for `search_documents` / `full_text_search` / `semantic_search` / `hybrid_search`, passing `fields` now also drops the document body by default — pass `include_content: true` explicitly to keep it.
+> **Projection note:** for `search_documents` / `full_text_search` / `semantic_search` / `hybrid_search`, passing `fields` also drops the document body by default. Pass `include_content: true` to keep it.
 
 ## Memory RAG Tools
 

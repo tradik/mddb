@@ -7,52 +7,50 @@ status: publish
 
 # MDDB Features
 
-Complete list of MDDB features organized by category.
+MDDB features by category.
 
 ## Core Database Features
 
 ### Temporal Tracking
-- **Lifecycle Events** - Track document create, update, and access events per collection
-- **Activity Histogram** - Day/week/month event-frequency charts
-- **Hot Documents** - Top-N most-accessed document leaderboard
-- **Async writes** - Zero overhead on the read/write path; events batched with BoltDB `Batch()`
+- Create, update, and access events per collection
+- Activity histogram: event frequency by day, week or month
+- Hot documents: the top N most-accessed documents
+- Events are written asynchronously in batches, outside the read/write path
 - See [TEMPORAL-TRACK.md](TEMPORAL-TRACK.md)
 
 ### Spell Correction
-- **FTS Auto-correction** - Optionally correct FTS queries before execution (per-collection)
-- **Spell Suggest API** - Token-level corrections with confidence scores
-- **Custom Dictionaries** - Per-collection domain-term allowlists stored in BoltDB
-- **Zero new dependencies** - Built on existing `levenshtein` library
+- Optional correction of FTS queries before execution (per collection)
+- Spell Suggest API: token-level corrections with confidence scores
+- Custom dictionaries: per-collection lists of domain terms, stored in BoltDB
 - See [SYMSPELL.md](SYMSPELL.md)
 
 ### Document Management
-- **Full CRUD Operations** - Add, retrieve, update, delete markdown documents
-- **Rich Metadata** - Multi-value tags and structured metadata per document
-- **Collections** - Organize documents into logical groups
-- **Multi-language Support** - Store same document in multiple languages with same key
+- Add, retrieve, update and delete markdown documents
+- Multi-value tags and structured metadata per document
+- Collections that group documents
+- The same document in several languages under one key
 - **Template Variables** - Dynamic `{{variable}}` substitution on retrieval
-- **Document TTL** - Auto-expiring documents with background cleanup (like Redis)
+- **Document TTL** - Auto-expiring documents with background cleanup
 - **Schema Validation** - Optional per-collection JSON Schema validation for metadata
 
 ### Revision History
-- **Complete Version Control** - Every update creates a new revision
-- **Full Content Snapshots** - Each revision stores complete document content
-- **Revision Queries** - Access any historical version through API
-- **Truncation** - Remove old revisions to save space
-- **Per-Collection Retention Cap** - `maxRevisions` on `CollectionConfig` enforces a synchronous cap on every write: older revisions are trimmed in the same BoltDB transaction so high-churn collections can't grow history unbounded. `0` (default) = unlimited. Configurable via REST `/v1/collection-config`, gRPC `SetCollectionConfig`, MCP `set_collection_config`, and the Admin Panel.
+- Every update creates a new revision with the complete document content
+- Any earlier version can be read through the API
+- Old revisions can be truncated to save space
+- **Per-Collection Retention Cap** - `maxRevisions` on `CollectionConfig` enforces a synchronous cap on every write: older revisions are trimmed in the same BoltDB transaction so the history of a frequently updated collection stays bounded. `0` (default) = unlimited. Configurable via REST `/v1/collection-config`, gRPC `SetCollectionConfig`, MCP `set_collection_config`, and the Admin Panel.
 
 ### Search & Discovery
 
 #### Metadata Search
-- **Indexed Queries** - Fast searches using metadata tags
-- **Multi-value Filters** - Query documents by multiple tag values
-- **Sorting** - Sort by `addedAt`, `updatedAt`, or custom metadata
-- **Pagination** - Limit and offset for large result sets
+- Searches on metadata tags, answered from an index
+- Filters on several values per tag
+- Sorting by `addedAt`, `updatedAt`, or custom metadata
+- Pagination with limit and offset
 
 #### Vector Search (Semantic)
 - **Auto-embeddings** - Documents embedded automatically in background
-- **Multiple Providers** - OpenAI, Cohere, Voyage AI, Ollama, plus `lexical` (hashed n-grams, no model — for CI and offline; matches spelling, not meaning)
-- **Similarity Search** - Find documents by meaning, not keywords
+- **Multiple Providers** - OpenAI, Cohere, Voyage AI, Ollama, plus `lexical` (hashed n-grams, no model, for CI and offline use; matches spelling, not meaning)
+- **Similarity Search** - Find documents by meaning
 - **Multiple Algorithms** - Flat (exact), HNSW (approximate), IVF (clustered), PQ (compressed), OPQ (rotated PQ), SQ (int8 scalar quantized), SQ4 (int4), BQ (binary quantized), or `auto` to let the server choose per query
 - **Query-time Algorithm Selection** - Choose algorithm per request via `algorithm` parameter
 - **Threshold Filtering** - Minimum similarity score
@@ -61,13 +59,13 @@ Complete list of MDDB features organized by category.
 - **Background Indexing** - Non-blocking embedding generation
 - **Automatic Fallback** - Falls back to flat if ANN index not ready
 - **Embedding Chunking** - Auto-split long documents into paragraph-based chunks before embedding with sentence and hard-split fallbacks. Multi-key chunk storage with deduplication in search results. Configurable via `MDDB_EMBEDDING_CHUNK_SIZE` and `MDDB_EMBEDDING_CHUNK_ENABLED`; a collection can override size and mode with `embedding: {chunkSize, chunkMode}` in its collection config.
-- **Embedding Cache** - Repeated queries are served from memory instead of the provider, and a reindex reuses the vectors of chunks whose text did not change — editing one paragraph of a fifty-chunk document no longer re-embeds all fifty. Hit/miss counters in `/metrics`; `MDDB_EMBEDDING_CACHE_SIZE=0` disables it.
+- **Embedding Cache** - Repeated queries are served from memory instead of the provider, and a reindex reuses the vectors of chunks whose text did not change. Hit/miss counters in `/metrics`; `MDDB_EMBEDDING_CACHE_SIZE=0` disables it.
 
 #### Full-Text Search
 - **Built-in Inverted Index** - No external search-engine dependency
 - **TF-IDF Scoring** - Classic term frequency-inverse document frequency ranking
 - **BM25 Scoring** - Okapi BM25 with document length normalization (k1=1.2, b=0.75)
-- **BM25F Scoring** - Field-weighted BM25 — weight matches in title, tags, description differently from body content
+- **BM25F Scoring** - Field-weighted BM25: weight matches in title, tags, description differently from body content
 - **PMISparse Scoring** - Two-phase sparse retrieval with PPMI-based automatic query expansion (invented by Tradik Limited). Bridges vocabulary gap between short queries and documents without synonyms or external models. Fuzzy variant with typo tolerance.
 - **Query-time Algorithm Selection** - Choose TF-IDF, BM25, BM25F, or PMISparse per request via `algorithm` parameter
 - **Typo Tolerance** - Fuzzy matching with configurable edit distance (0-2) via `fuzzy` parameter
@@ -79,16 +77,16 @@ Complete list of MDDB features organized by category.
 - **Language-aware** - Per-language stop words
 - **Metadata Pre-filtering** - `filterMeta` parameter to scope FTS results by metadata before BM25 scoring (AND across keys, OR within key)
 - **Per-Query Boost/Demote** - `boost` map keyed by `"metaKey:metaValue"` multiplies scores at query time without reindexing. Positive values boost (`5.0` → 5×), negative values demote (`-2.0` → ½×); combined multiplicatively with a `0.001` floor. Works in FTS and Hybrid search.
-- **Prefix Autocomplete** - `GET /v1/autocomplete?collection=X&q=mar` returns top-N terms starting with the given prefix, ranked by document frequency. Scans the existing FTS inverted index — no additional storage. Field-scoped via `field` parameter; scan is bounded at 10k entries. Also exposed as MCP `autocomplete` tool.
-- **Expression Query DSL** - `mode: "expression"` on `/v1/fts` runs through a proper recursive-descent parser with parenthesized grouping, operator precedence (NOT > AND > OR), implicit AND between adjacent atoms, and mixed atom types (terms, fuzzy `~N`, phrases, proximity, wildcards) in one query. Example: `(rust OR golang) AND "async runtime"~3 NOT legacy`.
-- **Search-Result Highlighting** - `highlight: true` on `/v1/fts` returns context snippets around matched terms with each match wrapped in a configurable tag (default `<mark>…</mark>`). Clusters nearby hits, snaps to word boundaries, supports custom `highlightTag` / `maxHighlights` / `fragmentSize`. Works uniformly across every FTS mode.
-- **Inline Facets** - `facetBy: ["category","lang"]` on `/v1/fts` and `/v1/hybrid-search` returns a `facets` map of per-value counts aggregated over the matched documents — no separate `/v1/aggregate` round-trip. `facetMaxValues` caps per-key cardinality; counts reflect post-filter, post-boost, post-curation state so UIs stay in sync.
+- **Prefix Autocomplete** - `GET /v1/autocomplete?collection=X&q=mar` returns top-N terms starting with the given prefix, ranked by document frequency. Scans the FTS inverted index and needs no additional storage. Field-scoped via `field` parameter; scan is bounded at 10k entries. Also exposed as MCP `autocomplete` tool.
+- **Expression Query DSL** - `mode: "expression"` on `/v1/fts` accepts parenthesized grouping, operator precedence (NOT > AND > OR), implicit AND between adjacent atoms, and mixed atom types (terms, fuzzy `~N`, phrases, proximity, wildcards) in one query. Example: `(rust OR golang) AND "async runtime"~3 NOT legacy`.
+- **Search-Result Highlighting** - `highlight: true` on `/v1/fts` returns context snippets around matched terms with each match wrapped in a configurable tag (default `<mark>…</mark>`). Clusters nearby hits, snaps to word boundaries, supports custom `highlightTag` / `maxHighlights` / `fragmentSize`. Works in every FTS mode.
+- **Inline Facets** - `facetBy: ["category","lang"]` on `/v1/fts` and `/v1/hybrid-search` returns a `facets` map of per-value counts aggregated over the matched documents, without a separate `/v1/aggregate` call. `facetMaxValues` caps per-key cardinality; counts are taken after filters, boosts and curation.
 - **Curation Rules** - `POST/GET/PUT/DELETE /v1/curation` pins specific documents to fixed positions and/or hides others for a given query. Rule shape: `{collection, query, matchMode: exact|contains, pins: [{key, lang, position}], hides: [...], enabled}`. Pinned results carry `pinned: true` on the wire. Applied in FTS and Hybrid pipelines after scoring, before pagination. See [SEARCH.md](SEARCH.md).
 
 #### Hybrid Search
 - **Combined Retrieval** - Merge BM25/BM25F/PMISparse keyword scores with vector semantic scores in a single query
 - **Alpha Blending** - Weighted linear interpolation: `combined = (1-alpha) * FTS + alpha * vector`
-- **RRF (Reciprocal Rank Fusion)** - Rank-based fusion robust to different score distributions
+- **RRF (Reciprocal Rank Fusion)** - Rank-based fusion that does not depend on how scores are distributed
 - **Configurable Parameters** - `strategy`, `alpha`, `rrfK`, `algorithm`, `vectorAlgorithm`
 - **API Endpoint** - `POST /v1/hybrid-search` with gRPC `HybridSearch` RPC and `hybrid_search` MCP tool
 - **Distance Sort** - With a `geo` filter attached, `sort: "distance"` re-orders post-merge results by proximity ascending instead of fused score
@@ -109,33 +107,33 @@ Complete list of MDDB features organized by category.
 - **Composable with FTS and vector** - Spatial filter combines freely with other search modes
 
 #### Memory RAG (Conversational Memory)
-- **Session Management** — Create, list, and track conversation sessions with user/scenario metadata
-- **Message Storage** — Store user/assistant/system/tool messages with auto-embedding
-- **Semantic Recall** — Retrieve relevant past messages using vector similarity search
-- **Keyword Recall** — FTS-based conversation search with BM25 scoring
-- **Hybrid Recall** — Combined semantic + keyword search with Reciprocal Rank Fusion (RRF)
-- **Session Summarization** — Generate and store conversation summaries with embeddings
-- **User/Session Filtering** — Scope recall to specific users, sessions, or message roles
-- **Session TTL** — Auto-expiring sessions (default: 30 days, configurable)
-- **6 MCP Tools** — `memory_start_session`, `memory_add_message`, `memory_recall`, `memory_summarize`, `memory_list_sessions`, `memory_session_history`
-- **API Endpoints** — `POST /v1/memory/session`, `/message`, `/recall`, `/summarize`, `/sessions`, `/history`
+- **Session Management**: Create, list, and track conversation sessions with user/scenario metadata
+- **Message Storage**: Store user/assistant/system/tool messages with auto-embedding
+- **Semantic Recall**: Retrieve relevant past messages using vector similarity search
+- **Keyword Recall**: FTS-based conversation search with BM25 scoring
+- **Hybrid Recall**: Combined semantic + keyword search with Reciprocal Rank Fusion (RRF)
+- **Session Summarization**: Generate and store conversation summaries with embeddings
+- **User/Session Filtering**: Scope recall to specific users, sessions, or message roles
+- **Session TTL**: Auto-expiring sessions (default: 30 days, configurable)
+- **6 MCP Tools**: `memory_start_session`, `memory_add_message`, `memory_recall`, `memory_summarize`, `memory_list_sessions`, `memory_session_history`
+- **API Endpoints**: `POST /v1/memory/session`, `/message`, `/recall`, `/summarize`, `/sessions`, `/history`
 
 #### Persistent Chat Conversations (v2.19.0)
-- **Per-user conversations** — The conversations of `mddb-chat` users stored in mddbd: messages, tool calls, model, provider, token usage, times
-- **Bound to the user** — Every read and write names the `sub` of the host's signed join token; another user's conversation answers 404
-- **Resume** — Read a conversation with its last N messages after a reconnect, a new pod or a restart
-- **User controls** — New conversation, end, delete one, delete or export everything of a user (GDPR)
-- **Retention per scenario** — `retentionDays` per conversation, refreshed on every write, enforced by the TTL reaper
-- **Tenant-scoped** — `<tenant>/chat_conversations`; least privilege is read/write on that one collection
-- **API Endpoints** — `/v1/chat/conversations` (REST), 8 gRPC RPCs, read-only MCP tools `chat_conversation_list`, `chat_conversation_get` — see [API.md](API.md#chat-conversations-v1chatconversations)
+- **Per-user conversations**: The conversations of `mddb-chat` users stored in mddbd: messages, tool calls, model, provider, token usage, times
+- **Bound to the user**: Every read and write names the `sub` of the host's signed join token; another user's conversation answers 404
+- **Resume**: Read a conversation with its last N messages after a reconnect, a new pod or a restart
+- **User controls**: New conversation, end, delete one, delete or export everything of a user
+- **Retention per scenario**: `retentionDays` per conversation, refreshed on every write, enforced by the TTL reaper
+- **Tenant-scoped**: `<tenant>/chat_conversations`; least privilege is read/write on that one collection
+- **API Endpoints**: `/v1/chat/conversations` (REST), 8 gRPC RPCs, read-only MCP tools `chat_conversation_list`, `chat_conversation_get`. See [API.md](API.md#chat-conversations-v1chatconversations)
 
 #### Zero-Shot Classification
-- **Embedding-based** — Classify documents against candidate labels using cosine similarity
-- **No Training Data** — Works out of the box with any embedding provider
-- **Document or Text** — Classify by document reference (reuses existing embedding) or raw text
-- **Batch Labels** — All candidate labels embedded in a single batch call
-- **Configurable** — `topK`, `multi` (return all above threshold), `threshold`
-- **API Endpoint** — `POST /v1/classify` with gRPC `Classify` RPC and `classify_document` MCP tool
+- **Embedding-based**: Classify documents against candidate labels using cosine similarity
+- **No Training Data**: Works with any embedding provider
+- **Document or Text**: Classify by document reference (reuses existing embedding) or raw text
+- **Batch Labels**: All candidate labels embedded in a single batch call
+- **Configurable**: `topK`, `multi` (return all above threshold), `threshold`
+- **API Endpoint**: `POST /v1/classify` with gRPC `Classify` RPC and `classify_document` MCP tool
 
 ## Optional modules
 
@@ -180,86 +178,71 @@ backups are always on. The operator can lock modules off with
 | Vector store API | `vectorStores` | Lets apps built for a vector store API search your collections. | OpenAI-compatible GET /v1/vector_stores and POST /v1/vector_stores/{id}/search. | off |
 | Search API under /es | `esCompat` | Lets existing search clients query your collections without code changes. | Elasticsearch-compatible subset under /es. MDDB_ES_COMPAT=true turns it on by default. | off (see detail) |
 | Vector query under /qdrant | `qdrantCompat` | Lets existing vector search clients query your collections without code changes. | Qdrant-compatible point query under /qdrant. MDDB_QDRANT_COMPAT=true turns it on by default. | off (see detail) |
+| Model training | `modelTraining` | Turns collections into a training dataset and starts the training tool your server operator set up. | Routes under /v1/training. Trainer commands come only from the file `MDDB_TRAINERS_CONFIG` names; without one, datasets can still be built. See [MODEL-TRAINING.md](MODEL-TRAINING.md). | off |
+| Medical imaging | `dicom` | Reads CT and X-ray images in DICOM format, measures them and compares them over time. | Routes under /v1/dicom and the `imaging` toolset. Needs authentication, unless `MDDB_DICOM_ALLOW_NO_AUTH=true`. Results are measurements and candidates for human review. See [DICOM.md](DICOM.md). | off |
 
 ## APIs & Protocols
 
 ### HTTP/JSON REST API
-- **RESTful Design** - Standard HTTP methods (GET, POST, DELETE)
-- **JSON Payloads** - Easy to debug with curl, Postman
-- **OpenAPI/Swagger** - Machine-readable spec + interactive docs
-- **CORS Support** - Cross-origin requests
-- **Content Negotiation** - Accept headers
-- **Rate Limiting** - Configurable request limits
-- **`GET /v1/meta-keys`** — List unique metadata keys and values for a collection
-- **`GET /v1/checksum`** — Lightweight collection checksum for cache invalidation
+- Standard HTTP methods (GET, POST, DELETE) with JSON payloads
+- OpenAPI/Swagger spec and interactive docs
+- CORS and content negotiation
+- Configurable rate limits
+- `GET /v1/meta-keys` lists unique metadata keys and values for a collection
+- `GET /v1/checksum` returns a collection checksum for cache invalidation
 
 ### gRPC/Protobuf API
-- **High Performance** - 16x faster than HTTP/JSON
-- **Binary Protocol** - 70% smaller payload size
-- **HTTP/2 Multiplexing** - Concurrent requests on single connection
-- **Streaming** - Bi-directional streaming support
-- **gRPC Reflection** - Use grpcurl for debugging
-- **Protocol Buffers** - Strongly typed contracts
-- **Code Generation** - Auto-generate clients for Go, Python, Node.js, PHP
+- 16x faster than HTTP/JSON, with 70% smaller payloads
+- Concurrent requests on a single HTTP/2 connection
+- Bi-directional streaming
+- gRPC reflection, for debugging with grpcurl
+- Typed contracts in Protocol Buffers, with generated clients for Go, Python, Node.js, PHP
 
 ### GraphQL API
-- **Flexible Queries** - Request exactly the fields you need
-- **Schema Introspection** - Self-documenting API
+- Request only the fields you need, and fetch related data in a single request
+- Schema introspection
 - **GraphQL Playground** - Interactive development tool
 - **Authentication Directives** - `@auth`, `@hasRole`, `@hasPermission`
-- **Mutations** - Create, update, delete operations
-- **Nested Queries** - Fetch related data in single request
-- **Type Safety** - Compile-time validation
-- **Query Complexity Limits** - Prevent expensive queries
+- Mutations to create, update and delete
+- Typed schema with compile-time validation
+- Query complexity limits
 
 ### MCP Server (Model Context Protocol)
-- **Dual Mode** - HTTP server + stdio mode for IDE integration
-- **LLM Integration** - Windsurf, Claude Desktop, other AI tools
-- **Custom Tools** - YAML-defined website-specific AI tools
-- **Preconfigured Defaults** - Semantic search, document search, full-text search
-- **Docker Ready** - Single image, mode selection via env var
-- **gRPC Backend** - High-performance communication with MDDB
-- **REST Fallback** - Automatic fallback if gRPC unavailable
+- HTTP server and stdio mode for IDE integration
+- Works with Windsurf, Claude Desktop and other AI tools
+- Custom tools for your site, defined in YAML
+- Semantic, document and full-text search tools preconfigured
+- One Docker image, with the mode set by an environment variable
+- gRPC connection to MDDB, with REST as the fallback
 
 ## Security & Access Control
 
 ### Authentication
-- **JWT Tokens** - JSON Web Tokens with expiry
+- **JWT Tokens** - JSON Web Tokens with configurable expiry, renewed without signing in again
 - **API Keys** - Long-lived keys for scripts and automation
-- **bcrypt Hashing** - Secure password storage
-- **Token Refresh** - Renew tokens without re-authentication
-- **Configurable Expiry** - Set token lifetime
-- **Secure Headers** - `Authorization: Bearer <token>` or `X-API-Key: <key>`
+- Passwords stored as bcrypt hashes
+- Credentials in `Authorization: Bearer <token>` or `X-API-Key: <key>`
 
 ### Authorization (RBAC)
-- **Collection-level Permissions** - Read, Write, Admin per collection
-- **User Roles** - Regular users and administrators
-- **Group-based Permissions** - Organize users into groups
-- **Inherited Permissions** - Groups grant permissions to all members
-- **Admin Override** - Admins have full access to all collections
-- **Permission Checks** - Enforced at every API call
+- Read, write and admin permissions per collection, checked on every API call
+- Permissions for users and for groups; a group's permissions apply to all its members
+- Admins have full access to all collections
 
 ### User Management
-- **Multi-user Support** - Unlimited users
-- **Admin Accounts** - Super users with full access
-- **User CRUD** - Create, read, update, delete users (admin only)
-- **Password Changes** - Users can change own password
-- **User Listing** - Admins can list all users
-- **API Key Management** - Users manage their own API keys
+- Any number of users, with admin accounts that have full access
+- Admins create, read, update, delete and list users
+- Users change their own password and manage their own API keys
 
 ### Group Management
-- **Group Creation** - Organize users into logical groups
-- **Permission Assignment** - Grant collection permissions to groups
-- **User Assignment** - Add/remove users from groups
-- **Multiple Groups** - Users can belong to multiple groups
-- **Cumulative Permissions** - Users get permissions from all their groups
+- Admins create groups, add or remove users, and grant groups collection permissions
+- A user can belong to several groups and gets the permissions of all of them
 
 ### Compliance & Hardening (ISO 27001 / SOC 2)
-- **Audit Log** - Structured JSON events (auth attempts, writes, deletes) persisted to a dedicated BoltDB bucket; admin-only `GET /v1/audit` with actor/action/result/time filters; retention configurable via `MDDB_AUDIT_RETENTION_DAYS` (default 90). ISO A.8.15 / SOC 2 CC7.2. See [config.md#audit-log-iso-27001--soc-2](config.md#audit-log-iso-27001--soc-2) and [SECURITY.md](SECURITY.md).
-- **Production Hardening Switch** - `MDDB_PRODUCTION=true` refuses startup unless every guardrail is satisfied (auth on, JWT secret ≥32 B, TLS on, CORS explicit, audit + rate limit enabled). `GET /v1/compliance-status` publishes live state for operator probes (any authenticated caller). ISO A.8.9 / SOC 2 CC6.1. See [config.md#production-hardening-iso-27001--soc-2](config.md#production-hardening-iso-27001--soc-2) and [SECURITY.md](SECURITY.md).
+- **Audit Log** - Structured JSON events (auth attempts, writes, deletes, every request to the medical imaging module) persisted to a dedicated BoltDB bucket; admin-only `GET /v1/audit` with actor/action/result/time filters; retention configurable via `MDDB_AUDIT_RETENTION_DAYS` (default 90). ISO A.8.15 / SOC 2 CC7.2. See [config.md#audit-log-iso-27001--soc-2](config.md#audit-log-iso-27001--soc-2) and [SECURITY.md](SECURITY.md).
+- **Production Hardening Switch** - `MDDB_PRODUCTION=true` refuses startup unless every requirement is met (auth on, JWT secret ≥32 B, TLS on, CORS explicit, audit + rate limit enabled). `GET /v1/compliance-status` publishes live state for operator probes (any authenticated caller). ISO A.8.9 / SOC 2 CC6.1. See [config.md#production-hardening-iso-27001--soc-2](config.md#production-hardening-iso-27001--soc-2) and [SECURITY.md](SECURITY.md).
 - **HTTP + gRPC Rate Limiting** - Single sliding-window limiter shared across both transports; per-IP or per-user keying; `X-RateLimit-*` headers, `429 Retry-After`, gRPC `ResourceExhausted`. `/health`, `/v1/health`, `/metrics` exempt. Independent from MCP limiter. ISO A.5.30 / SOC 2 CC6.6. See [config.md#rate-limiting-http--grpc](config.md#rate-limiting-http--grpc) and [SECURITY.md](SECURITY.md).
-- **At-Rest Encryption** - Opt-in per-collection AES-256-GCM on `docs` and `rev` buckets. Enable globally with `MDDB_ENCRYPTION_KEY` (32 B base64) and flip `CollectionConfig.encrypted=true` per collection. Transparent read path, legacy plaintext stays readable, key loss is terminal. ISO A.8.24 / SOC 2 CC6.7. See [config.md#at-rest-encryption-iso-27001--soc-2](config.md#at-rest-encryption-iso-27001--soc-2) and [SECURITY.md](SECURITY.md).
-- **Incident Webhook Events** - Five named events on existing `/v1/webhooks`: `security.auth_failure_burst`, `security.rate_limit_exceeded`, `ops.replication_lag_high`, `ops.panic_recovered`, `ops.disk_usage_high`. Panic-recovery middleware turns handler crashes into 500 + event. Structured `detail` payload. ISO A.8.16 / SOC 2 CC7.3–7.4. See [config.md#incident-webhook-events](config.md) and [SECURITY.md](SECURITY.md).
+- **At-Rest Encryption** - Opt-in per-collection AES-256-GCM for documents, revisions, image bytes, and stored DICOM pixels and masks. Enable globally with `MDDB_ENCRYPTION_KEY` (32 B base64) and flip `CollectionConfig.encrypted=true` per collection. Transparent read path, legacy plaintext stays readable, key loss is terminal. ISO A.8.24 / SOC 2 CC6.7. See [config.md#at-rest-encryption-iso-27001--soc-2](config.md#at-rest-encryption-iso-27001--soc-2) and [SECURITY.md](SECURITY.md).
+- **Incident Webhook Events** - Five named events on `/v1/webhooks`: `security.auth_failure_burst`, `security.rate_limit_exceeded`, `ops.replication_lag_high`, `ops.panic_recovered`, `ops.disk_usage_high`. Panic-recovery middleware turns handler crashes into 500 + event. Structured `detail` payload. ISO A.8.16 / SOC 2 CC7.3–7.4. See [config.md#incident-webhook-events](config.md) and [SECURITY.md](SECURITY.md).
 
 ## Integration & Automation
 
@@ -280,54 +263,42 @@ backups are always on. The operator can lock modules off with
 - **Configurable** - `MDDB_AUTOMATIONS`, `MDDB_AUTOMATION_LOGS`, `MDDB_AUTOMATION_LOGS_TTL`, `MDDB_TRIGGERS`, `MDDB_CRONS`
 
 ### Import from URL
-- **Fetch Markdown** - Download from any HTTP/HTTPS URL
-- **Frontmatter Parsing** - Automatic YAML frontmatter extraction
-- **Key Derivation** - Auto-generate key from filename if not provided
-- **Metadata Extraction** - Frontmatter becomes document metadata
-- **Content Cleaning** - Strip frontmatter from content
-- **Error Handling** - Graceful handling of HTTP errors, invalid markdown
+- Downloads markdown from any HTTP/HTTPS URL
+- Reads YAML frontmatter into document metadata and strips it from the content
+- Derives the key from the filename if you give none
+- Reports HTTP errors and invalid markdown
 
 ### Telemetry (Prometheus)
-- **Metrics Endpoint** - `GET /metrics` (Prometheus-compatible)
-- **Request Counters** - Total requests by method, path, status
-- **Latency Histograms** - Request duration distribution
-- **Database Stats** - Document count, revision count, DB size
-- **Vector Stats** - Embedding count, queue size
-- **Go Runtime** - Goroutines, memory, GC stats
-- **Configurable** - Disable with `MDDB_METRICS=false`
+- `GET /metrics` (Prometheus-compatible); disable with `MDDB_METRICS=false`
+- Requests by method, path and status, with duration histograms
+- Document count, revision count, DB size
+- Embedding count and queue size
+- Go runtime: goroutines, memory, GC
 
 ### Bulk Import
-- **Folder Scanning** - Load all `.md` files from directory
-- **Recursive** - Optional recursive subdirectory scanning
-- **Frontmatter Support** - Extract metadata from YAML frontmatter
-- **Custom Metadata** - Add metadata to all imported files
-- **Progress Tracking** - Show import progress
+- Loads all `.md` files from a directory, with subdirectories if you ask
+- Reads metadata from YAML frontmatter, and can add metadata to all imported files
+- Shows progress, continues on errors and reports failures
 - **Dry Run** - Preview what would be imported
-- **Error Handling** - Continue on errors, report failures
 - **Async Bulk Ingest Jobs** - `/v1/bulk-ingest-job*` endpoints for long-running imports. Queue jobs that return HTTP 202 immediately, poll status, cancel pending, list all jobs newest-first. Single FIFO worker processes 500-doc chunks; orphan jobs from crashed runs are marked `failed` on startup. Optional `callbackUrl` fires a webhook on completion. 4 MCP tools (`bulk_ingest_submit/status/list/cancel`) mirror the HTTP API.
 
 ## Developer Tools
 
 ### CLI Client
-- **Full-featured** - All server operations available
-- **File Input** - Read markdown from files
-- **Piping Support** - Works with Unix pipes
-- **Man Page** - Complete Unix-style manual
-- **GraphQL Support** - Use GraphQL instead of REST with `--graphql`
-- **Interactive Playground** - `mddb-cli playground` opens browser
-- **Authentication** - JWT and API key support
-- **Output Formatting** - JSON, pretty-print, or raw
+- All server operations
+- Markdown input from files or Unix pipes
+- JSON, pretty-print, or raw output
+- GraphQL instead of REST with `--graphql`; `mddb-cli playground` opens the Playground in a browser
+- JWT and API key authentication
+- Man page
 
 ### Web Admin Panel
-- **Modern React UI** - Fast, responsive interface
-- **Server Statistics** - Real-time metrics dashboard
+- **Server Statistics** - Metrics dashboard
 - **Collection Browser** - Browse all collections and documents
 - **Document Viewer** - View markdown with syntax highlighting
-- **Document Editor** - Edit with live preview
-- **Split-view** - Edit/Preview/Both modes
-- **Markdown Toolbar** - Formatting buttons
+- **Document Editor** - Edit with live preview, in edit, preview or split view, with a formatting toolbar
 - **Templates** - Pre-built templates (blog, docs, README, API)
-- **Advanced Filtering** - Filter by metadata
+- Filtering by metadata
 - **Pagination** - Offset-based pagination with total count for metadata search
 - **Result Counts** - Shows number of results for FTS and vector search
 - **Resizable Sidebar** - Drag to resize, collapsible with persist to localStorage
@@ -344,24 +315,22 @@ backups are always on. The operator can lock modules off with
 - **Hybrid Search Mode** - Combined FTS + vector search with strategy/alpha/algorithm controls
 - **Command Modal** - Copy-ready API examples in curl, PHP, Python, and JavaScript for all search operations
 - **Webhook Template Variables Help** - Collapsible reference for available `{{variable}}` names in webhook forms
-- **Metadata Tag Filter** — Filter search results by metadata tags across FTS, vector, and hybrid modes. Dynamically loads available tags from collection. Multi-select with AND/OR semantics.
-- **API Endpoints Browser** — Tabbed view of all HTTP endpoints, gRPC methods, and MCP tools with auth status indicators. Includes link to versioned OpenAPI spec on GitHub.
+- **Metadata Tag Filter**: Filter search results by metadata tags across FTS, vector, and hybrid modes. Dynamically loads available tags from collection. Multi-select with AND/OR semantics.
+- **API Endpoints Browser**: Tabbed view of all HTTP endpoints, gRPC methods, and MCP tools with auth status indicators. Includes link to versioned OpenAPI spec on GitHub.
 
 ### Docker Support
-- **Multi-arch Images** - amd64, arm64, armv7
-- **Alpine Linux** - Minimal image size (~47MB compressed)
-- **Health Checks** - Built-in health check endpoint
-- **Volume Persistence** - Mount `/data` for database
-- **Environment Config** - All settings via env vars
-- **Docker Compose** - Development and production configs
-- **Auto-restart** - Crash recovery
+- Images for amd64, arm64, armv7
+- Alpine Linux base, image size (~47MB compressed)
+- Built-in health check endpoint
+- Mount `/data` for the database
+- All settings via env vars
+- Docker Compose files for development and production, with automatic restart after a crash
 
 ### Development Mode
-- **Hot Reload** - Auto-restart on code changes (with air)
-- **Development Logging** - Verbose debug output
-- **CORS** - Enabled for local development
-- **Source Maps** - JavaScript debugging
-- **Fast Builds** - Optimized for iteration
+- Automatic restart on code changes (with air)
+- Verbose debug output
+- CORS enabled for local development
+- JavaScript source maps
 
 ## Horizontal Scaling
 
@@ -374,7 +343,7 @@ backups are always on. The operator can lock modules off with
 - **Subsystem Replication** - Documents, vectors, FTS, webhooks, schemas, auth all replicated
 - **Cluster Dashboard** - Web panel shows node status, lag, and follower health
 - **Prometheus Metrics** - `mddb_replication_lsn`, `mddb_binlog_size_bytes`, follower count
-- **Zero Config Standalone** - Replication disabled by default, opt-in via `MDDB_REPLICATION_ROLE`
+- Replication is off by default; turn it on with `MDDB_REPLICATION_ROLE`
 
 See [Replication Guide](REPLICATION.md) for setup instructions and examples.
 
@@ -395,12 +364,9 @@ See [Cluster Guide](CLUSTER.md) for leader election and placement.
 ## Operations & Management
 
 ### Export & Backup
-- **NDJSON Export** - Newline-delimited JSON format
-- **ZIP Export** - Compressed archive with metadata
-- **Filtered Export** - Export specific collections or metadata filters
-- **Full Backup** - Complete database backup (BoltDB file)
-- **Streaming** - Memory-efficient for large datasets
-- **Restore** - Restore from backup file
+- Export as NDJSON or as a ZIP with metadata, streamed for large datasets
+- Export of specific collections or metadata filters
+- Full database backup (BoltDB file) and restore from it
 
 ### Model Training (module `modelTraining`, off by default)
 - **Training datasets** - One or several collections exported as JSON Lines: `text` (one record per document) or `pairs` (input and output from templates over the content and metadata), with filter, language, limit, seeded shuffle, validation split and exact-duplicate removal
@@ -409,6 +375,25 @@ See [Cluster Guide](CLUSTER.md) for leader election and placement.
 - **Trial run and evaluation** - A quick run on a small sample, and the operator's evaluate command scoring the model before and after
 - See [MODEL-TRAINING.md](MODEL-TRAINING.md) and the [step-by-step guide](MODEL-TRAINING-GUIDE.md)
 
+### Medical Imaging (module `dicom`, off by default)
+
+Imports CT and X-ray studies as DICOM files or ZIPs, through `/v1/upload` or
+`mddb-cli dicom import`. Each study and series becomes a document, with the
+pixels stored next to it.
+
+- Axial, coronal and sagittal images as PNG with an adjustable window, and a viewer in the panel with linked planes and two dates side by side
+- Descriptions of slices written by a language model, as drafts for review. Off by default, because it sends images of a patient to the configured provider
+- Statistics, voxel counts and volumes per range of Hounsfield units, for a series or a part of it
+- Masks of single structures in CT series, grown from points you give or imported as a label volume, with volume, outline and mean value. The server does not recognise organs
+- Comparison of one subject's studies by date, for whole series or for one labelled structure, with checks of what can be compared and a list of changes for a person to review
+- 3D surfaces as binary glTF files, and a 3D view in the panel
+- Patient names, IDs and birth dates are not stored unless configured, and MCP clients do not get them; a keyed hash gives every study of a patient the same subject ID
+- An audit event for every request to the module
+
+Available over REST, the MCP toolset `imaging` and the panel's Imaging page.
+The module makes no diagnosis. See [DICOM.md](DICOM.md) and the
+[API reference](DICOM-API.md).
+
 ### Database Maintenance
 - **Truncate Revisions** - Remove old revisions to save space
 - **Keep N Revisions** - Configurable retention policy
@@ -416,8 +401,8 @@ See [Cluster Guide](CLUSTER.md) for leader election and placement.
 - **No Scheduled Vacuum Needed** - The embedded storage engine reuses freed
   pages automatically, so there is no routine vacuum/compaction job to run or
   schedule. Reclaiming disk space after mass deletions is an optional one-off
-  (restore from a fresh backup); day-to-day operation is maintenance-free.
-- **Statistics** - Real-time server and DB metrics
+  (`mddbd -compact-db`, see [BACKUP.md](BACKUP.md)); day-to-day operation needs no maintenance.
+- **Statistics** - Server and DB metrics
 
 ### Access Modes
 - **Read-only** - Prevent all writes
@@ -426,42 +411,38 @@ See [Cluster Guide](CLUSTER.md) for leader election and placement.
 - **Environment Config** - `MDDB_MODE=read` (`read`, `write` or `wr`; per protocol with `MDDB_API_MODE`, `MDDB_GRPC_MODE`, `MDDB_MCP_MODE`, `MDDB_HTTP3_MODE`)
 
 ### Monitoring
-- **Health Check** - `GET /health` endpoint
+- **Health Check** - `GET /health`
 - **Statistics** - `GET /v1/stats` for server info
-- **Prometheus Metrics** - Full observability
-- **Grafana Dashboards** - Pre-built visualizations
-- **Alerting** - Prometheus alertmanager rules
-- **Logging** - Structured JSON logs
+- Prometheus metrics, Grafana dashboards and Alertmanager rules
+- Structured JSON logs
 
 ## Performance Features
 
 ### Storage Optimizations
-- **BoltDB** - Embedded ACID key-value store
-- **Single File** - Entire database in one file
+- **BoltDB** - Embedded ACID key-value store with the entire database in one file
 - **B+Tree Index** - Fast lookups and range scans
 - **MVCC** - Multi-version concurrency control
 - **Prefix Indices** - Composite keys for fast metadata queries
 - **NoFreelistSync** - Faster writes (configurable)
-- **Initial mmap** - Pre-allocate 100MB for performance
+- **Initial mmap** - 100MB pre-allocated
 
 ### Caching
-- **Lock-free Cache** - 16 shards for concurrent reads
-- **LRU Eviction** - Configurable cache size
-- **Metadata Cache** - Index metadata in memory
-- **Query Cache** - Cache search results
-- **TTL Support** - Auto-expire cached entries
+- Lock-free cache with 16 shards for concurrent reads
+- LRU eviction with a configurable cache size
+- Index metadata kept in memory
+- Cached search results
+- Expiry of cached entries by TTL
 
 ### Batch Operations
-- **Batch Add** - Add multiple documents in single transaction
-- **Parallel Processing** - Concurrent batch processing
-- **Single Transaction** - ACID guarantees for batch
-- **Error Handling** - Partial success reporting
+- Add multiple documents in a single ACID transaction
+- Concurrent batch processing
+- Partial success reporting
 
 ### Async Processing
-- **Background Embedding** - Non-blocking vector indexing
-- **TTL Cleanup** - Async expired document removal
-- **Webhook Delivery** - Async HTTP callbacks
-- **Queue Management** - Configurable queue sizes
+- Vector indexing in the background
+- Removal of expired documents
+- Webhook delivery
+- Configurable queue sizes
 
 ### Advanced (Extreme Mode)
 Enable with `MDDB_EXTREME=true`:
@@ -471,30 +452,28 @@ Enable with `MDDB_EXTREME=true`:
 - **Bloom Filters** - Fast negative lookups (1% FP)
 - **Zero-Copy I/O** - Direct memory access
 - **Vectorized Operations** - SIMD instructions
-- **HTTP/3 + QUIC** - Modern transport protocol
+- **HTTP/3 + QUIC**
 
 ## Extensibility
 
 ### Protocol Buffers
-- **Shared Definitions** - Single source of truth
-- **Code Generation** - Auto-generate clients
-- **Version Control** - API contract versioning
-- **Type Safety** - Compile-time validation
-- **Multi-language** - Go, Python, Node.js, PHP, Java, C++
+- One shared API definition with contract versioning
+- Generated clients for Go, Python, Node.js, PHP, Java, C++
+- Compile-time type checks
 
 ### Client Libraries
 - **Go** - Native client library
 - **Python** - Zero-dependency single file
 - **PHP** - Zero-dependency single file (PHP 8.0+)
 - **Node.js** - npm package
-- **Auto-generated** - From protobuf definitions
+- Clients generated from the protobuf definitions
 
 ### Custom MCP Tools
-- **YAML Definitions** - Define website-specific tools
-- **Preconfigured Defaults** - Semantic search, document search, FTS
-- **Prompt Templates** - Customize AI tool descriptions
-- **Parameter Validation** - JSON schema validation
-- **Dynamic Loading** - Hot reload tool definitions
+- Tools for your site, defined in YAML
+- Semantic search, document search and FTS preconfigured
+- Your own tool descriptions through prompt templates
+- Parameters validated with JSON Schema
+- Hot reload of tool definitions
 
 ## Platform Support
 

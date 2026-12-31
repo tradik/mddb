@@ -54,7 +54,7 @@ Complete reference for all MDDB configuration parameters.
 | `MDDB_WIKI_MAX_DECOMPRESSED_BYTES` | `4294967296` (4 GiB) | int | Maximum decompressed XML volume for a wiki import (zip-bomb guard) |
 | `MDDB_SHUTDOWN_TIMEOUT_SEC` | `15` | int | Deadline for the ordered shutdown, closing the database files included; a subsystem that does not finish is named in the log and the process exits anyway. A second SIGTERM or Ctrl-C exits at once |
 | `MDDB_HEALTH_STALL_LIMIT` | `300` | int | Seconds a read transaction may wait to begin before `/health` answers `503` `stalled`; shorter waits answer `200` `busy` |
-| `MDDB_SEARCH_MAX_CONCURRENT` | CPU count | int | Maximum heavy queries running at once, counted together on every surface: REST (`/v1/search`, `/v1/fts`, `/v1/vector-search`, `/v1/hybrid-search`, `/v1/cross-search`, `/v1/aggregate`, `/v1/code-graph`, `/v1/symbol`, `/v1/eval`, `/v1/find-duplicates`, `/v1/memory/recall`, `/v1/dicom/*`, and `_search` / `_count` of the Elasticsearch-compatible API), and the same queries over gRPC, GraphQL and MCP (v2.19.8; before, only some REST routes were counted). One request holds one slot however many searches it runs inside (a hybrid search, a cross-collection fan-out, an evaluation run). Further queries queue, then are refused: REST `503` with `Retry-After: 1` and `{"code":"SEARCH_BUSY","status":503,"retryAfterSeconds":1,"error":…}`, gRPC `RESOURCE_EXHAUSTED`, MCP a tool error with that object as `structuredContent`, GraphQL an error with it in `extensions`. Not counted on any surface: geo search and autocomplete, which read a bounded index. `0` disables the limit |
+| `MDDB_SEARCH_MAX_CONCURRENT` | CPU count | int | Maximum heavy queries running at once, counted together on every surface: REST (`/v1/search`, `/v1/fts`, `/v1/vector-search`, `/v1/hybrid-search`, `/v1/cross-search`, `/v1/aggregate`, `/v1/code-graph`, `/v1/symbol`, `/v1/eval`, `/v1/find-duplicates`, `/v1/memory/recall`, `/v1/dicom/*` except `/v1/dicom/segment`, which has [limits of its own](DICOM.md#large-series), and `_search` / `_count` of the Elasticsearch-compatible API), and the same queries over gRPC, GraphQL and MCP (v2.19.8; before, only some REST routes were counted). One request holds one slot however many searches it runs inside (a hybrid search, a cross-collection fan-out, an evaluation run). Further queries queue, then are refused: REST `503` with `Retry-After: 1` and `{"code":"SEARCH_BUSY","status":503,"retryAfterSeconds":1,"error":…}`, gRPC `RESOURCE_EXHAUSTED`, MCP a tool error with that object as `structuredContent`, GraphQL an error with it in `extensions`. Not counted on any surface: geo search and autocomplete, which read a bounded index. `0` disables the limit |
 | `MDDB_SEARCH_QUEUE_TIMEOUT_MS` | `2000` | int | How long a query waits for a slot before it is refused |
 | `MDDB_SEARCH_MAX_LIMIT` | `1000` | int | Most results one search returns, on every surface (REST, MCP, gRPC, GraphQL) and every endpoint that takes `limit`, `topK` or `topN`: FTS, document search, autocomplete, vector, hybrid, cross-collection, code symbol, geo radius, memory recall, eval. A larger request is lowered to the cap and the response says `"limitCapped": true` with the `limit` used. A collection's `retrieval.maxTopK` can lower it further, never raise it. Also bounds FTS `facetMaxValues` (`0` = the cap). `1`–`1000000`; any other value stops startup with the value named. See [SEARCH.md](SEARCH.md#result-limits) |
 | `MDDB_SEARCH_CACHE_SIZE` | `500` | int | Maximum cached search responses; `0` disables the cache regardless of what a request asks for. Caching is opt-in per request via `cacheTtl` — see [SEARCH.md](SEARCH.md#result-caching) |
@@ -67,7 +67,7 @@ Complete reference for all MDDB configuration parameters.
 
 ## OpenTelemetry Tracing
 
-Trace export over OTLP/HTTP JSON (OPS-024). Off unless `MDDB_OTEL_ENDPOINT` is set, and free when off. Spans, attributes and an example collector: [TELEMETRY.md](TELEMETRY.md#opentelemetry-tracing). `GET /v1/config` reports `telemetry.enabled` and the collector's scheme and host only: a path or query can carry a tenant token, and `MDDB_OTEL_HEADERS` is a secret that is never shown.
+Trace export over OTLP/HTTP JSON (OPS-024). Off unless `MDDB_OTEL_ENDPOINT` is set, and without cost when off. Spans, attributes and an example collector: [TELEMETRY.md](TELEMETRY.md#opentelemetry-tracing). `GET /v1/config` reports `telemetry.enabled` and the collector's scheme and host only: a path or query can carry a tenant token, and `MDDB_OTEL_HEADERS` is a secret that is never shown.
 
 | Variable | Default | Type | Description |
 |---|---|---|---|
@@ -195,7 +195,7 @@ always exposed under `mddb_operations_total`. Details: [MCP.md](MCP.md#request-l
 
 ## Incident Events (ISO 27001 / SOC 2)
 
-Security and operational incidents are delivered through the existing `/v1/webhooks` subscription system. A webhook that registers for one of the incident event names receives the same JSON envelope as document-lifecycle events, with the event-specific payload in `detail`.
+Security and operational incidents are delivered through `/v1/webhooks`. A webhook that registers for one of the incident event names receives the same JSON envelope as document-lifecycle events, with the event-specific payload in `detail`.
 
 | Event | Fired when | `detail` payload |
 |-------|------------|------------------|
@@ -231,13 +231,13 @@ curl -X POST localhost:11023/v1/webhooks \
   }'
 ```
 
-Retries, backoff (0s / 1s / 5s / 15s) and `X-MDDB-Event` / `X-MDDB-Webhook-ID` headers are shared with the existing document-lifecycle delivery path.
+Retries, backoff (0s / 1s / 5s / 15s) and `X-MDDB-Event` / `X-MDDB-Webhook-ID` headers are the same as for document-lifecycle events.
 
 ---
 
 ## At-Rest Encryption (ISO 27001 / SOC 2)
 
-Opt-in per-collection AES-256-GCM encryption for documents and revisions. Activation requires **both** a process-wide key and a per-collection flag — an operator who does neither pays zero runtime cost and stores plaintext like today.
+Opt-in per-collection AES-256-GCM encryption for documents, revisions, image bytes, and stored DICOM pixels and masks. It needs both a process-wide key and a per-collection flag. Without them documents are stored as plaintext and nothing is spent on encryption.
 
 | Env Var | Default | Type | Description |
 |---------|---------|------|-------------|
@@ -256,10 +256,10 @@ curl -X PUT localhost:11023/v1/collection-config \
 Details:
 
 - **Wire format** per stored value: `MDDB_ENC_V1\x00` (12 B magic) + 12 B nonce + AES-256-GCM ciphertext & auth tag.
-- **Backward compat**: legacy plaintext documents remain readable even after a collection is flipped to `encrypted=true`. New writes use ciphertext, old reads transparently passthrough because the magic prefix is absent.
-- **Scope**: only the `docs` and `rev` buckets carry ciphertext. FTS inverted indexes and vector embeddings remain plaintext because they are queryable structures — encrypting them would break search. Document this in your threat model.
+- **Backward compat**: legacy plaintext documents remain readable even after a collection is flipped to `encrypted=true`. New writes are ciphertext; older values without the magic prefix are returned as they are.
+- **Scope**: the `docs`, `rev`, `images` and `volumes` (DICOM pixels and masks) buckets carry ciphertext. Document keys, the metadata index, FTS inverted indexes and vector embeddings remain plaintext because they are queryable structures and encrypting them would break search. Account for this in your threat model.
 - **Key loss is terminal**: losing `MDDB_ENCRYPTION_KEY` makes the corresponding collections unrecoverable. Store the key in an HSM / secret manager and keep an offline escrow.
-- **Startup safety**: if a collection has `encrypted=true` but `MDDB_ENCRYPTION_KEY` is missing, the server refuses to start — writing plaintext into a collection that claims to be encrypted is treated as a compliance failure, not a warning.
+- **Startup safety**: if a collection has `encrypted=true` but `MDDB_ENCRYPTION_KEY` is missing, the server refuses to start, so plaintext is never written into a collection marked as encrypted.
 - **MCP secrets** (2.19.0): the credentials of external MCP servers for chat scenarios (`/v1/chat/mcp-secrets`) are stored only sealed with this key, regardless of any collection flag. Without the key a put is refused (REST `409` with `requires: "MDDB_ENCRYPTION_KEY"`, gRPC `FAILED_PRECONDITION`) and the listing reports `encryptionReady: false`; set the key and restart mddbd. Losing the key loses the secrets: set them again under the new key. See [chat.md](chat.md#external-knowledge-over-mcp-2190).
 - **Bootstrap key**: `openssl rand -base64 32`.
 
@@ -271,7 +271,7 @@ export MDDB_ENCRYPTION_KEY="$(openssl rand -base64 32)"
 
 ### Key Rotation
 
-Wire format **V2** prefixes every ciphertext with a 1-byte `keyID` so the encryptor can hold a primary plus any number of read-only previous keys. V1 ciphertexts continue to decrypt — non-breaking upgrade.
+Wire format **V2** prefixes every ciphertext with a 1-byte `keyID` so the encryptor can hold a primary plus any number of read-only previous keys. V1 ciphertexts continue to decrypt.
 
 Rotation procedure:
 
@@ -303,7 +303,7 @@ curl localhost:11023/v1/encryption/status -H "Authorization: Bearer $ADMIN_JWT"
 unset MDDB_ENCRYPTION_KEYS_PREVIOUS
 ```
 
-The admin panel exposes the same workflow under **Sidebar → Encryption**: keyID, per-collection coverage, "Start rotation" button, and a job table.
+The admin panel has the same workflow under **Sidebar → Encryption**: keyID, per-collection coverage, "Start rotation" button, and a job table.
 
 ![At-rest encryption page: the primary key id, read-only previous keys and per-collection key coverage](panel-encryption.png)
 
@@ -311,7 +311,7 @@ The admin panel exposes the same workflow under **Sidebar → Encryption**: keyI
 
 ## Audit Log Export (ISO 27001 / SOC 2)
 
-The audit log persists locally to BoltDB by default. For tamper-evident, off-host retention (the auditor expectation), mirror events to an external SIEM webhook or a syslog collector. Local BoltDB remains the source of truth — exporters are best-effort.
+The audit log persists locally to BoltDB by default. For tamper-evident, off-host retention, mirror events to an external SIEM webhook or a syslog collector. Local BoltDB remains the source of truth; exporters are best-effort.
 
 | Env Var | Default | Type | Description |
 |---------|---------|------|-------------|
@@ -324,7 +324,7 @@ The audit log persists locally to BoltDB by default. For tamper-evident, off-hos
 
 Both sinks can run together; per-sink delivery counters are exposed at `GET /v1/audit/exporters` and rendered in the Security panel.
 
-Quick recipe — Splunk HEC + papertrail-style syslog:
+Example with a Splunk HEC endpoint and a syslog collector:
 
 ```bash
 export MDDB_AUDIT_ENABLED=true
@@ -344,13 +344,13 @@ export MDDB_AUDIT_EXPORT_SYSLOG_ADDR="tcp://logs.papertrailapp.com:12345"
 | `MDDB_BACKUP_DIR` | `./backups` | path | Directory backups are written to and restored from. Symlinks that escape the jail are rejected; absolute paths and `../` traversal are rejected; empty / NUL bytes are rejected; a target that exists and is not a regular file (the directory itself, a subdirectory) is rejected. Paths are checked and backups written through `os.Root`, so a symlink created after the check cannot lead out of the directory |
 | `MDDB_GEO_DATA_DIR` | `"geodata"` | path | Directory postcode CSVs must live in. `/v1/geo-reindex` and its gRPC twin accept a name relative to it and refuse anything that resolves outside, symlinks included — the path used to be taken from the request and opened as given |
 
-No further configuration required — the jail is always on.
+The jail is always on and needs no further configuration.
 
 ---
 
 ## Production Hardening (ISO 27001 / SOC 2)
 
-`MDDB_PRODUCTION=true` is a single switch that fails the server start unless every ISO 27001 / SOC 2 guardrail is satisfied. When unset, the guard logs a one-line warning at boot and continues with the same defaults as before — so existing deployments are unaffected.
+`MDDB_PRODUCTION=true` is a single switch that stops the server from starting unless every requirement below is met; the table names the ISO 27001 / SOC 2 control each one maps to. When unset, the guard logs a one-line warning at boot and the server starts with its normal defaults.
 
 | Env Var | Required when `MDDB_PRODUCTION=true` | Reason |
 |---------|--------------------------------------|--------|
@@ -368,13 +368,13 @@ On a successful production start the server logs:
 ✓ Production guards satisfied (ISO 27001 / SOC 2)
 ```
 
-When a requirement is missing, startup is aborted with a line-by-line breakdown pointing at each offending env var.
+When a requirement is missing, startup is aborted with one line per variable that needs fixing.
 
 ---
 
 ## Rate Limiting (HTTP + gRPC)
 
-Shared sliding-window limiter covering both HTTP and gRPC. Separate from the pre-existing `MDDB_MCP_RATE_LIMIT_*` budget, which continues to apply to the MCP endpoints only.
+Shared sliding-window limiter covering both HTTP and gRPC. The `MDDB_MCP_RATE_LIMIT_*` budget is separate and applies to the MCP endpoints only.
 
 | Env Var | Default | Type | Description |
 |---------|---------|------|-------------|
@@ -411,7 +411,7 @@ export MDDB_TRUSTED_PROXIES=127.0.0.1,172.16.0.0/12   # the proxy on the host or
 export MDDB_CLIENT_IP_HEADER=X-Forwarded-For          # the default; see the table below for your proxy
 ```
 
-The first time a client IP header arrives from a peer that is not trusted, mddbd logs one warning naming that peer and the header — the sign that `MDDB_TRUSTED_PROXIES` is missing. `0.0.0.0/0` or `::/0` in `MDDB_TRUSTED_PROXIES` makes every client a trusted proxy, which undoes all of the above: mddbd logs a warning at startup, and `MDDB_PRODUCTION=true` refuses to start.
+The first time a client IP header arrives from a peer that is not trusted, mddbd logs one warning naming that peer and the header, a sign that `MDDB_TRUSTED_PROXIES` is missing. `0.0.0.0/0` or `::/0` in `MDDB_TRUSTED_PROXIES` makes every client a trusted proxy, which undoes all of the above: mddbd logs a warning at startup, and `MDDB_PRODUCTION=true` refuses to start.
 
 ### PROXY protocol
 
@@ -426,13 +426,13 @@ Who may send a header:
 
 A peer has 10 seconds to send its header (like `ReadHeaderTimeout`). The header is read in the connection's own goroutine, never in the accept loop, so a slow peer holds only its own connection. With the switch on and `MDDB_TRUSTED_PROXIES` empty, every header is refused and mddbd warns at startup.
 
-Not covered: HTTP/3 (QUIC is UDP; no PROXY protocol), the Unix-socket listeners (their peers have no IP, so they are never trusted), and the short-lived `/health` listener that answers while the server starts — a load balancer that sends PROXY headers sees it as unhealthy until the server is up, which is what it is.
+Not covered: HTTP/3 (QUIC is UDP; no PROXY protocol), the Unix-socket listeners (their peers have no IP, so they are never trusted), and the short-lived `/health` listener that answers while the server starts, so a load balancer that sends PROXY headers sees the server as unhealthy until it is up.
 
 > **Health checks.** With `MDDB_PROXY_PROTOCOL=on`, a container health check that connects from an address in `MDDB_TRUSTED_PROXIES` (for example `wget http://localhost:11023/health` with `127.0.0.1` trusted) is refused, because it sends no header. Keep the health check's source out of the trusted list: the load balancer's address or subnet, not `127.0.0.1` or the whole Docker network.
 
 ### Proxies and load balancers
 
-What each product sends by default and what to set in mddb. Every row was checked against the vendor documentation listed under it (October 2026); what the documentation does not say is marked **not verified**.
+What each product sends by default and what to set in mddb, according to the vendor documentation listed under the table (October 2026). What that documentation does not say is marked **not verified**.
 
 | Product | Sends by default | Set in mddb | Proxy side (minimal) |
 |---------|------------------|-------------|----------------------|
@@ -450,38 +450,38 @@ What each product sends by default and what to set in mddb. Every row was checke
 | **AWS NLB**<sup>[19]</sup> | Client IP preservation (`preserve_client_ip.enabled`) is on by default for instance targets, off for IP targets with TCP/TLS; with it on, the peer already is the client. | Preservation on: nothing. Otherwise `MDDB_PROXY_PROTOCOL=on`, `MDDB_TRUSTED_PROXIES=<the NLB's subnet CIDRs>` | Target group attribute `proxy_protocol_v2.enabled=true` (v2 only). Health checks carry a header without client data too; mddb accepts it. |
 
 Sources:
-1. nginx `ngx_http_proxy_module` — https://nginx.org/en/docs/http/ngx_http_proxy_module.html
-2. nginx `ngx_stream_proxy_module` — https://nginx.org/en/docs/stream/ngx_stream_proxy_module.html
-3. Traefik entry points (`forwardedHeaders`) — https://doc.traefik.io/traefik/reference/install-configuration/entrypoints/
-4. Traefik TCP serversTransport (`proxyProtocol`) — https://doc.traefik.io/traefik/reference/routing-configuration/tcp/serverstransport/
-5. Caddy `reverse_proxy` — https://caddyserver.com/docs/caddyfile/directives/reverse_proxy
-6. HAProxy 3.2 configuration manual (`option forwardfor`, `send-proxy`, `send-proxy-v2`) — https://www.haproxy.org/download/3.2/doc/configuration.txt
-7. F5 BIG-IP LTM profiles reference (HTTP profile) — https://techdocs.f5.com/kb/en-us/products/big-ip_ltm/manuals/product/ltm-profiles-reference-13-0-0/2.html
-8. F5 DevCentral CodeShare, Proxy Protocol Initiator (community) — https://community.f5.com/kb/codeshare/proxy-protocol-initiator/280541
-9. NetScaler, insert the client IP in the request header — https://docs.netscaler.com/us/en/citrix-adc/current-release/load-balancing/load-balancing-advanced-settings/insert-cip-in-request-hdr.html
-10. NetScaler command reference, `service` — https://developer-docs.netscaler.com/en-us/adc-command-reference-int/current-release/basic/service
-11. NetScaler PROXY protocol — https://docs.netscaler.com/en-us/citrix-adc/current-release/system/proxy-protocol.html
-12. Ivanti vTM 22.x virtual server configuration keys — https://help.ivanti.com/ps/help/en_US/VTM/22.x/config/ps-vtm-config/conf_vservers.htm
-13. Ivanti vTM 22.x PROXY protocol — https://help.ivanti.com/ps/help/en_US/VTM/22.x/userguide/ps-vtm-userguide/proxy_protocol.htm
-14. Cloudflare HTTP request headers — https://developers.cloudflare.com/fundamentals/reference/http-headers/
-15. Cloudflare managed transforms (`True-Client-IP`) — https://developers.cloudflare.com/rules/transform/managed-transforms/reference/
-16. Cloudflare IP ranges — https://www.cloudflare.com/ips/
-17. Cloudflare One connectivity options (what the origin sees behind `cloudflared`) — https://developers.cloudflare.com/cloudflare-one/networks/connectivity-options/
-18. AWS ALB `X-Forwarded` headers — https://docs.aws.amazon.com/elasticloadbalancing/latest/application/x-forwarded-headers.html
-19. AWS NLB target group attributes — https://docs.aws.amazon.com/elasticloadbalancing/latest/network/edit-target-group-attributes.html
+1. nginx `ngx_http_proxy_module`: https://nginx.org/en/docs/http/ngx_http_proxy_module.html
+2. nginx `ngx_stream_proxy_module`: https://nginx.org/en/docs/stream/ngx_stream_proxy_module.html
+3. Traefik entry points (`forwardedHeaders`): https://doc.traefik.io/traefik/reference/install-configuration/entrypoints/
+4. Traefik TCP serversTransport (`proxyProtocol`): https://doc.traefik.io/traefik/reference/routing-configuration/tcp/serverstransport/
+5. Caddy `reverse_proxy`: https://caddyserver.com/docs/caddyfile/directives/reverse_proxy
+6. HAProxy 3.2 configuration manual (`option forwardfor`, `send-proxy`, `send-proxy-v2`): https://www.haproxy.org/download/3.2/doc/configuration.txt
+7. F5 BIG-IP LTM profiles reference (HTTP profile): https://techdocs.f5.com/kb/en-us/products/big-ip_ltm/manuals/product/ltm-profiles-reference-13-0-0/2.html
+8. F5 DevCentral CodeShare, Proxy Protocol Initiator (community): https://community.f5.com/kb/codeshare/proxy-protocol-initiator/280541
+9. NetScaler, insert the client IP in the request header: https://docs.netscaler.com/us/en/citrix-adc/current-release/load-balancing/load-balancing-advanced-settings/insert-cip-in-request-hdr.html
+10. NetScaler command reference, `service`: https://developer-docs.netscaler.com/en-us/adc-command-reference-int/current-release/basic/service
+11. NetScaler PROXY protocol: https://docs.netscaler.com/en-us/citrix-adc/current-release/system/proxy-protocol.html
+12. Ivanti vTM 22.x virtual server configuration keys: https://help.ivanti.com/ps/help/en_US/VTM/22.x/config/ps-vtm-config/conf_vservers.htm
+13. Ivanti vTM 22.x PROXY protocol: https://help.ivanti.com/ps/help/en_US/VTM/22.x/userguide/ps-vtm-userguide/proxy_protocol.htm
+14. Cloudflare HTTP request headers: https://developers.cloudflare.com/fundamentals/reference/http-headers/
+15. Cloudflare managed transforms (`True-Client-IP`): https://developers.cloudflare.com/rules/transform/managed-transforms/reference/
+16. Cloudflare IP ranges: https://www.cloudflare.com/ips/
+17. Cloudflare One connectivity options (what the origin sees behind `cloudflared`): https://developers.cloudflare.com/cloudflare-one/networks/connectivity-options/
+18. AWS ALB `X-Forwarded` headers: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/x-forwarded-headers.html
+19. AWS NLB target group attributes: https://docs.aws.amazon.com/elasticloadbalancing/latest/network/edit-target-group-attributes.html
 
 ---
 
 ## Audit Log (ISO 27001 / SOC 2)
 
-Structured authentication and mutation trail persisted to a dedicated `audit` BoltDB bucket. Events are buffered and flushed asynchronously so hot-path handlers never block on disk I/O. Queryable via admin-only `GET /v1/audit`.
+Trail of authentication, writes and every request to the [`dicom` module](DICOM.md#audit-trail), persisted to a dedicated `audit` BoltDB bucket. Events are buffered and flushed asynchronously so hot-path handlers never block on disk I/O. Queryable via admin-only `GET /v1/audit`.
 
 | Env Var | Default | Type | Description |
 |---------|---------|------|-------------|
 | `MDDB_AUDIT_ENABLED` | `false` | bool | Enable the audit log. When disabled, `AuditManager` is a no-op and `/v1/audit` returns 404. |
 | `MDDB_AUDIT_RETENTION_DAYS` | `90` | int | Retention window. A background trimmer runs every hour and deletes events older than the cutoff. |
 
-Query parameters on `GET /v1/audit`: `from` / `to` (RFC3339) or `fromNanos` / `toNanos`, `actor`, `action`, `result` (`ok`/`fail`), `limit` (default 100). Response shape: `{events: [...], count, dropped}` — `dropped` counts events lost when the in-memory buffer was full.
+Query parameters on `GET /v1/audit`: `from` / `to` (RFC3339) or `fromNanos` / `toNanos`, `actor`, `action`, `result` (`ok`/`fail`), `limit` (default 100). Response shape: `{events: [...], count, dropped}`, where `dropped` counts events lost because the in-memory buffer of 1024 events was full.
 
 ---
 
@@ -510,8 +510,8 @@ Query parameters on `GET /v1/audit`: `from` / `to` (RFC3339) or `fromNanos` / `t
 ### Model reranking (v2.19.8+, RAG-011)
 
 An optional reranking model orders a search's best candidates after
-retrieval — see [SEARCH.md](SEARCH.md#model-reranking-v2198). Nothing here is
-set by default, and with nothing set no search changes. A stored rerank
+retrieval; see [SEARCH.md](SEARCH.md#model-reranking-v2198). It is off by
+default. A stored rerank
 configuration (`POST /v1/embedding-configs` with `"kind": "rerank"`, made the
 default with `POST /v1/embedding-configs/set-default`) overrides these
 variables, as a stored embedding configuration does.
@@ -526,7 +526,7 @@ variables, as a stored embedding configuration does.
 | `MDDB_RERANK_MAX_CANDIDATES` | `50` | int | Most results one search sends to the model, and the default `candidates`; capped at 200 and at the server's result cap |
 | `MDDB_RERANK_CACHE_SIZE` | `4096` | int | (query, passage) scores remembered, one hour each; `0` turns the cache off |
 
-The request shape, as a fact about the code: `POST {url}/rerank` with
+MDDB sends `POST {url}/rerank` with
 `{"model", "query", "documents": [...], "top_n"}`, answered with a list of
 `{"index", "relevance_score"}` (or `"score"`) under `results`, under `data`,
 or as the whole body. Each call counts one call and its estimated tokens
@@ -569,7 +569,7 @@ unless the collection's own evaluation set measures hybrid better. The gRPC
 
 ## MCP Server Info
 
-Customize the MCP server profile returned in the `initialize` response. Useful for identifying your server to LLM clients.
+The server profile returned to MCP clients in the `initialize` response.
 
 | Env Var | Default | Type | Description |
 |---------|---------|------|-------------|
@@ -635,9 +635,9 @@ MDDB_GRPC_ADDR=:11024 \
 ./mddbd
 ```
 
-TLS is automatically disabled on UDS listeners (peer is authenticated by filesystem permissions; API keys / JWT still apply on top). Per-IP rate limits in SSE collapse to a single bucket on UDS — apply application-level rate limiting if you need to differentiate clients.
+TLS is automatically disabled on UDS listeners (peer is authenticated by filesystem permissions; API keys / JWT still apply on top). Per-IP rate limits in SSE collapse to a single bucket on UDS; apply application-level rate limiting if you need to differentiate clients.
 
-**Not available on Windows.** The security model above rests on the `0600` mode bits, and Windows cannot express them: `os.Chmod` there toggles the read-only attribute and nothing more. Windows 10 does support `AF_UNIX`, so the socket would bind and serve — with the access restriction silently absent. MDDB refuses the listener instead and says why. Use `tcp://127.0.0.1:<port>` on Windows.
+**Not available on Windows.** The security model above rests on the `0600` mode bits, and Windows cannot express them: `os.Chmod` there toggles the read-only attribute and nothing more. Windows 10 does support `AF_UNIX`, so the socket would bind and serve without the access restriction. MDDB refuses to open the listener and logs the reason. Use `tcp://127.0.0.1:<port>` on Windows.
 
 Clients with native UDS support:
 
@@ -654,13 +654,12 @@ Clients with native UDS support:
 ## Logging
 
 The operational log is structured. `text` is the readable default for a
-terminal; `json` emits one object per line — `time` (RFC 3339), `level`, `msg`
-and the event's own fields — which is what a collector wants, so the container
-image sets it. Severity lives in the `level` field, never in the message, so
-`level=error` is a filter rather than a regular expression over prose.
+terminal; `json` emits one object per line with `time` (RFC 3339), `level`, `msg`
+and the event's own fields, and is the default in the container image. Severity
+is always in the `level` field, so you can filter on `level=error`.
 
 This is separate from the **audit trail**, which has its own retention,
-RFC 5424 syslog export and SIEM webhooks — see
+RFC 5424 syslog export and SIEM webhooks; see
 [SECURITY.md](SECURITY.md) and the `MDDB_AUDIT_*` variables.
 
 | Env Var | Default | Type | Description |
@@ -831,18 +830,25 @@ When enabled, provides endpoints: `POST /v1/spell-suggest`, `POST /v1/spell-clea
 Settings of the `dicom` module, which is off by default: switch it on at
 `PUT /v1/features/dicom` or on the panel's Features page. The server reads
 them at start, also while the module is off, and refuses to start when one is
-invalid. The routes are described in [API.md](API.md#medical-imaging-v1dicom).
+invalid. How to import, mark, compare and have series described
+is in [DICOM.md](DICOM.md).
 
 | Env Var | Default | Type | Description |
 |---------|---------|------|-------------|
-| `MDDB_DICOM_PSEUDONYM_KEY` | `""` | string (secret) | Key that turns a patient ID into a subject ID, at least 32 bytes. The same key gives the same subject ID for every study of a patient, so keep it and do not change it. Without a key, each import must name the subject ID |
+| `MDDB_DICOM_PSEUDONYM_KEY` | `""` | string (secret) | Key that turns a patient ID into a subject ID, at least 32 bytes. The same key gives the same subject ID for every study of a patient, so keep it and do not change it: a stored study cannot be imported again under a new key. Without a key, each import must name the subject ID |
 | `MDDB_DICOM_KEEP_IDENTIFIERS` | `false` | bool | Store the patient's name, ID and birth date with the study |
-| `MDDB_DICOM_KEEP_DESCRIPTIONS` | `false` | bool | Store the free-text study and series descriptions, which can contain names |
-| `MDDB_DICOM_BURNED_IN` | `flagged` | string | Which images MCP clients get, by what the file says about text burned into the picture. `flagged`: refuse images marked as containing it, send a warning when the file does not say. `strict`: only images declared free of it. `allow`: every image, without a warning. The REST route always returns the image, with the state in its headers |
+| `MDDB_DICOM_MCP_IDENTIFIERS` | `false` | bool | Show the stored name, ID and birth date to MCP clients too. Otherwise MCP answers leave out `patientName`, `patientId` and `patientBirthDate`, an MCP call that filters, sorts or groups by one of them is refused, an MCP write cannot change them, and webhooks and automations made over MCP [do not send them](DICOM.md#identifiers-and-ai-clients). REST, gRPC and the panel are not affected |
+| `MDDB_DICOM_KEEP_DESCRIPTIONS` | `false` | bool | Store the free-text study and series descriptions, which can contain names. Switching this or `MDDB_DICOM_KEEP_IDENTIFIERS` off [takes effect for a stored study](DICOM.md#switching-a-keep-setting-off) when it is imported again |
+| `MDDB_DICOM_BURNED_IN` | `flagged` | string | Which images MCP clients get, by what the file says about text burned into the picture. `flagged`: refuse images marked as containing it, send a warning when the file does not say. `strict`: only images declared free of it. `allow`: every image, without this warning. Images whose file declares that the person can be recognized are refused by `flagged` and `strict` as well. Images of a head or a face carry their own warning under every setting. The REST route always returns the image, with the state in its headers |
 | `MDDB_DICOM_ALLOW_NO_AUTH` | `false` | bool | Serve the module on a server without authentication. Otherwise its routes and tools answer `403` until `MDDB_AUTH_ENABLED=true` |
-| `MDDB_DICOM_MAX_UPLOAD_BYTES` | `1073741824` (1 GiB) | int (bytes) | Largest DICOM file or ZIP archive accepted |
+| `MDDB_DICOM_MAX_UPLOAD_BYTES` | `1073741824` (1 GiB) | int (bytes) | Largest DICOM file or ZIP archive accepted. Uploads are written to the temporary directory of the server, which `TMPDIR` sets |
 | `MDDB_DICOM_MAX_SERIES_BYTES` | `1073741824` (1 GiB) | int (bytes) | Largest series, counted as decoded pixels |
-| `MDDB_DICOM_EMBED` | `false` | bool | Send imported study and series documents, and findings, to the embedding provider |
+| `MDDB_DICOM_EMBED` | `false` | bool | Let documents of the module (studies, series, findings, masks, descriptions and text made of DICOM files) go to the embedding provider, the reranking provider and the model behind `mddb-chat`. Applies also while the module is off. Pixels are never sent to these three |
+| `MDDB_DICOM_DESCRIBE` | `false` | bool | Let users with `write` permission send slices of a series as images to the describing model below (`POST /v1/dicom/describe`). Images of a patient then [leave the server](DICOM.md#what-leaves-the-server). Needs authentication, also with `MDDB_DICOM_ALLOW_NO_AUTH=true` |
+| `MDDB_DESCRIBE_API_URL` | `""` | string | Base URL of the describing model; MDDB posts to `{url}/chat/completions`. Validated like an embedding provider's URL: loopback needs no opt-in, any other private or reserved address needs `MDDB_OUTBOUND_ALLOW_PRIVATE` or `MDDB_OUTBOUND_ALLOWLIST`. This, the key and the model are all required, and no other provider's settings stand in for them. A stored default configuration of kind `describe` (`/v1/embedding-configs`) is used instead of these variables |
+| `MDDB_DESCRIBE_API_KEY` | `""` | string (secret) | Sent as `Authorization: Bearer <key>`. Never logged and never returned by the API |
+| `MDDB_DESCRIBE_MODEL` | `""` | string | Name of a model that accepts images |
+| `MDDB_DESCRIBE_TIMEOUT_MS` | `60000` | int | Limit on one call in milliseconds, at most 120000 |
 
 ## Chat Conversations (v2.19.0+)
 
@@ -887,8 +893,8 @@ collection and resource).
 Defaults for every tenant's request limits and vector RAM share
 ([MULTI_TENANCY.md](MULTI_TENANCY.md#tenant-limits-and-isolation-v2198)).
 A tenant's own `limits` (`PUT /v1/tenants/{id}`) override them; `-1` there
-lifts a default for that tenant. Every default is `0` — no limit — so a server
-that sets none behaves as before, and so does a user without a tenant.
+lifts a default for that tenant. Every default is `0`, which means no limit. Users without a tenant are not
+limited.
 
 | Env Var | Default | Type | Description |
 |---------|---------|------|-------------|
@@ -907,7 +913,7 @@ that sets none behaves as before, and so does a user without a tenant.
 
 ## Per-Collection Configuration
 
-Per-collection attributes are persisted via `PUT /v1/collection-config` (REST), `SetCollectionConfig` (gRPC), the `set_collection_config` MCP tool, or the Admin Panel — **not** via env vars.
+Per-collection attributes are persisted via `PUT /v1/collection-config` (REST), `SetCollectionConfig` (gRPC), the `set_collection_config` MCP tool, or the Admin Panel. They have no environment variables.
 
 | Field | Default | Type | Description |
 |-------|---------|------|-------------|
@@ -920,7 +926,7 @@ Per-collection attributes are persisted via `PUT /v1/collection-config` (REST), 
 | `storageBackend` | `"boltdb"` | string | `boltdb`, `memory`, or `s3` |
 | `quota` | none | object | `{maxDocuments, maxBytes, maxVectors, embeddingCallsPerDay, embeddingTokensPerDay}`, `0` = no limit. Omitted keeps the stored quota, `{}` removes it; changing it needs a global admin when auth is on. See [MULTI_TENANCY.md](MULTI_TENANCY.md#quotas) |
 
-**Example — set a 20-revision cap:**
+**Example: set a 20-revision cap**
 ```bash
 curl -X PUT http://localhost:11023/v1/collection-config \
   -H 'Content-Type: application/json' \
@@ -931,7 +937,7 @@ curl -X PUT http://localhost:11023/v1/collection-config \
 
 ## Curation Rules
 
-Curation is data, not configuration — rules live in a dedicated bolt bucket and are managed at runtime via `/v1/curation` (see [API.md](API.md) and [SEARCH.md](SEARCH.md)). No server-level flag controls the subsystem; it's always on and has zero overhead when no rules match an incoming query.
+Curation rules are stored in the database and managed at runtime via `/v1/curation` (see [API.md](API.md) and [SEARCH.md](SEARCH.md)). No environment variable controls them, and they cost nothing when no rule matches a query.
 
 ---
 

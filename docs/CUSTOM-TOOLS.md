@@ -11,7 +11,7 @@ Define website-specific MCP tools in YAML that simplify AI interactions with you
 
 ## Overview
 
-By default, `mddbd` exposes 120 built-in MCP tools (add_document, search_documents, semantic_search, hybrid_search, list_automation, etc.) with tool annotations per MCP 2025-11-25 and 2026-07-28. Custom tools let you create **domain-specific wrappers** with preconfigured defaults — so the AI sees `search_faq(query)` instead of `semantic_search(collection, query, topK, threshold, ...)`.
+By default, `mddbd` exposes 121 built-in MCP tools (add_document, search_documents, semantic_search, hybrid_search, list_automation, etc.) with tool annotations per MCP 2025-11-25 and 2026-07-28. Custom tools let you create **domain-specific wrappers** with preconfigured defaults — so the AI sees `search_faq(query)` instead of `semantic_search(collection, query, topK, threshold, ...)`.
 
 Custom tools are defined in a YAML file under the `custom_tools:` key. Point `mddbd` to the file via `MDDB_MCP_CONFIG=/path/to/config.yaml`. They are registered alongside built-in tools and work on all transports (stdio, Streamable HTTP, and legacy SSE).
 
@@ -111,8 +111,7 @@ All defaults are optional. Declared user parameters override most defaults — *
 
 A default the action does not take, such as `topK` on `full_text_search`, is
 refused when the configuration loads, and so is any key the configuration does
-not know, such as a misspelt `fragmnetSize`. Both used to be dropped
-without a word, leaving a tool that looked configured and was not.
+not know, such as a misspelt `fragmnetSize`.
 
 ### Cutting client token usage (`includeContent` + `fields`)
 

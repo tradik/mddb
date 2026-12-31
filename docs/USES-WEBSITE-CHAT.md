@@ -285,9 +285,9 @@ other formats and converts them to Markdown:
 for md_file in content/*.md; do
   curl -s -X POST http://localhost:11023/v1/upload \
     -H "Authorization: Bearer $TOKEN" \
-    -F "file=@$md_file" \
     -F "collection=docs" \
-    -F "lang=en_US"
+    -F "lang=en_US" \
+    -F "file=@$md_file"
   echo " -> $(basename "$md_file")"
 done
 ```

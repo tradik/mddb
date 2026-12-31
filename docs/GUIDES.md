@@ -85,7 +85,7 @@ Auto-embed documents on upload, retrieve passages via hybrid search, expose to L
 ```bash
 # 1. Upload: the PDF is converted to Markdown and embedded in the background
 curl -X POST http://localhost:11023/v1/upload \
-  -F "file=@docs.pdf" -F "collection=kb" -F "lang=en_US"
+  -F "collection=kb" -F "lang=en_US" -F "file=@docs.pdf"
 
 # 2. Hybrid search for RAG context: matching passages, not whole documents
 curl -X POST http://localhost:11023/v1/hybrid-search \

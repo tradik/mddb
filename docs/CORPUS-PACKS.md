@@ -9,8 +9,8 @@ status: publish
 
 An agent often needs knowledge that is not in its repository: a library's
 documentation, an RFC, a specification, reference code. Building that
-collection — ingest, embeddings, full-text index — gives the same result on
-every machine. A **corpus pack** lets it be built once and installed
+collection (ingest, embeddings, full-text index) gives the same result on
+every machine. A **corpus pack** is built once and installed
 anywhere, without re-embedding or reindexing.
 
 ```bash
@@ -40,10 +40,10 @@ A `.mddbpack` file is a zstd-compressed tar with two members, in this order:
 A pack of several collections has another layout; see
 [Several collections in one pack](#several-collections-in-one-pack).
 
-`collection.db` is exactly the file the [per-collection layout](STORAGE-LAYOUT.md)
+`collection.db` is the file the [per-collection layout](STORAGE-LAYOUT.md)
 keeps for a collection: every collection bucket, and only this collection's
-keys. Nothing from the server's own data — users, keys, automations,
-webhooks, other collections — is ever in a pack.
+keys. The server's own data (users, keys, automations, webhooks) and other
+collections are never in a pack.
 
 ### manifest.json
 
@@ -111,7 +111,7 @@ in read-only mode). The server never takes a path to read. A URL must be
 `https://`, and a redirect may not leave TLS. `--sha256` checks the whole pack
 file before anything is sent.
 
-A client that cannot upload a file — an MCP agent — names an `https://` URL
+A client that cannot upload a file, such as an MCP agent, names an `https://` URL
 instead, and the server downloads the pack itself (v2.19.0): the
 `corpus_install` MCP tool, or the `InstallCorpusPack` RPC with `url` in its
 first message. The same rules apply as in the CLI: https only, no redirect out
@@ -123,15 +123,15 @@ is refused past `MDDB_CORPUS_MAX_BYTES`.
 
 The server then, before anything changes:
 
-1. unpacks only `manifest.json` then `collection.db` — any other member, a
+1. unpacks only `manifest.json` then `collection.db`; any other member, a
    member out of order, or a `collection.db` over `MDDB_CORPUS_MAX_BYTES`
    (default 64 GiB) is refused;
 2. checks the manifest: format, name, licences, storage format;
 3. checks `collection.db` against the manifest's sha256;
 4. runs bbolt's integrity check on it, as a restore does;
 5. refuses it unless every bucket is a collection bucket and every key belongs
-   to the pack's collection — a pack that carried keys of another collection
-   would write into it — and it holds the documents the manifest counts.
+   to the pack's collection (a pack that carried keys of another collection
+   would write into it) and it holds the documents the manifest counts.
 
 Then the collection's config is written, read-only, and its data put in place,
 **without a restart**:
@@ -168,8 +168,8 @@ and `sources`; a collection without a licence is under the pack's. Naming
 both `collection` and `collections` is refused, and a pack of several
 collections needs a `name` of its own.
 
-**Layout (format 2).** Each collection keeps its own file, exactly as a
-format-1 pack keeps its one: `manifest.json`, then `collection-1.db` …
+**Layout (format 2).** Each collection keeps its own file, as in a
+format-1 pack: `manifest.json`, then `collection-1.db` …
 `collection-N.db`, in the order of the manifest's `collections`, each holding
 only its own collection's keys. The manifest's top-level `name`, `license`
 and `sources` describe the pack; each entry of `collections` records its
@@ -179,14 +179,14 @@ File names inside the pack are never taken from the manifest: the reader
 expects the i-th file to be called `collection-i.db`.
 
 **Installing.** Each collection is installed as the collection it was built
-from, read-only, under its own name — so a key used in two collections stays
+from, read-only, under its own name, so a key used in two collections stays
 two documents, one in each. Every file is checked first (checksum, integrity,
 only its own collection's keys, its document count), then every name: the
 install answers 409 when a pack of that name is installed or any of its
 collections already holds data, and nothing is installed. If attaching one
 collection fails, the ones already attached are removed. Each collection's
 config records the pack's `name`, `version`, its own `license` and
-`sources`, and — for a pack of several — `packLicense` and `collections`.
+`sources`, and, for a pack of several, `packLicense` and `collections`.
 `MDDB_CORPUS_MAX_BYTES` caps all the files of a pack together.
 
 **Removing.** `mddb-cli corpus remove handbook` removes every collection the
@@ -195,7 +195,8 @@ pack installed.
 **Compatibility.** A build of one collection without a licence or sources of
 its own still writes format 1, which every server reads. A
 server before 2.19.11 refuses a format-2 pack ("unsupported pack format 2");
-this one reads both.
+later ones read both. A pack that holds the pixels of
+[medical images](DICOM.md) needs a server of version 2.19.16 or later.
 
 ## Read-only collections
 
@@ -220,15 +221,15 @@ Reads, searches and the other collections are unaffected.
 ## Embedding model
 
 A pack's vectors are only comparable with queries embedded by the same
-model. When the server's provider differs — another model, other dimensions,
-or no provider at all — the pack is installed with **`vectorsDisabled`** and
+model. When the server's provider differs (another model, other dimensions,
+or no provider at all), the pack is installed with **`vectorsDisabled`** and
 the install answers with a warning:
 
 - its vectors are not loaded, at install or at a later start;
 - vector search finds nothing in the collection;
 - hybrid search answers from the full-text half.
 
-Nothing degrades silently: the warning is in the install's answer, in
+The warning is in the install's answer, in
 `mddb-cli corpus list` ("full text only") and in the collection's config.
 Configure the pack's model (`embedding` in the manifest) and reinstall to
 search its vectors.
@@ -240,14 +241,14 @@ documents, index entries, vectors, geo points, its file in the per-collection
 layout, and its config. It removes only packs; a collection written by hand is
 deleted with `/v1/delete-collection`. While a pack is installed, its name is
 taken: `/v1/delete-collection` on it answers 403 like any other write, and
-so does `DELETE /v1/collection-config` — the config is what keeps the pack
-read-only.
+so does `DELETE /v1/collection-config`, because the config is what keeps the
+pack read-only.
 
 ## Licences
 
 The manifest **must** carry the licence of the pack and of each source, and
-`build` refuses without `--license`. Pack only what may be redistributed —
-documentation under an open licence, your own code, public-domain texts — and
+`build` refuses without `--license`. Pack only what may be redistributed
+(documentation under an open licence, your own code, public-domain texts) and
 name the terms. An install refuses a pack without them.
 
 ## Pack or backup

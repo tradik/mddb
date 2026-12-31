@@ -9,7 +9,7 @@ status: publish
 
 ## Overview
 
-MDDB Panel is a modern, web-based admin interface for MDDB (Markdown Database). It provides a visual way to browse collections, view documents, filter by metadata, and manage your markdown database without using the command line.
+MDDB Panel is the web admin interface for MDDB (Markdown Database). Use it to browse collections, view and edit documents, filter by metadata, and manage the database without the command line.
 
 ## Features
 
@@ -17,18 +17,16 @@ MDDB Panel is a modern, web-based admin interface for MDDB (Markdown Database). 
 
 ![Panel sidebar with server statistics (documents, revisions, database size), the embedding provider and the list of collections with document counts](panel-server-stats.png)
 
-- Real-time database statistics
-- Total documents and revisions count
-- Database size monitoring
-- Collections overview
+- Total number of documents and revisions
+- Database size
+- List of collections
 
 ### 📁 Collection Browser
 
 ![Panel with the docs collection selected in the sidebar and its document list with metadata previews](panel-collection-browser.png)
 
 - List all collections with document counts
-- Quick collection switching
-- Visual collection organization
+- Click a collection to switch to it
 
 ### 📄 Document Management
 
@@ -36,25 +34,25 @@ MDDB Panel is a modern, web-based admin interface for MDDB (Markdown Database). 
 
 - Browse documents with metadata preview
 - View full document content
-- Display rich metadata
-- **Edit documents** - Modify content and metadata
-- **Markdown editor with live preview** - Split view with real-time rendering
+- Display metadata
+- Edit content and metadata
+- Markdown editor with a live preview in split view
 
   ![Edit Document dialog: metadata rows and the Markdown editor in split view, source on the left and the rendered preview on the right](panel-document-editor.png)
 
-- **Markdown toolbar** - Quick formatting (bold, italic, headings, lists, tables, etc.)
-- **Keyboard shortcuts** (2.19.7) - `Ctrl/Cmd+B`, `I`, `K` format, `Ctrl/Cmd+S` saves, `Tab` indents list items, `?` lists them all (see [Keyboard Shortcuts](#keyboard-shortcuts))
-- **Drafts** (2.19.7) - unsaved edits survive a reload, an expired session or a closed tab; saves never silently overwrite a newer server revision (see [Drafts and revision conflicts](#drafts-and-revision-conflicts))
-- **Collection spelling** (2.19.7) - an opt-in check of the editor text against the collection's spelling dictionary (see [Spelling against the collection dictionary](#spelling-against-the-collection-dictionary))
-- **Syntax highlighting** - Code blocks with 100+ language support
-- **Templates** - Pre-built templates for common document types, plus your
+- Toolbar for bold, italic, headings, lists, tables, etc.
+- Keyboard shortcuts (2.19.7): `Ctrl/Cmd+B`, `I`, `K` format, `Ctrl/Cmd+S` saves, `Tab` indents list items, `?` lists them all (see [Keyboard Shortcuts](#keyboard-shortcuts))
+- Drafts (2.19.7): unsaved edits survive a reload, an expired session or a closed tab, and a save does not silently overwrite a newer server revision (see [Drafts and revision conflicts](#drafts-and-revision-conflicts))
+- Collection spelling (2.19.7): an opt-in check of the editor text against the collection's spelling dictionary (see [Spelling against the collection dictionary](#spelling-against-the-collection-dictionary))
+- Syntax highlighting of code blocks in 100+ languages
+- Templates for common document types, plus your
   team's own templates kept in the `_templates` collection (2.19.7)
-- **Create new documents** - Add documents directly from UI
+- Create new documents
 - Copy markdown content to clipboard
 - View document revision information, with what each revision changed
   before you restore it (2.19.7)
-- **More** menu in the viewer (2.19.7): *Compare with…* another document,
-  *Download HTML*, *Print / PDF* and *Save as template* — see
+- *More* menu in the viewer (2.19.7): *Compare with…* another document,
+  *Download HTML*, *Print / PDF* and *Save as template*; see
   [Document viewer: compare, export, templates](#document-viewer-compare-export-templates-2197)
 
 ### Document viewer: compare, export, templates (2.19.7)
@@ -67,8 +65,7 @@ read "this revision → current". **Preview** shows the revision rendered as
 the viewer renders documents. *Restore this version* is next to both views,
 so you see what a restore undoes before you press it. Each changed line
 carries a `+`/`-` sign and a screen-reader word ("added", "removed"), and
-each metadata change says "added", "removed" or "changed", so nothing rests
-on colour alone. Very large documents (a differing middle part of more than
+each metadata change says "added", "removed" or "changed". Very large documents (a differing middle part of more than
 about 2,000 × 2,000 lines) are shown as the old part removed and the new
 part added, instead of a line-by-line match, so the page does not stall.
 
@@ -90,7 +87,7 @@ Content-Security-Policy that allows no scripts at all. The renderer that
 turns the page into a file is loaded on the first download only.
 
 **Print / PDF** opens the browser's print dialog with only the document on
-the page — no sidebar, header or buttons; choose "Save as PDF" there to get
+the page, without sidebar, header or buttons; choose "Save as PDF" there to get
 a PDF. The panel adds no PDF library; page size, margins and headers are the
 browser's print settings.
 
@@ -114,7 +111,7 @@ delete them in the `_templates` collection itself.
   `_templates`, saving one needs write permission. Without read permission
   the list offers only the built-in templates and says why; a refused save
   shows *Not permitted* with the grant it needs. If `_templates` does not
-  exist yet, the list simply has no custom templates.
+  exist yet, the list has no custom templates.
 - `_templates` is an ordinary collection name for the server's `/v1` API;
   only the optional Elasticsearch-compatible surface (`/es`) refuses index
   names starting with `_`, so templates are not reachable there.
@@ -133,8 +130,7 @@ delete them in the `_templates` collection itself.
 
 ![Vector search on the places collection with the metadata filter open and the category values landmark and museum selected](panel-metadata-filter.png)
 
-**Sort & filter** above a collection's document list (2.19.6; the controls
-existed but nothing showed them):
+**Sort & filter** above a collection's document list (2.19.6):
 
 - Filter documents by metadata fields, several at once (applied with
   *Apply filters*; the button shows how many are active)
@@ -164,12 +160,12 @@ existed but nothing showed them):
   (local or S3, retention) or a synced source (sitemap, URL list, S3 prefix);
   the log shows backup targets and sync counts. Since 2.19.0 a sync or
   backup rule has a **Run now** button (`POST /v1/automation/{id}/run`; it
-  shows the job id, or why the server refused — 409 while the previous run is
+  shows the job id, or why the server refused: 409 while the previous run is
   going; without `MDDB_CRONS=true` the server runs no scheduler, answers 503,
   and the panel says to set it) and its row shows the last result: status, the sync's added +,
   updated ~, unchanged =, deleted −, failed ✕ counts, and the error.
   Since 2.19.5 the source can be a **Git repository**: repository URL, ref
-  (a branch, a tag or `latest-release` — the forge's newest release, else
+  (a branch, a tag or `latest-release`, which is the forge's newest release or else
   the highest `v1.2.3` tag; empty follows the default branch), include and
   exclude globs one per line (as `mddb-cli autoindex`), the forge for a
   self-hosted host (the field appears only then), the token and webhook
@@ -207,8 +203,8 @@ existed but nothing showed them):
 - **Search advisor**: recommended summary mode, the share of documents with a
   summary, and *Matches by meaning: No* for the lexical provider.
 - **Model reranking** (2.19.8, RAG-011): the collection settings dialog has a
-  *Model reranking* group — *Default* (MDDB default: off / On for every search
-  / Off), *Candidates* and *Keep (topN)* — stored as `retrieval.rerank`; a
+  *Model reranking* group with *Default* (MDDB default: off / On for every search
+  / Off), *Candidates* and *Keep (topN)*, stored as `retrieval.rerank`; a
   search's own `rerank` block still wins. The Search Advisor shows the
   server's *Reranking model* and *Model reranking: on* when the collection's
   evaluation set measured a higher nDCG with it (*off* when it did not), and
@@ -217,27 +213,25 @@ existed but nothing showed them):
   `/v1/embedding-configs` with `kind: "rerank"`), not in the panel.
 
 - **Search surface, tracing and proxies** (Config and System pages):
-  from `GET /v1/config` — the Elasticsearch-compatible subset on or off with
+  from `GET /v1/config`, the Elasticsearch-compatible subset on or off with
   its `/es` prefix, the server's result cap (`MDDB_SEARCH_MAX_LIMIT`),
   OpenTelemetry export on or off with the collector's scheme and host, how
   many trusted proxies are configured (never their addresses), the client IP
   header and PROXY protocol.
 - **Quota usage** (collection settings): for a collection with a
-  quota, one bar per limit — *1,234 / 5,000 documents*, stored bytes,
-  vectors, and today's embedding calls and tokens — from the `usage` that
+  quota, one bar per limit (*1,234 / 5,000 documents*, stored bytes,
+  vectors, and today's embedding calls and tokens) from the `usage` that
   `GET /v1/collection-config` returns. Each bar is a `progressbar` whose
   `aria-valuetext` repeats the numbers; amber from 80%, red at the limit,
   and the state is also said in words.
 
   ![Collection settings with a quota: one bar per limit, documents at 86% in amber with Close to the limit, stored bytes and vectors in blue](panel-collection-quota.png)
 
-- **Accessibility fixes**: a document row and its delete button are
-  sibling buttons (a button nested in a button was invalid HTML and hid the
-  delete from screen readers); the create-user, create-group, edit-group and
-  add-permission fields are tied to their labels; Cancel on the vector,
-  hybrid and cross-collection search pages stops a search that replaced
-  another one (the replaced search used to empty the abort slot as it
-  settled).
+- **Accessibility**: a document row and its delete button are sibling
+  buttons, so screen readers announce both; the create-user, create-group,
+  edit-group and add-permission fields are tied to their labels.
+- **Cancel** on the vector, hybrid and cross-collection search pages stops
+  the running search.
 
 ### Server features the panel gained in 2.19.0
 
@@ -261,9 +255,8 @@ existed but nothing showed them):
   cut. *Recognised languages* lists `GET /v1/code-languages`.
   (v2.19.3) A *Definition file* field sends `path`; *Implementations* is an
   opt-in relation (it needs `mddb-cli autoindex --semantic`). Each answer
-  shows its precision as a labelled badge — "Precision: semantic", "mixed" or
-  "heuristic", with the language server when known — so the colour is never
-  the only cue (contrast above 7:1, WCAG 2.2). An ambiguous name lists its
+  shows its precision as a labelled badge ("Precision: semantic", "mixed" or
+  "heuristic", with the language server when known). An ambiguous name lists its
   candidates; choosing one asks again with its qualified name and file.
   Passages from facts say which definition they are `for`.
 
@@ -314,7 +307,7 @@ up a saved scenario without a restart.
 
 - **List**: every scenario the signed-in user may read (read permission on
   all of its collections), with an *off* badge on a disabled one.
-- **Editor**: name (fixed once saved — it is the key), description, enabled,
+- **Editor**: name (the key, fixed once saved), description, enabled,
   operator prompt, guardrails, allowed collections as a checklist of the
   server's collections (a stored name that is not a collection here, such as
   an alias, stays listed), the skills in prompt order (see below), off-topic behaviour with the redirect
@@ -323,16 +316,16 @@ up a saved scenario without a restart.
   as name/value rows (a value that reads as JSON is sent as JSON), max turns,
   token budget and messages per minute. Saving replaces the whole scenario.
 - **Composed prompt**: the system prompt as the server builds it
-  (`GET /v1/chat/scenarios/{name}/prompt`) for the saved scenario — operator
+  (`GET /v1/chat/scenarios/{name}/prompt`) for the saved scenario: operator
   prompt, guardrails, off-topic clause, skills, style clause, then each
-  allowed collection's response prompt — with its size in bytes and
+  allowed collection's response prompt. It comes with its size in bytes and
   approximate tokens (bytes ÷ 4), the server's warning past 75% of
   `MDDB_CHAT_PROMPT_MAX_BYTES`, and the skill names it skipped because no
   such skill is stored. It reloads after a save and on *Reload*.
 - **Access** (2.19.10): who can use the saved scenario. Links open the screens
-  that decide it — *Connect an MCP client* and *MCP API keys* (LLM
+  that decide it: *Connect an MCP client* and *MCP API keys* (LLM
   Connections, on the API Keys tab), *Users and permissions*, *Groups* and
-  *My API keys* — each only when the sidebar shows that page. Below them, a
+  *My API keys*, each only when the sidebar shows that page. Below them, a
   table from `GET /v1/chat/scenarios/{name}/access`: every user, *All
   collections* / *n of m collections* / *None*, and the rule that grants it
   (admin, own grant, own grant on "*", group …), users with all collections
@@ -345,7 +338,7 @@ up a saved scenario without a restart.
 - **MCP keys** (2.19.9): below the composed prompt, the MCP API keys bound to
   the saved scenario. *Create key* makes one bound to it and shows the key
   once; each key can be disabled or deleted. A bound key gives an MCP client
-  the scenario's limits — its allowed collections, read-only — and its
+  the scenario's limits (its allowed collections, read-only) and its
   composed prompt as the MCP instructions; while the scenario is disabled, or
   chat is off, the key's calls are refused
   ([MCP.md](MCP.md#scoped-keys-collections-read-only-a-chat-scenario-v2199)).
@@ -366,14 +359,13 @@ listed below.
 
 ### Features added in 2.19.0
 
-Every administrative endpoint of the server is now reachable from the panel.
 Destructive actions ask first in a dialog that names what is affected; a
 refused request (403) reads *Not permitted* and says which grant it needs.
 
 - **Agent Memory** page (Chat group): the sessions agents keep through
   `/v1/memory/*`, filtered by user and scenario; a session's history, *Add a
   message*, *Summarize*, *Start a session*, and a *Recall* box showing what
-  an agent gets back for a query. The API has no delete — sessions expire.
+  an agent gets back for a query. The API has no delete; sessions expire.
 
   ![Agent Memory page: the Recall box, the sessions table and one session's history of user and assistant messages](panel-agent-memory.png)
 
@@ -382,7 +374,7 @@ refused request (403) reads *Not permitted* and says which grant it needs.
   (confirmed) and *Validate a document*, a dry run of `/v1/validate`.
 - **Import** page: *Import from a URL* (`/v1/import-url`), *Import a
   Wikipedia dump* (`/v1/import-wiki`, .xml or .xml.bz2), and *Add documents
-  from JSON* — a JSON array or NDJSON, pasted or from a file — either at once
+  from JSON* (a JSON array or NDJSON, pasted or from a file), either at once
   (`/v1/add-batch`) or queued as a bulk ingest job. *Bulk import jobs* polls
   running jobs until they stop, lists each job's errors and cancels a pending
   one. The upload dialog links to this page.
@@ -393,7 +385,7 @@ refused request (403) reads *Not permitted* and says which grant it needs.
   ![Duplicates page on the places collection: groups of identical content and similar meaning, each document with Open and Delete](panel-duplicates.png)
 
 - **My Account** page (with authentication on): the signed-in identity from
-  `/v1/auth/me` — also named in the header — and the user's own API keys:
+  `/v1/auth/me`, also named in the header, and the user's own API keys:
   create with an optional expiry (the secret is shown once, with a copy
   button), list by hash, revoke (confirmed).
 - **Document list**: a checkbox per document and *Select all shown*; the
@@ -411,14 +403,14 @@ refused request (403) reads *Not permitted* and says which grant it needs.
 - **Collection maintenance and backups**: checksum (`/v1/checksum`, to
   compare replicas), export as NDJSON or ZIP (`/v1/export`) and *Truncate
   revisions* (confirmed); *Back up now* (`/v1/backup`) and *Restore* from a
-  backup file (`/v1/restore`, confirmed). They started on the System page and
+  backup file (`/v1/restore`, confirmed). They
   have their own pages since 2.19.11 (see below).
-- **Code Symbols**: *Code graph* (`/v1/code-graph`) — what depends on a file
+- **Code Symbols**: *Code graph* (`/v1/code-graph`) shows what depends on a file
   and what it depends on, 1–3 hops, with the justifying symbol and lines.
 - **Geo Search**: tools for area search by bounding box or GeoJSON polygon
   (`/v1/geo-within`, `/v1/geo-polygon`) on the same map, geohash encode and
   decode, and *Rebuild geo index* with optional postcode files
-  (`/v1/geo-reindex`). The collection list now shows names.
+  (`/v1/geo-reindex`).
 - **Temporal Analytics**: *Document Events* lists one document's create,
   update and access events in a date range (`/v1/temporal/query`).
 - **Spell Checker**: *Clean up text* applies the corrections
@@ -426,8 +418,8 @@ refused request (403) reads *Not permitted* and says which grant it needs.
 
 ### Chat skills (2.19.0)
 
-The Chat page has three tabs, *Scenarios*, *Skills* and *Log* ([below](#chat-conversation-log-2190)) (an ARIA tab list: the
-arrow keys, Home and End move between them). A skill is a block of
+The Chat page has three tabs, *Scenarios*, *Skills* and *Log* ([below](#chat-conversation-log-2190)). The
+arrow keys, Home and End move between them. A skill is a block of
 instructions in the `SKILL.md` format that scenarios attach
 (`/v1/chat/skills`, [API.md](API.md#chat-skills-v1chatskills)). Skills are
 part of system prompts, so the whole tab needs admin on `"*"`.
@@ -451,13 +443,12 @@ part of system prompts, so the whole tab needs admin on `"*"`.
 - **Delete**: asks first; the server refuses while a scenario uses the
   skill, and the refusal names them.
 - **In the scenario editor** the skills are an ordered list: add one of the
-  stored skills from a select, move it up or down, remove it — all buttons
-  with names such as "Move triage up". A name with no stored skill is marked
+  stored skills from a select, move it up or down, remove it. A name with no stored skill is marked
   *missing*. Without the right to list skills the attached names are kept and
   can still be ordered or removed.
 
 Diff lines carry a `+` or `-` sign and a screen-reader word besides their
-green or red background, so a change does not rest on colour alone.
+green or red background.
 
 ### External knowledge over MCP (2.19.0)
 
@@ -477,7 +468,7 @@ read-only tools the assistant may call next to its collections.
   unchecked. While the `chatExternalMcp` feature is off the test says so and
   points to the Features page.
 - **Why a tool is inactive**: each tool shows *Active* or the first switch
-  that hides it — the feature, the scenario, the server, or not allowed. The
+  that hides it: the feature, the scenario, the server, or not allowed. The
   composed-prompt preview shows the server's own verdict per server
   (`mcpServers` of `/prompt`), including a missing secret.
 - **Saving** a scenario with servers makes mddbd connect and check every
@@ -516,8 +507,8 @@ global administrator: the log holds every user's turns.
   100 000), with the same authorization as the page.
 - **Docs gaps** (a toggle next to *Turns*): the questions whose searches found
   nothing or scored below a threshold, grouped by normalised text, with the
-  count, how many found nothing, the last time asked and the scenarios —
-  what to document next. *Minimum count* and *Score threshold* narrow it.
+  count, how many found nothing, the last time asked and the scenarios.
+  *Minimum count* and *Score threshold* narrow it.
 
   ![Docs gaps view: questions whose searches found nothing, with how often they were asked, the last time and the scenario](panel-chat-docs-gaps.png)
 
@@ -563,15 +554,15 @@ and stores the typed key (or `mcp_…`) in the user profile.
 When MCP API keys are on, an *API key* field sits above the example. Empty,
 the examples carry the placeholder `mcp_…` and a *Create a key* link opens
 the *API Keys* tab; a key created there during the visit fills the field. The
-key is kept in the page's memory only — not in local storage, the store or
-the URL — and is gone when you leave the page; *Show key* reveals it. Against
+key is kept in the page's memory only, not in local storage, the store or
+the URL, and is gone when you leave the page; *Show key* reveals it. Against
 a server before 2.19.9, which does not report `apiKeyEnabled`, the field is
 shown as optional. *Copy* copies exactly the variant shown.
 
 The *API Keys* tab lists, creates, disables and deletes MCP API keys. With
 MCP API keys off (`apiKeyEnabled: false`) it shows the same notice as a
-scenario's *MCP keys* card — the server does not check MCP keys, set
-`MDDB_MCP_API_KEY_ENABLED=true` — and *Create Key* is disabled; a `warning`
+scenario's *MCP keys* card (the server does not check MCP keys, set
+`MDDB_MCP_API_KEY_ENABLED=true`) and *Create Key* is disabled; a `warning`
 returned with a new key is shown with it (2.19.10, #445).
 
 The **Open WebUI** tab starts with the External Knowledge Source steps
@@ -602,21 +593,21 @@ packs, classification, duplicates, images, webhooks, collection schemas,
 collection aliases, cross search, search tuning and full-text tuning, and
 (2.19.10, off by default, under Integrations) the web search, rerank and
 extraction endpoints Open WebUI can call ([OPENWEBUI.md](OPENWEBUI.md)).
-Documents, collections,
-full-text and vector search, auth and backups are always on and not listed.
+Model training and medical imaging are listed too and are off by default.
+Documents, collections, full-text and vector search, auth and backups are
+always on and not listed.
 
 ![Features page: modules grouped by category, each with its switch, description and default, and Turn on all / Turn off all buttons](panel-features.png)
 
 - **Plain texts (2.19.11)**: each card shows the module's short name and one
-  sentence on what switching it on gives you — the server's `title` and
-  `summary`. The **?** next to the name opens the technical detail: the
+  sentence on what switching it on gives you (the server's `title` and
+  `summary`). The **?** next to the name opens the technical detail: the
   route or environment variable (`description`), the setting name, whether a
   new server starts with it on or off, the modules it needs and a link to
   [FEATURES.md](FEATURES.md#optional-modules). An older server without
-  `title` and `summary` shows its `description` as before. No text on the
-  page names an issue or a ticket.
+  `title` and `summary` shows its `description` instead.
 - **Categories**: the modules sit under the same headings as their pages in
-  the menu — Collections, Search, Search Tuning, Chat, Integrations — and a
+  the menu (Collections, Search, Search Tuning, Chat, Integrations), and a
   module a newer server reports but the panel does not know yet appears
   under Other.
 - **Turn on all / Turn off all**: for every module at the top of the page,
@@ -640,13 +631,13 @@ full-text and vector search, auth and backups are always on and not listed.
   (Chat, Geo Search, Temporal Analytics, Spell Checker, Curation Rules,
   Automation, Code Symbols with its code graph, Retrieval Evaluation, Agent
   Memory, Duplicates, Webhooks, Collection Schemas, Collection Aliases,
-  Cross Search, Search Advisor and Vector Space, Synonyms and Stop Words); the viewer's *Classify* box goes with `classify`, and the
-  *Corpus Packs* page with `corpus`. A direct visit to such a
-  page shows "… is switched off" with a link to this page instead of a page
-  full of 404 errors.
+  Cross Search, Search Advisor and Vector Space, Synonyms and Stop Words); the viewer's *Classify* box goes with `classify`, the
+  *Corpus Packs* page with `corpus`, *Model Training* with `modelTraining` and
+  *Imaging* with `dicom`. A direct visit to such a
+  page shows "… is switched off" with a link to this page.
 - **Older servers**: while the list loads, and when it cannot be loaded
   (a server without `/v1/features`, a network error), every module counts as
-  on, so the panel behaves as it did before.
+  on.
 
 ### Model Training (2.19.11)
 
@@ -680,6 +671,131 @@ any profile the server refused), with a link to the
 No command, path or environment variable can be set on this page: trainers
 are configured on the server only ([MODEL-TRAINING.md](MODEL-TRAINING.md)).
 
+### Imaging
+
+**Collections → Imaging**, shown while the `dicom` module is on, opens the CT
+and X-ray studies of one subject ([DICOM.md](DICOM.md)). Enter the collection
+and the **Subject ID**, narrow by body part and modality if you like, and
+press **Show studies**. The page counts slices, rows and columns from 1, the
+API from 0.
+
+**Studies** lists the studies by date with their series. *Open study in viewer*
+opens the study's series with the most slices, and *Open in viewer* beside a
+series opens that one. **Findings** lists the findings stored under the series;
+*Show slice* opens the viewer there. Below them are *Import a mask*, *Compare
+dates* and *3D view*.
+
+**The viewer** covers the panel, and with *Full screen* the whole screen. *Close
+viewer* returns to the page. The series of all dates are on the left, the images
+in the middle, and the tools on the right. A series without stored images or
+with an unfinished import cannot be opened.
+
+A series opens in four panes: axial, coronal, sagittal and *3D surface*. A
+series of one image has only one pane, and the 3D pane needs a calibrated CT
+series. A crosshair marks the same place in the three planes, each line in the colour of
+the plane it stands for, and moving it in one pane moves the others. The line
+below the images gives its slice, row and column, its distance from the first
+voxel in mm, the slice position and the stored value there. The slider above an
+image moves through its plane, and the button beside it shows one plane alone.
+When a series has no coronal or sagittal images, those panes give the
+[reason](DICOM-API.md#coronal-and-sagittal-images).
+
+Every plane is shown in the usual reading layout, whatever way the scan is
+stored: the patient's right is on the left of the picture, with anterior (axial)
+or the head (coronal, sagittal) at the top; sagittal images have anterior on the
+left. Letters at the edges name the sides: R, L, A, P, H and F for right, left,
+anterior, posterior, head and feet. A series scanned at an angle, or without a
+stated orientation, is shown as stored, without side letters and with a note.
+A warning above the images appears when a picture may contain a name, or shows
+a head or a face.
+
+A drag with the mouse or a finger does what the chosen tool says. The wheel
+moves through the plane under the pointer, and Ctrl with the wheel zooms.
+*Reset* puts zoom, picture position and window back. The keys work while an
+image has the focus, and the **?** in the toolbar lists them:
+
+| Keys | Action |
+|---|---|
+| Right or Up, Left or Down | One position on, one back |
+| Page Up, Page Down | Ten positions on, ten back |
+| Home, End | First and last position |
+| `C`, `S`, `W`, `Z`, `P` | Choose the tool: *Crosshair*, *Scroll*, *Window*, *Zoom* or *Pan* |
+| `+`, `-` | Zoom |
+| Shift with an arrow key | Move the picture |
+| `0` | Fit the picture again |
+| `M` | Show only this plane, or all of them |
+| Enter | Set a point for a mask, while the *Masks* tab is open |
+
+**Two dates.** *Side by side* under a series in the list puts it beside the open
+one. Both show the same plane, which the toolbar chooses. While *Move together*
+is on, moving in one moves the other, and the toolbar says by which rule:
+
+- *Slice position in millimetres*, when the two series share a frame of
+  reference, orientation, pixel spacing and image size, have evenly spaced
+  slices with known positions, and cover a common part of the body.
+- *Share of the scanned range*, in every other case. Half of one scan is shown
+  with half of the other, so the same place in the body can lie elsewhere.
+
+Without *Move together* each series moves on its own. The tools on the right
+work on the first series.
+
+**The tabs on the right:**
+
+- *Window*: presets for soft tissue, lung, bone and brain, the window stored
+  with the series, and fields for centre and width.
+- *Measure*: statistics and the volume per range of values, for a range of
+  slices.
+- *Masks*: marks a structure in a calibrated CT series and lists the masks, as
+  described below.
+- *Compare*: the comparison of dates that is also on the page.
+- *Descriptions*: texts a language model wrote about images of the series, as
+  described below.
+
+**Marking a structure.** Open *Masks*, put the crosshair inside the structure in
+any plane, and press **Segment from this point** or Enter. Give a *Label* and
+the values that belong to the region: *Close to the value at the points* with a
+tolerance (30 HU by default), or *From a lowest to a highest value*. *Opening
+radius, voxels* cuts thin bridges to neighbours, and *Only in some slices*
+limits the region. **Create mask** stores the result and draws its outline. If
+the region runs into its surroundings, the panel says that it is not bounded and
+stores nothing. [DICOM.md](DICOM.md#marking-a-structure) explains how to choose
+the values.
+
+*Masks of this series* lists the masks with *Show outline*, *Measure in mask*,
+*Build 3D view of mask* and *Delete*. Side by side, the second series shows its
+own mask of the same label. A mask marked *Out of date* was made before the
+series changed and can only be deleted.
+
+**Descriptions.** *Generate description* sends slices of the series **as images
+to the model provider** set up on the server and stores the text under the
+series. Choose slices spread over the series (8 by default, 16 at most) or the
+one on screen, the language, and what to look at. That field is sent as typed,
+so enter no names, numbers or dates of a patient. For a series that shows a head
+or a face the panel asks again before the images go. Each text is labelled as
+written by a language model, a draft for review by a qualified person and not a
+diagnosis, and shows the slices, the window, the model and the time. It is
+marked when the series changed afterwards, and when left and right in it are not
+reliable. *Delete* removes one. While the server is not
+[set up for descriptions](DICOM.md#switching-it-on), the tab lists the stored
+ones only.
+
+**Import a mask** stores masks from a label volume made by another program:
+choose the series, name the label of each value, choose the file and press
+*Import mask* ([file layout](DICOM.md#importing-a-mask)).
+
+**Compare dates** compares 2 to 64 series with a baseline and marks changes
+above a percentage you set (20 by default). *What to compare* switches between
+*Whole series* and *A labelled structure*, which follows the masks with the
+*Mask label* you choose.
+
+**3D view** draws the surface around a range of Hounsfield units for up to
+four dates; the *3D surface* pane of the viewer does it for the open series, and
+for a mask on all dates. Drag to turn, hold Shift to move, scroll or pinch to
+zoom; the arrow keys, `+`, `-` and `0` (reset) do the same. *Centre models*
+changes only what is drawn. A notice appears before the model of a head or a
+face, because it can identify the person. The view needs WebGL 2 and a
+calibrated CT series.
+
 ### Tenants: quotas, request limits and usage (2.19.8)
 
 "Tenants" in the menu's Security group shows what each tenant uses and what
@@ -689,8 +805,8 @@ request limits cap how fast and how many at once its users and API keys may
 call the server.
 
 - **The list** (`GET /v1/tenants`, global admin): every tenant that has a
-  configuration or a user, with its documents, stored bytes and collections —
-  "9 of 10 (90%)" where the tenant quota sets a limit — the jobs it has
+  configuration or a user, with its documents, stored bytes and collections
+  ("9 of 10 (90%)" where the tenant quota sets a limit), the jobs it has
   waiting in the indexing and embedding queues, the searches, writes and
   reindexes it has running, and the requests and writes refused since the
   server started.
@@ -710,8 +826,8 @@ call the server.
   tenant. The vector RAM share is a fraction from 0 to 1. Values are checked
   before anything is sent. *Remove its quota and limits*
   (`DELETE /v1/tenants/{id}`) leaves the tenant with the server defaults only.
-- **A tenant's own admin** — a tenant user with read on every collection of
-  the tenant (`"*"`) — is refused the list; the page then shows that tenant's
+- **A tenant's own admin** (a tenant user with read on every collection of
+  the tenant, `"*"`) is refused the list; the page then shows that tenant's
   report (`GET /v1/tenants/{id}/usage`), read-only. Any other user is told why
   there is nothing to show.
 - Usage is read when the page opens and on *Reload*; it is not polled.
@@ -722,11 +838,11 @@ The sidebar menu is grouped. Each group is a disclosure button
 (`aria-expanded`, `aria-controls`) that folds its pages; which groups are
 folded is remembered in the browser's `localStorage` (`mddb.nav.collapsed`)
 and, where storage is blocked, for the length of the visit. All groups start
-open, so a first visit shows the same pages as before.
+open.
 
 | Group | Pages |
 |---|---|
-| Collections | Import, Collection Maintenance, Collection Aliases, Collection Schemas, Embedding Models, Duplicates, Temporal Analytics |
+| Collections | Corpus Packs, Model Training, Import, Collection Maintenance, Collection Aliases, Collection Schemas, Embedding Models, Duplicates, Temporal Analytics, Imaging |
 | Search | Vector Search, Cross Search, Geo Search, Code Symbols |
 | Search Tuning | Search Advisor, Retrieval Evaluation, Synonyms, Stop Words, Curation Rules, Spell Checker, Vector Space |
 | Chat | Chat, Agent Memory, LLM Connections |
@@ -748,26 +864,20 @@ report hides nothing.
 
   ![Sidebar menu filtered by the text ch: only the matching pages remain, under their open groups](panel-menu-search.png)
 
-- **Every group folds**, the one of the page on screen too (2.19.2; before,
-  System could not be folded on the default page, System Info). Reaching a
+- **Every group folds**, the one of the page on screen too (2.19.2). Reaching a
   page in a folded group from elsewhere unfolds that group; a fold is kept
   across reloads.
-- **Empty groups go**: a group whose pages are all hidden — by a module
-  switched off, no authentication or no replication — is not shown.
+- **Empty groups** are not shown: a group disappears when all its pages are
+  hidden by a module switched off, no authentication or no replication.
 - The placement lives in one data file, `src/lib/nav-groups.js`; the sidebar
   renders from it.
-- **A page sits next to what it acts on (2.19.11)**: the Collections group
-  comes first, right under the sidebar's collection list; the search tuning
-  pages have their own group instead of filling the Search group. The
-  sidebar shows the collection list, then the menu, then the server figures
-  (documents, revisions, size, embeddings), so the menu is reached without
-  scrolling past the figures.
+- **Order (2.19.11)**: the sidebar shows the collection list, then the menu
+  with the Collections group first, then the server figures (documents,
+  revisions, size, embeddings).
 
 ### Backup & Restore and Collection Maintenance (2.19.11)
 
-Two things people need regularly used to be cards at the bottom of System
-Info. Each now has its own page, next to what it acts on; System Info keeps
-a line linking to both.
+Two pages, both linked from System Info.
 
 **Backup & Restore** (System group: it acts on the whole server):
 
@@ -802,7 +912,7 @@ a line linking to both.
   Automation page, where rules are made and changed.
 - A server before 2.19.11 cannot list its backup files. The page then shows
   the scheduled runs and the backups taken on the page, without sizes or
-  downloads, as it did before, and says so behind the list's **?**.
+  downloads, and says so behind the list's **?**.
 - The server has no call that deletes a backup file; scheduled backups keep
   their newest ones through their `keep`.
 - Backups need admin on "*". A signed-in account without it reads why, and
@@ -819,8 +929,8 @@ a line linking to both.
   it; the endpoint and the permission it needs sit behind its **?**.
 - *Truncate revisions* is off for a read-only collection, which refuses
   writes.
-- *Indexing status* (`GET /v1/indexing-status`), whether what was written is
-  searchable yet, moved here from System Info too.
+- *Indexing status* (`GET /v1/indexing-status`) shows whether what was written
+  is searchable yet.
 
 ### One scroll (2.19.11)
 
@@ -833,16 +943,7 @@ scrolls. Inside it:
 - wide content (a table, a code block) scrolls sideways inside its own box,
   never the page.
 
-Before 2.19.11 `<body>` was a flex box at least `100vh` high around a
-`100dvh` shell. Where `100vh` is taller than the visible window (a phone or
-tablet browser with a collapsing address bar), and where the header's
-minimum width pushed the page wider than a narrow window, the document
-scrolled as well: a second scrollbar beside the page's and a band of page
-background below the panel. Pages without a scroller of their own (Client
-Settings) were cut off at the bottom. `src/layout.test.js` keeps the rules;
-the result was measured in headless Chromium at 390, 768 and 1440 pixels
-wide on every page of the menu: the document's scroll height equals the
-window's, and no page scrolls the document sideways.
+`src/layout.test.js` checks these rules.
 
 On a phone (below 768 pixels) the header wraps to a second line, the
 sidebar opens over the page instead of squeezing it, and it folds away when
@@ -850,8 +951,7 @@ a page or a collection is picked.
 
 ### Help popovers (2.19.11)
 
-Texts on a page are short and plain; the technical detail behind them sits
-behind a **?** button (`src/components/HelpPopover.jsx`, the panel's one help
+The technical detail behind a page's short texts opens from a **?** button (`src/components/HelpPopover.jsx`, the panel's one help
 control). It is a disclosure: the button has `aria-expanded` and
 `aria-controls`, Tab reaches the links inside, Escape closes it and returns
 focus to the button, and a click outside or focus leaving it closes it. On a
@@ -861,7 +961,7 @@ meet WCAG 2.2 AA in both themes.
 
 ### Dark mode (2.19.7)
 
-The header has a three-way switch — **light**, **dark** and **system** (the
+The header has a three-way switch: **light**, **dark** and **system** (the
 operating system's setting, the default). The choice is kept in the
 browser's `localStorage` (`mddb.theme`); where storage is blocked the panel
 follows the system and forgets the choice on reload. A small script in
@@ -882,9 +982,9 @@ changes.
 
 ### Colours and contrast
 
-Components do not name palette steps; they use colour tokens defined once in
-`src/index.css` — `bg-surface`, `text-fg-muted`, `border-line`,
-`bg-warning-soft`, `text-danger`… The `:root.dark` block there gives every
+Components use colour tokens defined once in `src/index.css`, such as
+`bg-surface`, `text-fg-muted`, `border-line`, `bg-warning-soft` and
+`text-danger`. The `:root.dark` block there gives every
 token its dark value, so a component needs no `dark:` pair of its own (the
 storage bars are the one exception). `src/theme-contrast.test.js` measures
 every pair below from the CSS and fails the build when one drops under WCAG
@@ -938,11 +1038,10 @@ Colour never carries a state alone: every bar has its numbers as text, near
 or over a limit a sentence says so, and diff lines carry `+`/`-` signs.
 
 ### 🎨 Modern UI
-- Clean, responsive design
+- Responsive layout that also works on phones
 - TailwindCSS styling
 - Lucide React icons
-- Smooth animations and transitions
-- Mobile-friendly interface
+- Animated transitions
 
 ## Quick Start
 
@@ -962,20 +1061,11 @@ cd services/mddb-panel
 npm install
 ```
 
-Or use Makefile:
-
-```bash
-make panel-install
-```
-
 ### Development
 
 ```bash
 # Start development server
 npm run dev
-
-# Or use Makefile
-make panel-dev
 ```
 
 Access the panel at http://localhost:3000
@@ -988,9 +1078,6 @@ npm run build
 
 # Start production server (with reverse proxy to mddbd)
 npm start
-
-# Or use Makefile
-make panel-build
 ```
 
 ## Panel Modes
@@ -1034,7 +1121,7 @@ External mode is recommended when:
 
 ### Using Docker Compose
 
-The easiest way to run MDDB Panel with the server:
+To run the panel together with the server:
 
 ```bash
 # Start both server and panel
@@ -1047,9 +1134,8 @@ docker-compose up -d
 ### Standalone Docker
 
 ```bash
-# Build image
-cd services/mddb-panel
-docker build -t mddb-panel .
+# Build image, from the root of the repository
+docker build -f services/mddb-panel/Dockerfile -t mddb-panel .
 
 # Run container
 docker run -d \
@@ -1079,11 +1165,11 @@ Both development and production servers proxy `/v1/*` requests to mddbd:
 
 ### Browsing Collections
 
-1. **View Server Stats**: The sidebar shows real-time statistics including total documents, revisions, and database size.
+1. The sidebar shows the total number of documents and revisions and the database size.
 
-2. **Select Collection**: Click on any collection in the sidebar to view its documents.
+2. Click a collection in the sidebar to view its documents.
 
-3. **View Document Count**: Each collection shows the number of documents it contains.
+3. Each collection shows the number of documents it contains.
 
 ### Corpus packs
 
@@ -1100,7 +1186,7 @@ menu's Collections group, beside the collections (2.19.11). Ways in:
 
 The page has three parts:
 
-- **Installed packs**: one row per pack — name, version, licence,
+- **Installed packs**: one row per pack: name, version, licence,
   description, documents, size, read-only state, the MDDB release that made
   it, when it was installed and where its documents came from. A pack of
   several collections lists them, each linking to its documents. *Download*
@@ -1110,8 +1196,8 @@ The page has three parts:
   megabytes to `POST /v1/corpus/inspect`, and the page shows the pack's name,
   version, licence, documents and the collections it installs as before the
   whole file is uploaded. A file that is not a pack, a pack without a
-  licence, and a name already used on the server are each explained in plain
-  words, with the server's own words below; *Install* stays off until the
+  licence, and a name already used on the server are each explained,
+  with the server's own message below; *Install* stays off until the
   pack can be installed.
 - **Create a pack**: tick one collection or several, give the licence
   (required: a pack is meant to be shared, and servers refuse one without a
@@ -1149,22 +1235,22 @@ those parts are hidden from anyone else.
 
 ### Filtering Documents
 
-1. **Open Filters**: Click the "Filters" button in the toolbar.
+1. **Open Filters**: Click *Sort & filter* above the document list.
 
 2. **Add Metadata Filters**:
    - Enter filter key (e.g., "author")
    - Enter filter value (e.g., "John Doe")
-   - Click "Add Filter"
+   - Click *Add filter*
 
 3. **Configure Sort**:
    - Choose sort field (Added Date, Updated Date, Key)
    - Select order (Ascending/Descending)
 
-4. **Set Limit**: Specify maximum number of documents to display (1-1000).
+4. **Set the page size**: *Per page* takes 1 to 1000 documents.
 
-5. **Apply**: Click "Apply Filters" to update the document list.
+5. **Apply**: Click *Apply filters* to update the document list.
 
-6. **Clear**: Use "Clear All" to remove all filters.
+6. **Clear**: *Clear filters* removes all filters.
 
 ### Editing Documents
 
@@ -1176,7 +1262,7 @@ those parts are hidden from anyone else.
    - **Edit Mode**: Write markdown in the editor
    - **Preview Mode**: See rendered markdown with syntax highlighting
    - **Split Mode**: Edit and preview side-by-side (default)
-   - **Fullscreen**: Toggle fullscreen for better focus; `Esc` leaves it
+   - **Fullscreen**: Toggle fullscreen; `Esc` leaves it
    - **Toolbar**: Quick formatting buttons (each tooltip names its shortcut, if it has one)
      - Headings (H1, H2, H3)
      - Bold, Italic, Strikethrough
@@ -1212,7 +1298,7 @@ reloading the page asks for confirmation first.
 
 - **Key**: `draft:<panel host>:<collection>:<key>:<lang>`. A draft holds the
   Markdown, the metadata, the revision the edit started from and the time it
-  was saved — never a token or any other credential. When the browser blocks
+  was saved. It never holds a token or any other credential. When the browser blocks
   storage (private mode, quota, policy) no drafts are kept and nothing fails.
 - **Opening a document** with a draft that differs from it shows *This
   document has an unsaved draft from …* above the metadata, with *Open in
@@ -1225,7 +1311,7 @@ reloading the page asks for confirmation first.
 - **Going back** to the stored text and metadata removes the draft; a
   successful save removes it as well.
 - **Saving is conditional**: the editor sends `expectedRevision` (the revision
-  the edit — or the restored draft — started from) with `POST /v1/add`. If
+  the edit, or the restored draft, started from) with `POST /v1/add`. If
   someone saved the document in the meantime the server answers `409` and the
   editor shows *Not saved: the document changed on the server* with both
   revisions; your text stays in the editor and in the draft. *Save my version
@@ -1238,11 +1324,9 @@ The editor's browser spellcheck works as before. Below the editor, *Check
 spelling against the collection dictionary* (off by default, not remembered)
 checks the text with the server's spell index (`POST /v1/spell-suggest`):
 
-- The panel sends a plain list of words — prose only: fenced and inline code,
+- The panel sends a plain list of words from the prose: fenced and inline code,
   link targets, HTML tags, URLs and e-mail addresses are left out, and words
-  shorter than three letters are skipped as the server skips them. The server
-  splits its text on whitespace only, so a word sent with punctuation would
-  come back as a misspelling of itself; sending words avoids that.
+  shorter than three letters are skipped as the server skips them.
 - A request goes 1.5 s after typing pauses and carries only words not checked
   before (at most 200; a longer text is checked over several requests). The
   answers are kept per collection and language while the editor is open.
@@ -1300,17 +1384,15 @@ clears *Search the menu*.
 
 ### Tech Stack
 
-- **React 19.1** - Modern UI framework with latest features
-- **Vite 6** - Fast build tool and dev server
-- **TailwindCSS 4** - Utility-first CSS framework
-- **Zustand 5** - Lightweight state management
-- **Lucide React 0.544** - Beautiful icon library
-- **date-fns 4** - Modern date utility library
-- **react-markdown 10** - Markdown rendering component
-- **remark-gfm 4** - GitHub Flavored Markdown support
-- **rehype-raw/sanitize** - Safe HTML rendering
-- **react-syntax-highlighter** - Code syntax highlighting
-- **prismjs** - Syntax highlighting engine (100+ languages)
+- React 19
+- Vite 8: build tool and dev server
+- TailwindCSS 4
+- Zustand 5: state management
+- Lucide React 1: icons
+- date-fns 4: dates
+- react-markdown 10 with remark-gfm 4: GitHub Flavored Markdown
+- rehype-raw/sanitize: sanitized HTML in Markdown
+- react-syntax-highlighter with prismjs: code highlighting (100+ languages)
 
 ### Project Structure
 
@@ -1355,7 +1437,7 @@ services/mddb-panel/
 │   │   ├── ChatScenarioLlmFields.jsx   # Model, extra request body, limits
 │   │   ├── ChatScenarioPreview.jsx     # Composed prompt, its size, and the "Try it" placeholder
 │   │   ├── ChatScenarioList.jsx        # The stored scenarios
-│   │   ├── ChatTabs.jsx                # Scenarios / Skills tabs
+│   │   ├── ChatTabs.jsx                # Scenarios / Skills / Log tabs
 │   │   ├── ChatSkillPicker.jsx         # A scenario's skills, in order
 │   │   ├── ChatSkillsPanel.jsx         # Chat skills: list, write, import, update, delete
 │   │   ├── ChatSkillList.jsx           # The stored skills
@@ -1374,6 +1456,8 @@ services/mddb-panel/
 │   │   ├── ChatLogFilters.jsx          # Its filters
 │   │   ├── ChatLogRow.jsx              # One turn, expandable
 │   │   ├── ChatGaps.jsx                # Docs gaps
+│   │   ├── ImagingPage.jsx             # Imaging page (2.19.16)
+│   │   ├── ImagingViewer.jsx           # Its viewer; the other Imaging*.jsx are parts of both
 │   │   └── FilterPanel.jsx      # Sort & filter of the document list
 │   ├── lib/
 │   │   ├── mddb-client.js       # API client
@@ -1479,7 +1563,7 @@ Get a specific document:
 The panel uses Tailwind CSS 4, configured in `src/index.css` (there is no
 `tailwind.config.js`). Colours are tokens in its `@theme` block, with their
 dark values in the `:root.dark` block below it; change both, then run the
-tests — `src/theme-contrast.test.js` checks every pair against WCAG 2.2 AA.
+tests: `src/theme-contrast.test.js` checks every pair against WCAG 2.2 AA.
 See [Colours and contrast](#colours-and-contrast).
 
 ### Components
@@ -1500,21 +1584,13 @@ Extend the API client in `src/lib/mddb-client.js` to add new endpoints or functi
 
 ### Optimization Features
 
-- **Code Splitting** - Vite automatically splits code for faster loading
-- **Tree Shaking** - Unused code is removed in production builds
-- **Minification** - JavaScript and CSS are minified
-- **Compression** - Gzip compression for smaller bundle sizes
-- **Lazy Loading** - Components load on demand
-- **Memoization** - React components use proper memoization
+- Vite splits the code; the Imaging page, the 3D view and the HTML export load on demand
+- Production builds drop unused code and minify JavaScript and CSS
 
 ### Build Optimization
 
 ```bash
-# Production build with optimizations
 npm run build
-
-# Analyze bundle size
-npm run build -- --mode analyze
 ```
 
 ## Troubleshooting
@@ -1536,7 +1612,7 @@ npm install
 
 **Solution**:
 1. Ensure MDDB server is running on port 11023
-2. Check `VITE_MDDB_SERVER` environment variable
+2. Check the `MDDB_SERVER` environment variable of the panel
 3. Verify proxy configuration in `vite.config.js`
 
 ### Build fails
@@ -1562,7 +1638,7 @@ npm run build
 **Issue**: Filters don't affect document list
 
 **Solution**:
-1. Click "Apply Filters" after adding filters
+1. Click *Apply filters* after adding filters
 2. Check browser console for errors
 3. Verify MDDB server supports the filter fields
 
@@ -1577,18 +1653,16 @@ npm run build
 
 ### Production Deployment
 
-1. **Use HTTPS**: Always deploy with HTTPS in production
-2. **Environment Variables**: Never commit `.env` files
-3. **API Authentication**: Consider adding authentication to MDDB server
-4. **CORS**: Configure CORS properly on MDDB server
-5. **Content Security Policy**: Add CSP headers
+1. Serve the panel over HTTPS
+2. Never commit `.env` files
+3. Turn on authentication on the MDDB server (`MDDB_AUTH_ENABLED=true`)
+4. List the allowed origins on the MDDB server (`MDDB_CORS_ORIGINS`)
+5. Add Content Security Policy headers
 
 ### Best Practices
 
 - Keep dependencies updated
 - Use environment variables for configuration
-- Enable HTTPS for production
-- Implement proper error handling
 - Monitor server logs
 
 ## Contributing
@@ -1598,7 +1672,7 @@ npm run build
 1. Fork the repository
 2. Create a feature branch
 3. Make your changes
-4. Test thoroughly
+4. Run the tests
 5. Submit a pull request
 
 ### Code Style

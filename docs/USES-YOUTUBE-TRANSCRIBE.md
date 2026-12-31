@@ -172,9 +172,9 @@ done
 ```bash
 for md_file in transcripts_md/*.md; do
   curl -s -X POST http://localhost:11023/v1/upload \
-    -F "file=@$md_file" \
     -F "collection=youtube" \
-    -F "lang=en_US"
+    -F "lang=en_US" \
+    -F "file=@$md_file"
   echo " -> $(basename "$md_file")"
 done
 ```

@@ -70,6 +70,11 @@ info:
 
     See authentication endpoints below for user management, groups, and permissions.
 
+    With authentication on, the permission is checked on every collection a request
+    names, in the query string and in the body. On an operation that takes the
+    collection from the body, a body that is not a single JSON object is refused
+    with `400`.
+
   version: "2.19.15"
   contact:
     name: MDDB Team
@@ -177,7 +182,7 @@ tags:
     description: Training datasets from collections and runs of the operator's trainer commands (module modelTraining, admin)
   - name: Medical Imaging
     description: Imported CT and X-ray studies - timeline, slice images, measurements,
-      comparison across dates and 3D surfaces. Feature module `dicom`, off by default.
+      masks, comparison across dates and 3D surfaces. Feature module `dicom`, off by default.
   - name: Features
     description: Module switches (v2.19.0+, GO-049) — optional modules such as
       chat, geo or temporal an administrator turns on and off; a disabled
@@ -534,10 +539,14 @@ paths:
             expectedRevision did not match, or (v2.19.6, #423) ifAbsent was set
             and the document exists — then expectedRevision is empty and
             currentRevision is the existing document's. Nothing was written.
+            (v2.19.16+) Or, with `error` alone, the write changes metadata the
+            imaging module owns: see the response ImagingMetadataOwned.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/RevisionConflict"
+                oneOf:
+                  - $ref: "#/components/schemas/RevisionConflict"
+                  - $ref: "#/components/schemas/ErrorResponse"
         "421": { $ref: "#/components/responses/NotLeader" }
         "507": { $ref: "#/components/responses/InsufficientStorage" }
         "400":
@@ -582,6 +591,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "409": { $ref: "#/components/responses/ImagingMetadataOwned" }
         "403":
           description: Read-only mode
           content:
@@ -603,6 +613,9 @@ paths:
         Jobs are processed by a single background worker in FIFO order.
         Payloads are kept in memory — if the server restarts mid-job, the
         status record is flipped to `failed` on the next start.
+
+        (v2.19.16+) A document whose metadata the imaging module owns fails
+        with the message of the response ImagingMetadataOwned.
       operationId: submitBulkIngestJob
       requestBody:
         required: true
@@ -760,6 +773,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "409": { $ref: "#/components/responses/ImagingMetadataOwned" }
         "403":
           description: Read-only mode
           content:
@@ -792,6 +806,25 @@ paths:
         so a PDF named `.txt` is converted as a PDF; binary content no
         converter recognises is refused. Every converted document carries
         `meta.conversionConfidence` (0-1) and `meta.conversionWarnings`.
+
+        (v2.19.16+) With the `dicom` module on, DICOM files and ZIPs that hold
+        them are recognised by content and imported as images: one document per
+        study (`dicom/{studyUid}`) and one per series
+        (`dicom/{studyUid}/{seriesUid}`), language `en_US`, with the pixels
+        stored apart. `lang`, `key` and `maxSize` do not apply to them. A series
+        may arrive in several uploads, and importing the same files again
+        replaces them. A study belongs to one subject: an upload for another
+        subject is refused with 409. To move a study, delete it and import it
+        again. Limits: 20,000 files per upload,
+        `MDDB_DICOM_MAX_UPLOAD_BYTES` per file or ZIP, 4,000 slices and
+        `MDDB_DICOM_MAX_SERIES_BYTES` of pixels per series, 50,331,648 pixels
+        per image (a larger one is stored without its pixels), two imports at
+        the same time. While the module is on, the body of every upload must
+        arrive at 16 KiB per second or faster, measured over a minute, and
+        uploads over 32 MiB or of unknown length are limited to 16 at the same
+        time, 4 of one user. Send `collection` before the files, or in the
+        query: an upload whose first file comes before it may hold 101 MiB in
+        all.
       operationId: uploadFile
       requestBody:
         required: true
@@ -801,7 +834,6 @@ paths:
               type: object
               required:
                 - collection
-                - lang
               properties:
                 file:
                   type: string
@@ -818,7 +850,10 @@ paths:
                   description: Target collection name
                 lang:
                   type: string
-                  description: Document language code (e.g. en_US)
+                  description: >
+                    Document language code (e.g. en_US). Required, unless
+                    the `dicom` module is on and every file is DICOM or a ZIP
+                    that holds DICOM.
                 key:
                   type: string
                   description: Document key (derived from filename if empty)
@@ -850,9 +885,25 @@ paths:
                   type: string
                   enum: ["true", "false"]
                   description: (v2.18.9, RAG-010) Fetch Markdown image links to http(s) URLs, SSRF-guarded.
+                subjectId:
+                  type: string
+                  maxLength: 128
+                  description: >
+                    (v2.19.16+) DICOM files only: the subject the studies belong to. Required
+                    when the server has no `MDDB_DICOM_PSEUDONYM_KEY`; otherwise it replaces
+                    the pseudonym of the patient ID. `meta.subjectId` does the same.
+                bodyPart:
+                  type: string
+                  maxLength: 16
+                  pattern: "^[A-Z0-9_ ]+$"
+                  description: >
+                    (v2.19.16+) DICOM files only: the body part, instead of the one the files
+                    name, as a DICOM code such as `CHEST`. `meta.bodyPart` does the same.
       responses:
         "200":
-          description: File(s) uploaded and stored
+          description: >
+            File(s) uploaded and stored. An upload that holds DICOM files always
+            gets the batch form, with `studies` and `problems`.
           content:
             application/json:
               schema:
@@ -860,11 +911,71 @@ paths:
                   - $ref: "#/components/schemas/UploadResponse"
                   - $ref: "#/components/schemas/UploadBatchResponse"
         "400":
-          description: Bad request
+          description: >
+            Bad request. For DICOM files: no subject ID, metadata the import sets
+            itself, or no series that could be stored.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: >
+            No write permission on the collection, read-only mode, or DICOM files
+            sent to a server without authentication.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "408":
+          description: (v2.19.16+) With the `dicom` module on, the body arrived too slowly.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: >
+            (v2.19.16+) The study is already stored for another subject, or the DICOM images
+            do not match those already stored of the series, for example in size.
+            For other files, see the response ImagingMetadataOwned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "413":
+          description: >
+            (v2.19.16+) DICOM files over a limit of the server or, with the `dicom` module
+            on, more than 101 MiB with a file before the field `collection`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: >
+            (v2.19.16+) DICOM files over the write limits of the tenant or the credential or,
+            with the `dicom` module on, more large uploads than one user may send at the same
+            time.
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying
+              schema: { type: integer }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500": { $ref: "#/components/responses/DicomSeriesDamaged" }
+        "503":
+          description: >
+            (v2.19.16+) The server is already running as many DICOM imports, or receiving as
+            many large uploads, as it allows.
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying
+              schema: { type: integer, example: 10 }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "507": { $ref: "#/components/responses/InsufficientStorage" }
 
   /v1/get:
     post:
@@ -2531,6 +2642,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "409": { $ref: "#/components/responses/ImagingMetadataOwned" }
         "403":
           description: Read-only mode
           content:
@@ -3453,10 +3565,10 @@ paths:
         - name: kind
           in: query
           required: false
-          description: (v2.19.8+, RAG-011) `rerank` lists reranking models; omitted or `embedding` lists embedding models.
+          description: (v2.19.8+, RAG-011) `rerank` lists reranking models, `describe` (v2.19.16+) the models that describe medical images; omitted or `embedding` lists embedding models.
           schema:
             type: string
-            enum: [embedding, rerank]
+            enum: [embedding, rerank, describe]
       responses:
         "200":
           description: List of embedding configurations
@@ -5669,11 +5781,16 @@ paths:
         "404":
           description: Document not found
         "409":
-          description: expectedRevision did not match; nothing was written
+          description: |
+            expectedRevision did not match; nothing was written. (v2.19.16+) Or,
+            with `error` alone, the write changes metadata the imaging module
+            owns: see the response ImagingMetadataOwned.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/RevisionConflict"
+                oneOf:
+                  - $ref: "#/components/schemas/RevisionConflict"
+                  - $ref: "#/components/schemas/ErrorResponse"
         "405":
           description: Method not allowed
 
@@ -5938,6 +6055,7 @@ paths:
                 $ref: "#/components/schemas/Document"
         "400":
           description: Missing required fields or invalid timestamp
+        "409": { $ref: "#/components/responses/ImagingMetadataOwned" }
         "404":
           description: Document or revision not found
 
@@ -6471,6 +6589,11 @@ paths:
         List structured audit-log events recorded by the server for ISO 27001
         A.8.15 / SOC 2 CC7.2 compliance. Admin JWT required. Returns 404 when
         `MDDB_AUDIT_ENABLED` is not set. Events are returned newest-first.
+
+        Every request to the medical imaging module is recorded as
+        `dicom.timeline`, `dicom.image`, `dicom.measure`, `dicom.compare`,
+        `dicom.surface`, `dicom.segment`, `dicom.mask` or `dicom.import`, with
+        the status and the subject ID in `detail`.
       operationId: auditQuery
       security:
         - BearerAuth: []
@@ -7254,6 +7377,22 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/Feature"
+                  providerExcludedKinds:
+                    type: array
+                    items:
+                      type: string
+                    description: |
+                      Documents whose `meta.kind` is one of these values must
+                      not be sent to a model provider. A client that hands
+                      search results to one excludes them, as mddb-chat does.
+                      Absent when MDDB_DICOM_EMBED=true allows it.
+                  dicomDescribe:
+                    type: boolean
+                    description: |
+                      (v2.19.16+) True when `POST /v1/dicom/describe` can be
+                      used: the `dicom` module and MDDB_DICOM_DESCRIBE are on,
+                      the server has authentication, and a describing model is
+                      configured. Absent otherwise.
                   version:
                     type: integer
                     format: int64
@@ -8122,7 +8261,10 @@ paths:
               $ref: "#/components/schemas/WhereRequest"
       responses:
         "200":
-          description: What matched and what was affected
+          description: >
+            What matched and what was affected. (v2.19.16+) A document whose
+            metadata the imaging module owns is not changed and is listed in
+            `errors`, in a dry run too
           content:
             application/json:
               schema:
@@ -10878,6 +11020,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ESWriteResult" }
         "400": { $ref: "#/components/responses/ESBadRequest" }
+        "409": { description: "(v2.19.16+) Only the imaging module writes documents of the kinds dicomStudy, dicomSeries, dicomMask and dicomDescription" }
   /es/{index}/_doc/{id}:
     parameters:
       - { $ref: "#/components/parameters/ESIndex" }
@@ -10933,7 +11076,7 @@ paths:
           }
         "409":
           {
-            description: "op_type=create and the document exists (version_conflict_engine_exception)",
+            description: "op_type=create and the document exists (version_conflict_engine_exception), or (v2.19.16+) the write changes metadata the imaging module owns, see ImagingMetadataOwned",
             content:
               {
                 application/json:
@@ -10993,7 +11136,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ESWriteResult" }
-        "409": { description: The document exists }
+        "409": { description: "The document exists, or (v2.19.16+) it would become one of the kinds only the imaging module writes" }
     post:
       tags: [Elasticsearch Compatibility]
       summary: Create a document (POST)
@@ -11005,7 +11148,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ESWriteResult" }
-        "409": { description: The document exists }
+        "409": { description: "The document exists, or (v2.19.16+) it would become one of the kinds only the imaging module writes" }
 
   # #447: the Qdrant-compatible point query (Open WebUI External Knowledge, Qdrant provider).
   /qdrant:
@@ -11394,8 +11537,8 @@ paths:
       summary: One subject's studies by date
       description: |
         The CT and X-ray studies of one subject, oldest first, each with its
-        series and the findings stored under them. The series keys in the
-        answer are the `key` of the other four operations. A subject without
+        series and the findings and masks stored under them. The series keys in
+        the answer are the `key` of the other operations. A subject without
         studies gives an empty list. At most 500 studies are returned; with
         more, `truncated` is true and the oldest are left out.
       operationId: getDicomTimeline
@@ -11472,7 +11615,7 @@ paths:
   /v1/dicom/image:
     get:
       tags: [Medical Imaging]
-      summary: One slice as a PNG
+      summary: One slice, or a coronal or sagittal image, as a PNG
       description: |
         Draws one slice of a series as an 8-bit grey PNG. `center` and `width`
         set the window: values at or below its lower end are black, at or above
@@ -11480,20 +11623,48 @@ paths:
         the series. The image is scaled down to `maxSize` when it is larger and
         never enlarged.
 
+        With `plane`, the image goes through all slices instead: coronal from
+        side to side of the patient, sagittal from front to back. From left to
+        right it has the columns or the rows of the slices in stored order. For
+        a patient on the back or the front these are the columns for coronal
+        and the rows for sagittal; for one lying on the side, whose rows run
+        from front to back, it is the reverse. The end of the stack nearer to the
+        head is at the top. The image is interpolated linearly to pixels that
+        are square in millimetres. The series needs at least two regular axial
+        slices; any other is a 409 that says why. The first image of a series
+        takes longer, because the server reads the whole series and keeps it in
+        memory for two minutes after the last use.
+
+        The headers `X-Dicom-Voxel-*` lead from a pixel to the stored volume, in
+        every plane: pixel x, y, counted from 0, shows the voxel `Origin` + x ·
+        `Step-X` + y · `Step-Y`. Each header holds column, row and slice, where
+        a whole number is the centre of a voxel. Near the edge of the image the
+        result can lie up to half a pixel outside of the volume.
+
+        With `mask`, the outline of that mask is drawn on the image, in white
+        with a black edge.
+
         The headers say what is shown. A viewer shows `X-Dicom-Warning` with
-        the image: the source marks it as containing burned-in text, or does
-        not say. The header is absent when the source declares the image free
-        of such text, and always with `MDDB_DICOM_BURNED_IN=allow`. This
-        operation returns the image in every case; that setting refuses images
-        to MCP clients only.
+        the image. It says that the source marks the image as containing
+        burned-in text or does not say, unless `MDDB_DICOM_BURNED_IN` is
+        `allow`, and that the series shows a head or face. This operation
+        returns the image in every case; that setting refuses images to MCP
+        clients only.
       operationId: getDicomImage
       parameters:
         - { $ref: "#/components/parameters/DicomCollection" }
         - { $ref: "#/components/parameters/DicomSeriesKey" }
+        - name: plane
+          in: query
+          description: (v2.19.16+) The plane of the image; axial is the stored slice
+          schema: { type: string, enum: [axial, coronal, sagittal], default: axial }
         - name: index
           in: query
-          description: The slice, counted from 0; one past the last slice is a 400
-          schema: { type: integer, minimum: 0, maximum: 3999, default: 0 }
+          description: >
+            The image in that plane, counted from 0: the slice for axial, the
+            row for coronal, the column for sagittal; row and column are
+            exchanged for a patient lying on the side. One past the last is a 400
+          schema: { type: integer, minimum: 0, maximum: 65534, default: 0 }
         - name: center
           in: query
           description: Window centre in the unit of the series; needs `width`
@@ -11509,22 +11680,44 @@ paths:
           in: query
           description: Longest side of the PNG in pixels
           schema: { type: integer, minimum: 16, maximum: 2048, default: 1024 }
+        - { $ref: "#/components/parameters/DicomMaskKey" }
       responses:
         "200":
           description: The image. Browsers of another origin may read the headers.
           headers:
             Cache-Control: { $ref: "#/components/headers/DicomNoStore" }
+            X-Dicom-Plane:
+              description: The plane of the image
+              schema: { type: string, enum: [axial, coronal, sagittal] }
             X-Dicom-Index:
-              description: The slice shown, counted from 0
+              description: The image shown, counted from 0 along the axis across the plane
               schema: { type: integer, example: 120 }
+            X-Dicom-Index-Count:
+              description: Images in this plane
+              schema: { type: integer, example: 300 }
+            X-Dicom-Pixel-Width-Mm:
+              description: Width in the patient of a pixel of this PNG; absent when the source gives none
+              schema: { type: number, example: 0.8 }
+            X-Dicom-Pixel-Height-Mm:
+              description: Height in the patient of a pixel of this PNG; absent when the source gives none
+              schema: { type: number, example: 0.8 }
+            X-Dicom-Voxel-Origin:
+              description: Column, row and slice at the centre of the top left pixel
+              schema: { type: string, example: "0,0,120" }
+            X-Dicom-Voxel-Step-X:
+              description: Column, row and slice from one pixel to the next on the right
+              schema: { type: string, example: "1,0,0" }
+            X-Dicom-Voxel-Step-Y:
+              description: Column, row and slice from one pixel to the next below
+              schema: { type: string, example: "0,1,0" }
             X-Dicom-Slice-Count:
               description: Slices in the series
               schema: { type: integer, example: 300 }
             X-Dicom-Rows:
-              description: Rows of the source image
+              description: Rows of a stored slice, whatever the plane
               schema: { type: integer, example: 512 }
             X-Dicom-Columns:
-              description: Columns of the source image
+              description: Columns of a stored slice, whatever the plane
               schema: { type: integer, example: 512 }
             X-Dicom-Window-Center:
               description: Centre of the window the image was drawn with
@@ -11536,13 +11729,17 @@ paths:
               description: Unit of the window; `HU`, or empty for uncalibrated values
               schema: { type: string, enum: [HU, ""] }
             X-Dicom-Slice-Position-Mm:
-              description: Place of the slice along the slice normal; absent when the source gives none
+              description: Place of an axial slice along the slice normal; absent when the source gives none
               schema: { type: number, example: -119.5 }
             X-Dicom-Burned-In:
-              description: What the source says about burned-in text
+              description: What the source says about burned-in text in the slices the image shows
               schema: { type: string, enum: ["yes", "no", unknown] }
+            X-Dicom-Recognizable: { $ref: "#/components/headers/DicomRecognizable" }
+            X-Dicom-Mask:
+              description: Whether `mask` reaches this image; absent without `mask`
+              schema: { type: string, enum: [outline, none] }
             X-Dicom-Warning:
-              description: A sentence to show with the image; absent when there is none
+              description: One or two sentences to show with the image; absent when there is none
               schema:
                 type: string
                 example: The source does not say whether this image contains burned-in text, which may identify a person.
@@ -11554,8 +11751,32 @@ paths:
         "404": { $ref: "#/components/responses/DicomNotFound" }
         "405": { $ref: "#/components/responses/OpenWebUIMethodNotAllowed" }
         "409": { $ref: "#/components/responses/DicomSeriesUnusable" }
-        "429": { $ref: "#/components/responses/RateLimited" }
-        "503": { $ref: "#/components/responses/SearchBusy" }
+        "429":
+          description: >
+            One user may have at most 2 series read as a whole at the same time
+            for coronal or sagittal images (`Retry-After: 2`), or the client is
+            over a rate limit, as for every route.
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying
+              schema: { type: integer, example: 2 }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "500": { $ref: "#/components/responses/DicomSeriesDamaged" }
+        "503":
+          description: >
+            Every search slot is taken, as for a search. For a coronal or
+            sagittal image also: the server is already reading 4 series as a
+            whole (`Retry-After: 2`), or has no memory left to read this one
+            (`Retry-After: 10`).
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying
+              schema: { type: integer, example: 10 }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
 
   /v1/dicom/measure:
     post:
@@ -11565,7 +11786,7 @@ paths:
         Minimum, maximum, mean, standard deviation, percentiles and histogram
         of the values of a series, and how many of them fall in each interval,
         with the volume they take up. `slices` and `box` limit the measurement
-        to a part of the series.
+        to a part of the series, `mask` to the voxels of a mask.
 
         Intervals count `min <= value < max`. Without `intervals`, a calibrated
         series is counted in seven HU ranges with the bounds -1024, -900, -500,
@@ -11580,10 +11801,10 @@ paths:
             example:
               collection: imaging
               key: dicom/2.25.1001/2.25.2001
-              slices: { start: 100, end: 140 }
+              slices: { start: 118, end: 122 }
               box:
-                rows: { start: 200, end: 260 }
-                columns: { start: 180, end: 240 }
+                rows: { start: 200, end: 210 }
+                columns: { start: 180, end: 190 }
               intervals:
                 - { min: -20, max: 100 }
       responses:
@@ -11600,27 +11821,27 @@ paths:
                 modality: CT
                 unit: HU
                 calibrated: true
-                slices: { start: 100, end: 140 }
+                slices: { start: 118, end: 122 }
                 box:
-                  rows: { start: 200, end: 260 }
-                  columns: { start: 180, end: 240 }
-                voxels: 144000
+                  rows: { start: 200, end: 210 }
+                  columns: { start: 180, end: 190 }
+                voxels: 400
                 padding: 0
                 voxelVolumeMm3: 0.64
                 statistics:
-                  min: -80
-                  max: 120
-                  mean: 32.5
-                  stdDev: 18.2
+                  min: 30
+                  max: 36
+                  mean: 32.99
+                  stdDev: 1.29
                   histogram:
-                    low: -100
-                    high: 150
-                    binWidth: 50
-                    counts: [150, 4200, 118650, 20900, 100]
+                    low: 30
+                    high: 37
+                    binWidth: 1
+                    counts: [8, 40, 96, 120, 88, 36, 12]
                   percentiles:
-                    { p1: -9, p5: 4, p25: 21, p50: 33, p75: 45, p95: 61, p99: 78 }
+                    { p1: 30, p5: 31, p25: 32, p50: 33, p75: 34, p95: 35, p99: 36 }
                 intervals:
-                  - { min: -20, max: 100, voxels: 143280, fraction: 0.995, volumeMm3: 91699.2 }
+                  - { min: -20, max: 100, voxels: 400, fraction: 1, volumeMm3: 256 }
                 geometryIssues: []
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
@@ -11630,6 +11851,7 @@ paths:
         "409": { $ref: "#/components/responses/DicomSeriesUnusable" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/DicomSeriesDamaged" }
         "503": { $ref: "#/components/responses/SearchBusy" }
 
   /v1/dicom/compare:
@@ -11640,7 +11862,18 @@ paths:
         Puts series of one subject in order of date, checks whether each can be
         compared with a baseline, and reports how the measured values changed.
         Choose the series with `subjectId`, `bodyPart` and `modality`, or list
-        their keys in `series`.
+        their keys in `series`; listed series must belong to one subject.
+
+        For a subject, one series per study is compared: the one named as
+        `baseline` or in `regions`, else the one whose technical data are
+        closest to the baseline series, then the one with the most slices. The
+        baseline is the first study that can be used. `summary.caveats` says
+        when a study had several series, and how many studies are missing
+        because their import is not finished or no pixels are stored. More
+        than 64 matching studies are refused.
+
+        Each range is compared as a volume in mm³ and as a fraction of the
+        voxels of -500 HU and above. The example shows the fractions only.
 
         A value is a candidate for review when it leaves the band expected from
         the other dates, or, while fewer than four other dates are comparable,
@@ -11649,6 +11882,16 @@ paths:
         scanned length keep their values and get no candidates. The studies are
         not aligned to each other, so a region is given per series. X-ray
         images are listed by date without comparing numbers.
+
+        With `label`, the masks with that label are compared instead of whole
+        series: the volume (`volumeMm3`), the mean value (`scalar:meanHu`) and
+        the share of the mask's voxels in each range. Of several masks with
+        the label in a series, the last by key is used; in a study, series that
+        have the mask go first. A series without a usable mask stays in
+        `points` without values. Fewer than two masks are a 409. Masks made
+        with another value range or opening radius, or imported where others
+        were grown, get no candidates. `summary.caveats` names each of these
+        cases.
       operationId: compareDicomSeries
       requestBody:
         required: true
@@ -11802,12 +12045,13 @@ paths:
         "409": { $ref: "#/components/responses/DicomSeriesUnusable" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/DicomSeriesDamaged" }
         "503": { $ref: "#/components/responses/SearchBusy" }
 
   /v1/dicom/surface:
     get:
       tags: [Medical Imaging]
-      summary: A 3D surface around a range of HU values
+      summary: A 3D surface around a range of HU values or a mask
       description: |
         A triangle surface around the voxels from `huMin` to `huMax`, both
         included, as a binary glTF 2.0 file (GLB) in metres. `box` limits it to
@@ -11815,23 +12059,34 @@ paths:
         `maxTriangles` triangles, coarser samples are used. When no voxel lies
         in the range, the file is valid and holds no mesh.
 
-        `asset.extras` of the file is a DicomSurfaceExtras object: the range,
-        the series, and a report with the volume, the area and whether the
-        surface is cut at the edge of the box.
+        With `mask`, the surface is that of the mask, and `huMin` and `huMax`
+        are not used. A mask of more than 512 rows or columns is sampled more
+        coarsely, where parts thinner than a sample can be lost;
+        `report.inPlaneFactor` says so.
+
+        `asset.extras` of the file is a DicomSurfaceExtras object: the range or
+        the mask, the series, and a report with the volume, the area and
+        whether the surface is cut at the edge of the box. It also has the
+        texts `units`, `axes` and `alignment`, which say that the file is in
+        metres, in the patient frame of the scanner (+x left, +y back, +z
+        head), and not aligned with other studies.
+
+        A file of 1 MiB or more must be read at 128 KiB per second or faster on
+        average, with 30 seconds to spare, or the connection is closed. The
+        server sends 8 such files at the same time, 4 of them to one user;
+        beyond that it answers 503 or 429.
       operationId: getDicomSurface
       parameters:
         - { $ref: "#/components/parameters/DicomCollection" }
         - { $ref: "#/components/parameters/DicomSeriesKey" }
         - name: huMin
           in: query
-          required: true
-          description: Lowest value enclosed; not above `huMax`
+          description: Lowest value enclosed; not above `huMax`. Required without `mask`
           schema: { type: integer, minimum: -32768, maximum: 32767 }
           example: 300
         - name: huMax
           in: query
-          required: true
-          description: Highest value enclosed
+          description: Highest value enclosed. Required without `mask`
           schema: { type: integer, minimum: -32768, maximum: 32767 }
           example: 3071
         - name: box
@@ -11848,12 +12103,17 @@ paths:
           in: query
           description: Most triangles in the file
           schema:
-            { type: integer, minimum: 1000, maximum: 5000000, default: 300000 }
+            { type: integer, minimum: 1000, maximum: 1000000, default: 300000 }
+        - { $ref: "#/components/parameters/DicomMaskKey" }
       responses:
         "200":
           description: The surface
           headers:
             Cache-Control: { $ref: "#/components/headers/DicomNoStore" }
+            X-Dicom-Recognizable: { $ref: "#/components/headers/DicomRecognizable" }
+            X-Dicom-Warning:
+              description: A sentence to show with the surface when the series shows a head or face
+              schema: { type: string, example: This series shows a head or face and can identify the person. }
           content:
             model/gltf-binary: { schema: { type: string, format: binary } }
         "400": { $ref: "#/components/responses/BadRequest" }
@@ -11863,7 +12123,283 @@ paths:
         "405": { $ref: "#/components/responses/OpenWebUIMethodNotAllowed" }
         "409": { $ref: "#/components/responses/DicomSeriesUnusable" }
         "429": { $ref: "#/components/responses/RateLimited" }
-        "503": { $ref: "#/components/responses/SearchBusy" }
+        "500": { $ref: "#/components/responses/DicomSeriesDamaged" }
+        "503":
+          description: Every search slot is taken, or the server is sending as many large answers as it allows
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying
+              schema: { type: integer, example: 10 }
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - $ref: "#/components/schemas/SearchBusy"
+
+  /v1/dicom/segment:
+    post:
+      tags: [Medical Imaging]
+      summary: Extract a structure of a series as a mask
+      description: |
+        Grows a region from `seeds` over connected voxels whose value lies in
+        a range, measures it and stores it as a mask of the series. Give the
+        range as `huMin` and `huMax`, both included, or as a `tolerance`
+        around the mean of the values at the seeds. Needs `write` on the
+        collection.
+
+        The server does not recognise organs: the label is yours, and the mask
+        is a candidate for a person to review. A region that reaches
+        `maxVoxels`, or has more than a quarter of its surface on the border
+        of the volume or of the part given by `slices` and `box`, is refused
+        with `409` and its `report`.
+
+        The work on one region ends after 60 seconds, and it can have 1 GiB of
+        memory. The most it may need is worked out before it starts: with
+        `openingRadius` 3, twice 512 × 512 × 2000 voxels fit. Rows count in
+        steps of 64 columns. `slices` lowers both. The server grows two regions
+        at a time, and they take no search slot.
+
+        The key of the mask is `{series key}/masks/{name}`, with `name`, or
+        else the label, in lowercase letters, digits and hyphens. A mask with
+        the same key is replaced.
+      operationId: segmentDicomSeries
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DicomSegmentRequest" }
+            example:
+              collection: imaging
+              key: dicom/2.25.1001/2.25.2001
+              label: Left kidney
+              seeds:
+                - { slice: 120, row: 310, column: 350 }
+              huMin: 20
+              huMax: 220
+              openingRadius: 1
+      responses:
+        "201":
+          description: The stored mask
+          headers:
+            Cache-Control: { $ref: "#/components/headers/DicomNoStore" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DicomMask" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/DicomForbidden" }
+        "404": { $ref: "#/components/responses/DicomNotFound" }
+        "405": { $ref: "#/components/responses/OpenWebUIMethodNotAllowed" }
+        "409":
+          description: >
+            The region is not bounded, and `report` says how it grew; or the
+            series cannot be used, without `report`: its import is not
+            finished, it has no stored pixels, or its values are not
+            calibrated. Also when the mask was changed while it was stored,
+            when the series is too large to grow a region in all of it, or when
+            the work took longer than 60 seconds: limit the region with
+            `slices` and `box`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DicomSegmentRefusal" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/DicomSeriesDamaged" }
+        "503":
+          description: The server is already working on as many masks as it can, or has no memory left for another
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying
+              schema: { type: integer, example: 10 }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "507": { $ref: "#/components/responses/InsufficientStorage" }
+
+  /v1/dicom/mask:
+    post:
+      tags: [Medical Imaging]
+      summary: Import masks made by another program
+      description: |
+        Stores one mask per label of a label volume: one byte per voxel, the
+        columns of a row first, then the rows, then the slices, in the order
+        in which the server stores the series. The volume may be gzip. Value 0
+        is the background. Needs `write` on the collection.
+
+        `collection`, `key` and `labels` come before `volume` in the form. The
+        server cannot check whether the slices were in the right order. A mask
+        with the same key, made from the label as in `/v1/dicom/segment`, is
+        replaced.
+      operationId: importDicomMasks
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [collection, key, labels, volume]
+              properties:
+                collection: { type: string }
+                key: { type: string, minLength: 1, maxLength: 512, description: Series key }
+                labels:
+                  type: string
+                  description: JSON object from label value, 1 to 255, to label
+                  example: '{"1":"left kidney","2":"spleen"}'
+                volume:
+                  type: string
+                  format: binary
+                  description: The label volume, raw or gzip
+      responses:
+        "201":
+          description: The stored masks, and the labels no mask was stored for
+          headers:
+            Cache-Control: { $ref: "#/components/headers/DicomNoStore" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DicomMaskImport" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/DicomForbidden" }
+        "404": { $ref: "#/components/responses/DicomNotFound" }
+        "405": { $ref: "#/components/responses/OpenWebUIMethodNotAllowed" }
+        "408":
+          description: The body arrived too slowly
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "409":
+          description: >
+            The series exists and cannot take these masks: its import is not
+            finished, it has no stored pixels or its values are not calibrated;
+            or one mask takes more than 256 MiB, or all of them together more
+            than 8 GiB. A mask takes a bit per voxel, with rows rounded up to
+            64 columns. The message says which.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+              example: { error: the import of this series is not finished }
+        "413":
+          description: The volume is larger than one byte per voxel of the series, or the other fields are over 256 KiB
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/DicomSeriesDamaged" }
+        "503":
+          description: The server is already running as many DICOM imports, or receiving as many large uploads, as it allows, has no memory left for more masks, or every search slot is taken
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying
+              schema: { type: integer, example: 10 }
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - $ref: "#/components/schemas/SearchBusy"
+        "507": { $ref: "#/components/responses/InsufficientStorage" }
+
+  /v1/dicom/describe:
+    post:
+      tags: [Medical Imaging]
+      summary: Have a language model describe slices of a series
+      description: |
+        Sends up to 16 slices of a series as images to the configured language
+        model, which is usually a service outside the server, and stores the
+        text it returns under the series. Needs `write` on the collection.
+
+        It is off unless MDDB_DICOM_DESCRIBE=true is set and the model has
+        settings of its own (MDDB_DESCRIBE_API_URL, MDDB_DESCRIBE_API_KEY and
+        MDDB_DESCRIBE_MODEL, or a default configuration of kind `describe`),
+        and it never works on a server without authentication. `GET /v1/features` says
+        with `dicomDescribe` whether it can be used.
+
+        The model gets the drawn slices as PNG images of at most 512 pixels a
+        side, their numbers, the modality, the body part, the distance between
+        slices, the language and `focus`. It gets no DICOM file, key, UID,
+        date, subject or description. The images are turned into the usual
+        reading layout, which the model is told; `orientation` says whether
+        that was possible.
+
+        Series marked as containing burned-in text are refused. Those that do
+        not say so are refused with MDDB_DICOM_BURNED_IN=strict and get a
+        `warning` with `flagged`. A series that shows a head or face needs
+        `allowRecognizable`.
+      operationId: describeDicomSeries
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DicomDescribeRequest" }
+            example:
+              collection: imaging
+              key: dicom/2.25.1001/2.25.2001
+              count: 8
+              window: { center: 40, width: 400 }
+              language: en
+      responses:
+        "200":
+          description: The stored description
+          headers:
+            Cache-Control: { $ref: "#/components/headers/DicomNoStore" }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [description]
+                properties:
+                  description:
+                    allOf:
+                      - $ref: "#/components/schemas/DicomDescription"
+                      - type: object
+                        required: [seriesKey]
+                        properties:
+                          seriesKey: { type: string }
+                          warning:
+                            type: string
+                            description: What is not known about the images that were sent
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403":
+          description: >
+            No `write` permission on the collection; or, with a `reason`,
+            describing is switched off or the server has no authentication
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DicomDescribeRefusal" }
+        "404": { $ref: "#/components/responses/DicomNotFound" }
+        "405": { $ref: "#/components/responses/OpenWebUIMethodNotAllowed" }
+        "409":
+          description: >
+            With a `reason`: no describing model is configured, or the images
+            must not be sent. Without one: the series or the mask cannot be
+            used, as for the other operations.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DicomDescribeRefusal" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/DicomSeriesDamaged" }
+        "502":
+          description: The model could not be reached, refused, was too slow or returned no text. Nothing was stored; images may have been sent
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error]
+                properties:
+                  error: { type: string }
+                  providerStatus: { type: integer, description: HTTP status of the model's service, when it answered with an error }
+        "503":
+          description: Another description is being made; the server makes one at a time
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying
+              schema: { type: integer, example: 15 }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "507": { $ref: "#/components/responses/InsufficientStorage" }
   # --- end of medical imaging -----------------------------------------------
 
 components:
@@ -11910,8 +12446,8 @@ components:
         key: { type: string, description: Document key of the study }
         studyInstanceUid: { type: string }
         studyDate: { type: string, format: date }
-        modality: { type: string, example: CT }
-        bodyPart: { type: string, description: Empty when the source gives none }
+        modality: { type: string, description: The first one when the study has several, example: CT }
+        bodyPart: { type: string, description: The first one when the study has several; empty when the source gives none }
         description:
           type: string
           description: Study description; stored only with MDDB_DICOM_KEEP_DESCRIPTIONS=true
@@ -11929,11 +12465,14 @@ components:
         - sliceCount
         - contrast
         - burnedIn
+        - recognizable
         - calibrated
         - geometryIssues
         - hasPixels
         - importState
         - findings
+        - masks
+        - descriptions
       properties:
         key: { type: string, description: The `key` of the other operations }
         seriesInstanceUid: { type: string }
@@ -11971,6 +12510,10 @@ components:
           type: string
           description: Whether the source says that text is burned into the images
           enum: ["yes", "no", unknown]
+        recognizable:
+          type: string
+          description: Whether a person could be recognized from the images, as from a face
+          enum: ["yes", "no", unknown]
         calibrated:
           type: boolean
           description: True when the values are Hounsfield units
@@ -11988,6 +12531,14 @@ components:
         findings:
           type: array
           items: { $ref: "#/components/schemas/DicomFinding" }
+        masks:
+          type: array
+          description: Structures extracted from the series
+          items: { $ref: "#/components/schemas/DicomSeriesMask" }
+        descriptions:
+          type: array
+          description: Texts a language model wrote about images of the series, oldest first
+          items: { $ref: "#/components/schemas/DicomDescription" }
     DicomFinding:
       type: object
       description: A document stored under a series, such as an observation of an agent or a person.
@@ -11999,6 +12550,213 @@ components:
         source: { type: string, description: Who wrote it }
         reviewStatus: { type: string, example: candidate }
         text: { type: string, description: Content of the document }
+    DicomWindow:
+      type: object
+      description: The values that are drawn, from black to white.
+      required: [center, width]
+      properties:
+        center: { type: number, format: double, minimum: -10000000, maximum: 10000000, example: 40 }
+        width: { type: number, format: double, minimum: 1, maximum: 10000000, example: 400 }
+    DicomDescribeRequest:
+      type: object
+      description: Give `slices`, or `count` and `mask`, or none of them.
+      required: [collection, key]
+      properties:
+        collection: { type: string }
+        key: { type: string, minLength: 1, maxLength: 512, description: Series key }
+        slices:
+          type: array
+          description: The slices to send, counted from 0
+          minItems: 1
+          maxItems: 16
+          uniqueItems: true
+          items: { type: integer, minimum: 0 }
+        count:
+          { type: integer, minimum: 1, maximum: 16, default: 8, description: "How many slices to send, spread evenly" }
+        mask: { type: string, description: Key of a mask of the series; `count` is spread over the slices it reaches }
+        window: { $ref: "#/components/schemas/DicomWindow" }
+        language: { type: string, maxLength: 35, default: en, description: BCP 47 tag of the language to write in, example: pl }
+        focus:
+          type: string
+          maxLength: 500
+          description: What to pay attention to. Sent to the model as typed, so it must not identify a person
+        allowRecognizable:
+          type: boolean
+          default: false
+          description: Send images that show a head or face
+    DicomDescription:
+      type: object
+      description: >
+        A text a language model wrote about images of a series. Show
+        `disclaimer` with it, and show `text` as plain text.
+      required: [key, text, model, sliceIndexes, window, createdAt, language, orientation, reviewStatus, disclaimer, stale]
+      properties:
+        key: { type: string, description: Document key }
+        text: { type: string }
+        model: { type: string, description: Name of the model as configured }
+        sliceIndexes:
+          type: array
+          description: The slices the model got, counted from 0
+          items: { type: integer, minimum: 0 }
+        window: { $ref: "#/components/schemas/DicomWindow" }
+        createdAt: { type: integer, format: int64, description: Unix seconds }
+        language: { type: string, description: The language asked for }
+        orientation:
+          type: string
+          enum: [standard, unknown]
+          description: >
+            `standard`: the model got the images with anterior or the head at
+            the top and the patient's right on the left (sagittal images:
+            anterior on the left). `unknown`: they were sent as stored, because
+            the source does not give the orientation or it is more than 10
+            degrees off the axes of the body; a side named in the text is not
+            reliable then.
+        reviewStatus: { type: string, example: candidate }
+        disclaimer:
+          type: string
+          example: Written by a language model from selected images. A draft for review by a qualified person; not a diagnosis.
+        stale:
+          type: boolean
+          description: True when the series changed after the text was written
+    DicomDescribeRefusal:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+        reason:
+          type: string
+          description: Present when the images must not or cannot be sent
+          enum: [noAuth, "off", notConfigured, burnedIn, recognizable]
+    DicomSeriesMask:
+      type: object
+      description: A mask of the series, as the timeline lists it.
+      required: [key, label, method, voxelCount, meanHu, reviewStatus, stale]
+      properties:
+        key: { type: string }
+        label: { type: string, description: The caller's name for the structure }
+        method: { type: string, enum: [regionGrow, imported] }
+        voxelCount: { type: integer, format: int64 }
+        volumeMm3:
+          { type: number, format: double, description: Absent when the size of a voxel is not known }
+        meanHu: { type: number, format: double }
+        reviewStatus: { type: string, example: candidate }
+        huMin: { type: integer, description: Lowest value of a region grown from seeds; absent for an imported mask }
+        huMax: { type: integer, description: Its highest value }
+        openingRadius: { type: integer, description: Its opening radius in voxels }
+        stale:
+          type: boolean
+          description: True when the series changed after the mask was made; the mask cannot be used then
+    DicomSeed:
+      type: object
+      description: A voxel, counted from 0 in the source image.
+      required: [slice, row, column]
+      properties:
+        slice: { type: integer, minimum: 0 }
+        row: { type: integer, minimum: 0 }
+        column: { type: integer, minimum: 0 }
+    DicomSegmentRequest:
+      type: object
+      required: [collection, key, label, seeds]
+      properties:
+        collection: { type: string }
+        key: { type: string, minLength: 1, maxLength: 512, description: Series key }
+        label: { type: string, minLength: 1, description: Name of the structure; cut to 64 bytes }
+        name: { type: string, maxLength: 64, description: Makes the key of the mask; default the label }
+        seeds:
+          type: array
+          description: Voxels inside the structure
+          minItems: 1
+          maxItems: 16
+          items: { $ref: "#/components/schemas/DicomSeed" }
+        huMin: { type: integer, minimum: -32768, maximum: 32767 }
+        huMax: { type: integer, minimum: -32768, maximum: 32767, description: Included; not below `huMin` }
+        tolerance: { type: integer, minimum: 1, maximum: 32767, description: In place of `huMin` and `huMax` }
+        slices: { $ref: "#/components/schemas/DicomRange" }
+        box: { $ref: "#/components/schemas/DicomBox" }
+        openingRadius:
+          type: integer
+          description: Cuts bridges to neighbouring tissue thinner than about twice this many voxels
+          minimum: 0
+          maximum: 3
+          default: 0
+        maxVoxels:
+          type: integer
+          format: int64
+          description: Size at which the region is refused
+          minimum: 1
+          maximum: 16777216
+          default: 16777216
+    DicomGrowReport:
+      type: object
+      description: How a region was grown.
+      required: [min, max, voxels, limitReached, workLimitReached, surfaceVoxels, borderVoxels, borderFraction, removedComponents, removedVoxels, removedLimited, paddingExcluded]
+      properties:
+        min: { type: integer, description: Lowest value used }
+        max: { type: integer, description: Highest value used }
+        voxels: { type: integer, format: int64, description: Size of the region, or the size reached when growing stopped }
+        limitReached: { type: boolean, description: True when growing stopped at `maxVoxels` }
+        workLimitReached: { type: boolean, description: True when growing stopped because the region took too much work }
+        surfaceVoxels: { type: integer, format: int64, description: Voxels with a neighbour outside the region }
+        borderVoxels: { type: integer, format: int64, description: Those on the border of the volume or of the given part }
+        borderFraction: { type: number, format: double, description: borderVoxels / surfaceVoxels }
+        removedComponents: { type: integer, description: Pieces that `openingRadius` cut off }
+        removedVoxels: { type: integer, format: int64, description: Their size }
+        removedLimited: { type: boolean, description: True when more was cut off than was counted }
+        paddingExcluded: { type: boolean, description: True when voxels in the range were left out as padding }
+    DicomSegmentRefusal:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+        report: { $ref: "#/components/schemas/DicomGrowReport" }
+    DicomMask:
+      type: object
+      required: [collection, key, seriesKey, studyDate, label, method, voxelCount, meanHu, sdHu, minHu, maxHu, bounds, reviewStatus, caveats]
+      properties:
+        collection: { type: string }
+        key: { type: string, description: Key of the mask }
+        seriesKey: { type: string }
+        studyDate: { type: string }
+        label: { type: string, description: The caller's name for the structure }
+        method: { type: string, enum: [regionGrow, imported] }
+        voxelCount: { type: integer, format: int64 }
+        volumeMm3:
+          { type: number, format: double, description: Absent when the size of a voxel is not known }
+        meanHu: { type: number, format: double }
+        sdHu: { type: number, format: double, description: Standard deviation }
+        minHu: { type: integer }
+        maxHu: { type: integer }
+        bounds:
+          type: object
+          description: The smallest box around the mask
+          required: [slices, rows, columns]
+          properties:
+            slices: { $ref: "#/components/schemas/DicomRange" }
+            rows: { $ref: "#/components/schemas/DicomRange" }
+            columns: { $ref: "#/components/schemas/DicomRange" }
+        report: { $ref: "#/components/schemas/DicomGrowReport" }
+        reviewStatus: { type: string, enum: [candidate] }
+        caveats:
+          type: array
+          description: Sentences to show with the result
+          items: { type: string }
+    DicomMaskImport:
+      type: object
+      required: [masks, problems]
+      properties:
+        masks:
+          type: array
+          items: { $ref: "#/components/schemas/DicomMask" }
+        problems:
+          type: array
+          description: Labels no mask was stored for
+          items:
+            type: object
+            required: [value, label, message]
+            properties:
+              value: { type: integer }
+              label: { type: string }
+              message: { type: string }
     DicomMeasureRequest:
       type: object
       required: [collection, key]
@@ -12007,6 +12765,7 @@ components:
         key: { type: string, minLength: 1, maxLength: 512, description: Series key }
         slices: { $ref: "#/components/schemas/DicomRange" }
         box: { $ref: "#/components/schemas/DicomBox" }
+        mask: { type: string, maxLength: 583, description: "Key of a mask of this series: only its voxels are measured, of the part when one is given" }
         intervals:
           type: array
           maxItems: 32
@@ -12025,6 +12784,7 @@ components:
         calibrated: { type: boolean }
         slices: { $ref: "#/components/schemas/DicomRange" }
         box: { $ref: "#/components/schemas/DicomBox" }
+        mask: { $ref: "#/components/schemas/DicomUsedMask" }
         voxels: { type: integer, format: int64, description: Values measured }
         padding:
           type: integer
@@ -12091,6 +12851,18 @@ components:
           type: number
           format: double
           description: Absent when the size of a voxel is not known
+    DicomUsedMask:
+      type: object
+      description: The mask the values were measured inside; absent without `mask`.
+      required: [key, label, method, voxelCount, reviewStatus]
+      properties:
+        key: { type: string }
+        label: { type: string, description: The caller's name for the structure }
+        method: { type: string, enum: [regionGrow, imported] }
+        voxelCount: { type: integer, format: int64, description: Size of the whole mask }
+        volumeMm3:
+          { type: number, format: double, description: Absent when the size of a voxel is not known }
+        reviewStatus: { type: string, example: candidate }
     DicomCompareRequest:
       type: object
       description: Either `series`, or `subjectId` with `bodyPart` and `modality`.
@@ -12107,6 +12879,7 @@ components:
           maxItems: 64
           uniqueItems: true
           items: { type: string, minLength: 1, maxLength: 512 }
+        label: { type: string, description: Compare the masks with this label instead of whole series; not together with `regions` }
         baseline:
           type: string
           maxLength: 512
@@ -12118,7 +12891,9 @@ components:
           items: { $ref: "#/components/schemas/DicomInterval" }
         regions:
           type: array
-          description: The part to measure in single series, each series once
+          description: >-
+            The part to measure in single series, each series once. Only series
+            with calibrated values can have one.
           maxItems: 64
           items:
             type: object
@@ -12302,6 +13077,7 @@ components:
             - orientation
             - geometry
             - frameOfReference
+            - maskMethod
         outcome:
           type: string
           description: "`note` changes nothing, `suppresses` withholds candidates, `blocks` leaves the series out."
@@ -12317,7 +13093,7 @@ components:
       required: [measure, kind, reviewCandidate, basis, statement]
       properties:
         measure: { type: string, example: "fraction:-20..100" }
-        kind: { type: string, enum: [fraction, volume, scalar] }
+        kind: { type: string, enum: [fraction, volumeMm3, scalar] }
         interval: { $ref: "#/components/schemas/DicomInterval" }
         value:
           { type: number, format: double, description: Absent when there is none }
@@ -12335,13 +13111,19 @@ components:
     DicomSurfaceExtras:
       type: object
       description: "`asset.extras` of the file `/v1/dicom/surface` returns."
-      required: [intervalMin, intervalMax]
+      required: [units, axes, alignment, seriesKey, recognizable, report]
       properties:
-        intervalMin: { type: integer }
-        intervalMax: { type: integer }
+        units: { type: string, description: Length of one unit, example: "metres; 1 unit is 1000 mm" }
+        axes: { type: string, description: Frame and direction of the axes, example: "patient frame of the scanner, right-handed: +x left, +y back, +z head" }
+        alignment: { type: string, description: How the surface lies to those of other studies, example: not aligned with other studies }
+        intervalMin: { type: integer, description: Absent for the surface of a mask }
+        intervalMax: { type: integer, description: Absent for the surface of a mask }
+        maskKey: { type: string, description: The mask the surface belongs to }
+        maskLabel: { type: string }
         seriesKey: { type: string }
         studyDate: { type: string }
         frameOfReferenceUid: { type: string }
+        recognizable: { type: string, enum: ["yes", "no", unknown], description: Whether a person could be recognized from the series }
         report: { $ref: "#/components/schemas/DicomSurfaceReport" }
     DicomSurfaceReport:
       type: object
@@ -16243,6 +17025,14 @@ components:
           format: int64
           description: Unix timestamp when the webhook was created
           example: 1704844800
+        origin:
+          type: string
+          readOnly: true
+          enum: [mcp]
+          description: (v2.19.16+) `mcp` for a webhook registered over MCP. Unless
+            MDDB_DICOM_MCP_IDENTIFIERS is true, the DICOM documents it is sent
+            have no patientName, patientId and patientBirthDate. Absent for one
+            registered by an operator or before 2.19.16.
 
     RegisterWebhookRequest:
       type: object
@@ -18214,10 +19004,13 @@ components:
       properties:
         added:
           type: integer
+          description: Files stored; for DICOM, series that are new.
         updated:
           type: integer
+          description: DICOM series that existed before.
         failed:
           type: integer
+          description: Files that were refused; for DICOM, also series.
         errors:
           type: array
           items:
@@ -18226,6 +19019,64 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/UploadResponse"
+        studies:
+          type: array
+          description: (v2.19.16+) The DICOM studies the upload held images of.
+          items:
+            type: object
+            required: [key, subjectId, series]
+            properties:
+              key:
+                type: string
+                description: Key of the study document
+              subjectId:
+                type: string
+              series:
+                type: array
+                items:
+                  type: object
+                  required: [key, sliceCount, hasPixels]
+                  properties:
+                    key:
+                      type: string
+                      description: Key of the series document
+                    sliceCount:
+                      type: integer
+                      description: Slices stored in all, those of earlier uploads included
+                    importState:
+                      type: string
+                      enum: [partial, complete]
+                      description: Absent when nothing was stored
+                    hasPixels:
+                      type: boolean
+                    reason:
+                      type: string
+                      description: Why the series has no pixels, for example a compression the server does not decode
+                    error:
+                      type: string
+                      description: Why the import of the series failed
+        problems:
+          type: array
+          maxItems: 100
+          description: >-
+            (v2.19.16+) DICOM files that were left out, the first 100. A file
+            without an image, such as a DICOMDIR index, is listed here and not
+            counted in `failed`.
+          items:
+            type: object
+            required: [entry, message]
+            properties:
+              file:
+                type: integer
+                description: The uploaded file, counted from 1, that is the ZIP holding the entry; absent for a file outside a ZIP
+              entry:
+                type: integer
+                description: Place in the ZIP or, outside one, among the uploaded files, counted from 1
+              message:
+                type: string
+        skipped:
+          type: integer
+          description: (v2.19.16+) ZIP entries that are not DICOM.
 
     SynonymRequest:
       type: object
@@ -18305,16 +19156,19 @@ components:
       properties:
         kind:
           type: string
-          enum: [embedding, rerank]
+          enum: [embedding, rerank, describe]
           description: >-
             (v2.19.8+, RAG-011) What the model does. Omitted or `embedding`: an
             embedding model, as before. `rerank`: a reranking model —
             `provider` must be `http` and `apiUrl` is required; `dimensions` is
             not used; `apiKey` is accepted and never returned (an update
-            without it keeps the stored key). One default per kind.
+            without it keeps the stored key). `describe` (v2.19.16+): the model
+            that gets images of a series in `POST /v1/dicom/describe`, under the
+            same rules; `apiUrl` is the address before `/chat/completions`. One
+            default per kind.
         timeoutMs:
           type: integer
-          description: (v2.19.8+, rerank only) Limit on one call; default 2000.
+          description: (v2.19.8+, rerank and describe) Limit on one call; default 2000, for describe 60000 and at most 120000.
         maxCandidates:
           type: integer
           maximum: 200
@@ -19070,6 +19924,15 @@ components:
         updatedAt:
           type: integer
           readOnly: true
+        origin:
+          type: string
+          readOnly: true
+          enum: [mcp]
+          description: (v2.19.16+) `mcp` for a rule that was made, or pointed at
+            another destination, over MCP. Unless MDDB_DICOM_MCP_IDENTIFIERS is
+            true, the DICOM documents it sends have no patientName, patientId
+            and patientBirthDate, and a backup to S3 fails while a collection
+            it covers holds them.
         url:
           type: string
           description: Webhook URL (type=webhook)
@@ -20587,6 +21450,9 @@ components:
     DicomNoStore:
       description: Always `no-store`; the answer holds data about a person
       schema: { type: string, enum: [no-store] }
+    DicomRecognizable:
+      description: Whether a person could be recognized from the series, as from a face
+      schema: { type: string, enum: ["yes", "no", unknown] }
   parameters:
     DicomCollection:
       name: collection
@@ -20602,6 +21468,12 @@ components:
       description: Series key, as `/v1/dicom/timeline` returns it
       schema: { type: string, minLength: 1, maxLength: 512 }
       example: dicom/2.25.1001/2.25.2001
+    DicomMaskKey:
+      name: mask
+      in: query
+      description: Key of a mask of this series, as `/v1/dicom/timeline` returns it. A mask of another series is a 400, one made before the series changed a 409.
+      schema: { type: string, maxLength: 583 }
+      example: dicom/2.25.1001/2.25.2001/masks/left-kidney
     ChatScenarioName:
       name: name
       in: path
@@ -20643,8 +21515,8 @@ components:
   responses:
     DicomForbidden:
       description: >
-        The caller has no `read` permission on the collection, or the server
-        runs without authentication: the module then answers only with
+        The caller has no `read` permission on the collection (`write` to
+        store a mask or a description), or the server runs without authentication: the module then answers only with
         MDDB_DICOM_ALLOW_NO_AUTH=true.
       content:
         application/json:
@@ -20662,11 +21534,35 @@ components:
             moduleOff:
               summary: The module is off
               value: { error: feature disabled, feature: dicom }
+    ImagingMetadataOwned:
+      description: >
+        (v2.19.16+) The write changes, adds or removes metadata the imaging
+        module owns in a document of kind `dicomStudy`, `dicomSeries`,
+        `dicomMask` or `dicomDescription`, gives another document one of these kinds, or changes the
+        kind of a `dicomFinding` or `dicomFile`. Nothing was written. The
+        message names the key. Keys left out keep their stored values. A batch
+        answers so only when none of its documents could be written; otherwise
+        the refused ones are listed in `errors`. Over gRPC the code is
+        `FAILED_PRECONDITION`.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+          example: { error: "meta.subjectId cannot be changed: the document belongs to the imaging module" }
+    DicomSeriesDamaged:
+      description: >
+        (v2.19.16+) The stored pixels are not those that were imported, or
+        belong to another series. They are not used: delete the series and
+        import it again.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
     DicomSeriesUnusable:
       description: >
         The series exists and cannot answer this: its import is not finished,
-        it has no stored pixels, or a surface needs calibrated values, regular
-        slices or fewer triangles. The message says which.
+        it has no stored pixels, a mask needs calibrated values, a coronal or
+        sagittal image needs regular axial slices, or a surface needs calibrated
+        values, regular slices or fewer triangles. The message says which.
       content:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }

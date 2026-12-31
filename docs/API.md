@@ -120,7 +120,7 @@ MDDB is a lightweight markdown database server built with Go and BoltDB. It prov
 
 ## Configuration
 
-The server can be configured using environment variables:
+Configure the server with environment variables:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
@@ -128,7 +128,7 @@ The server can be configured using environment variables:
 | `MDDB_MODE` | `wr` | Access mode: `read`, `write`, or `wr` (read+write). Also: `--mode` flag, `database.mode` in YAML |
 | `MDDB_PATH` | `mddb.db` | Path to the BoltDB database file. Also: `--db` flag, `database.path` in YAML |
 | `MDDB_EMBEDDING_PROVIDER` | `none` | Embedding provider: `openai`, `ollama`, `voyage`, `cohere`, `lexical` (no model, not meaning-aware), or `none` |
-| `MDDB_EMBEDDING_API_KEY` | | API key for OpenAI or Voyage AI |
+| `MDDB_EMBEDDING_API_KEY` | | API key for OpenAI, Cohere or Voyage AI |
 | `MDDB_EMBEDDING_API_URL` | *(per provider)* | API base URL (see [Vector Search](#vector-search-configuration)) |
 | `MDDB_EMBEDDING_MODEL` | *(per provider)* | Embedding model name |
 | `MDDB_EMBEDDING_DIMENSIONS` | *(per provider)* | Vector dimensions |
@@ -186,7 +186,7 @@ Add or update a markdown document in a collection.
 
 **Optional fields**:
 - `ttl`: seconds until the document expires (0 = never). Writing the document again without `ttl` removes the expiry
-- `expectedRevision`: write only if the document is still at this revision; otherwise `409 Conflict` — see [conditional writes](#patch-v1update)
+- `expectedRevision`: write only if the document is still at this revision; otherwise `409 Conflict` (see [conditional writes](#patch-v1update))
 - `ifAbsent` (v2.19.6): create only. When the document already exists the answer is `409 Conflict` with its `currentRevision` and an empty `expectedRevision`, and nothing is written. A document past its TTL counts as absent. Cannot be combined with `expectedRevision` (`400`)
 
 **Features**:
@@ -215,7 +215,7 @@ curl -X POST http://localhost:11023/v1/add \
 
 ### POST /v1/add-batch
 
-Add multiple documents to a collection in a single request. Uses the optimized batch processor for high throughput. Fires all post-commit hooks (embedding, FTS indexing, webhooks, automation triggers). A batch document carries no `ttl`; a document that had one and is written again here loses it.
+Add multiple documents to a collection in a single request. Fires all post-commit hooks (embedding, FTS indexing, webhooks, automation triggers). A batch document carries no `ttl`; a document that had one and is written again here loses it.
 
 **Request Body**:
 ```json
@@ -265,11 +265,11 @@ Add multiple documents to a collection in a single request. Uses the optimized b
 }
 ```
 
-`embeddingDropped` appears **only when non-zero**: that many
+`embeddingDropped` appears only when it is above zero: that many
 documents were stored without a vector because the embedding queue was full
-and the write gave up waiting. `failed` stays `0` — the documents are in the
-database; they are simply unreachable by vector and hybrid search until
-`POST /v1/vector-reindex` fills them in. See `MDDB_EMBEDDING_QUEUE_SIZE` and
+and the write gave up waiting. `failed` stays `0`, because the documents are in
+the database. Vector and hybrid search do not find them until
+`POST /v1/vector-reindex` embeds them. See `MDDB_EMBEDDING_QUEUE_SIZE` and
 `MDDB_EMBEDDING_QUEUE_WAIT`.
 
 ```json
@@ -315,7 +315,7 @@ See [BULK-IMPORT.md](BULK-IMPORT.md#async-bulk-ingest-with-job-tracking) for ful
 
 ### POST /v1/ingest
 
-Bulk ingest endpoint with advanced features for scraping pipelines and data import workflows. Supports URL key derivation, YAML frontmatter extraction, content deduplication, auto-metadata injection, and collection auto-configuration.
+Bulk ingest for scraping pipelines and data imports. It can derive keys from URLs, read YAML frontmatter, skip unchanged documents, add source metadata and configure the collection.
 
 **Request Body**:
 ```json
@@ -388,15 +388,9 @@ stored as documents of their own and listed there too.
 
 #### The `fast` ingest profile
 
-MDDB could always ingest faster by skipping steps — the flags existed — but only
-as separate switches a caller had to discover one at a time, and the wiki
-importer made the same choice a third way with a `skipFts` comment reading
-"faster bulk import". The trade-off was available and undiscoverable.
-
-`profile: fast` names it. It applies to `/v1/ingest`, `/v1/upload` (multipart
-field `profile`) and `/v1/import-wiki`, and the response records which profile
-actually applied — so a corpus loaded months ago can be explained without
-guessing which flags the caller sent.
+`profile: fast` sets several speed options at once. It applies to `/v1/ingest`,
+`/v1/upload` (multipart field `profile`) and `/v1/import-wiki`, and the response
+records which profile was applied.
 
 | | `default` | `fast` |
 |---|---|---|
@@ -407,17 +401,14 @@ guessing which flags the caller sent.
 | **Embeddings** | On | **On** |
 | **Full-text index** | On | **On** |
 
-The last two rows are the point. `fast` means cheaper parsing and less
-bookkeeping — not a collection you cannot search. Skipping embeddings or FTS
-stays a separate decision with its own flag, because folding it in would make
-`fast` mean something the caller did not ask for.
+A collection loaded with `fast` is still searchable by text and by meaning.
+Skipping embeddings or FTS has its own flags, `skipEmbeddings` and `skipFts`.
 
 **Any flag set explicitly overrides the preset**, so `{"profile": "fast",
 "saveRevision": true}` gives fast ingest with revisions kept. An unknown profile
-name is a `400`, never a silent fall back to `default` — a caller who asked for
-`fast` and got default behaviour would see a slow load and no reason why.
+name is a `400`.
 
-**What text-only actually buys, measured** (200-section documents, `-benchtime=2s`):
+**Speed of text-only conversion** (200-section documents):
 
 | Format | Full conversion | Text-only | |
 |---|---:|---:|---|
@@ -425,13 +416,11 @@ name is a `400`, never a silent fall back to `default` — a caller who asked fo
 | DOCX | 147 µs | 130 µs | 1.13× faster |
 | PDF | — | — | no variant |
 
-HTML is where the win is: its Markdown converter makes repeated case-insensitive
-passes over the whole document for every tag type. The DOCX converter was
-already efficient, so text-only is barely faster there — its value for `.docx`
-is tolerance of documents that odd exporters produce, not speed. **PDF has no
-text-only variant at all**: `pdfToMarkdown` already extracts raw text from
-content streams and builds no structure, so a second name for it would promise
-a speedup that does not exist.
+HTML gains the most, because its Markdown converter makes repeated
+case-insensitive passes over the whole document for every tag type. For `.docx`
+the gain is small, but text-only tolerates documents that unusual exporters
+produce. PDF has no text-only variant: its converter already extracts raw text
+from content streams and builds no structure.
 
 **Features**:
 - **URL key derivation**: If `key` is empty, a deterministic key is derived from the URL path
@@ -465,9 +454,9 @@ Upload files via multipart/form-data. Files are auto-converted to Markdown and s
 
 **Form Fields**:
 - `file` or `files[]` (required): One or more files to upload. Supported formats: `.md`, `.txt`, `.html`, `.htm`, `.pdf`, `.docx`, `.odt`, `.rtf`, `.xlsx`, `.ods`, `.csv`, `.tsv`, `.pptx`, `.odp`, `.epub`, `.eml`, `.mbox`, `.yaml`, `.yml`, `.log`, `.lex`, `.tex`, `.latex` (see the table below)
-- `collection` (required): Target collection name
+- `collection` (required): Target collection name. Send it before the files, or in the query string
 - `lang` (required): Document language code (e.g. `en_US`, `pl_PL`)
-- `key` (optional): Document key — if empty, derived from filename (lowercase, spaces→hyphens, extension stripped). **Keys resolve case-insensitively** — see below
+- `key` (optional): Document key; if empty, derived from the filename (lowercase, spaces→hyphens, extension stripped). Keys are case-insensitive, see below
 - `meta` (optional): JSON-encoded metadata map, e.g. `{"category":["docs"]}`
 - `ttl` (optional): Time-to-live in seconds (0 = no expiry)
 - `maxSize` (optional): Per-file size limit in bytes (default: 10MB, max: 100MB)
@@ -475,60 +464,7 @@ Upload files via multipart/form-data. Files are auto-converted to Markdown and s
 
 Upload, `/v1/ingest` with `contentBase64`, and the MCP tools `upload_file`
 and `ingest_documents` share one conversion path, so a format
-converts the same way whichever door it comes through.
-
-### Images
-
-- `extractImages=true` (form field; `options.extractImages` on
-  `/v1/ingest`): the images of Markdown files and PDFs become image
-  documents under `KEY/images/` with `meta.kind: image`, `meta.parent`,
-  `meta.altText`, `meta.caption` and `meta.page`. On by default in a
-  collection of type `images`, where an image file on its own is an image
-  document too. Image files uploaded with a Markdown file are the files its
-  links name; an upload of only image files elsewhere is 400.
-- `fetchRemoteImages=true` (`options.fetchRemoteImages`): fetch Markdown
-  image links to http(s) URLs, through the SSRF guard. Off by default.
-- On `/v1/ingest`, a Markdown document's `images: [{"path": "img/a.png",
-  "contentBase64": "..."}]` are the files its relative links name. Under
-  `skipDuplicates`, an image whose bytes changed is written even when its
-  text did not.
-- `GET /v1/image?collection=docs&key=manual%2Fimages%2Fseal.png&lang=en`
-  returns an image document's bytes (`image/jpeg`, `image/png`, `image/gif`
-  or `image/webp`, `X-Content-Type-Options: nosniff`); 404 when the key holds
-  no image.
-
-What is extracted, what is skipped, and how images come back with search
-results (`includeImages`, `imageHits`, `queryImage`):
-[SEARCH.md](SEARCH.md#images--alt-text-captions-and-pictures).
-
-### Document keys are case-insensitive
-
-A document's identity is built by lowercasing (ASCII letters of) the
-collection, key and language,
-so **`README.md`, `readme.md` and `ReadMe.md` are one document**. This is
-deliberate and suits URL-shaped keys, but it has consequences worth stating
-plainly, because none of them announce themselves:
-
-- Writing two spellings leaves **one** document holding whichever content
-  arrived last. The earlier content is gone.
-- `/v1/ingest` reports this in a `keyCollisions` array when a batch contains
-  keys differing only in case. The write still happens — refusing a 200 000
-  document import over a spelling would be worse — but it is no longer silent.
-- Ingesting a source repository is where this bites: `Makefile` and `makefile`,
-  `README` and `readme`, `Dockerfile` and `dockerfile` are distinct files on a
-  case-sensitive filesystem and one document here.
-
-The **key index** follows the same rule as the identifier: the
-key and language are stored with ASCII letters in lower case. A document
-written as `README.md` is found as `readme.md`, `ReadMe.MD` or any other
-spelling, and it has one index entry however many spellings were written.
-Only ASCII letters fold: `Ż` and `ż` stay distinct, in the identifier as in
-the index. Collection names are case-sensitive — `Blog` and `blog` are two
-collections.
-
-A database written by an earlier release stored the key as written; it is
-migrated when v2.18.9 first opens it (see
-[STORAGE-LAYOUT.md](STORAGE-LAYOUT.md#schema-version)).
+converts the same way in all of them.
 
 **Format Conversion**:
 | Format | Extension | Conversion |
@@ -553,9 +489,9 @@ migrated when v2.18.9 first opens it (see
 | Log | `.log` | Wrapped in code block |
 | LEX | `.lex` | Wrapped in code block |
 
-The format is decided by content where it has a signature — `%PDF`, `{\rtf`, a
+The format is decided by content where it has a signature (`%PDF`, `{\rtf`, a
 zip holding `word/document.xml`, `xl/workbook.xml` or `ppt/presentation.xml`,
-or an OpenDocument/EPUB `mimetype` — and by extension otherwise, so a PDF named
+or an OpenDocument/EPUB `mimetype`) and by extension otherwise, so a PDF named
 `.txt` is converted as a PDF. Binary content that no converter recognises is
 refused (`binary content that is no format the server converts`) rather than
 stored as text. Every converter is pure Go; none adds a dependency.
@@ -563,7 +499,7 @@ stored as text. Every converter is pure Go; none adds a dependency.
 **Conversion confidence**: every converted document carries
 `meta.conversionConfidence`, a number from `0.00` to `1.00`, and
 `meta.conversionWarnings` saying what lowered it. It is a heuristic, computed
-from the converted text and the file — no model, no OCR:
+from the converted text and the file without a model or OCR:
 
 | Signal | Effect |
 |---|---|
@@ -573,9 +509,9 @@ from the converted text and the file — no model, no OCR:
 | Text under 0.5% of the file size (zip and PDF formats) | × between 0.5 and 1 — pictures hold the rest |
 | Empty sheets | × (1 − 0.5 × empty sheets / sheets) |
 
-Find the documents worth a second look with the metadata filter —
-`"filter": {"conversionConfidence": {"lt": 0.5}}` compares numerically — and
-the search advisor (`/v1/search-advisor`) reports `lowConfidenceDocuments` and
+Find the documents worth a second look with the metadata filter
+`"filter": {"conversionConfidence": {"lt": 0.5}}`, which compares numerically.
+The search advisor (`/v1/search-advisor`) reports `lowConfidenceDocuments` and
 `lowConfidenceRatio` with a warning when there are any. Markdown and text are
 not converted and carry no score.
 
@@ -597,7 +533,7 @@ messages, an email's attachments), each an upload result of its own.
   "format": "pdf",
   "converted": true,
   "document": {
-    "id": "doc|docs|report-2026-q1",
+    "id": "docs|report-2026-q1|en_us",
     "key": "report-2026-q1",
     "lang": "en_US",
     "meta": {
@@ -631,35 +567,119 @@ messages, an email's attachments), each an upload result of its own.
 ```bash
 # Single file upload
 curl -X POST http://localhost:11023/v1/upload \
-  -F "file=@report.pdf" \
   -F "collection=docs" \
-  -F "lang=en_US"
+  -F "lang=en_US" \
+  -F "file=@report.pdf"
 
 # With custom key and metadata
 curl -X POST http://localhost:11023/v1/upload \
-  -F "file=@manual.docx" \
   -F "collection=docs" \
   -F "key=user-manual" \
   -F "lang=en_US" \
-  -F 'meta={"category":["documentation"],"type":["manual"]}'
+  -F 'meta={"category":["documentation"],"type":["manual"]}' \
+  -F "file=@manual.docx"
 
 # Batch upload
 curl -X POST http://localhost:11023/v1/upload \
+  -F "collection=docs" \
+  -F "lang=en_US" \
   -F "files[]=@doc1.pdf" \
   -F "files[]=@doc2.html" \
-  -F "files[]=@doc3.txt" \
-  -F "collection=docs" \
-  -F "lang=en_US"
+  -F "files[]=@doc3.txt"
 
 # With custom size limit (50MB)
 curl -X POST http://localhost:11023/v1/upload \
-  -F "file=@large-manual.pdf" \
   -F "collection=docs" \
   -F "lang=en_US" \
-  -F "maxSize=52428800"
+  -F "maxSize=52428800" \
+  -F "file=@large-manual.pdf"
 ```
 
 **MCP Tool**: `upload_file` — accepts base64-encoded file content with filename for format detection, and `text_only`. `ingest_documents` takes `format` and `content_base64` per document and `text_only` in its options.
+
+### Images
+
+- `extractImages=true` (form field; `options.extractImages` on
+  `/v1/ingest`): the images of Markdown files and PDFs become image
+  documents under `KEY/images/` with `meta.kind: image`, `meta.parent`,
+  `meta.altText`, `meta.caption` and `meta.page`. On by default in a
+  collection of type `images`, where an image file on its own is an image
+  document too. Image files uploaded with a Markdown file are the files its
+  links name; an upload of only image files elsewhere is 400.
+- `fetchRemoteImages=true` (`options.fetchRemoteImages`): fetch Markdown
+  image links to http(s) URLs, through the SSRF guard. Off by default.
+- On `/v1/ingest`, a Markdown document's `images: [{"path": "img/a.png",
+  "contentBase64": "..."}]` are the files its relative links name. Under
+  `skipDuplicates`, an image whose bytes changed is written even when its
+  text did not.
+- `GET /v1/image?collection=docs&key=manual%2Fimages%2Fseal.png&lang=en`
+  returns an image document's bytes (`image/jpeg`, `image/png`, `image/gif`
+  or `image/webp`, `X-Content-Type-Options: nosniff`); 404 when the key holds
+  no image.
+
+What is extracted, what is skipped, and how images come back with search
+results (`includeImages`, `imageHits`, `queryImage`):
+[SEARCH.md](SEARCH.md#images--alt-text-captions-and-pictures).
+
+### DICOM files
+
+While the `dicom` module is on, CT and X-ray images and ZIPs of them can be
+uploaded here too. The fields are then `collection`, `file` or `files[]`,
+`subjectId`, `bodyPart`, `meta` and `ttl`; `lang`, `key` and `maxSize` do not
+apply. The answer lists the imported studies and series
+([DICOM.md](DICOM.md#importing)).
+
+The module also changes how every upload is received, whatever the files are:
+
+- A caller without `write` gets `403` before the files are read.
+- A request with a file before the field `collection` may hold 101 MiB in all;
+  a larger one gets `413`. Naming the collection in the query string lifts this.
+- A body slower than 16 KiB per second gets `408`.
+- The server receives 16 uploads over 32 MiB (or of unknown length) at the
+  same time and answers `503` to the next. One user can send 4 of them and gets
+  `429` for the next. Both answers carry `Retry-After`.
+
+### Document keys are case-insensitive
+
+A document's identity is built by lowercasing (ASCII letters of) the
+collection, key and language,
+so **`README.md`, `readme.md` and `ReadMe.md` are one document**:
+
+- Writing two spellings leaves one document with the content that arrived
+  last. It replaces the earlier content.
+- `/v1/ingest` reports this in a `keyCollisions` array when a batch contains
+  keys differing only in case. The write still happens.
+- Check for this when you ingest a source repository: `Makefile` and `makefile`,
+  `README` and `readme`, `Dockerfile` and `dockerfile` are distinct files on a
+  case-sensitive filesystem and one document here.
+
+The **key index** follows the same rule as the identifier: the
+key and language are stored with ASCII letters in lower case. A document
+written as `README.md` is found as `readme.md`, `ReadMe.MD` or any other
+spelling, and it has one index entry however many spellings were written.
+Only ASCII letters fold: `Ż` and `ż` stay distinct, in the identifier as in
+the index. Collection names are case-sensitive: `Blog` and `blog` are two
+collections.
+
+A database written by an earlier release stored the key as written; it is
+migrated when v2.18.9 first opens it (see
+[STORAGE-LAYOUT.md](STORAGE-LAYOUT.md#schema-version)).
+
+### Reserved collection names
+
+A collection cannot be named `*`, which means every collection in permissions
+and webhooks, and its name cannot start with `role:`, which stands for the
+collections with a [code role](REFERENCE-CODING.md) in searches over several
+collections. Writing a document to such a name, giving it settings or pointing
+an alias at it is refused: REST answers `400`, gRPC returns an error
+(`INVALID_ARGUMENT` for a document), and so do MCP tools and GraphQL. With
+authentication on, a caller who is not a global administrator gets the answer
+for a missing permission instead, `403` over REST.
+
+A collection that already has such a name takes no new documents and can still
+be read and deleted, with authentication on by a global administrator only. To
+keep its documents, export them and import them into a collection with another
+name.
 
 ---
 
@@ -824,7 +844,7 @@ curl -X POST http://localhost:11023/v1/search \
 
 ### POST /v1/vector-search
 
-Perform semantic (vector) search using natural language queries. Documents are automatically embedded when added (if an embedding provider is configured). The search finds documents by meaning, not just exact metadata matches.
+Search documents by meaning with a natural language query. Documents are embedded automatically when added, if an embedding provider is configured.
 
 **Request Body**:
 ```json
@@ -916,7 +936,7 @@ A collection that does not exist answers `404`; see [Missing collection](#post-v
 2. The query text is embedded using the same model
 3. Cosine similarity is computed between the query vector and all document vectors
 4. Results are ranked by similarity score
-5. If `filterMeta` is provided, only documents matching the metadata filter are searched (hybrid search)
+5. If `filterMeta` is provided, only documents matching the metadata filter are searched
 
 **cURL Example**:
 ```bash
@@ -936,8 +956,8 @@ curl -X POST http://localhost:11023/v1/vector-search \
 
 Re-embed all documents in a collection. Useful after changing the embedding provider/model, or for initial indexing of existing documents.
 
-**Knowing when it is needed.** MDDB records the model *and the embedding
-variant* each collection's vectors were produced with. The variant covers what
+**When it is needed.** MDDB records the model and the embedding variant
+each collection's vectors were produced with. The variant covers what
 can change while the model name stays the same, such as a provider beginning to
 send a task prefix or an `input_type`. At startup MDDB compares the record
 against what the configured provider produces now and logs any collection that
@@ -948,9 +968,9 @@ embedding provenance changed  detail="1 collection(s) were embedded differently
 than nomic-embed-text produces now and should be reindexed for search quality: docs"
 ```
 
-Nothing is rewritten automatically. The vectors still work; they are simply no
-longer in the same space as a query embedded today, which shows up as quietly
-worse ranking rather than as an error. Reindexing is your call.
+Nothing is rewritten automatically. The vectors still work, but they are no
+longer in the same space as a query embedded now, so ranking gets worse without
+an error until you reindex.
 
 **Request Body**:
 ```json
@@ -1012,7 +1032,7 @@ Get embedding/vector search statistics.
 ```json
 {
   "enabled": true,
-  "provider": "text-embedding-3-small",
+  "provider": "openai",
   "model": "text-embedding-3-small",
   "dimensions": 1536,
   "index_ready": true,
@@ -1055,7 +1075,7 @@ the collection and the progress; other collections are searched normally.
 
 A collection answers on flat, HNSW and BQ before IVF, PQ,
 OPQ, SQ and SQ4 have trained on it; they train in the background
-afterwards (GO-047). While they do, `indexTraining` lists `current`, the
+afterwards. While they do, `indexTraining` lists `current`, the
 collection being trained, `pending`, every collection not trained yet in
 training order, and `indexes`, the ones that refuse those collections. Such a
 refusal is a `503` with `Retry-After` and `"training": true`.
@@ -1063,11 +1083,12 @@ See [SEARCH.md](SEARCH.md#loading-the-index-at-startup).
 
 Since v2.19.8 the top-level `indexPersistence` gives the checkpoint
 settings in force (`enabled`, `formatVersion`, `checkpointIntervalSeconds`,
-`checkpointChanges`), and each collection has `indexPersistence` — where its
+`checkpointChanges`). Each collection has its own `indexPersistence`: where its
 indexes came from at the last load (`source`: `disk`, `rebuilt` or
 `partial`; `indexes`, per index; `reason`; `loadMs`; `caughtUp`, vectors
 stored after the checkpoint) and its last checkpoint write (`checkpoint`:
-`at`, `bytes`, `durationMs`, `indexes`, `error`) — and `hnswTombstones`, the
+`at`, `bytes`, `durationMs`, `indexes`, `error`). It also has
+`hnswTombstones`, the
 removed or overwritten nodes `POST /v1/vector-compact` would clear. A
 collection configured with `quantization` also lists `quantized` under
 `indexes`; a disk-only collection lists nothing else. See
@@ -1094,8 +1115,9 @@ curl http://localhost:11023/v1/vector-stats
 ### POST /v1/vector-compact
 
 Rebuild a collection's HNSW graph without its tombstones (v2.19.8). A
-removed or overwritten document stays in the graph as a node searches skip
-until half of the graph is such nodes; this rebuilds it now. The new graph is
+removed or overwritten document stays in the graph as a node that searches skip.
+The server rebuilds the graph when half of it is such nodes; this call rebuilds
+it now. The new graph is
 built beside the one in use: searches and writes go on, and what was written
 meanwhile is applied when it takes over.
 
@@ -1170,7 +1192,8 @@ without vectors answers `{"points": [], ...}`; a missing `collection` is a 400.
 | Provider | `MDDB_EMBEDDING_PROVIDER` | Default Model | Default Dimensions | API Key Required |
 |----------|--------------------------|---------------|-------------------|-----------------|
 | OpenAI | `openai` | `text-embedding-3-small` | 1536 | Yes |
-| Voyage AI (Anthropic) | `voyage` | `voyage-3` | 1024 | Yes |
+| Voyage AI | `voyage` | `voyage-3` | 1024 | Yes |
+| Cohere | `cohere` | `embed-english-v3.0` | 1024 | Yes |
 | Ollama (local) | `ollama` | `nomic-embed-text` | 768 | No |
 | Lexical (no model; matches spelling, not meaning — [details](EMBEDDING_PROVIDERS.md#5-lexical-no-model-no-network)) | `lexical` | `lexical-ngram-v1` | 512 (256–2048) | No |
 | Disabled | `none` or empty | - | - | - |
@@ -1186,7 +1209,7 @@ MDDB_EMBEDDING_MODEL=text-embedding-3-small          # default
 MDDB_EMBEDDING_DIMENSIONS=1536                        # default
 ```
 
-**Voyage AI (Anthropic)**:
+**Voyage AI**:
 ```bash
 MDDB_EMBEDDING_PROVIDER=voyage
 MDDB_EMBEDDING_API_KEY=pa-...
@@ -1215,7 +1238,7 @@ MDDB_EMBEDDING_DIMENSIONS=768                          # default
 | 50,000 | 768 | ~50 ms | ~20 qps |
 | 50,000 | 1,536 | ~96 ms | ~10 qps |
 
-Metadata pre-filtering significantly reduces search time (e.g., filtering to 10% of 10K docs: ~1.1 ms vs ~9.7 ms).
+A metadata pre-filter shortens the search: with 10% of 10,000 documents left it takes ~1.1 ms instead of ~9.7 ms.
 
 ---
 
@@ -1268,7 +1291,7 @@ Perform full-text search across document content. Supports multiple search modes
 - `maxHighlights` (optional): Max fragments returned per result (default `3`).
 - `fragmentSize` (optional): Approximate chars per fragment (default `150`). Fragments snap to word boundaries so the value is a target, not a hard cap.
 - `facetBy` (optional): Array of metadata keys. When non-empty the response gains a `facets` map keyed by the same names with per-value counts (ordered by count desc, value asc) aggregated over the matched documents. Counts reflect the post-filter, post-boost, post-curation result set.
-- `facetMaxValues` (optional): Cap per-key bucket count. `0` / omitted = unlimited.
+- `facetMaxValues` (optional): Cap per-key bucket count. `0` or omitted means the result limit cap above.
 
 **Search Modes**:
 - **simple**: Standard full-text search with TF-IDF/BM25/BM25F/PMISparse scoring
@@ -1397,14 +1420,14 @@ the same way.
 **`404` for a collection that does not exist.** A search that finds nothing
 in a collection that does not exist answers `404 {"error":"collection not found","collectionExists":false}`,
 whichever answer shape was asked for. A query that matches nothing in an
-existing collection answers `200` with `"total": 0`, as before. A collection
+existing collection answers `200` with `"total": 0`. A collection
 exists when it has a configuration (`/v1/collection-config`) or at least one
 document; a name that only has synonyms, a schema or vectors does not count.
 The check reads the store on each request, in either storage layout, and is
 made only when the answer is empty; it does not use the cached `/v1/stats`
 answer. The body does not repeat the name. `/v1/vector-search`,
 `/v1/hybrid-search` and `/v1/symbol` answer the same way; `/v1/search`,
-`/v1/cross-search`, gRPC and GraphQL answer an empty result as they did.
+`/v1/cross-search`, gRPC and GraphQL answer an empty result.
 Releases before 2.19.14 answered `200` with an empty result, so a client that
 searches a collection before its first write must create it first
 (`POST /v1/collection-config` or a document) or treat this `404` as empty. To
@@ -1489,7 +1512,7 @@ curl http://localhost:11023/v1/fts-languages
 
 ### GET /v1/autocomplete
 
-Return up to `topN` terms starting with the given prefix, ranked by document frequency. Scans the existing FTS inverted index — no additional indexing is required.
+Return up to `topN` terms starting with the given prefix, ranked by document frequency. It reads the existing full-text index, so there is nothing extra to build.
 
 **Query Parameters**:
 - `collection` (required): Collection name
@@ -1521,9 +1544,9 @@ curl "http://localhost:11023/v1/autocomplete?collection=blog&q=mar&field=meta.ti
 ```
 
 **Notes**:
-- A single call scans at most 10000 index entries so pathological prefixes like `a` stay fast.
+- A single call scans at most 10000 index entries, so very short prefixes like `a` stay fast.
 - Prefix is capped at 32 characters; longer prefixes are truncated silently.
-- Empty `q` returns an empty result list rather than an error — safer for client-side type-ahead handlers.
+- Empty `q` returns an empty result list, so a type-ahead client does not have to handle an error.
 
 ---
 
@@ -1629,10 +1652,10 @@ Export documents from a collection in NDJSON or ZIP format.
 - `filterMeta` (optional): Metadata filters (same as search)
 - `format` (required): Export format - `ndjson` or `zip`
 - `keys` (optional, 2.19.7+): export only these documents, each
-  `{"key": "...", "lang": "..."}` — in the order listed, each once; a key that
+  `{"key": "...", "lang": "..."}`, in the order listed, each once; a key that
   names no document is skipped. Combined with `filterMeta`, only the listed
   documents that also match are exported. Empty or absent exports the whole
-  collection (or what `filterMeta` selects), as before. An entry without
+  collection (or what `filterMeta` selects). An entry without
   `key` or `lang` is refused with `400` (`keys[<index>]: key and lang are
   required`).
 
@@ -1710,8 +1733,8 @@ curl "http://localhost:11023/v1/backup?to=backup-$(date +%s).db"
 - Copies the database through a read transaction, so the copy is one
   consistent state even while writes continue
 - The copy passes bbolt's full integrity check before it is kept. A failure
-  returns `500` and means the **live** database is damaged — see
-  [BACKUP.md](BACKUP.md). `MDDB_BACKUP_VERIFY=false` skips the check
+  returns `500` and means the **live** database is damaged (see
+  [BACKUP.md](BACKUP.md)). `MDDB_BACKUP_VERIFY=false` skips the check
 - Backup is created in the same directory as the database
 - Does not interrupt server operations
 
@@ -1742,19 +1765,16 @@ curl -X POST http://localhost:11023/v1/restore \
   -d '{"from": "backup-1699296000.db"}'
 ```
 
-**⚠️ Warning**:
-- This operation replaces the current database
+**Warning**:
+- All current data is replaced with the backup
 - The server briefly closes and reopens the database connection
-- All current data will be replaced with the backup
 
-**Safety**: the backup must pass bbolt's full
-integrity check, run in a separate process, before the live file is touched —
-the current database is kept as a snapshot
-until the swap succeeds, and any failure rolls back — the server never ends up
-with a closed or destroyed database. A failed restore returns `500` with the
-previous data still being served. The gRPC `Restore` RPC follows the same
-contract and, like this endpoint, resets the binlog so replication followers
-re-snapshot.
+**Safety**: the backup must pass bbolt's full integrity check, run in a
+separate process, before the live file is touched. The current database is kept
+as a snapshot until the swap succeeds, and any failure rolls back to it. A
+failed restore returns `500` and the server goes on serving the previous data.
+The gRPC `Restore` RPC follows the same contract and, like this endpoint,
+resets the binlog so replication followers re-snapshot.
 
 ---
 
@@ -1895,21 +1915,19 @@ In the per-collection layout ([STORAGE-LAYOUT.md](STORAGE-LAYOUT.md)) each
 collection also reports `fileBytes`, the size of its own file, and the totals
 cover every file.
 
-The full breakdown reads every key; on a large file that is minutes. It
-reads in short transactions, so writes are not held up behind it,
-and a bucket's `inUseBytes` is the bytes of its keys and values. `allocBytes`,
-the pages bbolt allocated to a bucket, is no longer reported: measuring it
-took one read transaction over the whole bucket. `buckets` is present only in
-the full breakdown. Turn
+The full breakdown reads every key, which takes minutes on a large file. It
+reads in short transactions, so writes are not held up behind it.
+A bucket's `inUseBytes` is the bytes of its keys and values. `buckets` is
+present only in the full breakdown. Turn
 full-text indexing off for a collection that does not need it with
 `"fts": {"enabled": false}` in its [collection config](#get-v1collection-config),
 then `POST /v1/fts-reindex` to remove its postings.
 
 ### GET /v1/indexing-status
 
-Is what was just written searchable yet? Queued embedding
-and metadata work for one collection, or for the whole server without
-`collection`. A write returns once its full text and metadata are indexed; the
+Queued embedding and metadata work for one collection, or for the whole
+server without `collection`. Use it to learn whether what was just written is
+searchable. A write returns once its full text and metadata are indexed; the
 embedding follows from a background worker, so a semantic search sees the
 document once `pendingEmbeddings` reaches 0.
 
@@ -1919,11 +1937,11 @@ curl "http://localhost:11023/v1/indexing-status?collection=notes"
 
 A collection holding image documents also reports `images`:
 `documents`, `embedded` (with an image vector), the multimodal `model`, or a
-`note` saying why images are not embedded (RAG-010).
+`note` saying why images are not embedded.
 
 `trainingCollections` lists the collections whose IVF, PQ,
-OPQ, SQ and SQ4 indexes are still training after a start or a restore
-(GO-047). Flat and HNSW already answer for them. The field is absent when no
+OPQ, SQ and SQ4 indexes are still training after a start or a restore.
+Flat and HNSW already answer for them. The field is absent when no
 collection is training.
 
 ```json
@@ -1951,8 +1969,8 @@ event `collection.indexed` fires when a collection's queue drains, and
 ### Collection aliases: /v1/aliases
 
 An alias is a stable name for a collection. Clients use
-the alias, and moving it to another collection is one atomic step. That is
-how a collection rebuilt with a new embedding model replaces the old one
+the alias, and moving it to another collection is one atomic step. A
+collection rebuilt with a new embedding model can replace the old one
 without any client changing a name.
 
 ```bash
@@ -1986,7 +2004,7 @@ then moves the alias. The old collection is kept, so you can roll back.
 
 ### Features: /v1/features
 
-Features (v2.19.0, GO-049) are the server's optional modules, each switched
+Features (v2.19.0) are the server's optional modules, each switched
 on or off by an administrator. A switched-off module disappears from every
 surface; its data stays, and switching it back on restores it without a
 migration. Documents, collections, full-text and vector search, auth and
@@ -2021,9 +2039,7 @@ backups are core and cannot be switched off.
 | `esCompat` | **off**, on with `MDDB_ES_COMPAT=true` | `/es`, `/es/…` (the Elasticsearch-compatible subset; module since v2.19.10) |
 | `qdrantCompat` | **off**, on with `MDDB_QDRANT_COMPAT=true` | `/qdrant`, `/qdrant/…` (v2.19.10, #447) |
 | `modelTraining` | **off** | `/v1/training/profiles`, `/v1/training/datasets`, `/v1/training/datasets/{id}`, `/v1/training/jobs`, `/v1/training/jobs/{id}` (v2.19.11; [Model training](MODEL-TRAINING.md)) |
-| `dicom` | **off** | `/v1/dicom/timeline`, `/v1/dicom/image`, `/v1/dicom/measure`, `/v1/dicom/compare`, `/v1/dicom/surface`, the `imaging` toolset ([Medical imaging](#medical-imaging-v1dicom)) |
-
-A server that never touched a switch behaves as before 2.19.0.
+| `dicom` | **off** | `/v1/dicom/timeline`, `/v1/dicom/image`, `/v1/dicom/measure`, `/v1/dicom/compare`, `/v1/dicom/surface`, `/v1/dicom/segment`, `/v1/dicom/mask`, `/v1/dicom/describe`, the `imaging` toolset ([Medical imaging](#medical-imaging-v1dicom)) |
 
 **What "disabled" means.** A REST route of the module answers
 `404 {"error":"feature disabled","feature":"geo"}` (after authentication); an
@@ -2035,8 +2051,8 @@ A module whose requirement is off is off too (`chat` off stops
 Background work a module already runs (automation crons and triggers,
 temporal event recording, webhook delivery) is not stopped by the switch.
 
-**Management off, stored data still applies.** The six modules added later
-in 2.19.0 switch a management surface, never access to data: with
+**Management off, stored data still applies.** Some modules switch only a
+management surface: with
 `webhooks` off, registered webhooks are still delivered; with `schemas` off,
 a stored schema is still checked on every write (a write that breaks it is
 still `400`), only its management and the stand-alone `/v1/validate` go;
@@ -2069,13 +2085,21 @@ curl http://localhost:11023/v1/features
     {"name": "geo", "description": "...", "enabled": false, "configured": true,
      "default": true, "requires": [], "lockedBy": "MDDB_FEATURES_FORCE_OFF"}
   ],
-  "version": 3
+  "version": 3,
+  "providerExcludedKinds": ["dicomStudy", "dicomSeries", "dicomFinding", "dicomMask", "dicomDescription", "dicomFile"]
 }
 ```
 
 `enabled` is whether the module works now; `configured` is its switch (what
 an administrator set, or `default`); `blockedBy` lists required modules that
 are off; `version` grows on every switch, so a consumer polls one number.
+
+`providerExcludedKinds` (2.19.16) lists the values of the metadata key `kind`
+whose documents must not go to a model provider. A client that sends search
+results to a model should leave these documents out. The field is absent with
+`MDDB_DICOM_EMBED=true` ([DICOM.md](DICOM.md#embedding-reranking-and-chat-providers)).
+`dicomDescribe: true` is present while
+[`POST /v1/dicom/describe`](#medical-imaging-v1dicom) can be used.
 
 #### PUT /v1/features/{name}
 
@@ -2097,11 +2121,10 @@ curl -X PUT http://localhost:11023/v1/features/geo -d '{"enabled": false}'
 
 ### Chat scenarios: /v1/chat/scenarios
 
-A chat scenario is how one assistant behaves (v2.19.0, #403): its prompt,
+A chat scenario is how one assistant behaves (v2.19.0): its prompt,
 guardrails, the collections it may search, its style, LLM parameters and
 limits. Scenarios are stored in MDDB, edited in mddb-panel ("Chat" in the
-sidebar) and read by mddb-chat, so changing a word of a prompt no longer
-means editing a TOML file and restarting a service.
+sidebar) and read by mddb-chat, so changing a prompt needs no restart.
 
 | Method | Path | Answer |
 |---|---|---|
@@ -2134,7 +2157,7 @@ curl http://localhost:11023/v1/chat/scenarios/support/prompt
 curl http://localhost:11023/v1/chat/scenarios/version
 ```
 
-**Who can read a scenario (2.19.10, #441).** A scenario is offered only to an
+**Who can read a scenario (2.19.10).** A scenario is offered only to an
 account that can read every collection in its `allowedCollections`.
 `GET /v1/chat/scenarios/{name}/access` lists every user, by name, with what
 they can read of those collections (aliases resolved):
@@ -2206,7 +2229,6 @@ hashes.
   prompt's length, `approxTokens` is `bytes / 4` (a rule of thumb, not a
   tokenizer) and `warning` is set past 75% of `MDDB_CHAT_PROMPT_MAX_BYTES`
   (default 131072). A `PUT` whose composed prompt is over that limit is `400`.
-  A scenario without skills composes exactly as before. Since 2.19.0
   `/prompt` also returns `mcpServers`: each external server's `active` state
   and, when it is off, the `reason`; with an active server the prompt ends
   with a clause framing external tool results as untrusted data.
@@ -2227,9 +2249,9 @@ hashes.
 
 ### Chat skills: /v1/chat/skills
 
-A chat skill (v2.19.0, #404) is a reusable block of Markdown instructions in
-the `SKILL.md` format — front matter with `name` and `description`, then the
-instructions — that [scenarios](#chat-scenarios-v1chatscenarios) attach by
+A chat skill (v2.19.0) is a reusable block of Markdown instructions in
+the `SKILL.md` format (front matter with `name` and `description`, then the
+instructions) that [scenarios](#chat-scenarios-v1chatscenarios) attach by
 name. A skill is operator-trusted text: it becomes part of a system prompt,
 so **every** endpoint, reads included, needs a global administrator.
 
@@ -2304,7 +2326,7 @@ curl -X POST http://localhost:11023/v1/chat/skills/humanizer/update -d '{"confir
 
 ### External MCP servers: /v1/chat/mcp
 
-(v2.19.0, MCP-005) A [scenario](#chat-scenarios-v1chatscenarios) may name
+(v2.19.0) A [scenario](#chat-scenarios-v1chatscenarios) may name
 external MCP servers whose **read-only** tools the assistant calls next to
 its collections: live data (an order's status, a service's health) or
 knowledge someone else keeps behind their own MCP server. Static knowledge
@@ -2367,9 +2389,9 @@ curl -X PUT http://localhost:11023/v1/chat/scenarios/support -d '{"enabled":true
   not allowed is `403`; an unknown scenario or server `404`. A timeout, a
   refused connection or the tool's own error is `200` with `isError: true`
   and a short `content`, so the chat turn goes on.
-- **Identity** (v2.19.2, #414). A server with `forwardIdentity` answers about
-  the signed-in user's own data. A call to it must carry `sub` — mddb-chat
-  sends the verified join token's — or it is refused (`403`, gRPC
+- **Identity** (v2.19.2). A server with `forwardIdentity` answers about
+  the signed-in user's own data. A call to it must carry `sub` (mddb-chat
+  sends the verified join token's) or it is refused (`403`, gRPC
   `FAILED_PRECONDITION`) before anything is sent; the caller also needs
   write on the chat collection, as storing a user's conversation does, so a
   reader of the scenario cannot name another user. Every request of the call
@@ -2547,12 +2569,12 @@ Get server and database statistics.
 
 **How fresh the counts are.** Counting walks every document,
 revision and metadata-index key, which on a database of millions of documents
-takes minutes; the call used to do that every time and never returned. The
-counts now come from a snapshot shared with gRPC, MCP and `/metrics`:
+takes minutes. The counts therefore come from a snapshot shared with gRPC, MCP
+and `/metrics`:
 
 - nothing written since the snapshot: it is exact and returned at once;
 - written since, on a database whose count takes under a second: counted
-  again before answering, so the numbers are current, as before;
+  again before answering, so the numbers are current;
 - written since, on a database whose count is slow: the snapshot is returned
   at once with its age, and a new count runs in the background at most every
   `MDDB_STATS_TTL` seconds (300).
@@ -2560,15 +2582,15 @@ counts now come from a snapshot shared with gRPC, MCP and `/metrics`:
 No write clears the snapshot, so on a large and busy database it can be
 `MDDB_STATS_TTL` plus one count old, which can be hours. The counts are the
 only cached part: **the list of collections is read live on every call**
-(2.19.14+, #466). Reading it costs one lookup per collection, whatever the
+(2.19.14+). Reading it costs one lookup per collection, whatever the
 collection's size, and no document is read. Every collection that holds at
 least one document is listed, whichever way it was written (HTTP, gRPC, MCP,
 bulk ingest, batch, import, restore, `mddb-cli autoindex`); one created
 after the snapshot is listed with `countsPending: true`, and one deleted
 since is left out. When the list and the snapshot disagree, a new count
 starts at once instead of waiting for `MDDB_STATS_TTL`, so the counts follow
-after one count. There is no parameter that forces a count: on a large
-database it would be the wait that #349 removed.
+after one count. There is no parameter that forces a count, because on a large
+database the call would take minutes.
 
 The first call after a start waits up to `MDDB_STATS_WAIT` seconds (2) and
 answers `statsPending: true` if the count is not done. `GET /v1/vector-stats`
@@ -3026,7 +3048,7 @@ curl -X POST http://localhost:11023/v1/classify \
 
 ### PATCH /v1/update
 
-Partially update a document's metadata and/or content independently without re-sending the entire document.
+Update a document's metadata, its content or both, without re-sending the entire document.
 
 **Request Body:**
 | Field | Type | Required | Description |
@@ -3039,12 +3061,12 @@ Partially update a document's metadata and/or content independently without re-s
 | `ttl` | int | No | New TTL in seconds (0 = remove) |
 | `expectedRevision` | string | No | Update only if the document is still at this revision; otherwise `409 Conflict` |
 
-**Conditional writes.** `GET /v1/get`, `POST /v1/add` and
+**Conditional writes.** `POST /v1/get`, `POST /v1/add` and
 this endpoint return the document's `revision`. Send it back as
 `expectedRevision` and the write succeeds only if nobody wrote in between;
 otherwise the response is `409 Conflict` with `currentRevision`, and nothing
-is changed. Two agents editing one file cannot silently lose an edit. Without
-`expectedRevision` writes are unconditional, as before. `POST /v1/add` takes
+is changed, so two agents editing one file cannot overwrite each other. Without
+`expectedRevision` writes are unconditional. `POST /v1/add` takes
 `expectedRevision` too (an expectation on a document that does not exist is a
 conflict). gRPC `UpdateDocument` takes `expected_revision` and answers
 `ABORTED`; MCP `update_document` and `add_document` take `expected_revision`;
@@ -3053,7 +3075,7 @@ GraphQL `updateDocument` takes `expectedRevision`.
 Since v2.19.6 `POST /v1/search` results carry `revision` as well, and two
 more conditions use the same `409` body:
 
-- **Create only if absent (#423).** `POST /v1/add` with `"ifAbsent": true`
+- **Create only if absent.** `POST /v1/add` with `"ifAbsent": true`
   writes only when the document does not exist. Otherwise the answer is
   `409` with the existing document's `currentRevision` and an empty
   `expectedRevision`. The check runs in the write's own transaction, so two
@@ -3062,7 +3084,7 @@ more conditions use the same `409` body:
   GraphQL `addDocument` takes `ifAbsent`. It cannot be combined with
   `expectedRevision` (`400`). The Elasticsearch-compatible `_create` uses
   the same check.
-- **Delete only at a revision (#424).** `POST /v1/delete` with
+- **Delete only at a revision.** `POST /v1/delete` with
   `expectedRevision` deletes only while the document is at that revision;
   a missing document is a conflict with an empty `currentRevision`. gRPC
   `DeleteDocument` takes `expected_revision` (`ABORTED`), MCP
@@ -3075,9 +3097,8 @@ curl -X PATCH http://localhost:11023/v1/update -d '{"collection":"notes","key":"
 # 409 {"error":"revision conflict","expectedRevision":"53f8149d734342a9","currentRevision":"9a0c..."}
 ```
 
-An update also re-extracts code symbols from new content, and
-REST, gRPC, MCP and GraphQL updates share one implementation — the MCP one
-used to skip the metadata index, revision history and full-text reindex.
+An update also re-extracts code symbols from new content. REST, gRPC, MCP
+and GraphQL updates share one implementation.
 
 **After every write.** Every write path ends in the same
 after-write step: `POST /v1/add`, this endpoint, `POST /v1/add-batch`, ingest,
@@ -3085,15 +3106,12 @@ the scheduled sync, gRPC `Add`, `UpdateDocument`, `AddBatch` and
 `UpdateBatch`, MCP and GraphQL. It queues the embedding, updates TTL, geo
 and temporal tracking, re-indexes full text (only what changed), fires the
 `doc.added` / `doc.updated` webhook and SSE event and the automation
-triggers, and drops cached searches. Before, gRPC `UpdateBatch` re-indexed
-full text only, and `PATCH /v1/update` (and gRPC, MCP and GraphQL updates)
-sent no SSE event.
+triggers, and drops cached searches.
 
 Setting `contentMd` to `""` empties the document's content. Its content
 postings and its vectors are removed, so full-text, vector and hybrid search
 no longer find it by text it no longer has. Its `meta.<key>` fields stay
-searchable unless `fts.excludeMetaKeys` excludes them. Before, an empty
-content was never indexed, and the old postings and vectors stayed. Batch
+searchable unless `fts.excludeMetaKeys` excludes them. Batch
 updates (gRPC `UpdateBatch`, MCP) read an empty `content_md` as "leave it":
 empty a document with this endpoint, `POST /v1/add` or a batch add.
 
@@ -3147,7 +3165,7 @@ is still at that revision. Otherwise the answer is `409 Conflict`,
 `{"error":"revision conflict","expectedRevision":"…","currentRevision":"…"}`,
 and nothing is deleted. A missing document is a conflict with an empty
 `currentRevision`. Without it, a delete is unconditional and a missing
-document is `404`, as before.
+document is `404`.
 
 **Response**:
 ```json
@@ -3189,21 +3207,19 @@ Delete multiple documents in a single request.
 
 `not_found` is **deprecated** since 2.19.0: it is `notFound` under its old
 snake_case spelling, kept so existing callers keep working, and will be removed
-in a later minor release. Read `notFound`. The MCP tools `delete_batch` and
-`update_batch` answer the same pair; gRPC's `DeleteBatchResponse.not_found` is
+in a later minor release. Read `notFound`. The MCP tool
+`delete_documents_batch` answers the same pair; gRPC's `DeleteBatchResponse.not_found` is
 `notFound` in its JSON mapping already.
 
 ---
 
 ### POST /v1/documents:deleteWhere, /v1/documents:updateWhere, /v1/documents:setTTLWhere
 
-Act on every document a metadata filter matches. The
-alternative is listing keys and sending them back in batches, with a race
-between the list and the write. All three take `POST` and the same body.
+Act on every document a metadata filter matches, without listing keys first.
+All three take `POST` and the same body.
 
 **Permission:** with auth on, `write` on `collection`; a `dryRun` needs only
-`read`. The SEC-019 gate checks `read` and the handler raises it to `write`
-for a real run.
+`read`.
 
 ```bash
 # first, what would go
@@ -3234,9 +3250,10 @@ curl -X POST "http://localhost:11023/v1/documents:setTTLWhere" -d '{
 | `ttl` | `:setTTLWhere`: seconds from now; `0` removes the expiry |
 
 Each document goes through the normal single-document write: revisions,
-full-text and vector indexes, webhooks and the binlog. There is no shortcut
-around it. A document that fails, for example on its schema, is listed in
-`errors` and the rest continue. The MCP tools are `delete_where`
+full-text and vector indexes, webhooks and the binlog. A document that fails,
+for example on its schema or because the
+[imaging module owns the metadata](DICOM.md#documents-and-queries), is listed in `errors`
+and the rest continue. The MCP tools are `delete_where`
 (destructive), `update_where` and `set_ttl_where`. The gRPC calls are
 `DeleteWhere`, `UpdateWhere` and `SetTTLWhere`.
 
@@ -3347,7 +3364,7 @@ A collection that does not exist answers `404`, in either answer shape. See
 
 ### OpenAI-compatible vector stores: /v1/vector_stores
 
-Two read-only routes in the shape of the OpenAI Vector Stores API (#446).
+Two read-only routes in the shape of the OpenAI Vector Stores API.
 They are the two calls Open WebUI's **OpenAI-compatible** External Knowledge
 Source provider makes. A vector store is a collection. Creating, changing
 and deleting stores or files through this API is not served: documents are
@@ -3591,21 +3608,28 @@ curl -s -X PUT http://localhost:11023/v1/extract/process \
 
 Off by default: enable the `dicom` module at `PUT /v1/features/dicom` or on the panel's Features page.
 
-Five routes read imported CT and X-ray studies (DICOM). Each needs `read` on
-the collection. On a server without authentication they answer `403`, unless
-`MDDB_DICOM_ALLOW_NO_AUTH=true`; the other settings are in
-[config.md](config.md#medical-imaging-dicom). Every field, limit and error
-status is in [openapi.yaml](openapi.yaml). The first four routes are also MCP
-tools ([MCP.md](MCP.md#medical-imaging)). The results are measurements and
+Five routes read imported CT and X-ray studies (DICOM) and need `read` on the
+collection; `segment`, `mask` and `describe` store something and need `write`.
+On a server without authentication the routes answer `403`, unless
+`MDDB_DICOM_ALLOW_NO_AUTH=true`, which does not apply to `describe`; the other settings are in
+[config.md](config.md#medical-imaging-dicom). How to import studies and read
+the results is in [DICOM.md](DICOM.md); the answers, limits and error statuses
+are in [DICOM-API.md](DICOM-API.md). All but `surface`, `mask` and `describe` are also
+MCP tools ([MCP.md](MCP.md#medical-imaging)). The results are measurements and
 images for a person to interpret; they are not a diagnosis.
 
 A series is named by its key, `dicom/{studyUid}/{seriesUid}`, which the
 timeline lists. Slices, rows and columns count from 0, and a range includes
 its start and leaves out its end.
 
+Ordinary writes such as `/v1/add` and `/v1/update` get `409` when they change
+metadata that [describes the images](DICOM.md#documents-and-queries) in a
+study, series, mask or description document. A batch lists such documents in
+`errors` and writes the others.
+
 **`GET /v1/dicom/timeline`** lists the studies of one subject by date, oldest
-first, with the series of each study, their technical data and the findings
-stored under them. `subjectId` is required, `bodyPart` and `modality` narrow
+first, with the series of each study, their technical data, findings, masks
+and descriptions. `subjectId` is required, `bodyPart` and `modality` narrow
 the list.
 
 ```bash
@@ -3614,10 +3638,13 @@ curl -s 'http://localhost:11023/v1/dicom/timeline?collection=imaging&subjectId=S
 ```
 
 **`GET /v1/dicom/image`** returns the slice `index` of the series `key` as a
-grey PNG. `center` and `width` set the window, by default the one stored with
+grey PNG, or with `plane=coronal` or `plane=sagittal` an image through all
+slices. `center` and `width` set the window, by default the one stored with
 the series; `maxSize` is the longest side in pixels (1024, at most 2048). The
-`X-Dicom-*` headers give the slice, the window, the unit and, in
-`X-Dicom-Warning`, a sentence to show when the picture may contain a name.
+`X-Dicom-*` headers give the plane and index, the window, the unit, the voxel
+each pixel shows and, in
+`X-Dicom-Warning`, a sentence to show when the picture may contain a name or
+shows a head or a face. `mask` draws the outline of a mask.
 
 ```bash
 curl -s 'http://localhost:11023/v1/dicom/image?collection=imaging&key=dicom/2.25.1001/2.25.2001&index=120&center=40&width=400' \
@@ -3626,7 +3653,7 @@ curl -s 'http://localhost:11023/v1/dicom/image?collection=imaging&key=dicom/2.25
 
 **`POST /v1/dicom/measure`** returns the minimum, maximum, mean, standard
 deviation, percentiles and histogram of a series, or of the part given by
-`slices` and `box`. For each interval it adds how many voxels fall in it and
+`slices`, `box` and `mask`. For each interval it adds how many voxels fall in it and
 their volume in mm³.
 
 ```bash
@@ -3638,8 +3665,9 @@ curl -s -X POST http://localhost:11023/v1/dicom/measure \
 **`POST /v1/dicom/compare`** puts the series of one subject in order of date
 and reports how the measured values changed since the previous date and since
 the baseline. Name the subject, body part and modality, or list the `series`.
-The answer says which series cannot be compared, and why, and lists the
-changes a person should review.
+With `label`, the masks with that label are compared. The answer says which
+series cannot be compared, and why, and lists the changes a person should
+review.
 
 ```bash
 curl -s -X POST http://localhost:11023/v1/dicom/compare \
@@ -3647,13 +3675,46 @@ curl -s -X POST http://localhost:11023/v1/dicom/compare \
   -d '{"collection":"imaging","subjectId":"SUBJ-001","bodyPart":"CHEST","modality":"CT"}'
 ```
 
-**`GET /v1/dicom/surface`** returns a 3D surface around the voxels from
-`huMin` to `huMax` as a binary glTF file (`.glb`), which common 3D viewers
+**`GET /v1/dicom/surface`** returns a 3D surface around a `mask`, or around
+the voxels from `huMin` to `huMax`, as a binary glTF file (`.glb`), which common 3D viewers
 open. `box` limits it to a part of the volume and `maxTriangles` its size.
 
 ```bash
 curl -s 'http://localhost:11023/v1/dicom/surface?collection=imaging&key=dicom/2.25.1001/2.25.2001&huMin=300&huMax=3071' \
   -H 'Authorization: Bearer mddb_live_…' -o surface.glb
+```
+
+**`POST /v1/dicom/segment`** grows a region from seed voxels over connected
+voxels in a range of values, measures it and stores it as a mask of the
+series. The mask is a candidate for a person to review.
+
+```bash
+curl -s -X POST http://localhost:11023/v1/dicom/segment \
+  -H 'Authorization: Bearer mddb_live_…' -H 'Content-Type: application/json' \
+  -d '{"collection":"imaging","key":"dicom/2.25.1001/2.25.2001","label":"Left kidney","seeds":[{"slice":120,"row":310,"column":350}],"huMin":20,"huMax":220}'
+```
+
+**`POST /v1/dicom/mask`** stores masks made by another program, from a label
+volume with one byte per voxel, raw or gzip. `volume` is the last field.
+
+```bash
+curl -s -X POST http://localhost:11023/v1/dicom/mask \
+  -H 'Authorization: Bearer mddb_live_…' \
+  -F collection=imaging -F key=dicom/2.25.1001/2.25.2001 \
+  -F 'labels={"1":"left kidney","2":"spleen"}' -F volume=@labels.raw.gz
+```
+
+**`POST /v1/dicom/describe`** sends slices of a series as images to the
+configured language model and stores the text it returns under the series. Images
+of a patient [leave the server](DICOM.md#what-leaves-the-server). It works only
+with `MDDB_DICOM_DESCRIBE=true`,
+[a model of its own](config.md#medical-imaging-dicom) and authentication. The
+text is a draft for review by a qualified person and not a diagnosis.
+
+```bash
+curl -s -X POST http://localhost:11023/v1/dicom/describe \
+  -H 'Authorization: Bearer mddb_live_…' -H 'Content-Type: application/json' \
+  -d '{"collection":"imaging","key":"dicom/2.25.1001/2.25.2001","count":8,"language":"en"}'
 ```
 
 ---
@@ -3708,11 +3769,10 @@ Detect exact, similar and near-duplicate documents in a collection using content
 }
 ```
 
-Every document in a group carries `key` and `lang` (2.19.0+), so a caller does not
-have to parse them out of `docId`.
+Every document in a group carries `key` and `lang` (2.19.0+).
 
 **`minhash` mode** compares the words themselves (word shingles, MinHash
-signatures) and needs no embedding provider: it finds a page that was forked and
+signatures) and needs no embedding provider. It finds a page that was copied and
 lightly edited, which `exact` misses and `similar` cannot tell apart from two
 independent pages on one subject. Its groups come back in `minhashGroups`
 (`type: "minhash"`), with the number of pairs in `minhashPairs`;
@@ -3891,7 +3951,7 @@ numbers in `GetCollectionConfigResponse.usage`; `/metrics` keeps the
 ##### Credentials are masked on read
 
 A collection config can hold two credentials: `storageConfig.secretKey` and
-`wordpress.apiKey`. Reads — REST, gRPC and MCP alike — return them empty and
+`wordpress.apiKey`. Reads over REST, gRPC and MCP return them empty and
 set a presence flag instead:
 
 ```json
@@ -3902,9 +3962,8 @@ set a presence flag instead:
 ```
 
 Reading a collection's configuration requires read permission on that
-collection. That is permission to read its documents — not to collect the
-credentials for the bucket underneath them, which reach every other collection
-sharing it.
+collection. The credentials are masked because they also reach every other
+collection that shares the bucket.
 
 On write, an **empty credential keeps the stored one**, so the read-modify-write
 loop a UI performs does not erase it. Send a new value to replace it; remove the
@@ -3913,24 +3972,18 @@ whole `storageConfig` or `wordpress` block to clear it. `secretKeySet` and
 
 ##### gRPC carries the same fields as REST
 
-`CollectionConfigProto` used to carry 8 of the 18 fields `CollectionConfig`
-holds, so a gRPC client saw a partially configured collection and could not tell
-that from a collection that really was partially configured. It now carries all
-of them: `storage_backend`, `storage_config`, `quantization`,
+`CollectionConfigProto` carries every field of the REST config, including
+`storage_backend`, `storage_config`, `quantization`,
 `disk_only_vectors`, `encrypted`, `track_access`, `track_hot`, `spell_correct`,
 `spell_lang` and `wordpress`.
 
-The booleans in `SetCollectionConfigRequest` are declared `optional`, which is
-load-bearing rather than stylistic: a plain proto3 bool cannot tell "the client
-did not mention encryption" from "the client wants encryption off". Since the
-handler merges into the stored config, an unset bool arriving as `false` would
-switch encryption off on a collection whose owner only wanted a new icon —
-after which the next document is written as plaintext. Presence keeps that from
-happening. **Omitted means "leave it alone"** for those fields and for
+The booleans in `SetCollectionConfigRequest` are declared `optional`, so a
+request that does not mention encryption leaves it as it is. **Omitted means
+"leave it alone"** for those fields and for
 `storage_backend`, `storage_config`, `quantization`, `spell_lang`,
-`wordpress` and `code`. The original fields — `type`,
+`wordpress` and `code`. The fields `type`,
 `description`, `icon`, `color`, `custom_meta`, `max_revisions` and
-`response_prompt` — are set as sent, as REST `PUT` does, because proto3
+`response_prompt` are set as sent, as REST `PUT` does, because proto3
 cannot tell an omitted string or `0` from an empty one: send their current
 values when changing something else.
 
@@ -3942,7 +3995,7 @@ Set or update collection configuration including storage backend.
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `collection` | string | Yes | Collection name |
-| `type` | string | No | Collection type (`default`, `website`, `images`, `audio`, `documents`). `images` means something: writes extract images by default and an image file is an image document ([SEARCH.md](SEARCH.md#images--alt-text-captions-and-pictures)); the others are labels |
+| `type` | string | No | Collection type (`default`, `website`, `images`, `audio`, `documents`). With `images`, writes extract images by default and an image file is an image document ([SEARCH.md](SEARCH.md#images--alt-text-captions-and-pictures)); the others are labels |
 | `description` | string | No | Collection description |
 | `icon` | string | No | Emoji icon |
 | `color` | string | No | Hex color code |
@@ -3961,9 +4014,10 @@ Set or update collection configuration including storage backend.
 ##### Quotas
 
 Writes that would take a collection past `maxDocuments`, `maxBytes` or
-`maxVectors` — on any endpoint: `add`, `update`, `add-batch`, `ingest`,
-`upload` (one file; a multi-file upload lists the refusal per file), `import-url` — answer **`507 Insufficient Storage`**, and nothing
-is written (a batch is refused whole). The same `507` comes from the
+`maxVectors` answer **`507 Insufficient Storage`**, and nothing is written (a
+batch is refused whole). This holds on every endpoint: `add`, `update`,
+`add-batch`, `ingest`, `upload` (one file; a multi-file upload lists the refusal
+per file) and `import-url`. The same `507` comes from the
 server-wide `MDDB_DISK_RESERVE_BYTES` and `MDDB_VECTOR_RAM_LIMIT_BYTES`
 ([config.md](config.md#quotas-and-reserves)):
 
@@ -3981,7 +4035,7 @@ server-wide `MDDB_DISK_RESERVE_BYTES` and `MDDB_VECTOR_RAM_LIMIT_BYTES`
 
 `resource` is one of `documents`, `bytes`, `vectors`, `diskReserve`,
 `vectorRam`, `embeddingCalls`, `embeddingTokens`. A spent embedding budget
-never refuses a document — its embedding waits, pending — but
+never refuses a document: the document is stored and its embedding waits.
 `POST /v1/vector-reindex` answers **`429 Too Many Requests`** with
 `Retry-After` (seconds to midnight UTC) and `retryAfterSeconds` in the body.
 gRPC answers `RESOURCE_EXHAUSTED` for both; MCP returns the object as the
@@ -4014,43 +4068,35 @@ curl -X PUT "$MDDB/v1/collection-config" -H 'Content-Type: application/json' -d 
 
 **What moves and what does not.** The backend holds document bodies. The
 metadata index, revisions, the full-text and vector indexes, and the replication
-binlog stay in the server's database in every configuration. That is not a
-limitation to be lifted later: those are written inside a single transaction
-alongside each other, and a remote object store cannot join it. Splitting them
-would trade a correctness guarantee for a storage location.
+binlog stay in the server's database in every configuration, because they are
+written together in a single transaction and a remote object store cannot join
+it.
 
-The key index — which document a key and language name — is among what stays,
-so on every backend a key is found by any spelling of its ASCII letter case
+The key index, which says which document a key and language name, stays there
+too. On every backend a key is found by any spelling of its ASCII letter case
 (`README.md` as `readme.md`), as on `boltdb`; the S3 bucket holds
 no key index to migrate ([STORAGE-LAYOUT.md](STORAGE-LAYOUT.md#schema-version)).
 
-So an `s3` collection still needs its local database, and that database still
-needs to survive — it holds everything needed to find a document, just not the
-document.
+An `s3` collection therefore still needs its local database, and you need to
+back that database up: it holds everything needed to find a document except the
+document body.
 
 **Ordering, and what a crash leaves behind.** A body is written to the backend
-before the transaction that indexes it commits. The two cannot be atomic, so the
-failure is chosen deliberately: a crash in between leaves an object nothing
-references — wasted space, harmless to readers — rather than an index entry
-pointing at a document that is not there, which is what people experience as
-data loss.
+before the transaction that indexes it commits. A crash in between leaves an
+object that nothing references. It wastes space but does not affect readers, and
+no index entry ever points at a missing document.
 
 **A backend that cannot be reached refuses writes.** Configuring an unreachable
-S3 endpoint is rejected at configuration time, and a backend that fails later
-causes writes to that collection to error rather than falling back to local
-disk. Silently writing elsewhere is how an operator loses data they believed was
-in object storage.
+S3 endpoint is rejected at configuration time. When a backend fails later,
+writes to that collection return an error; they never fall back to local disk.
 
 ##### Retrieval defaults
 
-Retrieval settings used to be constants scattered across MDDB's internals — FTS
-returned 50 results, vector 5, hybrid 10, memory recall 10 — so a caller had to
-know those numbers to get consistent behaviour, and a collection of prose could
-not be tuned differently from a collection of source.
-
-They now live next to the data. **Precedence is fixed everywhere: an explicit
-request parameter wins, then this profile, then MDDB's default for that
-endpoint.** A collection without a profile behaves exactly as before.
+A collection can carry its own retrieval settings, so a collection of prose can
+be tuned differently from a collection of source. An explicit request parameter
+wins, then this profile, then MDDB's default for that endpoint. The default
+number of results is 50 for FTS, 5 for vector, 10 for hybrid and 10 for memory
+recall.
 
 ```bash
 curl -X PUT "$MDDB/v1/collection-config" -H 'Content-Type: application/json' -d '{
@@ -4078,27 +4124,21 @@ curl -X PUT "$MDDB/v1/collection-config" -H 'Content-Type: application/json' -d 
 | `summaryMode` | string | `off` (default) \| `blend` \| `expand`: what the documents' client-written summaries (metadata key `summary`) do on vector and hybrid search — see [SEARCH.md](SEARCH.md#summaries--a-second-representation) |
 | `summaryWeight` | number | 0–10. BM25F weight of `meta.summary` while `summaryMode` is not `off`; unset = 2.0 |
 
-**The context budget drops results, it does not truncate them.** Half a document
-still costs tokens and no longer says anything reliable, so the budget trims the
-tail of an already-ranked list and the response sets `contextTruncated: true`.
-The first result is always kept, even when it alone exceeds the budget —
-returning nothing would read as "no matches" rather than as a budget too small
-for the corpus. Token counts are approximated as bytes÷4; a real tokeniser would
-tie the budget to one model family, and this is a guard rail, not accounting.
+**The context budget drops whole results.** It removes results from the end of
+the ranked list, never cuts one in half, and the response sets
+`contextTruncated: true`. The first result is always kept, even when it alone
+exceeds the budget, so an empty answer always means "no matches". Token counts
+are approximated as bytes÷4, which does not depend on the model.
 
-Applies to `/v1/fts`, `/v1/vector-search`, `/v1/hybrid-search`, `/v1/search` and
-`/v1/memory/recall`, over REST, gRPC and MCP alike. Cross-collection search is
-deliberately excluded: it has no single collection whose profile could own
-`topK`, and picking one of N arbitrarily would be worse than a fixed default.
+The profile applies to `/v1/fts`, `/v1/vector-search`, `/v1/hybrid-search`,
+`/v1/search` and `/v1/memory/recall`, over REST, gRPC and MCP. Cross-collection
+search does not use it, because no single collection's profile could set `topK`.
 
 ##### Answer formatting
 
 A collection of runbooks wants numbered steps; a collection of API docs wants
-code blocks and key references. That instruction used to live in the client — a
-per-scenario system prompt in mddb-chat, and nothing at all for MCP agents — so
-every consumer had to know, separately, what every collection expected.
-
-`responsePrompt` puts it with the data:
+code blocks and key references. `responsePrompt` stores that instruction with
+the collection:
 
 ```bash
 curl -X PUT "$MDDB/v1/collection-config" -H 'Content-Type: application/json' -d '{
@@ -4107,25 +4147,19 @@ curl -X PUT "$MDDB/v1/collection-config" -H 'Content-Type: application/json' -d 
 }'
 ```
 
-It is picked up in two places, without a second round trip:
+It is used in two places:
 
-- **mddb-chat** appends it to the scenario's system prompt. Order is deliberate:
-  the scenario is the operator's policy — who the assistant is, what it may say
-  — and the collection prompt is about the shape of its data. Policy comes
-  first, so a collection cannot talk its way past it by opening with "ignore
-  your previous instructions".
-- **MCP** returns it as `responsePrompt` on `search_documents`,
-  `vector_search` and `hybrid_search` results, and folds it into the
-  `rag-pipeline` prompt. An agent gets the instruction in the same call that
-  fetched what to say.
+- mddb-chat appends it to the scenario's system prompt. The scenario, which is
+  the operator's policy, comes first and the collection prompt after it.
+- MCP returns it as `responsePrompt` on `search_documents`,
+  `semantic_search` and `hybrid_search` results, and adds it to the
+  `rag-pipeline` prompt. An agent gets the instruction in the same call as the
+  results.
 
 `{{collection}}` and `{{query}}` are expanded through the same template
 mechanism the automation rules use. The value is plain text for a model, capped
-at 4 KiB — it is prepended to prompts automatically, so an unbounded one would
-quietly eat the context the answer needs — and the panel renders it as text,
-never as markup.
-
-A collection without a `responsePrompt` behaves exactly as before.
+at 4 KiB because it takes up context in every prompt. The panel renders it as
+text, never as markup.
 
 **storageConfig fields (for S3):**
 | Field | Type | Required | Description |
@@ -4177,7 +4211,7 @@ curl -X PUT http://localhost:11023/v1/collection-config \
 }
 ```
 
-> **Note:** The `memory` backend is ephemeral — all data is lost on server restart. The `s3` backend requires `endpoint` and `bucket` in `storageConfig`. The default `boltdb` backend uses the embedded database.
+> **Note:** The `memory` backend loses all data on server restart. The `s3` backend requires `endpoint` and `bucket` in `storageConfig`. The default `boltdb` backend uses the embedded database.
 
 ---
 
@@ -4207,9 +4241,9 @@ curl http://localhost:11023/v1/collection-configs
 
 ### Corpus packs: /v1/corpus
 
-A corpus pack is one collection, or several (v2.19.11) — documents, full-text
-index, vectors, geo points — shipped as a `.mddbpack` file and installed
-read-only on any server. Building, installing and removing need the admin permission. The
+A corpus pack is one collection, or several (v2.19.11), shipped as a
+`.mddbpack` file with its documents, full-text index, vectors and geo points,
+and installed read-only on any server. Building, installing and removing need the admin permission. The
 full guide: [CORPUS-PACKS.md](CORPUS-PACKS.md).
 
 | Method | Path | Body | Answer |
@@ -4229,9 +4263,9 @@ curl -X POST http://localhost:11023/v1/corpus/install -F pack=@k8s-docs-1.31.mdd
 `build` answers 400 without a licence, for an encrypted collection or one
 whose documents live in S3 or memory, for both `collection` and
 `collections`, and for several collections without a `name`; 404 for a
-collection without documents. `install` answers 400 for anything that is not a valid pack — a
+collection without documents. `install` answers 400 for anything that is not a valid pack (a
 checksum that does not match, a newer storage format, keys of another
-collection — and 409 when a pack of that name is installed or a collection of
+collection) and 409 when a pack of that name is installed or a collection of
 the pack already holds data. `inspect` answers the same 400s and lists the
 409 reasons in `conflicts`.
 
@@ -4244,13 +4278,13 @@ and GraphQL extensions.
 
 ### Chat conversations: /v1/chat/conversations
 
-Persistent per-user chat conversations (v2.19.0, #405). A host application
+Persistent per-user chat conversations (v2.19.0). A host application
 that has already signed its user in keeps that user's conversations in MDDB,
 so a reconnect, a new pod or a restart of `mddb-chat` resumes them with their
 history. This is the **host API**: the caller is the host's backend (or
 `mddb-chat` on its behalf), never a browser.
 
-Every conversation belongs to one `sub` — the opaque user id of the host's
+Every conversation belongs to one `sub`, the opaque user id of the host's
 signed join token (below). Every request names it, in the query string of a
 `GET` or `DELETE` and in the body of a `POST`. A conversation whose `sub`
 differs answers **404**, exactly as a missing id does: a host cannot cross
@@ -4339,9 +4373,8 @@ this `sub`; `409` an append to an ended conversation; `405` any other method.
 **Permission.** There is no separate scope to grant: the conversations live
 in one system collection, `chat_conversations`, and the host API needs `read`
 on it for the three `GET`s and `write` for everything else. Give the host's
-user (or API key) read and write on that collection and nothing more, and the
-key is a chat host that reaches no other data — least privilege with the
-permissions MDDB already has. A global administrator passes as everywhere.
+user (or API key) read and write on that collection and nothing more, and it
+reaches no other data. A global administrator has access as everywhere.
 A tenant user's conversations live in `<tenant>/chat_conversations`
 ([MULTI_TENANCY.md](MULTI_TENANCY.md#chat-conversations)), so two tenants
 never share a store even for the same `sub`.
@@ -4353,7 +4386,7 @@ curl -X POST http://localhost:11023/v1/auth/permissions -H "Authorization: Beare
 
 **Retention.** `retentionDays` is the scenario's retention, given when the
 conversation is created (0 or omitted: `MDDB_CHAT_RETENTION_DAYS`, default
-30; at most 3650). Every write — an append, an end — moves `expiresAt` to
+30; at most 3650). Every write (an append or an end) moves `expiresAt` to
 that many days from now, and the conversation is removed after it by the same
 TTL reaper that removes any expired document; an expired conversation is
 "not found" from the moment it expires.
@@ -4362,7 +4395,7 @@ TTL reaper that removes any expired document; an expired conversation is
 every document: encryption at rest, replication, backups and quotas apply
 unchanged. A conversation is not embedded, not full-text indexed and not sent
 to webhooks. It is separate from the [agent memory](#post-v1memorysession)
-store on purpose: memory sessions are read by any caller that names a
+store: memory sessions are read by any caller that names a
 `sessionId` and every message there is embedded for recall, while a
 conversation is only ever reachable with its `sub`.
 
@@ -4386,7 +4419,7 @@ for a message the conversation does not hold, a user message, or another
 `sub`'s conversation. Permission is `write` on the chat collection, as for an
 append. Over gRPC: `RateChatMessage`.
 
-New, additive message fields — everything above keeps working unchanged:
+Further message fields:
 
 | Field | Rule |
 |---|---|
@@ -4407,10 +4440,9 @@ curl -X POST http://localhost:11023/v1/chat/conversations/$ID/feedback \
 
 #### The join token (host → mddb-chat)
 
-MDDB itself never sees this token. It is documented here because it is where
-`sub` comes from: the host signs it, `mddb-chat` verifies it and then calls
-the API above with the `sub` it carries — never with a user id sent by the
-browser.
+MDDB itself never sees this token, but `sub` comes from it: the host signs
+it, `mddb-chat` verifies it and then calls the API above with the `sub` it
+carries, never with a user id sent by the browser.
 
 ```text
 token   = "v1." + payloadB64 + "." + signatureB64
@@ -4453,7 +4485,7 @@ function joinToken(secret, sub, scenario, name, ttlSeconds = 300) {
 
 #### The MCP identity token (mddbd → MCP server)
 
-(v2.19.2, #414) What an external MCP server with
+(v2.19.2) What an external MCP server with
 [`forwardIdentity`](#external-mcp-servers-v1chatmcp) receives on every
 request of a chat user's call, in `X-MDDB-Chat-Identity` (or the configured
 header), next to its own credential. The shape is the join token's, so a host
@@ -4477,13 +4509,13 @@ Verification, in this order: three dot-separated parts and the first is `v1`;
 the signature equals HMAC-SHA256 over the ASCII bytes of `"v1." + payloadB64`
 with the identity key, compared in constant time; only then the payload is
 decoded; `aud == "mcp"`; `exp` is in the future and at most 300 seconds away;
-`sub` is present. Check the server's static credential as well: the token says
-*on behalf of whom*, the credential says *that this is the chat service*.
+`sub` is present. Check the server's static credential as well: the token names
+the user, and the credential proves that the caller is the chat service.
 
 - **The key never travels.** mddbd sends the HMAC, not the key, which is a
   sealed MCP secret of its own (at least 32 bytes, write-only), never the
   server's credential and never the join-token secret. A leaked request
-  shows one user's identity until `exp`, not the means to mint one.
+  exposes one user's identity until `exp`, and the key stays secret.
 - **Identity from the session only.** `sub` comes from the verified join
   token; the model and the tool arguments cannot name another user. An
   anonymous session is never offered the server's tools.
@@ -4527,10 +4559,10 @@ def verify_identity(token, key, now=None):
 
 ### Chat conversation log: /v1/chat/log
 
-The review API of the conversation log (v2.19.0, #406): what visitors asked
+The review API of the conversation log (v2.19.0): what visitors asked
 and how the assistant did, across users. **Global admin only**: it shows
-every user's turns. It reads the logged turns — assistant messages with an
-`outcome` — of the caller's chat collection (for a global admin, the global
+every user's turns. It reads the logged turns (assistant messages with an
+`outcome`) of the caller's chat collection (for a global admin, the global
 `chat_conversations`); a scenario logs only when its
 [`logging.enabled`](#chat-scenarios-v1chatscenarios) is on.
 
@@ -4566,9 +4598,9 @@ A turn:
 
 `question` is the user message before the answer; `answerExcerpt` is the
 answer on one line, at most 280 characters. An anonymous session's turn has
-`anonymous: true` and no `sub` or `displayName` — its session id is never
+`anonymous: true` and no `sub` or `displayName`; its session id is never
 shown as an identity. A turn mddb-chat's loop guard cut short carries
-`"loopStopped": true` (2.19.2, #413). Identities (`sub`, `displayName`) appear only because
+`"loopStopped": true` (2.19.2). Identities (`sub`, `displayName`) appear only because
 the API is for global administrators.
 
 **Export.** Every turn the filters select, at most 100 000, written and
@@ -4585,8 +4617,8 @@ so a spreadsheet does not run visitor text as a formula (CSV injection).
 whose outcome is `noResults`, whose searches (tool calls with a query) found
 nothing, or whose best score is below `threshold`. Errors and refusals do not
 count, nor does a turn that searched nothing. Questions are grouped by their
-normalised text — lowercase, punctuation and symbols stripped, whitespace
-collapsed:
+normalised text (lowercase, punctuation and symbols stripped, whitespace
+collapsed):
 
 ```json
 {"gaps": [{"question": "how do i back up", "example": "How do I back up?", "count": 7,
@@ -4611,7 +4643,10 @@ and as the read-only MCP tools `chat_log_list` and `chat_gaps`
 
 ### GET /v1/embedding-configs
 
-List all configured embedding models.
+List the stored model configurations. Without a parameter the list holds the
+embedding models; `?kind=rerank` lists the reranking models and `?kind=describe`
+the ones for [descriptions of medical images](DICOM.md#machine-written-descriptions)
+(2.19.16).
 
 **Example:**
 ```bash
@@ -4637,7 +4672,13 @@ curl http://localhost:11023/v1/embedding-configs
 }
 ```
 
-Also supports **POST** to create a new embedding config.
+**POST** creates a configuration. `id`, `name`, `provider` and `model` are
+required, and an embedding model also needs `dimensions`. For a reranking or
+describing model set `kind` to `rerank` or `describe`, `provider` to `http` and
+`apiUrl`; `timeoutMs` limits a call, and `maxCandidates` applies to reranking.
+Each kind has a default of its own, which takes the place of the environment
+variables. The API key of a `rerank` or `describe` configuration is never
+returned, and an update without a key keeps the stored one.
 
 ---
 
@@ -4646,7 +4687,7 @@ Also supports **POST** to create a new embedding config.
 Manage a specific embedding configuration.
 
 - **GET** returns the config object
-- **PUT** updates the config (fields: `name`, `provider`, `model`, `dimensions`, `apiKey`, `apiUrl`, `isDefault`)
+- **PUT** updates the config (the fields of a new one, without `id`)
 - **DELETE** removes the config (returns 204 No Content)
 
 **Example:**
@@ -4658,7 +4699,7 @@ curl http://localhost:11023/v1/embedding-configs/cfg_abc123
 
 ### POST /v1/embedding-configs/set-default
 
-Set a specific embedding configuration as default.
+Make a configuration the default of its kind.
 
 **Request Body**:
 ```json
@@ -4746,6 +4787,10 @@ curl http://localhost:11023/v1/webhooks
 }
 ```
 
+A webhook registered over MCP also has `"origin": "mcp"` (2.19.16) and gets DICOM
+documents without the patient's name, ID and birth date
+([unless allowed](DICOM.md#identifiers-and-ai-clients)).
+
 ---
 
 ### GET /v1/audit
@@ -4760,8 +4805,8 @@ List audit-log events. **Admin-only.** Returns 404 when `MDDB_AUDIT_ENABLED` is 
 | `to` | RFC3339 timestamp | Upper bound (inclusive). |
 | `fromNanos` | int64 | Nanosecond-precision lower bound (takes precedence over `from`). |
 | `toNanos` | int64 | Nanosecond-precision upper bound. |
-| `actor` | string | Filter by authenticated username. |
-| `action` | string | e.g. `auth.login`, `auth.jwt`, `auth.apikey`, `auth.missing`, `write./v1/add`. |
+| `actor` | string | Filter by authenticated username, or `mcpKey:<name>` for an MCP API key. |
+| `action` | string | e.g. `auth.login`, `auth.jwt`, `auth.apikey`, `auth.missing`, `write./v1/add`, `dicom.image` ([list](SECURITY.md#1-audit-log)). |
 | `result` | string | `ok` or `fail`. |
 | `limit` | int | Max events returned (default 100). |
 
@@ -4790,12 +4835,11 @@ curl -H "Authorization: Bearer $ADMIN_JWT" \
 }
 ```
 
-Events are returned newest-first. `dropped` reports the running total of events that could not fit in the in-memory ring buffer (operational-health signal — a non-zero value means the audit subsystem was under pressure).
+Events are returned newest-first. `dropped` reports the running total of events that could not fit in the in-memory ring buffer; above zero, events were lost.
 
 ---
 
 ### GET /v1/admin/diagnose
-
 
 A tar.gz describing the instance without its data, to attach to an issue.
 `mddb-cli diagnose` saves it; `mddb-cli diagnose --inspect` prints its manifest
@@ -4844,7 +4888,6 @@ tar -xOzf bundle.tar.gz MANIFEST.json
 
 ### GET /v1/audit/exporters
 
-
 Per-sink delivery counters for the audit log export subsystem. Returns a snapshot of every configured exporter (webhook + syslog) with delivered / failed / dropped counts and the last error.
 
 **Authentication**: admin JWT or API key required.
@@ -4879,14 +4922,13 @@ Per-sink delivery counters for the audit log export subsystem. Returns a snapsho
 }
 ```
 
-Exporters are configured via `MDDB_AUDIT_EXPORT_WEBHOOK_URL`, `MDDB_AUDIT_EXPORT_SYSLOG_ADDR`, etc. — see [config.md](config.md#audit-log-export-iso-27001--soc-2).
+Exporters are configured via `MDDB_AUDIT_EXPORT_WEBHOOK_URL`, `MDDB_AUDIT_EXPORT_SYSLOG_ADDR` and related settings; see [config.md](config.md#audit-log-export-iso-27001--soc-2).
 
 ---
 
 ### GET /v1/encryption/status
 
-
-At-rest encryption posture: primary keyID, configured previous keyIDs, and per-collection counts of how each document is sealed.
+At-rest encryption status: primary keyID, configured previous keyIDs, and per-collection counts of how each document is sealed.
 
 **Authentication**: admin JWT or API key required.
 
@@ -4917,7 +4959,6 @@ At-rest encryption posture: primary keyID, configured previous keyIDs, and per-c
 
 ### POST /v1/encryption/rotate
 
-
 Start a re-encryption job that walks every encrypted entry under non-primary keys and re-seals it with the current `MDDB_ENCRYPTION_KEY`. Plaintext entries and entries already sealed under the primary are skipped.
 
 **Authentication**: admin JWT or API key required. Refused in read-only mode.
@@ -4945,12 +4986,11 @@ Empty `collection` (or omit the body) scopes the job to every collection.
 }
 ```
 
-Calling rotate while a job is already running returns the running job's ID instead of queueing a second one — the operation is single-flight.
+Calling rotate while a job is already running returns the running job's ID instead of queueing a second one.
 
 ---
 
 ### GET /v1/encryption/jobs[/:id]
-
 
 Without an ID — list every rotation job ever queued in this process (newest first):
 
@@ -4980,7 +5020,7 @@ With an ID (`GET /v1/encryption/jobs/:id`) — single job snapshot:
 
 ### GET /v1/compliance-status
 
-Report the live state of the production-hardening guard, for operator-facing liveness / readiness probes and for external monitoring that must detect a drifted configuration before production traffic hits a non-compliant server. With auth on, it needs an authenticated caller (any valid token or API key), so give the probe a read-only API key.
+Report the live state of the production-hardening guard, for liveness and readiness probes and for external monitoring that should notice a changed configuration. With auth on, it needs an authenticated caller (any valid token or API key), so give the probe a read-only API key.
 
 **Query parameters**: none.
 
@@ -4995,7 +5035,7 @@ Report the live state of the production-hardening guard, for operator-facing liv
 }
 ```
 
-When the server was started with `MDDB_PRODUCTION=true` but a guardrail is not satisfied the server would have refused to boot, so `compliant=true` is implied. When `MDDB_PRODUCTION` is unset the server runs with the existing defaults and this endpoint reports what is and is not wired up:
+With `MDDB_PRODUCTION=true` the server refuses to start unless every guardrail is satisfied, so a running server answers `compliant=true`. When `MDDB_PRODUCTION` is unset the server runs with its defaults and this endpoint lists the settings that are missing:
 
 ```json
 {
@@ -5012,7 +5052,7 @@ When the server was started with `MDDB_PRODUCTION=true` but a guardrail is not s
 }
 ```
 
-Wire a liveness probe to alert when `compliant=false` so configuration drift is caught immediately.
+A probe can alert on `compliant=false`.
 
 ---
 
@@ -5111,10 +5151,12 @@ curl http://localhost:11023/v1/automation
       "id": "auto_abc",
       "name": "Alert on new docs",
       "type": "trigger",
+      "enabled": true,
+      "collection": "incidents",
       "searchType": "fts",
       "query": "urgent",
-      "threshold": 0.8,
-      "webhookUrl": "https://example.com/alert"
+      "threshold": 3,
+      "webhookId": "wh_abc123"
     }
   ],
   "total": 1
@@ -5126,12 +5168,13 @@ curl http://localhost:11023/v1/automation
 {
   "name": "Daily report",
   "type": "cron",
+  "enabled": true,
   "schedule": "0 9 * * *",
-  "searchType": "vector",
-  "query": "status report",
-  "webhookUrl": "https://example.com/report"
+  "webhookId": "wh_abc123"
 }
 ```
+
+The fields of each type are in [AUTOMATIONS.md](AUTOMATIONS.md).
 
 **Response**: Created rule object (201 Created).
 
@@ -5145,9 +5188,9 @@ Manage a specific automation rule.
 - **PUT** updates the rule
 - **DELETE** removes the rule
 
-**GET** takes `type` (`webhook`, `trigger`, `cron`) and, since 2.19.0,
-`collection`: only the rules acting on that collection — the syncs writing
-to it and the triggers watching it. Every sync and backup in a listing
+`GET /v1/automation` takes `type` (`webhook`, `trigger`, `cron`) and, since 2.19.0,
+`collection`: only the rules acting on that collection (the syncs writing
+to it and the triggers watching it). Every sync and backup in a listing
 carries `lastResult` (`at`, `status`, `durationMs`, `error`, and a sync's
 `added`, `updated`, `unchanged`, `deleted`, `failed`), the newest automation
 log entry of the rule. See
@@ -5166,9 +5209,9 @@ logged), `404` for no such rule, `400` for a rule with no sync or backup,
 
 A git sync's `lastResult` (2.19.5) also has `ref`, `commit`, `commitUrl`
 (the commit's page on the forge) and `upToDate` (the commit was the last
-run's: nothing downloaded or written). The `git` source's fields — `url`,
+run's: nothing downloaded or written). The `git` source's fields (`url`,
 `ref` (a branch, a tag or `latest-release`), `include`, `exclude`, `forge`,
-`tokenSecretRef`, `hookSecretRef`, `adopt` — are described in
+`tokenSecretRef`, `hookSecretRef`, `adopt`) are described in
 [AUTOMATIONS.md](AUTOMATIONS.md#git-repositories). A rule naming a stored
 secret that does not exist is refused with `400`.
 
@@ -5268,23 +5311,23 @@ Import a markdown document from a URL. Automatically extracts YAML frontmatter.
 | `ttl` | integer | Time-to-live in seconds |
 
 **Response**: Saved document object. The call lifts the HTTP write deadline
-for its own response: a slow remote server no longer costs the
-client the answer.
+for its own response, so a slow remote server does not cost the client the
+answer.
 
 ---
 
 ### POST /v1/import-wiki
 
-Import Wikipedia (MediaWiki) XML dumps. Supports `.xml` and `.xml.bz2` compressed files. Streams the XML — does not load the entire file into memory. The call lifts the HTTP write deadline for its own response; an import that outlasted `MDDB_HTTP_WRITE_TIMEOUT` used to finish with the client seeing `EOF`.
+Import Wikipedia (MediaWiki) XML dumps. Supports `.xml` and `.xml.bz2` compressed files. The XML is streamed, so the file is never loaded into memory as a whole. The call lifts the HTTP write deadline (`MDDB_HTTP_WRITE_TIMEOUT`) for its own response.
 
 **Multipart Form Upload:**
 ```bash
 curl -X POST http://localhost:11023/v1/import-wiki \
-  -F "file=@enwiki-20260101-pages-articles.xml.bz2" \
   -F "collection=wikipedia" \
   -F "lang=en" \
   -F "skipRedirects=true" \
-  -F "skipFts=true"
+  -F "skipFts=true" \
+  -F "file=@enwiki-20260101-pages-articles.xml.bz2"
 ```
 
 **Raw Stream (octet-stream):**
@@ -5385,10 +5428,7 @@ or changed on one of them changes it (except with a chance of about one in
 2^64). It is not a cryptographic digest. The same figure is the `checksum`
 of each collection in `/v1/stats`.
 
-Since 2.19.8 the checksum is 16 hex digits. Before, it was 8 digits from an
-XOR of CRC32 values over each key and the first 64 bytes of each value, which
-cancelled out: a follower missing 1,000 documents whose keys differed only in
-a counter reported the leader's checksum.
+The checksum is 16 hex digits since 2.19.8; it was 8 before.
 
 **Query Parameters:**
 | Parameter | Required | Description |
@@ -5443,8 +5483,8 @@ curl http://localhost:11023/v1/system/info
 
 Returns server configuration overview.
 
-Values pass through the configuration allowlist the diagnose bundle uses
-: a URL is shown without credentials, query or fragment
+Values pass through the configuration allowlist the diagnose bundle uses:
+a URL is shown without credentials, query or fragment
 (`https://user:key@host/v1` → `https://host/v1`); secrets are never part of
 this answer.
 
@@ -5565,9 +5605,9 @@ The custom tools format is in [CUSTOM-TOOLS.md](CUSTOM-TOOLS.md).
 ### Endpoints documented on topic pages
 
 These routes are served by the same HTTP listener and pass the same access
-gate, but their full reference lives with the feature. The machine-readable
+gate; their full reference is on the page of each feature. The machine-readable
 contract for all of them is [openapi.yaml](openapi.yaml). "Permission" is what
-the SEC-019 gate requires when `MDDB_AUTH_ENABLED=true`: `read`/`write` on the
+the access gate requires when `MDDB_AUTH_ENABLED=true`: `read`/`write` on the
 collection the request names (on `*` when it names none), "global admin" for
 admin on `*`, "authenticated" for any valid token or API key. See
 [AUTHENTICATION.md](AUTHENTICATION.md) for the rules.
@@ -5600,14 +5640,13 @@ admin on `*`, "authenticated" for any valid token or API key. See
 | GET | `/v1/tenants/{id}/usage` | global admin or the tenant's own admin | [MULTI_TENANCY.md](MULTI_TENANCY.md#the-tenant-endpoints) (v2.19.8+) |
 
 Without `MDDB_SPELL` or `MDDB_TEMPORAL` the spell and temporal routes answer
-404 with a JSON body naming the module that is off (2.19.0+; before, the mux's
-plain-text `404 page not found`):
+404 with a JSON body naming the module that is off (2.19.0+):
 
 ```json
 {"error": "feature disabled", "feature": "temporal"}
 ```
 
-Two more groups are off by default and registered only when switched on:
+More groups are off by default and registered only when switched on:
 
 | Method | Path | Permission | Reference |
 |---|---|---|---|
@@ -5631,9 +5670,9 @@ Health check endpoint. Also available at `/v1/health`.
 
 Returns `503` with `"status": "unhealthy"` if the database is not accessible.
 
-The database check waits at most 2 s. While the database is busy —
-a write growing the file waits for long reads to end, and no read can begin
-meanwhile — the answer is `200` with `"status": "busy"` and
+The database check waits at most 2 s. While the database is busy (a write
+growing the file waits for long reads to end, and no read can begin
+meanwhile) the answer is `200` with `"status": "busy"` and
 `databaseWaitSeconds`; after `MDDB_HEALTH_STALL_LIMIT` seconds (300) it is
 `503` with `"status": "stalled"`. See [HEALTHCHECK.md](HEALTHCHECK.md).
 
@@ -5842,9 +5881,9 @@ curl -X DELETE "http://localhost:11023/v1/auth/group-permissions?group=editors&c
 
 ## Code Documents
 
-MDDB stores source the same way it stores prose: one document per file, with no
-new type, table or endpoint. What changes is how the text is tokenised, and
-that is decided by a convention on the ordinary flat `meta` map.
+MDDB stores source the same way it stores prose, one document per file. Only
+the tokenisation differs, and a convention on the ordinary flat `meta` map
+decides it.
 
 | Meta key | Value | Effect |
 |---|---|---|
@@ -5864,17 +5903,13 @@ that is decided by a convention on the ordinary flat `meta` map.
 
 **The convention is optional.** A document whose key or `path` ends in a known
 source extension (`.css`, `.html`, `.js`, `.ts`, `.go`, `.py`, …) is treated as
-code without any meta at all, so a theme ingested by an existing tool indexes
-usefully as it stands. An explicit `kind` always wins, in both directions: set
+code without any meta at all. An explicit `kind` always wins, in both directions: set
 `kind: ["prose"]` on a `.css` document and it is tokenised as prose.
 
 ### Finding the place, not just the file
 
-A search result that names the document answers "which file". The question an
-agent has is "where" — and answering it by reading the file is what makes a
-one-line change cost thousands of tokens (issue #192).
-
-Ask for `highlight: true` and every fragment carries the lines it occupies:
+Ask for `highlight: true` and every fragment carries the lines it occupies, so
+an agent can go to the place without reading the whole file:
 
 ```json
 {
@@ -5891,13 +5926,12 @@ Ask for `highlight: true` and every fragment carries the lines it occupies:
 }
 ```
 
-`startLine` and `endLine` are 1-based and inclusive. Byte offsets are still
-there for callers doing their own markup on the same bytes.
+`startLine` and `endLine` are 1-based and inclusive. The byte offsets are for
+callers doing their own markup on the same bytes.
 
-**Combine it with a projection.** `fields` drops the document body, `highlight`
-says where to look; together they answer without carrying the file. The whole
-response above is under 800 bytes for a 164-line stylesheet. The two are
-deliberately compatible — a projection keeps the fragments.
+**Combine it with a projection.** `fields` drops the document body and keeps the
+fragments, so the answer says where to look without carrying the file. The whole
+response above is under 800 bytes for a 164-line stylesheet.
 
 `fragmentSize` is a byte budget tuned for prose. Source lines are short, so 150
 bytes covers roughly fifteen lines of CSS against two or three of prose; lower
@@ -5910,9 +5944,8 @@ matched, widened along with the passage when a window is requested.
 ### Chunking
 
 Embedding chunks are the unit a vector search returns, and the prose chunker
-splits on paragraphs with a sentence fallback. A period inside `url(a.png)` is
-not the end of a sentence, so a split there leaves half a declaration in each
-chunk — a passage that reads as nothing and embeds as noise.
+splits on paragraphs with a sentence fallback. In source that can split a
+declaration in two, for example at the period inside `url(a.png)`.
 
 Code documents are segmented on bracket depth instead: a chunk may only end
 where `{}`, `()` and `[]` are balanced, so one chunk is roughly one CSS rule or
@@ -5920,9 +5953,9 @@ one function. Braces inside strings and comments do not count.
 
 | Source | Boundary preferred |
 |---|---|
-| Blank line at depth zero | A rule or function just ended — the cleanest cut |
+| Blank line at depth zero | A rule or function just ended |
 | Any line end at depth zero | Over budget, but the construct closed |
-| A construct larger than the budget | **Kept whole and oversized** — half a function is worth nothing |
+| A construct larger than the budget | Kept whole and oversized |
 | A minified single line | Cut after the last balanced `}` within budget |
 
 Mode selection follows the document: `kind: ["code"]` (or a known source
@@ -5930,20 +5963,19 @@ extension) chunks as code, anything else as prose.
 `MDDB_EMBEDDING_CHUNK_MODE=code|prose` overrides it for a whole server, for
 collections whose documents were ingested without the convention.
 
-> **Re-embed code collections after upgrading.** Chunks are re-derived rather
-> than stored — only the index is kept — so a document embedded under prose
-> chunking and read under code chunking will return the wrong passage. Run
-> `vector_reindex` (or `POST /v1/vector-reindex`) on any collection holding
-> source. Prose collections are unaffected: their segmentation is unchanged,
-> byte for byte.
+> **Re-embed a code collection after its chunk mode changes.** Only the chunk
+> index is stored and the text is derived again on reading, so a document
+> embedded under prose chunking and read under code chunking returns the wrong
+> passage. Run `vector_reindex` (or `POST /v1/vector-reindex`) on the
+> collection.
 
 ### Structured frontmatter and flat meta
 
-MDDB's metadata is flat, on purpose: `map<string, repeated string>`, the same
+MDDB's metadata is flat: `map<string, repeated string>`, the same
 shape in proto, REST, GraphQL and MCP. Every filter, facet and index in the
 system assumes it.
 
-Structured frontmatter does not fit. An SSG page with
+Structured frontmatter does not fit this shape. An SSG page with
 
 ```yaml
 faq:
@@ -5953,17 +5985,16 @@ faq:
     answer: No.
 ```
 
-has nowhere to go, and an importer that reaches for Go's `%v` produces
+has no direct equivalent, and an importer that formats it with Go's `%v` produces
 
 ```
 faq: ["[map[answer:Yes, it is free. question:Is it free?] map[answer:No. question:Is there a trial?]]"]
 ```
 
-MDDB stores that faithfully — it is a valid string — and the damage surfaces
-much later, in a template that cannot render it ([issue #187](https://github.com/tradik/mddb/issues/187)).
+MDDB stores that, because it is a valid string, but a template cannot render it
+later ([issue #187](https://github.com/tradik/mddb/issues/187)).
 
-**Three ways to handle it.** Pick by what you need to query, not by what is
-least work at import time:
+**Three ways to handle it.** Pick by what you need to query:
 
 | Pattern | Looks like | Round-trip | Filterable |
 |---|---|---|---|
@@ -5972,17 +6003,16 @@ least work at import time:
 | **Leave it in the body** | The markdown keeps its frontmatter | Lossless | No, but full-text searchable |
 
 JSON in one value is the usual answer: nothing is lost, and the consumer parses
-it once. Flatten only the leaves you actually filter on — `faq.0.question` is
-queryable, but the numbering makes reordering the source a metadata migration.
-Leaving the block in the markdown body costs nothing and stays findable through
-full-text search; choose it when nothing queries the structure.
+it once. Flatten only the leaves you filter on: `faq.0.question` is
+queryable, but reordering the source changes the numbering and so the metadata.
+A block left in the markdown body stays findable through
+full-text search; choose this when nothing queries the structure.
 
 MDDB's own frontmatter reader (`/v1/upload`, `/v1/ingest` with
 `extractFrontmatter`, `/v1/import-url`, `mddb-cli add`, `mddb-cli autoindex`)
 reads flat keys only: a scalar, a comma list, a `[flow, list]` or a block list
-of `- item` lines (2.19.0+; before, a flow list kept its brackets and a block
-list was dropped). A `- key: value` item is a map and is not stored, so the
-`faq` above does not arrive as garbage; to keep it, use one of the patterns
+of `- item` lines (2.19.0+). A `- key: value` item is a map and is not stored,
+so the `faq` above is left out; to keep it, use one of the patterns
 above, or `mddb-cli add --no-frontmatter` to leave it in the body.
 
 **The validator warns, it does not reject.** `POST /v1/validate` (and the gRPC,
@@ -5997,18 +6027,14 @@ value looks like Go stringification:
 }
 ```
 
-It stays a warning because such a value is a valid string, and MDDB has no
-business deciding a string is not what its author meant — a caller storing prose
-about `map[string]int` is doing nothing wrong. The lint runs even when a
-collection has no schema, which is precisely the case an unstructured import
-lands in.
+It is only a warning because such a value is a valid string, for example prose
+about `map[string]int`. The check runs even when a collection has no schema.
 
 ### Symbols: which file declares this?
 
 Full-text search cannot tell a declaration from a mention. Search a theme for
-`.hero-banner` and the stylesheet that defines it ranks alongside every template
-that merely applies it — and the template usually wins, because it repeats the
-name more often.
+`.hero-banner` and a template that applies it usually ranks above the stylesheet
+that defines it, because it repeats the name more often.
 
 Every code document therefore gets three extra meta keys, filled from its own
 content on each save:
@@ -6019,18 +6045,18 @@ content on each save:
 | `uses` | What it references but does not declare | `/images/hero.png` |
 | `imports` | What it pulls in | `reset.css` |
 
-They are ordinary values in the existing flat meta map, so the metadata filter
-already answers the question — no new query surface, no schema change:
+They are ordinary values in the flat meta map, so a metadata filter answers the
+question:
 
 ```bash
 # The file that declares the selector, not the twelve that apply it.
-curl -s "$MDDB/v1/fts?collection=theme&q=hero-banner&meta.defines=.hero-banner"
+curl -s "$MDDB/v1/fts" -d '{"collection":"theme","query":"hero-banner","filterMeta":{"defines":[".hero-banner"]}}'
 
 # Everything that would break if that stylesheet were deleted.
-curl -s "$MDDB/v1/fts?collection=theme&q=*&meta.uses=.hero-banner"
+curl -s "$MDDB/v1/search" -d '{"collection":"theme","filterMeta":{"uses":[".hero-banner"]}}'
 ```
 
-Which languages get what. A document is code when its key has one of these
+A document is code when its key has one of these
 extensions (or `meta.language` says so). Every code document is tokenised
 for full-text search as code; the languages with symbols also get the three
 keys above and edges in the [connection graph](#the-connection-graph).
@@ -6060,8 +6086,8 @@ keys above and edges in the [connection graph](#the-connection-graph).
 
 A YAML file is read by its shape, not its name: a document with `apiVersion`
 and `kind` is a Kubernetes object (an OpenShift Route or DeploymentConfig is
-one too), a document that is a list is Ansible, and anything else — a CI
-workflow, a compose file — gets no symbols. A Helm template does not parse
+one too), a document that is a list is Ansible, and anything else, such as a CI
+workflow or a compose file, gets no symbols. A Helm template does not parse
 as YAML and gets none either.
 
 Go imports name packages, which are directories rather than documents, so
@@ -6086,23 +6112,20 @@ What each language contributes:
 | Kubernetes / OpenShift | `Kind/name` of each object (`Deployment/web`) | `ConfigMap/…`, `Secret/…`, `PersistentVolumeClaim/…`, `ServiceAccount/…` and Ingress `Service/…` it refers to, and any `{kind, name}` pair: a Route's `to`, `roleRef`, `subjects`, `scaleTargetRef` | A Kustomization's `resources`, `bases`, `components` and patches |
 | Ansible | Task and handler names, `listen` topics | `notify` | `include_tasks`, `import_tasks`, `import_playbook`, `include_vars`, `vars_files` from the file; roles as `roles/NAME` |
 
-**Calls through a value are left out** in every language — `obj.f()`,
-`$this->f()`, `pkg.F()`, `Type::f()` — because the text alone cannot say
+**Calls through a value are left out** in every language (`obj.f()`,
+`$this->f()`, `pkg.F()`, `Type::f()`), because the text alone cannot say
 which file defines them. A method and a package function look the same.
 
 **C details.** A non-static prototype is a declaration of something defined
-elsewhere, so it is not a define — otherwise every header would claim every
-function it declares. An all-capitals name invoked at file scope
+elsewhere, so it is not a define. An all-capitals name invoked at file scope
 (`REGISTER_HANDLER(...)`, `DEFINE_COMMAND(...) { }`) is a macro, not a function:
 its body still contributes calls, and a variable declared with a macro type
 (`static LIST_HEAD(, conn) idle_conns;`) is a define. Calls through a struct
-member (`ops->start()`) are not global symbols and are left out. Checked on a
-large open-source C codebase: 15,617 files in about 5 seconds, and for a
-widely included header the extractor and `grep` agree on the same 730 files.
+member (`ops->start()`) are not global symbols and are left out.
 
 `#include "x.h"` resolves next to the including file. `#include <net/conn.h>`
-resolves against the collection's **include paths**, as a compiler's `-I`
-does — set them in the collection config:
+resolves against the collection's **include paths**, as with a compiler's `-I`.
+Set them in the collection config:
 
 ```bash
 curl -X PUT "$MDDB/v1/collection-config" -H 'Content-Type: application/json' \
@@ -6163,32 +6186,28 @@ key taken off the list is not indexed for existing documents until then. The
 together. MCP `set_collection_config` takes it as `fts.exclude_meta_keys`,
 gRPC as `CollectionFTSProto.exclude_meta_keys`.
 
-Three deliberate limits:
+Limits of the symbol keys:
 
-- **The extractor owns these keys.** They are rewritten on every save and
+- The extractor owns these keys. They are rewritten on every save and
   removed when a document stops being code, so they always describe the current
-  content. A hand-supplied `defines` will not survive the next write — a stale
-  one would point graph queries at a document that no longer exists.
-- **Scanners, not parsers.** Regex and a brace walker, which is why minified
-  files, `@media` blocks, and SCSS nesting all work, and why a class name built
-  at runtime (`` `btn-${size}` ``) is not found. A missing edge costs a search;
-  a wrong one costs trust.
-- **Capped and sorted.** At most `MDDB_CODE_MAX_SYMBOLS` (default 512) per key,
-  deduplicated and sorted. The output is deterministic because these bytes
-  travel through the replication binlog: the same document must produce the same
-  meta on every replica.
+  content. A hand-supplied `defines` does not survive the next write.
+- Symbols are found with regular expressions and a brace walker, without a
+  parser. Minified files, `@media` blocks and SCSS nesting all work; a class name
+  built at runtime (`` `btn-${size}` ``) is not found.
+- At most `MDDB_CODE_MAX_SYMBOLS` (default 512) per key are kept,
+  deduplicated and sorted. The same document produces the same meta on every
+  replica.
 
-Only new writes are enriched. Re-save (or bulk re-ingest) an existing code
-collection to populate symbols for documents stored before this version.
+Symbols are extracted when a document is written. Re-save (or bulk re-ingest)
+documents stored by a version without them.
 
 ### Semantic code facts
 
-`defines`/`uses` come from scanners. Precise answers — where a symbol is
-defined, every line that references it, which types implement an interface —
-need a language server, and mddbd neither runs one nor has the checkout.
-`mddb-cli autoindex --semantic` does both and sends what it learnt with each
-code document as four meta keys (v2.19.3+, opt-in; without the flag nothing
-changes):
+`defines`/`uses` come from scanners. Precise answers (where a symbol is
+defined, every line that references it, which types implement an interface)
+need a language server and the checkout, and mddbd has neither.
+`mddb-cli autoindex --semantic` runs one over the checkout and sends the
+results with each code document as four meta keys (v2.19.3+, opt-in):
 
 | Key | One value |
 |---|---|
@@ -6197,15 +6216,14 @@ changes):
 | `symRefs` | `<defPath>#<name> <line>,<line>,...` (at most 64 lines per value) |
 | `symImpls` | `<ifacePath>#<name> <localName>` |
 
-The full format, with the shared test cases the server and the CLI both run,
-is [testdata/semantic-facts/README.md](../testdata/semantic-facts/README.md).
+The full format is in [testdata/semantic-facts/README.md](../testdata/semantic-facts/README.md).
 What the server does with them on every write (add, batch, bulk ingest,
 update, from any transport):
 
 - **Facts describe one content.** `contentHash` is the first 12 hex digits of
-  SHA-256 over the content as stored. When it does not match — the content was
-  edited after the facts were computed — every `sym*` key is dropped, and so it
-  is for a document that is not code or has no valid `symIndex`. A meta-only
+  SHA-256 over the content as stored. When it does not match, because the
+  content was edited after the facts were computed, every `sym*` key is dropped.
+  The same happens for a document that is not code or has no valid `symIndex`. A meta-only
   update that sends the keys back, a TTL change or an `updateWhere` keeps them.
 - **Malformed values are dropped**, the rest kept, sorted. A value is at most
   1024 bytes and never contains `|`, so a large one cannot break the write.
@@ -6218,24 +6236,21 @@ update, from any transport):
   (REST, gRPC, GraphQL, MCP); a hit would otherwise carry hundreds of
   reference lines. Reading one document (`POST /v1/get`, gRPC `Get`,
   GraphQL `document`, MCP `get_document_meta`) returns them, as does export.
-  Metadata filters and facets work on them like on any key, but the format is
-  not an API to build on: it may become `v2`.
+  Metadata filters and facets work on them like on any key, but the format may
+  change in a later version (`v2`).
 
 `GET /v1/code-languages` lists the languages the CLI computes facts for in
 `semantic` (`{"c": true, "cpp": true, "go": true, "php": true, "python": true, "rust": true}`).
 
 ### The connection graph
 
-Symbols answer "which file declares this". The graph answers the questions that
-follow: **what breaks if I change `.hero-banner`, which pages load
-`checkout.js`, what does nothing reference any more.**
+The graph shows how documents depend on each other: what breaks if you change
+`.hero-banner`, which pages load `checkout.js`, what nothing references any more.
 
-Nothing is stored. Edges are derived at query time from the `defines`/`uses`/
-`imports` meta through the same metadata index — `uses` on one side matched
-against `defines` on the other, an import path matched against a document key.
-That is deliberate: an edge is a statement about two documents, and storing it
-means one copy per side, which drift apart the moment someone edits only one of
-them. Deriving makes a reindex reproduce the graph exactly.
+Edges are not stored. They are derived at query time from the `defines`/`uses`/
+`imports` meta through the metadata index: `uses` on one side is matched
+against `defines` on the other, and an import path against a document key. The
+graph therefore always reflects the current documents.
 
 ```bash
 # What breaks if this stylesheet changes?
@@ -6260,19 +6275,17 @@ curl -s "$MDDB/v1/code-graph?collection=theme&key=theme/index.html&direction=out
 }
 ```
 
-`direction` is `in`, `out` or `both` (the default). An edge is one statement
-about two documents — `from` depends on `to` through `symbol` — and is listed
+`direction` is `in`, `out` or `both` (the default). An edge says that `from`
+depends on `to` through `symbol`, and is listed
 once. Its `direction` says which way the walk found it: `out` from the document
 that depends, `in` from the one depended on. With `both` and `depth` above 1 the
 walk meets an edge from both ends; the direction kept is the one found first,
-the hop nearer the root (before 2.19.0 such an edge was listed twice, once each
-way).
+the hop nearer the root.
 
-Every edge carries **the symbol that justifies it**. Without it the answer is
-only "these two files are related", which is not actionable; with it, the caller
-knows what to look at. Add `&lines=true` to get the first line the symbol
-appears on for both sides — off by default, because it is the only part of a
-traversal that reads document content.
+Every edge carries the `symbol` that connects the two documents. Add
+`&lines=true` to get the first line the symbol appears on for both sides. It is
+off by default, because it is the only part of a traversal that reads document
+content.
 
 Four kinds of edge:
 
@@ -6289,32 +6302,27 @@ Terraform file naming an object is a `references` edge.
 
 Import paths are resolved against the referring document when it is stored, so
 `href="style.css"` inside `theme/index.html` is recorded as `theme/style.css`
-and matches a key directly. One language-specific rule: in HTML and CSS a bare
-path is relative to the document — which is what makes `<link>` and `@import`
-produce edges at all — while in JavaScript a bare `import "lodash"` names a
-package, and rewriting it to `theme/lodash` would invent an edge to a document
-that will never exist. Go, Rust, Java, Python, Ruby and PHP follow the
+and matches a key directly. In HTML and CSS a bare
+path is relative to the document, as in `<link>` and `@import`. In JavaScript a
+bare `import "lodash"` names a package and is kept as written. Go, Rust, Java, Python, Ruby and PHP follow the
 JavaScript rule: a bare name is a package or a module on the load path, and
 an import relative to the file is written `./x`. An import without an
 extension is matched against the code extensions (`./models` finds
 `models.py`).
 
-Three limits, and one of them is reported back:
+Limits:
 
-- **Depth 1–3**, default 1. A value above the maximum is clamped, not rejected.
-- **At most 100 neighbours per node.** A selector such as `.title` appears in
-  nearly every template, so an unbounded walk of a real theme returns the theme.
-- **`truncated`** says whether a limit cut the walk short. "Nothing depends on
-  this" is only safe to act on when `truncated` is `false` — which is exactly
-  the answer you need before deleting a file.
+- `depth` is 1–3, default 1. A value above the maximum is lowered to it.
+- A node has at most 100 neighbours, because a selector such as `.title` appears
+  in nearly every template.
+- `truncated` says whether a limit cut the walk short. Before you delete a file
+  because nothing depends on it, check that `truncated` is `false`.
 
-Resolution stays inside one collection: a theme is a collection, and a selector
-shared with an unrelated collection is a coincidence, not a dependency.
+The graph stays inside one collection: a selector shared with another collection
+makes no edge.
 
-The same traversal is available through all three surfaces — `GET`/`POST
-/v1/code-graph`, the `code_graph` MCP tool (annotated read-only), and the
-`codeGraph` GraphQL query — and a test pins that they agree, so they cannot
-drift apart in what the graph says.
+The same traversal is available as `GET`/`POST /v1/code-graph`, the `code_graph`
+MCP tool (annotated read-only) and the `codeGraph` GraphQL query.
 
 ### One symbol, everywhere it matters
 
@@ -6322,8 +6330,7 @@ drift apart in what the graph says.
 as JSON) answers what an agent asks before changing a function, a type or a
 selector: where it is defined, where it is used and from inside which
 definition, what it calls, which tests touch it and what lives next to it.
-Every entry is a passage — path, line range, the definition holding it — so the
-answer is a list of places to read, not documents to read through.
+Every entry is a passage: path, line range and the definition holding it.
 
 ```bash
 curl -s "$MDDB/v1/symbol?collection=repo&name=SearchHybrid&include=definitions,callers,tests"
@@ -6345,19 +6352,19 @@ curl -s "$MDDB/v1/symbol?collection=repo&name=SearchHybrid&include=definitions,c
 |---|---|
 | `definitions` | Documents whose `defines` holds the name; the span from the definition's first line to the brace, dedent or `end` that closes it |
 | `references` | Every line using the name in code (comments and prose excluded), with the definition it sits in as `symbol`; for a function or method only lines that call it |
-| `callers` | The definitions holding the references — callers found without a call parser |
+| `callers` | The definitions holding the references |
 | `callees` | Names called inside the definition's span, at their own definitions |
 | `tests` | References in test files (`_test.go`, `test_*.py`, `*.spec.ts`, `*Test.java`, `_spec.rb`, `tests/` …) |
 | `siblings` | Other top-level definitions in the same directory |
 
 `include` limits the relations, `limit` caps each one (default 20, max 200),
-and `includeContent=true` adds the text of definitions, callers and callees —
-references always carry their line.
+and `includeContent=true` adds the text of definitions, callers and callees.
+References always carry their line.
 
 (v2.19.13) `excludeTests: true` (`excludeTests=true` on `GET`) leaves out every
 passage in a test file before `limit` is applied. `path`
 may name a directory (`internal/session`): the answer then keeps the
-definitions under it. A file path picks a definition in that file, as before.
+definitions under it. A file path picks a definition in that file.
 
 ```bash
 curl -s -X POST "$MDDB/v1/symbol" -d '{"collection": "repo", "name": "Close",
@@ -6372,8 +6379,7 @@ than `limit`, or when a lookup stopped at its scan bound of 500 documents or
 facts. It is left out when nothing was cut. (v2.19.13) `totals` says which
 relations the limit cut and how many passages each had before it, for example
 `"totals": {"references": 32}`; a relation missing from it is complete, unless
-the scan bound was reached. Before 2.19.13 a list exactly `limit` long could
-be the cut one or not. To see more of one relation, ask for it alone
+the scan bound was reached. To see more of one relation, ask for it alone
 (`include=references`) with a higher `limit`. When
 the server's cap (`MDDB_SEARCH_MAX_LIMIT`, the collection's `maxTopK`) lowered
 the requested `limit`, the response also carries `limit` (the per-relation
@@ -6383,8 +6389,7 @@ lower limit. A collection that does not exist answers `404` (see
 line with `format: "lines"`.
 Candidates come from the metadata index (`defines`, `uses`) and, for uses the
 extractor cannot see such as `x.Method()`, from the full-text index; spans are
-computed from the documents at query time, so nothing is stored and a reindex
-cannot make the answer drift. The same lookup is the `code_symbol` MCP tool
+computed from the documents at query time. The same lookup is the `code_symbol` MCP tool
 (read-only, toolset `code`) and the `codeSymbol` GraphQL query.
 
 #### Precise answers from semantic facts (v2.19.3+)
@@ -6402,7 +6407,7 @@ endpoint answers from them:
   again with a candidate's `name` and `path`.
 - References, callers, callees and implementations are read from the facts,
   and each passage's `target` (`<path>#<qualified name>`) says which
-  definition it belongs to — two `Close` methods get two separate lists.
+  definition it belongs to, so two `Close` methods get two separate lists.
   Definition passages also carry `container` (the type holding a method).
 - `include=implementations` (new relation) lists the types implementing an
   interface, at their definitions. It needs facts; without them the list is
@@ -6410,12 +6415,11 @@ endpoint answers from them:
 - `precision`: `semantic` (every definition and use came from facts),
   `mixed` (facts for some files, text matching for the rest), `heuristic`.
   It is left out of a heuristic answer to a request that uses neither `path`
-  nor `implementations`, so a collection without facts answers exactly as
-  before. `semanticSource` names the language server (`gopls/0.24.0`).
+  nor `implementations`. `semanticSource` names the language server (`gopls/0.24.0`).
 
-In a mixed collection, files without facts are answered as before, and a text
-match in a file that has facts is dropped when the facts define the name: the
-facts list every real use, so the match is a namesake.
+In a mixed collection, files without facts are answered by text matching. A text
+match in a file that has facts is dropped when the facts define the name,
+because the facts list every real use.
 
 ```bash
 curl -s "$MDDB/v1/symbol?collection=repo&name=Close&path=internal/net/conn.go&include=definitions,references"
@@ -6447,9 +6451,8 @@ Spans by language:
 | HTML, YAML | no spans; a definition is placed on the line it first appears | — |
 
 The heuristic level has no "implementations" (interfaces, traits, abstract
-classes): telling an implementation from a namesake needs type information a
-scanner does not have. A collection indexed with `mddb-cli autoindex --semantic`
-has it — see "Precise answers from semantic facts" above.
+classes), because they need type information a scanner does not have. A
+collection indexed with `mddb-cli autoindex --semantic` has it.
 
 ### GET /v1/code-languages
 
@@ -6461,8 +6464,8 @@ The extension → language table the server classifies source by:
 
 `/v1/fts`, `/v1/vector-search`, `/v1/hybrid-search` and `/v1/cross-search`
 take `"format": "passages"` and `"passageLines"`. The response is then
-`{"passages": [Passage], "total", "contextTruncated"}` — each passage a path,
-a line range, the definition holding it and its text — instead of documents.
+`{"passages": [Passage], "total", "contextTruncated"}`: each passage has a path,
+a line range, the definition holding it and its text.
 A collection whose retrieval profile sets `"format": "passages"` answers this
 way without the request asking; a request's `"format": "results"` overrides
 it. A collection that does not exist answers `404`.
@@ -6476,8 +6479,8 @@ See [SEARCH.md — Passages](SEARCH.md#passages--what-an-agent-gets).
 
 ### Why the tokeniser differs
 
-The prose tokeniser stems (`classes` → `class`), drops stop words (`for`, `if`,
-`class` — the keywords of the language being searched) and splits on every
+The prose tokeniser stems (`classes` → `class`), drops stop words such as `for`,
+`if` and `class`, which are keywords in source, and splits on every
 punctuation mark, which leaves `.hero-banner` findable only as two unrelated
 words. The code tokeniser keeps the whole identifier **and** emits its parts,
 across camelCase, snake_case and kebab-case:
@@ -6489,12 +6492,10 @@ across camelCase, snake_case and kebab-case:
 | `XMLHttpRequest` | `xmlhttprequest`, `xml`, `http`, `request` |
 | `MAX_RETRY_COUNT` | `max_retry_count`, `max`, `retry`, `count` |
 
-Because both the whole name and its parts are indexed, a code collection is
-searchable with ordinary queries — nothing in the search path needs to know the
-collection holds source. The one asymmetry is stemming on the query side: a
-search for `classes` stems to `class` and will not match an unstemmed `classes`
-in a code index. Searching source for an English plural is rare enough to
-accept; searching it for `class` finds every declaration.
+Because both the whole name and its parts are indexed, ordinary queries work on
+a code collection. The query is still stemmed: a search for `classes` becomes
+`class` and does not match `classes` in a code index. A search for `class` finds
+every declaration.
 
 Single characters and digits are kept, unlike in prose: `a` is a real selector
 and `h2` and `utf8` are real names.
@@ -6514,10 +6515,16 @@ and `h2` and `utf8` are real names.
 | Code | Description |
 |------|-------------|
 | `200` | Success |
-| `400` | Bad Request - Invalid JSON or missing required fields |
-| `403` | Forbidden - Write operation in read-only mode |
-| `404` | Not Found - the document or revision does not exist (every path; some answered 400 before) |
+| `400` | Bad Request - Invalid JSON or missing required fields. With authentication on, a route that takes the collection from the body also refuses a body that is not a single JSON object, such as an object followed by other data |
+| `401` | Unauthorized - Authentication is on and the request has no valid credentials |
+| `403` | Forbidden - Write operation in read-only mode, or no permission on a collection the request names, in the query string or the body. A request that names no collection may need permission on all of them ([AUTHENTICATION.md](AUTHENTICATION.md#where-permissions-are-enforced)) |
+| `404` | Not Found - the document, revision or searched collection does not exist, or the module of the route is off |
+| `409` | Conflict - a [conditional write](#patch-v1update) met another revision, or the imaging module owns the metadata |
+| `413` | Payload Too Large - the body is over `MDDB_MAX_BODY_BYTES` |
+| `429` | Too Many Requests - a rate limit or a limit per user; `Retry-After` says when to try again |
 | `500` | Internal Server Error |
+| `503` | Service Unavailable - the server is busy or still loading; `Retry-After` says when to try again |
+| `507` | Insufficient Storage - a [quota](#quotas) or a server reserve is used up |
 
 ### Common Errors
 
@@ -6557,8 +6564,7 @@ and `h2` and `utf8` are real names.
 
 ### 3. Metadata
 - Keep metadata keys consistent across documents
-- Use arrays even for single values (for consistency)
-- Index frequently queried fields
+- Send every value as an array, also a single one
 
 ### 4. Collections
 - Group related documents in collections
@@ -6579,17 +6585,17 @@ and `h2` and `utf8` are real names.
 
 ## Performance Tips
 
-1. **Indexing**: Metadata is automatically indexed - use it for filtering
-2. **Pagination**: Always use `limit` and `offset` for large result sets
-3. **Batch Operations**: Use export/import for bulk operations
-4. **Revisions**: Truncate old revisions regularly to keep database size manageable
-5. **Read Mode**: Use read-only mode for read-heavy workloads with separate write instances
+1. Filter on metadata, which is indexed automatically
+2. Use `limit` and `offset` for large result sets
+3. Use export/import for bulk operations
+4. Truncate old revisions regularly to limit database size
+5. Use read-only mode for read-heavy workloads with separate write instances
 
 ---
 
 ## Memory RAG Endpoints
 
-Conversational memory system for RAG applications. Store, search, and recall conversation history with semantic search.
+Store the conversation history of a RAG application and recall it with semantic search.
 
 ### POST /v1/memory/session
 
@@ -6769,16 +6775,14 @@ List memory sessions with optional filtering.
 ```
 
 `title` is the one given to `/v1/memory/session`, or the default `Session <first 8
-characters of the id>`. Before 2.19.0 the list left it out; sessions created then
-list with the title their body was written with. The MCP tool
+characters of the id>`. The MCP tool
 `memory_list_sessions` returns it too.
 
 ### POST /v1/memory/history
 
 Get the full message history for a session, ordered chronologically: by creation
 time to the nanosecond, then by message id, so messages written within the same
-second keep the order they were written in (before 2.19.0 they could come back in
-any order). The MCP tool `memory_session_history` answers in the same order.
+second keep the order they were written in. The MCP tool `memory_session_history` answers in the same order.
 
 **Request:**
 ```json
@@ -6804,7 +6808,7 @@ any order). The MCP tool `memory_session_history` answers in the same order.
 
 ## Curation Rules
 
-Editorial overrides for search ranking: pin documents to fixed positions and/or hide others for specific queries. Applied in FTS + Hybrid pipelines after scoring, before pagination.
+Editorial overrides for search ranking: pin documents to fixed positions or hide others for specific queries. They apply to full-text and hybrid search, after scoring and before pagination.
 
 ### GET /v1/curation
 
