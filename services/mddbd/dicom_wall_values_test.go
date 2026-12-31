@@ -53,6 +53,12 @@ func fullWall(later bool) *wall.Wall {
 		AssessedShare: share, NotAssessed: []wall.Arc{{FromClock: 1.9, ToClock: 12.99, FromZMm: 10, ToZMm: 60, Reason: "the body reaches beyond the scanned field"}},
 		Levels: []wall.Level{{Label: "L4", ZMm: 74}}, SubcutaneousMm: 20, SliceMm: 1, Warnings: []string{"a warning"}, Limits: []string{"An empty list does not mean that there is no hernia."},
 	}
+	// The last place is a part of the midline, on both dates.
+	part := place(wall.KindSeparation, wall.LocationAboveUmbilicus, "", "L3", 12, 100, map[string]wall.Value{
+		wall.MeasureSeparation: wallValue(26+more, "mm", 3), wall.MeasureSeparationLength: wallValue(40+more, "mm", 6),
+	})
+	part.Contents, part.Segment = nil, &fullMidline(26+more, true).AboveReference[0]
+	w.PlacesToReview = append(w.PlacesToReview, part)
 	if later {
 		w.PlacesToReview[1] = place(wall.KindHiatus, wall.LocationHiatus, "", "T11", 0, 300, map[string]wall.Value{wall.MeasureAboveDiaphragm: wallValue(30, "mm", 4)})
 		w.SliceMm = 3

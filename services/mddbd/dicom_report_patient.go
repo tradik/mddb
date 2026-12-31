@@ -70,7 +70,9 @@ func (p *dicomReportPatient) measures() (out []dicomReportMeasure) {
 }
 
 func (d *dicomDerived) measure() dicomReportMeasure {
-	return dicomReportMeasure{Name: d.Name, At: d.At, Value: d.Value, Unit: d.Unit, Uncertainty: d.Uncertainty}
+	m := newMeasure(d.Name, d.Value, d.Uncertainty)
+	m.At, m.Unit = d.At, d.Unit
+	return m
 }
 
 // deidentify leaves out dates and the year of birth. The age band of the study is

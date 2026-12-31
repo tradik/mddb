@@ -25,8 +25,11 @@ func TestNormalWallIsNotMarked(t *testing.T) {
 			p := plain()
 			change(p)
 			w := analysed(t, p)
-			if len(w.PlacesToReview)+len(w.StomaLike) > 0 {
+			if len(besides(w))+len(w.StomaLike) > 0 {
 				t.Errorf("suggested %+v %+v", w.PlacesToReview, w.StomaLike)
+			}
+			if isWide := p.between > DefaultMidlineReferenceMm; isWide != (len(w.PlacesToReview) == 1) {
+				t.Errorf("%v mm apart: suggested %+v", p.between, w.PlacesToReview)
 			}
 			holdsTruth(t, "midline", *w.Midline.Widest, p.between, 3.5)
 			if (w.Umbilicus != nil) != (p.navel > 0) {
@@ -71,7 +74,7 @@ func TestSoftTissueBehindAnOpening(t *testing.T) {
 
 func TestFlatLayerOfFatIsUnclear(t *testing.T) {
 	w := analysed(t, with(hole{z: 155, width: 30, length: 30, sacWidth: 130, sacLength: 60, height: 13}))
-	if len(w.PlacesToReview) != 0 || len(w.UnclearPlaces) != 1 || w.UnclearPlaces[0].Reason != unclearBorder {
+	if len(besides(w)) != 0 || len(w.UnclearPlaces) != 1 || w.UnclearPlaces[0].Reason != unclearBorder {
 		t.Errorf("suggested %+v, unclear %+v", w.PlacesToReview, w.UnclearPlaces)
 	}
 }

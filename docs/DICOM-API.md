@@ -1033,7 +1033,7 @@ the wall. `spineUsed` is `true` when the vertebrae name the heights.
 
 | Field of `wall` | Meaning |
 |---|---|
-| `placesToReview` | `kind` (`possibleWallDefect`, `possibleGroinProtrusion`, `possibleHiatusProtrusion`), `location`, `side`, `level`, `clock`, `centre`, `box`, `measurements` by name, `contents` by density, `reasons`, `confidence` and its `checks` |
+| `placesToReview` | `kind` (`possibleWallDefect`, `possibleGroinProtrusion`, `possibleHiatusProtrusion`, `midlineSeparation`), `location`, `side`, `level`, `clock`, `centre`, `box`, `measurements` by name, `contents` by density, `midlineSegment` for a `midlineSeparation`, `reasons`, `confidence` and its `checks` |
 | `unclearPlaces`, `stomaLike` | Places that are no suggestions |
 | `umbilicus`, `xiphoid` | The landmarks: `centre` or `tip`, `certain`, `confidence` and `checks`. `null` when not found, with the reason in `umbilicusReason` or `xiphoidReason`. A doubtful umbilicus of a patient who lies on the front has a `reason` |
 | `midline` | [Distance between the rectus muscles](DICOM.md#distance-between-the-rectus-muscles): `widest`, `widestAt`, `widestLocation`, `medianWidthMm`, `aboveReference`, `standardPlaces` and `profile` |
@@ -1055,7 +1055,7 @@ the wall. `spineUsed` is `true` when the vertebrae name the heights.
       "nearCostalMargin": false, "costalMarginMm": null
     },
     "aboveReference": [
-      {"topZMm": 214, "bottomZMm": 150, "topLevel": "T12", "bottomLevel": "L2", "lengthMm": {"value": 64, "unit": "mm", "uncertainty": {"plusMinus": 9, "basis": []}}, "widestMm": 27.5, "atLeast": false}
+      {"topZMm": 214, "bottomZMm": 150, "topLevel": "T12", "bottomLevel": "L2", "lengthMm": {"value": 64, "unit": "mm", "uncertainty": {"plusMinus": 9, "basis": []}}, "widestMm": 27.5, "beyondMeasurementError": true, "atLeast": false}
     ],
     "standardPlaces": [
       {"place": "aboveUmbilicus", "fromUmbilicusMm": 30, "zMm": 138, "level": "L3", "widthMm": {"value": 18.2, "unit": "mm", "uncertainty": {"plusMinus": 3.4, "basis": []}}, "certain": true}

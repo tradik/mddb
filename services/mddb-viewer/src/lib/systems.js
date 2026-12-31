@@ -33,6 +33,7 @@ const WORDS = {
   openingWidthMm: 'Width of the opening', openingLengthMm: 'Length of the opening', openingAreaCm2: 'Area of the opening', protrusionMl: 'Volume beyond the wall', protrusionHeightMm: 'Height beyond the wall',
   sacWidthMm: 'Width beyond the wall', sacLengthMm: 'Length beyond the wall', neckToSacRatio: 'Opening over the width beyond it', excessOverOtherSideMl: 'Volume above that of the other side',
   aboveDiaphragmMm: 'Height above the diaphragm', hiatusWidthMm: 'Width of the opening of the diaphragm', midlineWidthMm: 'Largest distance between the rectus muscles',
+  separationWidthMm: 'Largest distance between the rectus muscles', separationLengthMm: 'Height of the part above the reference',
   calibreMm: 'Calibre', calibreRatio: 'Wide over narrow side', widerSideMm: 'Calibre of the wide side', narrowerSideMm: 'Calibre of the narrow side', count: 'Number', widestLevelMm: 'Width of the widest level',
   volumeMl: 'Volume', largestMm: 'Largest extent', wallThicknessMm: 'Thickness of the wall', fatHu: 'Density of the fat around it', fatElsewhereHu: 'Density of the fat elsewhere', fatRiseHu: 'Difference of the two densities',
   largestDiameterMm: 'Largest outer diameter', appendixLengthMm: 'Length that was followed', fatDifferenceHu: 'Fat around it less fat elsewhere', longestMm: 'Longest extent', volumeMm3: 'Volume', meanHu: 'Mean density', maxHu: 'Highest density', distanceToBoneMm: 'Distance to the bone',

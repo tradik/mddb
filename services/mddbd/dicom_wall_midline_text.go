@@ -75,10 +75,14 @@ func midlineOver(w *wall.Wall) (out []string) {
 		} else {
 			text += ", levels not determined"
 		}
-		out = append(out, text+fmt.Sprintf(", at most %s mm.", dicomNumber(p.WidestMm)))
+		text += fmt.Sprintf(", at most %s mm", dicomNumber(p.WidestMm))
+		if !p.BeyondMeasurementError {
+			text += ", which is not above it by more than the measurement error"
+		}
+		out = append(out, text+".")
 	}
 	if len(out) == 0 {
-		out = []string{"Rectus muscles nowhere more than " + limit + " apart where they were measured."}
+		out = []string{"Rectus muscles nowhere more than " + limit + " apart over 10 mm of height or more where they were measured."}
 	}
 	return out
 }

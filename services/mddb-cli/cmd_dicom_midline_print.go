@@ -48,7 +48,11 @@ func dicomMidline(m map[string]any) {
 		if top, bottom := asString(part["topLevel"]), asString(part["bottomLevel"]); top != "" && bottom != "" {
 			levels = printable(top+" to "+bottom) + "\t"
 		}
-		fmt.Printf("  farther apart than the reference over\t%s\t%sup to %s mm\n", length, levels, dicomNumber(part["widestMm"]))
+		within := ""
+		if part["beyondMeasurementError"] == false {
+			within = ", above the reference by no more than its error"
+		}
+		fmt.Printf("  farther apart than the reference over\t%s\t%sup to %s mm%s\n", length, levels, dicomNumber(part["widestMm"]), within)
 	}
 	for _, item := range asList(m["standardPlaces"]) {
 		place := asMap(item)

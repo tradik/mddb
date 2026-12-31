@@ -31,16 +31,25 @@ export function withError(text, unit, uncertainty, scale = 1) {
 
 /** Densities and angles have values below 0. */
 const SIGNED_UNITS = ['HU', '°', 'degrees'];
+/** The spread of densities is never below 0. */
+const SPREAD_NAME = /^sd|^iqr|Sd|Spread/;
+/** Differences, changes, offsets and scores around a mean can be below 0 whatever their unit is. */
+const SIGNED_NAME = /difference|asymmetry|excess|change|offset|angle|skewness|cnr|noveltyScore|^cv$|^liverToSpleenRatio$|^vesselNarrowestPercent$/i;
+const SCORE_NAME = /^z[A-Z]|Z[A-Z]/;
+
+/** Whether a measure can be below 0. The report of the server says so with `signed`; other answers and older servers do not, so its name and unit tell. */
+export const isSignedMeasure = ({ name = '', unit, signed = false }) => signed || SIGNED_NAME.test(name) || SCORE_NAME.test(name) || (SIGNED_UNITS.includes(unit) && !SPREAD_NAME.test(name));
 
 /** The upper end of the error of a quantity that cannot be below 0, when the error reaches below it, else null. */
 function mostOf(value, { plusMinus, interval }) {
+  if (value < 0) return null; // below 0 already, so it is no such quantity
   const { low, high } = interval ?? { low: value - plusMinus, high: value + plusMinus };
   return high > value && (low < 0 || (low === 0 && value <= 0)) ? high : null;
 }
 
-/** A quantity that cannot be below 0, such as a length: "18 ± 3 mm", and where the error reaches below nothing "up to 3.4 mm" or "2 mm (up to 5.4 mm)". `text` is the value as written. */
-export function amountWithError(text, value, unit, uncertainty, scale = 1) {
-  const most = uncertainty && !SIGNED_UNITS.includes(unit) ? mostOf(value, uncertainty) : null;
+/** A quantity that cannot be below 0, such as a length: "18 ± 3 mm", and where the error reaches below nothing "up to 3.4 mm" or "2 mm (up to 5.4 mm)". `text` is the value as written. A difference is `isSigned` and always keeps its error on both sides. */
+export function amountWithError(text, value, unit, uncertainty, { scale = 1, isSigned = isSignedMeasure({ unit }) } = {}) {
+  const most = uncertainty && !isSigned ? mostOf(value, uncertainty) : null;
   if (most === null) return withError(text, unit, uncertainty, scale);
   const upTo = `up to ${withError(formatValue(rounded(most * scale)), unit)}`;
   return value > 0 ? `${withError(text, unit)} (${upTo})` : upTo;

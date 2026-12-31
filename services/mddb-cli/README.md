@@ -291,7 +291,8 @@ the earlier one first, and print what changed. Run `dicom spine` before
 
 `dicom wall`, `dicom bowel` and `dicom vessels` work the same way and measure the
 spine themselves. `dicom wall` lists places in the abdominal wall and prints where the
-rectus muscles are farthest apart. `dicom bowel` begins with how much of the bowel was
+rectus muscles are farthest apart. A part of the midline above `midlineReferenceMm` by
+more than the measurement error is one of the places. `dicom bowel` begins with how much of the bowel was
 followed, and `dicom vessels` with the phase of the contrast agent, without which there
 are no branches. `dicom wall-compare`, `bowel-compare` and `vessels-compare` take two
 series of one subject. An empty list does not mean that nothing is there.

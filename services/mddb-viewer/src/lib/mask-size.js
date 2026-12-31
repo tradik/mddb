@@ -8,7 +8,7 @@ import { isOversized } from './organs';
 /** Below 10 ml, of the volume or of its error, a volume has a decimal. */
 const TENTHS_BELOW_MM3 = 10000;
 /** A volume in millilitres, from the cubic millimetres of the server. */
-const mlText = (mm3, uncertainty) => amountWithError((mm3 / 1000).toLocaleString('en-US', { maximumFractionDigits: Math.min(mm3, uncertainty?.plusMinus ?? mm3) < TENTHS_BELOW_MM3 ? 1 : 0 }), mm3, 'ml', uncertainty, 0.001);
+const mlText = (mm3, uncertainty) => amountWithError((mm3 / 1000).toLocaleString('en-US', { maximumFractionDigits: Math.min(mm3, uncertainty?.plusMinus ?? mm3) < TENTHS_BELOW_MM3 ? 1 : 0 }), mm3, 'ml', uncertainty, { scale: 0.001 });
 
 /** The volume of a mask; that of a dense focus in cubic millimetres, with its longest diameter. Where the scan ends inside the organ, it holds at least this much. */
 export function volumeText(mask) {

@@ -49,7 +49,8 @@ type Options struct {
 	MinHiatusFatCm2   float64 `json:"minHiatusFatCm2"`
 	MinHiatusExtentMm float64 `json:"minHiatusExtentMm"`
 	// MidlineReferenceMm is the distance of the rectus muscles above which
-	// Midline.AboveReference lists the heights. It suggests nothing for review.
+	// Midline.AboveReference lists the heights. A part is suggested for review when
+	// its largest distance is above it by more than the measurement error.
 	MidlineReferenceMm float64 `json:"midlineReferenceMm"`
 	// MaxSliceMm is the largest distance of slices, and slice thickness, along
 	// the patient that is measured.

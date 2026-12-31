@@ -62,7 +62,14 @@ func (a *analysis) measureMidline() {
 		}
 		m.Profile = append(m.Profile, point)
 	}
-	m.AboveReference, m.StandardPlaces = p.segments(a.opts.MidlineReferenceMm), p.standard()
+	var widest []int
+	m.AboveReference, widest = p.segments(a.opts.MidlineReferenceMm)
+	m.StandardPlaces = p.standard()
+	for i := range m.AboveReference {
+		if m.AboveReference[i].BeyondMeasurementError {
+			a.wall.PlacesToReview = append(a.wall.PlacesToReview, p.review(m.AboveReference[i], widest[i]))
+		}
+	}
 	at := -1
 	for z, w := range p.smooth {
 		if !math.IsNaN(w) && !math.IsNaN(p.own[z]) && (at < 0 || w > p.smooth[at]) {
@@ -72,8 +79,7 @@ func (a *analysis) measureMidline() {
 	if at < 0 {
 		return
 	}
-	x := (p.gaps[at].from + p.gaps[at].to) / 2
-	place := locate(s.Geometry, s.place(x, s.edge[s.at(x, at)], at))
+	place, _ := p.middle(at)
 	m.Widest, m.WidestAt = p.value(at), &place
 	m.WidestLocation = p.location(at, place)
 }
@@ -107,6 +113,9 @@ type MidlineSegment struct {
 	BottomLevel string  `json:"bottomLevel,omitempty"`
 	LengthMm    Value   `json:"lengthMm"`
 	WidestMm    float64 `json:"widestMm"`
+	// BeyondMeasurementError: WidestMm less its error is above the reference, too.
+	// Such a segment is a place to review.
+	BeyondMeasurementError bool `json:"beyondMeasurementError"`
 	// AtLeast: the part goes on where the distance does not show or was not looked
 	// at, so it is at least this long.
 	AtLeast bool `json:"atLeast"`
@@ -126,9 +135,9 @@ func (p *separation) run(z int, limit float64) (from, to int) {
 }
 
 // segments lists the parts of the midline above the reference, from the head to
-// the feet.
-func (p *separation) segments(reference float64) []MidlineSegment {
-	out := []MidlineSegment{}
+// the feet, each with the row in which the distance is largest.
+func (p *separation) segments(reference float64) (out []MidlineSegment, rows []int) {
+	out = []MidlineSegment{}
 	s, step := p.sheet, p.sheet.grid.Size[2]
 	unknown := func(z int) bool { return z < 0 || z >= len(p.smooth) || math.IsNaN(p.smooth[z]) }
 	for z := len(p.smooth) - 1; z >= 0; z-- {
@@ -141,26 +150,23 @@ func (p *separation) segments(reference float64) []MidlineSegment {
 		if length < leastSegmentMm {
 			continue
 		}
-		widest := from
-		for i := from; i < to; i++ {
-			if p.smooth[i] > p.smooth[widest] {
-				widest = i
-			}
-		}
+		widest := p.widestRow(from, to)
 		// How long it is with the widths at both ends of their error.
 		apart, spread := p.value(widest).Uncertainty.PlusMinus, 0.0
 		for _, limit := range []float64{reference - apart, reference + apart} {
 			a, b := p.run(widest, limit)
 			spread = max(spread, math.Abs(float64(b-a)*step-length))
 		}
+		rows = append(rows, widest)
 		low, high := s.height(from)-step/2, s.height(to-1)+step/2
 		out = append(out, MidlineSegment{
 			TopZMm: round1(high), BottomZMm: round1(low), TopLevel: p.level(high), BottomLevel: p.level(low), WidestMm: round1(p.smooth[widest]),
-			AtLeast: unknown(from-1) || unknown(to),
+			BeyondMeasurementError: p.smooth[widest]-apart > reference,
+			AtLeast:                unknown(from-1) || unknown(to),
 			LengthMm: Value{Value: round1(length), Unit: "mm", Uncertainty: stats.Combine(0,
 				stats.Term{Source: stats.SourceVoxel, PlusMinus: step},
 				stats.Term{Source: stats.SourceThreshold, PlusMinus: spread})},
 		})
 	}
-	return out
+	return out, rows
 }

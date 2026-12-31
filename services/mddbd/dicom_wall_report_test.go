@@ -85,7 +85,7 @@ func TestWallOverTime(t *testing.T) {
 			t.Errorf("%+v", d)
 		}
 	}
-	if !flagged["openingWidthMm"] || !flagged["protrusionMl"] || flagged["midlineWidestMm"] || len(flagged) != 3 {
+	if !flagged["openingWidthMm"] || !flagged["protrusionMl"] || flagged["midlineWidestMm"] || flagged["separationWidthMm"] || flagged["separationLengthMm"] || len(flagged) != 5 {
 		t.Errorf("%v", flagged)
 	}
 	wants(t, strings.Join(c.Limits, "\n"), "matched by the vertebrae", "The slices differ by 2.0 mm",
@@ -94,8 +94,15 @@ func TestWallOverTime(t *testing.T) {
 
 	d := dicomReportDate{}
 	wallAtDate(fullWall(true), &d)
-	if m := measureAt(&d, "openingWidthMm", "midline at the umbilicus, L4"); m.Value != 27 || len(d.ToReview) != 2 || !slices.Contains(d.Limits, "a warning") {
+	if m := measureAt(&d, "openingWidthMm", "midline at the umbilicus, L4"); m.Value != 27 || len(d.ToReview) != 3 || !slices.Contains(d.Limits, "a warning") {
 		t.Errorf("%+v", d)
+	}
+	// A wide part of the midline is a place to review of its own.
+	wide := &wall.Wall{PlacesToReview: fullWall(false).PlacesToReview[2:]}
+	notes := strings.Join(reportWall(wide).Notes, "\n")
+	wants(t, notes, dicomToReview+"midline above the umbilicus, L3, rectus muscles farther apart than the reference: ", "Largest distance between the rectus muscles in this part: 26 mm +/- 3.")
+	if strings.Contains(notes, dicomNothingMarked) {
+		t.Error(notes)
 	}
 	// A result in which nothing was looked at says so for every part.
 	empty := &wall.Wall{Midline: wall.Midline{Reason: "a"}, Groin: wall.Groin{Reason: "b"}, Hiatus: wall.Hiatus{Reason: "c"}}

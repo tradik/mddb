@@ -227,6 +227,36 @@ func TestReportSaysTheUpperEndOfAnError(t *testing.T) {
 	}
 }
 
+// Every measure of the catalogue writes a value below 0, and one whose error reaches
+// there, in the form its sign asks for.
+func TestReportNeverSaysUpToForASignedMeasure(t *testing.T) {
+	three := stats.Combine(1, stats.Term{Source: stats.SourceVoxel, PlusMinus: 3})
+	if got := plainMeasure("iliopsoasAreaDifferenceCm2", -2.8, three); got != "-2.8 cm2 +/- 3" {
+		t.Errorf("%q", got)
+	}
+	canBeNegative := regexp.MustCompile(`(?i)\bless (the|that)\b|difference|below 0 it|angle|tail to`)
+	spreads := []string{"noiseSdHu", "sdHu", "robustSdHu", "iqrHu", "partSpreadHu"}
+	for name, kind := range dicomReportCatalog {
+		spread := slices.Contains(spreads, name)
+		if want := !spread && (kind.unit == "HU" || kind.unit == "degrees" || canBeNegative.MatchString(kind.meaning)); want && !kind.signed || spread && kind.signed {
+			t.Errorf("%s, signed %v: %s", name, kind.signed, kind.meaning)
+		}
+		if m := newMeasure(name, 1, nil); m.Signed != kind.signed {
+			t.Errorf("%+v", m)
+		}
+		unit := strings.TrimRight(" "+kind.unit, " ")
+		reaches := "1" + unit + " (up to 4" + unit + ")"
+		if kind.signed {
+			reaches = "1" + unit + " +/- 3"
+		}
+		for value, want := range map[float64]string{-2: "-2" + unit + " +/- 3", -5: "-5" + unit + " +/- 3", 1: reaches} {
+			if got := plainMeasure(name, value, three); got != want {
+				t.Errorf("%s: %q, not %q", name, got, want)
+			}
+		}
+	}
+}
+
 // The state of the place of a focus and its diameter are two lines.
 func TestReportKeepsTheStateApartFromTheDiameter(t *testing.T) {
 	text := repOf(t, func() *Server { s, _, _ := expServer(t); return s }(), "").text()

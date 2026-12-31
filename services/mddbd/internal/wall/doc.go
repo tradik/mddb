@@ -29,7 +29,9 @@
 //  7. The umbilicus is where the skin comes closest to the layer (navel.go), and the
 //     xiphoid process the end of the bone followed down the middle of the front of
 //     the chest (xiphoid.go). The distance between the rectus muscles is measured in
-//     every row (midline.go) and placed by them (separation.go, midlineplace.go).
+//     every row (midline.go) and placed by them (separation.go, midlineplace.go). A
+//     part above the reference by more than the error is suggested for review
+//     (midlinereview.go).
 //
 // # Coordinates
 //

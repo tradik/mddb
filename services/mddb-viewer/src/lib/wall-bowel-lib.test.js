@@ -75,7 +75,9 @@ describe('where the distance of the rectus muscles is largest', () => {
     expect(parts.title).toBe('Parts wider than 20 mm');
     expect(parts.rows.map(({ name, value }) => [name, value])).toEqual([['L1 to L2', '25 ± 6 mm long, up to 24 mm wide'], ['Height -10 to -35 mm', 'at least 25 mm long, up to 24 mm wide'], ['L1', '25 ± 6 mm long, up to 24 mm wide']]);
     expect(parts.rows[1].from).toBe('it goes on where the distance does not show');
-    expect(midlineNotes(withMidline({ standardPlaces }))).toEqual([expect.stringMatching(/^20 mm is how the guideline .* lists nothing for review\.$/), expect.stringMatching(/a convention for measuring .* no norm\.$/)]);
+    expect(wallTables(withMidline({ aboveReference: [{ ...wide, atLeast: true, beyondMeasurementError: true }, { ...wide, beyondMeasurementError: false }] }))[1].rows.map(({ from }) => from)).toEqual(['it goes on where the distance does not show; listed for review', 'above the reference by no more than the measurement error']);
+    expect(midlineNotes(withMidline({ aboveReference: [{ ...wide, beyondMeasurementError: true }] }))[0]).toMatch(/is listed for review\.$/);
+    expect(midlineNotes(withMidline({ standardPlaces, aboveReference }))).toEqual([expect.stringMatching(/^20 mm is how the guideline .* lists nothing for review\.$/), expect.stringMatching(/a convention for measuring .* no norm\.$/)]);
     expect(midlineNotes(withMidline({}, { midlineReferenceMm: 25 }))).toEqual([expect.stringMatching(/^25 mm is the limit set for this analysis\./)]);
     expect(midlineNotes(withMidline({}, null))).toEqual([]);
     expect(midlineNotes({ midline: { assessable: false }, options: { midlineReferenceMm: 20 } })).toEqual([]);
@@ -86,7 +88,9 @@ describe('where the distance of the rectus muscles is largest', () => {
     const { lines: [{ points }], limits, bands } = midlineChart(withMidline({ profile, aboveReference: [{ ...wide, topZMm: -5, bottomZMm: -90 }] }));
     expect(points.map(({ low, high }) => [low, high])).toEqual([[0, 34], [21, 27], [undefined, undefined]]);
     expect(limits).toEqual([{ start: 0, end: 20, y: 20 }]);
-    expect(bands).toEqual([{ name: 'over 20 mm', start: 0, end: 20 }]);
+    expect(bands).toEqual([{ name: 'over 20 mm', isMarked: false, start: 0, end: 20 }]);
+    const [marked] = midlineChart(withMidline({ profile, aboveReference: [{ ...wide, beyondMeasurementError: true }] })).bands;
+    expect(marked).toMatchObject({ name: 'over 20 mm, to review', isMarked: true });
   });
 });
 

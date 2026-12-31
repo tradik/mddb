@@ -1044,7 +1044,7 @@ collection it covers holds them.
 | `dicom_spine` | Measure the thoracic and lumbar spine in a CT series: heights of the vertebral bodies and disc spaces, density, alignment, depth of the canal, and the levels to review. |
 | `dicom_aorta` | Measure the aorta and the common iliac arteries: diameters, length and calcium with their errors, and the places to review. |
 | `dicom_body` | Measure circumference, fat and muscles of the trunk at vertebra L3, with their errors. |
-| `dicom_wall` | List places in the abdominal wall to review, with the distance between the rectus muscles, the groins and the opening of the diaphragm. Pass on `notAssessed` and `limits`: an empty list does not mean that there is no hernia. |
+| `dicom_wall` | List places in the abdominal wall to review, among them parts of the midline where the rectus muscles are too far apart, with the groins and the opening of the diaphragm. Pass on `notAssessed` and `limits`: an empty list does not mean that there is no hernia. |
 | `dicom_bowel` | Measure gas, fluid and calibre of the bowel and list the places to review. Read `coverage` first: only a part of the bowel is followed. |
 | `dicom_vessels` | Follow the branches of the aorta, the veins and the portal system in a CT with contrast agent, and list the places to review. Without contrast agent it gives the reason and no branches. |
 | `dicom_appendix` | Look for the appendix in a CT series: diameter, wall, content, dense objects, and the fat and fluid around it. Read `status` and `reasons` first; no status says that the appendix is healthy. |

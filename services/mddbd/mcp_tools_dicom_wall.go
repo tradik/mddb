@@ -64,7 +64,7 @@ func mcpDicomWallTools(one func(map[string]interface{}) map[string]interface{}, 
 	return []MCPTool{
 		{
 			Name: "dicom_wall", InputSchema: one(wallOptions),
-			Description: "Follow the muscles and fascia around the abdomen in a CT series: places where contents of the abdomen may lie beyond them, the distance between the rectus muscles, " +
+			Description: "Follow the muscles and fascia around the abdomen in a CT series: places where contents of the abdomen may lie beyond them, parts of the midline where the rectus muscles are too far apart, " +
 				"both groins and the opening of the diaphragm. Report notAssessed and limits with the places: a scan at rest can miss a defect. confidence is the clarity in the pictures and no probability." + dicomToolAnalysisEnd,
 		},
 		{

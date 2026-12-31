@@ -408,7 +408,7 @@ There is no CLI image. `mddb-cli` ships in the release archives (`.tar.gz`, `.de
 - ✅ **Per-Collection Storage Backends** - Choose BoltDB (default), in-memory (ephemeral), or S3/MinIO per collection
 - ✅ **Persistent Chat Conversations** (2.19.0) - Per-user conversations for `mddb-chat` stored in mddbd: a host API over REST and gRPC (create, resume with the last N messages, end, export and delete everything of a user for GDPR), every call bound to the user id (`sub`) of the host's signed join token, per-scenario retention, tenant-scoped, read-only MCP tools ([API](docs/API.md#chat-conversations-v1chatconversations))
 - ✅ **Corpus Packs** - Build a collection once (documents, full-text index, vectors) and install it read-only on any server with `mddb-cli corpus install`, no re-embedding or reindexing; licences mandatory
-- ✅ **Medical Imaging** - The `dicom` module (off by default) imports CT and X-ray studies, finds abdominal organs, measures them, suggests places for a clinician to review, measures the spine, the aorta and body composition, looks at the abdominal wall, the bowel and the vessels, reports on a study, sets measurements beside published reference values, compares one subject's studies over time, and puts them in one history with the treatments and other events a clinician enters ([docs](docs/DICOM.md))
+- ✅ **Medical Imaging** - The `dicom` module (off by default) stores CT and X-ray studies, finds organs, measures the body, marks places for a clinician to review and follows them over time. It makes no diagnosis ([what it offers](docs/DICOM.md#what-it-offers), [viewer for clinicians](docs/VIEWER.md))
 
 ### APIs & Protocols
 - ✅ **HTTP/JSON REST** - Easy debugging, extensive docs
@@ -717,7 +717,7 @@ mddb-cli dicom facts set -c imaging --subject SUBJ-001 patientHeightM=1.65@2024-
 - **[Storage Tuning](docs/STORAGE-TUNING.md)** - Disks, filesystems, WSL2, macOS, FreeBSD, ZFS; fast restarts of large databases
 - **[Storage Layout](docs/STORAGE-LAYOUT.md)** - One file, or one file per collection (`MDDB_STORAGE_LAYOUT`)
 - **[Corpus Packs](docs/CORPUS-PACKS.md)** - Portable read-only collections: `mddb-cli corpus build` / `install` / `list` / `remove`
-- **[Medical Imaging](docs/DICOM.md)** - CT and X-ray studies in DICOM format: import, find organs, measure, review, compare over time, view in 3D; [API reference](docs/DICOM-API.md); [viewer for clinicians](docs/VIEWER.md)
+- **[Medical Imaging](docs/DICOM.md)** - CT and X-ray studies in DICOM format: what the module offers, settings, privacy and limits; [API reference](docs/DICOM-API.md); [guide to the viewer](docs/VIEWER.md) with screenshots
 - **[Telemetry](docs/TELEMETRY.md)** - Prometheus metrics (with query-shape counters), Grafana, OpenTelemetry traces over OTLP (`MDDB_OTEL_ENDPOINT`), and the diagnose bundle without user data (`mddb-cli diagnose`) to attach to an issue
 - **[Health Checks](docs/HEALTHCHECK.md)** - Docker & Kubernetes
 - **[Benchmarks](docs/BENCHMARK.md)** - FTS algorithm comparison, measured; `make bench-profile PROFILE=small|full` measures search latency and recall@10 per vector algorithm, ingest, start-up, kill -9 recovery and follower catch-up into [docs/benchmarks/](docs/benchmarks/) (TEST-005)

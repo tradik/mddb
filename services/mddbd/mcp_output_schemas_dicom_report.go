@@ -6,7 +6,7 @@ import "reflect"
 
 func outReportMeasures() map[string]interface{} {
 	return outArray(outObject(outAll(outTexts("name", "at", "unit"), outNumbers("value"), outProps{
-		"uncertainty": outError(), "ci95": outObject(outNumbers("low", "high")), "comparedWith": outObject(outAll(outTexts("name"), outNumbers("value"))),
+		"signed": outType("boolean"), "uncertainty": outError(), "ci95": outObject(outNumbers("low", "high")), "comparedWith": outObject(outAll(outTexts("name"), outNumbers("value"))),
 	})))
 }
 

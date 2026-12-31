@@ -1,8 +1,6 @@
 package main
 
 import (
-	"slices"
-
 	"mddb/internal/stats"
 )
 
@@ -13,22 +11,12 @@ const (
 	dicomUpTo      = "up to"
 )
 
-// dicomSignedMeasures can be below 0 whatever their unit is. Densities and angles
-// always can.
-var dicomSignedMeasures = []string{
-	"skewness", "differenceHu", "zRobust", "zClassic", "zOfArea", "cnr", "placeZRobust", "placeCnr", "volumeDifferenceMl",
-	"offsetForwardMm", "offsetSidewaysMm", "groinAsymmetryMl",
-}
-
-func signedMeasure(name, unit string) bool {
-	return unit == "HU" || unit == "degrees" || slices.Contains(dicomSignedMeasures, name)
-}
-
 // amount is the value with its error. A length of 0 mm +/- 3.4 says that there may be
 // less than nothing, so a quantity that cannot be below 0 gets the upper end of its
-// error in place of both: "up to 3.4 mm", or "2 mm (up to 5.4 mm)".
+// error in place of both: "up to 3.4 mm", or "2 mm (up to 5.4 mm)". A signed measure
+// and a value below 0 always have the value and its error.
 func (m *dicomReportMeasure) amount(u *stats.Uncertainty) string {
-	if u == nil || signedMeasure(m.Name, m.Unit) {
+	if u == nil || m.Signed || m.Value < 0 {
 		return amount(m.Value, m.Unit, u)
 	}
 	low, high := m.Value-u.PlusMinus, m.Value+u.PlusMinus

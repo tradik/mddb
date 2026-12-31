@@ -1,6 +1,6 @@
 /** The layer of muscle and fascia around the abdomen as numbers with their errors, sentences and the points of its chart. */
 import { formatDifference, formatPercent, formatValue } from '@panel/lib/dicom-format';
-import { WITHIN, amountWithError, basisText, withError } from './measurement-error';
+import { WITHIN, amountWithError, basisText, isSignedMeasure, withError } from './measurement-error';
 import { clarityTexts, heightAxis, nearestTo } from './places';
 import { measurementText, systemOf } from './systems';
 
@@ -9,7 +9,7 @@ const GUIDELINE_MM = 20;
 const UNITS = { cm2: 'cm²', ratio: '' };
 const unitText = (unit) => UNITS[unit] ?? unit;
 
-const KINDS = { possibleWallDefect: 'Possible opening in the abdominal wall', possibleGroinProtrusion: 'Possible protrusion in the groin', possibleHiatusProtrusion: 'Possible protrusion above the diaphragm' };
+const KINDS = { possibleWallDefect: 'Possible opening in the abdominal wall', possibleGroinProtrusion: 'Possible protrusion in the groin', possibleHiatusProtrusion: 'Possible protrusion above the diaphragm', midlineSeparation: 'Rectus muscles farther apart than the reference' };
 const LOCATIONS = {
   midline: 'midline', midlineAboveUmbilicus: 'midline above the umbilicus', midlineAtUmbilicus: 'midline at the umbilicus', midlineBelowUmbilicus: 'midline below the umbilicus',
   lateral: 'side wall', groin: 'groin', oesophagealHiatus: 'opening of the diaphragm for the oesophagus',
@@ -18,9 +18,9 @@ const kindText = (kind) => KINDS[kind] ?? kind;
 const placeText = ({ location, side, level }) => [[side, LOCATIONS[location] ?? location].filter(Boolean).join(' '), level].filter(Boolean).join(', ');
 
 /** "18 ± 3 mm", or a dash. `isSigned` is a difference, which can be below 0. */
-export const amountText = (amount, isSigned = false) => {
+export const amountText = (amount, isSigned = undefined) => {
   if (!amount) return '–';
-  return isSigned ? withError(formatValue(amount.value), unitText(amount.unit), amount.uncertainty) : amountWithError(formatValue(amount.value), amount.value, unitText(amount.unit), amount.uncertainty);
+  return amountWithError(formatValue(amount.value), amount.value, unitText(amount.unit), amount.uncertainty, { isSigned });
 };
 
 const CONTENTS = { fat: 'fat', softTissue: 'soft tissue', fluid: 'fluid', gas: 'gas' };
@@ -32,7 +32,7 @@ export function wallReview(place) {
   return {
     name: kindText(kind), label: placeText(place), isWithinError: false, slug: `${kind} ${location} ${side} ${level}`.trim(),
     facts: [
-      ...reasons, ...Object.entries(measurements).map(([name, value]) => `${measurementText(name)} ${amountText(value)}`),
+      ...reasons, ...Object.entries(measurements).map(([name, value]) => `${measurementText(name)} ${amountText(value, isSignedMeasure({ name, unit: value?.unit }))}`),
       ...(contents ? [contentsText(contents)] : []), ...clarityTexts(place),
     ],
   };
@@ -70,16 +70,18 @@ function standardRow({ fromUmbilicusMm: at, level, widthMm, certain, reason = ''
   return { name: [place, level].filter(Boolean).join(', '), value: widthMm ? amountText(widthMm) : 'not measured', from: widthMm && !certain ? doubtful('umbilicus') : plainEnd(reason) };
 }
 
-function wideRow({ topZMm, bottomZMm, topLevel, bottomLevel, lengthMm, widestMm, atLeast }) {
+/** Whether a part above the reference is a place to review; an older server does not say. */
+const REVIEWED = { true: 'listed for review', false: 'above the reference by no more than the measurement error' };
+function wideRow({ topZMm, bottomZMm, topLevel, bottomLevel, lengthMm, widestMm, atLeast, beyondMeasurementError }) {
   const levels = [...new Set([topLevel, bottomLevel])].filter(Boolean).join(' to ') || `Height ${formatValue(Math.round(topZMm))} to ${formatValue(Math.round(bottomZMm))} mm`;
-  return { name: levels, value: `${atLeast ? `at least ${formatValue(lengthMm.value)} mm` : amountText(lengthMm)} long, up to ${formatValue(widestMm)} mm wide`, from: atLeast ? 'it goes on where the distance does not show' : '' };
+  return { name: levels, value: `${atLeast ? `at least ${formatValue(lengthMm.value)} mm` : amountText(lengthMm)} long, up to ${formatValue(widestMm)} mm wide`, from: [atLeast && 'it goes on where the distance does not show', REVIEWED[beyondMeasurementError]].filter(Boolean).join('; ') };
 }
 
 /** What the limit in the chart and the fixed places are; neither is a norm for this patient. */
-export function midlineNotes({ midline: { assessable, standardPlaces = [] }, options }) {
+export function midlineNotes({ midline: { assessable, standardPlaces = [], aboveReference = [] }, options }) {
   const reference = options?.midlineReferenceMm;
   return [
-    ...(assessable && reference ? [`${formatValue(reference)} mm is ${reference === GUIDELINE_MM ? 'how the guideline of the European Hernia Society of 2021 defines a rectus diastasis' : 'the limit set for this analysis'}. It is drawn for comparison and lists nothing for review.`] : []),
+    ...(assessable && reference ? [`${formatValue(reference)} mm is ${reference === GUIDELINE_MM ? 'how the guideline of the European Hernia Society of 2021 defines a rectus diastasis' : 'the limit set for this analysis'}. ${aboveReference.length > 0 && aboveReference.every(({ beyondMeasurementError }) => beyondMeasurementError === undefined) ? 'It is drawn for comparison and lists nothing for review.' : 'A part above it by more than the measurement error is listed for review.'}`] : []),
     ...(assessable && standardPlaces.length > 0 ? ['The fixed places at the umbilicus are a convention for measuring (Beer et al. 2009), no norm.'] : []),
   ];
 }
@@ -124,7 +126,10 @@ export const unclearPlaces = ({ unclearPlaces: list }) => list.map(({ centre, le
   voxel: centre.voxel, text: `${[level, `${clockText(clock)} on a clock seen from the feet`].filter(Boolean).join(', ')}: ${formatValue(Math.round(widthMm))} × ${formatValue(Math.round(lengthMm))} mm, ${plainEnd(reason)}`,
 }));
 
-/** The distance of the rectus muscles over the height as `{ lines, bands, limits }`, or null with fewer than two heights that show it. A gap between two is dashed, and the parts above the reference are shaded. */
+/** Whether a part of the midline is wider than the reference, listed for review or not. */
+export const isMidlineWide = ({ midline: { aboveReference = [] } }) => aboveReference.length > 0;
+
+/** The distance of the rectus muscles over the height as `{ lines, bands, limits }`, or null with fewer than two heights that show it. A gap between two is dashed, and the parts above the reference are shaded, those to review in the colour of a mark. */
 export function midlineChart({ midline: { profile, aboveReference = [] }, options }) {
   const seen = profile.flatMap(({ widthMm }, index) => (widthMm === null ? [] : [index]));
   if (seen.length < 2) return null;
@@ -140,7 +145,7 @@ export function midlineChart({ midline: { profile, aboveReference = [] }, option
   });
   return {
     lines: [{ name: 'Distance', color: systemOf('wall').color, points }], limits: reference ? [{ start: 0, end, y: reference }] : [],
-    bands: aboveReference.map(({ topZMm, bottomZMm }) => ({ name: `over ${formatValue(reference)} mm`, start: inside(alongOf(topZMm)), end: inside(alongOf(bottomZMm)) })),
+    bands: aboveReference.map(({ topZMm, bottomZMm, beyondMeasurementError: isMarked = false }) => ({ name: `over ${formatValue(reference)} mm${isMarked ? ', to review' : ''}`, isMarked, start: inside(alongOf(topZMm)), end: inside(alongOf(bottomZMm)) })),
   };
 }
 

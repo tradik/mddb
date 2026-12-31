@@ -2,14 +2,16 @@ import { useState } from 'react';
 import { Activity, Eye, EyeOff, Rotate3d, Ruler, Save, X } from 'lucide-react';
 import { masksOfSystem } from '../lib/system-masks';
 import { SURFACE } from '../lib/layouts';
+import { isMidlineWide } from '../lib/wall';
 import ErrorNote from '../ui/ErrorNote';
 import IconButton from '../ui/IconButton';
 import { button, icon } from '../ui/styles';
 
 /** What a row says below the name of a system. */
-function stateOf({ isBusy, data, error, count, hasReviews }) {
+function stateOf({ isBusy, data, error, count, hasReviews, isWide }) {
   if (isBusy) return 'being measured…';
   if (data && !hasReviews) return 'measured';
+  if (data && count === 0 && isWide) return 'measured, the rectus muscles are farther apart than the reference';
   if (data) return count === 0 ? 'measured, no place reaches a limit' : `measured, ${count} ${count === 1 ? 'place' : 'places'} to review`;
   return error ? 'could not be measured' : 'not measured';
 }
@@ -46,7 +48,7 @@ function SystemRow({ station, system, series }) {
       <button type="button" disabled={Boolean(systems.at) && !data} aria-pressed={systems.shown === id} onClick={() => station.showSystem(id)}
         className="flex w-full items-center gap-2.5 rounded-sm text-left hover:bg-lifted focus-visible:outline-2 focus-visible:outline-mark aria-pressed:bg-lifted">
         <span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: color }} />
-        <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{label}</span><span className="block text-xs text-ink-soft">{stateOf({ isBusy, data, error, count: systems.reviewsOf(id, series).length, hasReviews: id !== 'body' })}</span></span>
+        <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{label}</span><span className="block text-xs text-ink-soft">{stateOf({ isBusy, data, error, count: systems.reviewsOf(id, series).length, hasReviews: id !== 'body', isWide: id === 'wall' && Boolean(data) && isMidlineWide(data) })}</span></span>
         <span className="flex items-center gap-1.5 text-sm text-mark"><Ruler {...icon} /> {data ? 'Show' : measure}</span>
       </button>
       <ErrorNote error={error} className="mt-1" />

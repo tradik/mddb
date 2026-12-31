@@ -60,7 +60,7 @@ var dicomAnalysisCodecs = map[string]dicomAnalysisCodec{
 		func(v any) ([]byte, error) { return v.(*bodycomp.Body).Save() },
 		func(data []byte) (any, error) { return bodycomp.Load(data) },
 	},
-	dicomAnalysisWall:     {4, json.Marshal, decodeAnalysis[wall.Wall]},
+	dicomAnalysisWall:     {5, json.Marshal, decodeAnalysis[wall.Wall]},
 	dicomAnalysisBowel:    {1, json.Marshal, decodeAnalysis[bowel.Bowel]},
 	dicomAnalysisVessels:  {1, json.Marshal, decodeAnalysis[vessels.Vessels]},
 	dicomAnalysisAppendix: {1, json.Marshal, decodeAnalysis[appendix.Appendix]},

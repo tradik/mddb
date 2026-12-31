@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { openStation, patient, press, settle, stubStation } from '../../test/station-env';
-import { reportOf } from '../../test/report-env';
+import { errorOf, reportOf } from '../../test/report-env';
 import { bowelComparison, bowelOf, wallBowelAnswers, wallBowelMasks, wallComparison, wallOf } from '../../test/wall-bowel-env';
 
 vi.mock('@panel/lib/use-mesh-renderer', async () => (await import('../../test/mesh-stub')).meshRendererModule());
@@ -205,4 +205,49 @@ test('the page of results has both, and their history from the report', async ()
   const history = within(page.getByRole('region', { name: 'Abdominal wall, history' }));
   expect(history.getByRole('img', { name: 'Largest distance between the rectus muscles by date, mm' })).toBeTruthy();
   expect(history.getByText('midline at the umbilicus, L3, width of the opening')).toBeTruthy();
+});
+
+describe('rectus muscles farther apart than the reference', () => {
+  const part = { topZMm: -20, bottomZMm: -40, topLevel: 'L1', bottomLevel: 'L3', lengthMm: { value: 182, unit: 'mm', uncertainty: errorOf(6) }, widestMm: 82.2, atLeast: false };
+  const wideWall = (beyondMeasurementError) => {
+    const segment = { ...part, beyondMeasurementError };
+    const { centre, box } = wallOf().placesToReview[0];
+    const place = {
+      kind: 'midlineSeparation', location: 'midlineAboveUmbilicus', level: 'L2', clock: 12, centre, box, contents: null, reasons: ['From L1 to L3 the rectus muscles are more than 20 mm apart.'], confidence: 1, checks: [{ name: 'endsSeen', passed: true }],
+      measurements: { separationWidthMm: { value: 82.2, unit: 'mm', uncertainty: errorOf(4) }, separationLengthMm: segment.lengthMm }, midlineSegment: segment,
+    };
+    return wallOf({ placesToReview: beyondMeasurementError ? [place] : [], midline: { ...wallOf().midline, aboveReference: [segment] }, options: { midlineReferenceMm: 20 } });
+  };
+  const openWall = async (isReviewed) => {
+    const opened = await open({ getDicomWall: async () => ({ wall: wideWall(isReviewed) }) });
+    await measure('Examine the abdominal wall');
+    return opened;
+  };
+
+  test('are a place to review, marked on the chart, that can be confirmed and is in the results', async () => {
+    const { client } = await openWall(true);
+    const view = dock('Abdominal wall');
+    expect(document.querySelectorAll('rect[data-marked="true"]')).toHaveLength(1);
+    expect(screen.getByText('measured, 1 place to review')).toBeTruthy();
+    await press(/^1\. Rectus muscles farther apart than the reference, midline above the umbilicus, L2/, view);
+    expect(view.getByText('Largest distance between the rectus muscles 82.2 ± 4 mm')).toBeTruthy();
+    expect(view.getByRole('button', { name: 'Reject' })).toBeTruthy();
+    await press('Confirm', dock('Abdominal wall'));
+    expect(client.addDocument.mock.calls[0][0].key).toMatch(/^dicom\/s2\/a\/findings\/wall-midlineseparation-midlineaboveumbilicus-l2-/);
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    await press('Results');
+    await settle(20);
+    await press('Copy this page as text');
+    const text = writeText.mock.calls[0][0];
+    expect(text).toContain('- Rectus muscles farther apart than the reference, midline above the umbilicus, L2: Confirmed by a clinician');
+    expect(text).not.toMatch(/None listed|Nothing reached a limit|[Pp]laces to review: 0|lists nothing for review/);
+  });
+
+  test('by no more than the error are said on the panel, and no place reaches a limit is not', async () => {
+    await openWall(false);
+    expect(screen.getByText('measured, the rectus muscles are farther apart than the reference')).toBeTruthy();
+    expect(screen.queryByText(/no place reaches a limit/)).toBeNull();
+    expect(document.querySelectorAll('rect[data-marked="false"]')).toHaveLength(1);
+  });
 });

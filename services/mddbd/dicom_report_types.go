@@ -91,9 +91,11 @@ type dicomReportSeries struct {
 type dicomReportMeasure struct {
 	Name string `json:"name"`
 	// At names the part of the spine or the aorta that was measured.
-	At          string             `json:"at,omitempty"`
-	Value       float64            `json:"value"`
-	Unit        string             `json:"unit,omitempty"`
+	At    string  `json:"at,omitempty"`
+	Value float64 `json:"value"`
+	Unit  string  `json:"unit,omitempty"`
+	// Signed is true for a measure that can be below 0, as the catalogue says.
+	Signed      bool               `json:"signed,omitempty"`
 	Uncertainty *stats.Uncertainty `json:"uncertainty,omitempty"`
 	CI95        *stats.Interval    `json:"ci95,omitempty"`
 	// ComparedWith is the limit or the reference the value was set against.

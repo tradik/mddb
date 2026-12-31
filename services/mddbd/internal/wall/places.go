@@ -7,6 +7,9 @@ const (
 	KindWallOpening = "possibleWallDefect"
 	KindGroin       = "possibleGroinProtrusion"
 	KindHiatus      = "possibleHiatusProtrusion"
+	// KindSeparation is a part of the midline over which the rectus muscles are
+	// farther apart than the reference by more than the measurement error.
+	KindSeparation = "midlineSeparation"
 )
 
 // The values of PlaceToReview.Location.
@@ -58,13 +61,15 @@ type PlaceToReview struct {
 	// Measurements are listed by name; see the constants named Measure.
 	Measurements map[string]Value `json:"measurements"`
 	Contents     *Contents        `json:"contents,omitempty"`
+	// Segment is the part of the midline of a KindSeparation, nil for the others.
+	Segment *MidlineSegment `json:"midlineSegment,omitempty"`
 	// Reasons says in words why the place is listed.
 	Reasons []string `json:"reasons"`
 	// Confidence, 0 to 1, is the share of the checks that were passed. It says
 	// how clearly the pictures show the place and is no probability.
 	Confidence float64 `json:"confidence"`
 	Checks     []Check `json:"checks"`
-	// Mask holds the voxels of the protrusion.
+	// Mask holds the voxels of the protrusion, nil without one.
 	Mask *segment.Mask `json:"-"`
 }
 
@@ -82,6 +87,10 @@ const (
 	MeasureExcess         = "excessOverOtherSideMl"
 	MeasureAboveDiaphragm = "aboveDiaphragmMm"
 	MeasureHiatusWidth    = "hiatusWidthMm"
+	// MeasureSeparation is the largest distance between the rectus muscles in a part
+	// of the midline, and MeasureSeparationLength the height of that part.
+	MeasureSeparation       = "separationWidthMm"
+	MeasureSeparationLength = "separationLengthMm"
 )
 
 // UnclearPlace is one where the layer cannot be followed and nothing with a

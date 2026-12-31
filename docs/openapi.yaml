@@ -16681,7 +16681,7 @@ components:
       description: "A suggestion for a clinician to look at"
       required: [kind, location, centre, box, measurements, reasons, confidence, checks]
       properties:
-        kind: { type: string, enum: [possibleWallDefect, possibleGroinProtrusion, possibleHiatusProtrusion] }
+        kind: { type: string, enum: [possibleWallDefect, possibleGroinProtrusion, possibleHiatusProtrusion, midlineSeparation] }
         location: { type: string, enum: [midline, midlineAboveUmbilicus, midlineAtUmbilicus, midlineBelowUmbilicus, lateral, groin, oesophagealHiatus] }
         side: { type: string, enum: [left, right], description: "`side` is that of the patient, empty in the midline" }
         level: { type: string, description: "`level` is the vertebra at this height, empty when it is not known" }
@@ -16690,6 +16690,7 @@ components:
         box: { $ref: "#/components/schemas/DicomSpineBox" }
         measurements: { type: object, additionalProperties: { $ref: "#/components/schemas/DicomWallValue" }, description: "`measurements` by name" }
         contents: { $ref: "#/components/schemas/DicomWallContents" }
+        midlineSegment: { type: object, description: "The part of the midline a `midlineSeparation` is about, absent for the other kinds", allOf: [{ $ref: "#/components/schemas/DicomWallMidlineSegment" }] }
         reasons: { type: array, items: { type: string }, description: "`reasons` says in words why the place is listed" }
         confidence: { type: number, format: double, description: "`confidence`, 0 to 1, is the share of the checks that were passed. It says how clearly the pictures show the place and is no probability" }
         checks: { type: array, items: { $ref: "#/components/schemas/DicomWallCheck" } }
@@ -16787,7 +16788,7 @@ components:
     DicomWallMidlineSegment:
       type: object
       description: "A part of the midline over which the rectus muscles are farther apart than the reference"
-      required: [topZMm, bottomZMm, lengthMm, widestMm, atLeast]
+      required: [topZMm, bottomZMm, lengthMm, widestMm, beyondMeasurementError, atLeast]
       properties:
         topZMm: { type: number, format: double }
         bottomZMm: { type: number, format: double }
@@ -16795,6 +16796,7 @@ components:
         bottomLevel: { type: string, description: "The vertebra at the lower end" }
         lengthMm: { $ref: "#/components/schemas/DicomWallValue" }
         widestMm: { type: number, format: double }
+        beyondMeasurementError: { type: boolean, description: "True when `widestMm` is above the reference by more than its error. The part is then in `placesToReview`" }
         atLeast: { type: boolean, description: "True when the part goes on where the distance does not show or was not looked at" }
     DicomWallStandardPlace:
       type: object
@@ -16885,7 +16887,7 @@ components:
         minHiatusGasMm: { type: number, format: double, default: 18, description: "`minHiatusGasMm` is the least diameter of gas, and `minHiatusFatCm2` the least area of fat, behind the heart. One of them must be present over `minHiatusExtentMm` from the feet to the head" }
         minHiatusFatCm2: { type: number, format: double, default: 8 }
         minHiatusExtentMm: { type: number, format: double, default: 20 }
-        midlineReferenceMm: { type: number, format: double, default: 20, description: "`midlineReferenceMm` is the distance of the rectus muscles above which `aboveReference` lists the heights. It suggests nothing for review" }
+        midlineReferenceMm: { type: number, format: double, default: 20, description: "`midlineReferenceMm` is the distance of the rectus muscles above which `aboveReference` lists the heights. A part whose largest distance is above it by more than the error is suggested for review" }
         maxSliceMm: { type: number, format: double, default: 5, description: "`maxSliceMm` is the largest distance of slices, and slice thickness, along the patient that is measured" }
     DicomWallComparison:
       type: object
@@ -18676,6 +18678,7 @@ components:
         value: { type: number, format: double }
         at: { type: string, example: L3, description: "Where the value was measured, for one of several places: a vertebra, a disc space, a part of the aorta" }
         unit: { type: string, example: ml }
+        signed: { type: boolean, description: "True for a measure that can be below 0, such as a density, an angle or a difference of two sides. Left out for one that cannot: when its error reaches below 0, show the upper end of the error" }
         uncertainty: { $ref: "#/components/schemas/DicomUncertainty" }
         ci95: { $ref: "#/components/schemas/DicomLowHigh" }
         comparedWith:

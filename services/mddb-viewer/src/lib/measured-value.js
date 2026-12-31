@@ -1,6 +1,6 @@
 /** A value of the server that comes with both ends of its error: `{ value, uncertainty: { low, high, sources }, lowerBound }`. */
 import { formatValue } from '@panel/lib/dicom-format';
-import { amountWithError } from './measurement-error';
+import { amountWithError, isSignedMeasure } from './measurement-error';
 import { measurementText } from './systems';
 
 /** Sides that differ by less than this share are given as one. */
@@ -13,11 +13,11 @@ export function rangeOf({ value, uncertainty: { low, high } }) {
   return Math.abs(above - below) <= Math.max(above, below) * EVEN ? { plusMinus: Math.max(above, below), interval } : { bias: true, interval };
 }
 
-/** "182 ± 6 cm²", "at least 182 cm²" where the scan does not show all of it, or a dash. */
-export function amountText(amount, unit = '') {
+/** "182 ± 6 cm²", "at least 182 cm²" where the scan does not show all of it, or a dash. A difference `isSigned`. */
+export function amountText(amount, unit = '', isSigned = undefined) {
   if (!amount) return '–';
   if (amount.lowerBound) return `at least ${formatValue(amount.value)}${unit && ` ${unit}`}`;
-  return amountWithError(formatValue(amount.value), amount.value, unit, rangeOf(amount));
+  return amountWithError(formatValue(amount.value), amount.value, unit, rangeOf(amount), { isSigned });
 }
 
 /** What the error comes from. */
@@ -28,4 +28,4 @@ const UNITS = { Mm: 'mm', Mm3: 'mm³', Cm2: 'cm²', Ml: 'ml', Hu: 'HU' };
 export const unitOf = (name) => UNITS[/(Mm3|Mm|Cm2|Ml|Hu)$/.exec(name)?.[1]] ?? '';
 
 /** Every measurement of a place with its error, in words. */
-export const measureTexts = (measurements) => Object.entries(measurements).map(([name, value]) => `${measurementText(name)} ${amountText(value, unitOf(name))}`);
+export const measureTexts = (measurements) => Object.entries(measurements).map(([name, value]) => `${measurementText(name)} ${amountText(value, unitOf(name), isSignedMeasure({ name, unit: unitOf(name) }))}`);

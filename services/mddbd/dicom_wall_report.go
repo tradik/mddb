@@ -14,6 +14,7 @@ import (
 var (
 	wallKindLabels = map[string]string{
 		wall.KindWallOpening: "possible opening in the abdominal wall", wall.KindGroin: "possible protrusion in the groin", wall.KindHiatus: "possible protrusion above the diaphragm",
+		wall.KindSeparation: "rectus muscles farther apart than the reference",
 	}
 	wallLocationLabels = map[string]string{
 		wall.LocationMidline: "midline", wall.LocationAboveUmbilicus: "midline above the umbilicus", wall.LocationUmbilicus: "midline at the umbilicus",
@@ -26,6 +27,7 @@ var (
 		{wall.MeasureVolume, "protrusionMl"}, {wall.MeasureHeight, "protrusionHeightMm"}, {wall.MeasureSacWidth, "protrusionWidthMm"},
 		{wall.MeasureSacLength, "protrusionLengthMm"}, {wall.MeasureNeckToSac, "openingToProtrusion"}, {wall.MeasureCalibre, "groinCalibreMm"},
 		{wall.MeasureExcess, "groinExcessMl"}, {wall.MeasureAboveDiaphragm, "hiatusAboveMm"}, {wall.MeasureHiatusWidth, "hiatusWidthMm"},
+		{wall.MeasureSeparation, "separationWidthMm"}, {wall.MeasureSeparationLength, "separationLengthMm"},
 	}
 )
 
@@ -169,8 +171,8 @@ func wallBetween(before, after any, c *dicomReportChange) {
 		})
 	}
 	if found.Midline != nil {
-		// It has no limit from which on it is suggested, and near the ribs it differs
-		// with every breath.
+		// It differs with every breath, near the ribs most, so no change of it is
+		// flagged, nor that of a part of the midline below.
 		add("midlineWidestMm", "", found.Midline, false)
 	}
 	names := map[string]string{}
@@ -181,7 +183,7 @@ func wallBetween(before, after any, c *dicomReportChange) {
 		p := &found.Places[i]
 		at := joinWords(wallPlaceWords(p.Location, p.Side), p.Level)
 		for j := range p.Changes {
-			add(names[p.Changes[j].Measurement], at, &p.Changes[j], true)
+			add(names[p.Changes[j].Measurement], at, &p.Changes[j], p.Kind != wall.KindSeparation)
 		}
 		c.onOneDate(p.Status == wall.StatusOnlyBefore, p.Status == wall.StatusOnlyAfter, joinWords(at, wallKindLabels[p.Kind]), "the scan")
 	}

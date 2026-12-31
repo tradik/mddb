@@ -100,7 +100,7 @@ func TestShortPartIsLeftOut(t *testing.T) {
 		p.smooth[z] = 10
 	}
 	p.smooth[20], p.smooth[21] = 40, 40
-	if got := p.segments(20); len(got) != 0 {
+	if got, _ := p.segments(20); len(got) != 0 {
 		t.Errorf("parts %+v", got)
 	}
 }

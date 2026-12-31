@@ -1,57 +1,74 @@
 ---
 title: "Medical Imaging (DICOM)"
 slug: "docs/dicom"
-description: "Import CT and X-ray studies in DICOM format into MDDB, find organs and mark structures as masks, measure and review them with their measurement errors, measure the spine, the aorta, the body, the abdominal wall, the bowel, the vessels, the appendix and the attachments of tendons, compare one subject's studies over time, get a report of a study, and view images in three planes and 3D surfaces over REST, MCP, the CLI and the admin panel."
+description: "Store CT and X-ray studies in MDDB, find organs, measure the body with measurement errors, mark places for a clinician to review and follow them over time."
 status: publish
 ---
 
 # Medical Imaging (DICOM)
 
-The `dicom` module (v2.19.16) reads CT and X-ray studies in DICOM format. It
-stores their technical data as documents and their pixels next to them, and
-then answers questions about them:
+The `dicom` module (v2.19.16) stores CT and X-ray studies in DICOM format in MDDB. It
+finds organs in them, measures the body, marks places for a clinician to look at, and
+follows all of it over the studies of one person.
 
-- which studies a subject has, by date, with their series, findings and masks;
-- what a slice looks like, or a coronal or sagittal image through all slices,
-  as a PNG;
-- which values a series or a part of it holds, with volumes in mm³;
-- where [organs, muscles and bones](#finding-an-organ) lie in a CT of the
-  abdomen, and how large they or a structure you mark are;
-- which places in such an organ a clinician may want to look at, such as a
-  possible stone;
-- the vertebrae, the aorta, and the fat and muscles of the trunk, measured in a
-  whole CT series;
-- places in the [abdominal wall](#the-abdominal-wall), the
-  [bowel](#reviewing-the-bowel) and the [blood vessels](#vessels) to look at;
-- the [appendix](#the-appendix), when the scan shows it, and calcium at the
-  [attachments of tendons](#attachments-of-tendons) around the pelvis;
-- how those values changed between studies of one subject, and whether the
-  change is larger than the error of the measurement;
-- everything known about a study, in one [report](#study-report);
-- what happened to a subject over time, with the treatments and laboratory values a
-  clinician entered, in one [history](#history-of-a-subject) or as a
-  [patient card](#patient-card) with the results of other examinations;
-- how a volume, a diameter or an area relates to the height and the weight of the
-  patient, from [facts](#patient-facts) a clinician enters;
-- how well several explanations fit a dense focus that is seen again after a
-  treatment, as a [calculation](#comparing-explanations) from stated inputs;
-- what the surface of a structure, or around a range of values, looks like in
-  3D.
+![Reading station of the viewer with three planes, a 3D view of the organs and the list of organs with their volumes](/images/viewer-station.webp)
 
-The same functions are open to programs over [REST](DICOM-API.md), to AI
-clients over [MCP](DICOM-API.md#mcp-tools), and to people on the panel's
-[Imaging page](#the-imaging-page) and in the [MDDB Viewer](VIEWER.md), a separate
-web app for clinicians.
-
-Three functions use a model outside the server. All are off by default.
-[Machine-written descriptions](#machine-written-descriptions) send images of a
-patient to a language model, and an [explanation for the patient](#explanation-for-the-patient)
-sends the results of a study without the images. A
-[segmentation model](#using-a-segmentation-model) that you run gets the voxels of a CT series.
+*A study in the [MDDB Viewer](VIEWER.md). The images on this page and in the viewer's
+guide show drawn scans of an invented patient.*
 
 > The module supports the decision of a clinician with measurements and
 > suggestions to review. It makes no diagnosis. It has not been assessed for
-> conformity as a medical device.
+> conformity as a medical device. An empty list of suggestions does not mean that a
+> person is healthy.
+
+## What it offers
+
+| Task | What the module does |
+|---|---|
+| Store and view | [Imports](#importing) DICOM files, folders and ZIPs, and gives axial, coronal and sagittal images and 3D surfaces |
+| Find organs | [Outlines](#finding-an-organ) the solid and hollow organs, lungs, muscles and bones it knows in a CT of the abdomen, with volume and density. Other structures are marked from points you give, [imported as a mask](#importing-a-mask), or outlined by a [segmentation model](#using-a-segmentation-model) that you run |
+| Review an organ | Lists [parts of another density](#parts-with-another-density), [dense foci and possible stones](#dense-foci-and-stones), a [low density of the liver](#density-of-the-liver) and [regions unlike the rest](#unusual-regions), each with its size and the reasons |
+| Measure a possible stone | [Size, density, distance to the skin and place](#measurements-of-a-stone), marks used in planning, and [published success rates](#published-rates-of-success) |
+| Measure the whole series | [Spine](#spine), [aorta](#aorta), [fat and muscles](#body), [abdominal wall](#the-abdominal-wall), [bowel](#reviewing-the-bowel), [blood vessels](#vessels), [appendix](#the-appendix) and [attachments of tendons](#attachments-of-tendons) |
+| Follow over time | [Compares the studies](#comparing-studies-over-time) of one person, organ by organ and [focus by focus](#the-place-of-a-focus-on-other-dates), and says whether a change is larger than the [measurement error](#measurement-error) |
+| Set beside published values | Shows where a value lies in the [study groups of publications](#published-reference-values), with age and sex taken into account and the source cited |
+| Keep the patient's record | [Facts](#patient-facts), [events](#clinical-events), [results of other examinations](#results-of-other-examinations) and [files](#attached-files), on one [patient card](#patient-card) |
+| Report | A [report](#study-report) with every measure, its error and its definition, as JSON or text, also without what identifies the patient |
+| Weigh explanations | [Calculates](#comparing-explanations) how well several explanations fit a focus seen again after shock wave treatment, from stated inputs |
+
+People use these functions in the [MDDB Viewer](VIEWER.md), a separate web app for
+clinicians, or on the [Imaging page](#the-imaging-page) of the panel. Programs use
+[REST](DICOM-API.md) or `mddb-cli dicom`, and AI clients use [MCP](DICOM-API.md#mcp-tools).
+
+### What needs contrast agent
+
+Most functions work in a CT without contrast agent. The state of the contrast agent
+changes these:
+
+| Function | Without contrast agent | With contrast agent |
+|---|---|---|
+| Branches of the blood vessels | Not followed. The answer has the aorta, the beginning of the iliac arteries, an approximate vena cava and calcium | Followed where the blood is denser than what lies beside it |
+| Aorta | The outer wall is measured, and calcium has a score | Layers and channels inside the vessel can show too. There is no calcium score |
+| Appendix | Measured, and reported as uncertain at most | Can be told from vessels and collapsed bowel |
+| Possible stones | Suggested | Not suggested, because contrast agent can hide them |
+| Density of the liver | Measured, and marked when low | Measured, and never marked |
+
+### What leaves the server
+
+Nothing, unless an operator switches on one of three functions that use a model
+outside the server:
+
+- [Machine-written descriptions](#machine-written-descriptions) send images of a patient
+  to a language model.
+- An [explanation for the patient](#explanation-for-the-patient) sends measured results
+  without images.
+- A [segmentation model](#using-a-segmentation-model) that you run gets the voxels of a
+  CT series.
+
+Patient names, IDs, birth dates, sex, weight and height are left out at the import
+unless a [`KEEP` setting](#settings) says otherwise. [What is stored](#what-is-stored)
+lists the rest, [Privacy](#privacy) says who gets to see it, and the
+[limits](#limits-of-this-release) stand at the end of the page.
 
 ## Quick start
 
@@ -477,7 +494,8 @@ The key of a decision about a place that the [spine](#spine), the [aorta](#aorta
 `wall-`, `bowel-` or `vessels-`, followed by the `kind` of the place in small letters. For
 the spine and the aorta the `measurement` comes next, because one place can reach several
 limits. The key ends with the `centre`, each number rounded:
-`wall-possiblewalldefect-midline-l4-120-88-254`, `spine-disc-discheight-l4-l5-140-250-256`.
+`wall-possiblewalldefect-midline-l4-120-88-254`,
+`wall-midlineseparation-midlineaboveumbilicus-l2-143-88-254`, `spine-disc-discheight-l4-l5-140-250-256`.
 `reviewStatus` is `confirmed` or
 `rejected`. The report keeps the place in its list, writes the decision and its date
 before it, and has the decisions in `decisions` of the section. A confirmed place that a
@@ -1666,7 +1684,7 @@ heights their names, and without them the opening of the diaphragm is not assess
 
 | Field | What it holds |
 |---|---|
-| `placesToReview` | Places suggested for review: an opening in the wall, a protrusion in a groin or one above the diaphragm, with their sizes, their contents and the reasons |
+| `placesToReview` | Places suggested for review: an opening in the wall, a protrusion in a groin or one above the diaphragm, and a part of the midline over which the rectus muscles are too far apart, with their sizes and the reasons |
 | `unclearPlaces` | Places where the layer cannot be followed and nothing with a border of its own lies beyond it. They are no suggestions, and there are nearly always some: the line between the rectus muscles is often thinner than a voxel |
 | `stomaLike` | Places where contents with gas reach the skin through the wall, as at a stoma |
 | `midline` | The [distance between the rectus muscles](#distance-between-the-rectus-muscles) |
@@ -1689,6 +1707,7 @@ not validated as cut-offs:
 | `minGrooveExcessMl` | 10 | A groin that holds this much more than the other |
 | `minHiatusGasMm` and `minHiatusFatCm2` | 18 and 8 | Gas of this diameter or fat of this area behind the heart |
 | `minHiatusExtentMm` | 20 | The gas or the fat has to be there over this height |
+| `midlineReferenceMm` | 20 | A part of the midline whose largest distance between the rectus muscles is above this by more than its error |
 
 `maxSliceMm` (5, at most 10) is the largest distance and thickness of slices the server
 measures.
@@ -1707,11 +1726,13 @@ What the analysis cannot do:
 
 `/v1/dicom/wall/compare` lays two series of one subject on each other by the
 vertebrae, or else by the umbilicus. It matches the places of both dates and gives
-the change of their sizes and of the largest distance between the rectus muscles.
+the change of their sizes and of the largest distance between the rectus muscles. Parts
+of the midline are matched by the heights they share.
 `beyondMeasurementError` says whether a change is larger than its error. A warning says when that distance was measured at different heights. A place that is
 found at one date only can be missing at the other because of the scan.
 
-`storeMasks` stores what lies beyond the wall at every place to review.
+`storeMasks` stores what lies beyond the wall at every place to review. A part of the
+midline has no mask.
 
 ### Distance between the rectus muscles
 
@@ -1743,7 +1764,14 @@ both ends. `atLeast` is `true` when a part goes on where the distance could not 
 measured. The reference is an option with a default of 20 mm, the distance above which
 the guideline of the European Hernia Society of 2021
 ([doi:10.1093/bjs/znab128](https://doi.org/10.1093/bjs/znab128)) speaks of a rectus
-diastasis. Nothing is suggested for review because of it.
+diastasis.
+
+Where `beyondMeasurementError` of a part is `true`, its largest distance is above the
+reference by more than the error, and `placesToReview` lists the part with the `kind`
+`midlineSeparation`. It has the largest distance and the length in `measurements`, the
+part itself in `midlineSegment`, and in `reasons` what else can explain the distance: a
+rib or an opening in the wall beside it. Look at the slices to see whether the muscles
+are this far apart or the outline of a muscle is wrong.
 
 `standardPlaces` has the distance at the umbilicus, 30 mm above it and 20 mm below it.
 These are the places at which Beer et al. measured the linea alba in 2009
@@ -2237,8 +2265,10 @@ attachments of tendons are in it [as far as they were made](#spine-aorta-and-bod
 
 The text writes an error as `5.2 mm +/- 0.8`. A length, an area or a volume cannot be
 below 0. When its error reaches there, the text gives the upper end: `up to 3.4 mm` for
-a value of 0, and `2 mm (up to 5.4 mm)` for one of 2 mm. The JSON form always has the
-value and its error.
+a value of 0, and `2 mm (up to 5.4 mm)` for one of 2 mm. Densities, angles, offsets and
+differences, such as the left less the right side, can be below 0. They always have the
+value and its error: `-2 cm2 +/- 3`. The JSON form has the value and its error for every
+measure, and `"signed": true` for those that can be below 0.
 
 Entries under `unconfirmed` are suggestions that nobody has checked. A confirmed
 finding that no longer fits anything in the scan is not in the report.
@@ -2427,6 +2457,8 @@ is used. The values of the spine have no error, so for them only the
 | `groinExcessMl` | By how much a groin holds more than the other one. |
 | `hiatusAboveMm` | How far more gas or fat than usual reaches above the opening of the diaphragm for the oesophagus. |
 | `hiatusWidthMm` | Width of the opening of the diaphragm for the oesophagus. |
+| `separationWidthMm` | Largest distance between the rectus muscles in a part of the midline to review. |
+| `separationLengthMm` | Height of a part of the midline over which the rectus muscles are farther apart than the reference. |
 | `bowelTracedShare` | Part of what may be bowel that was followed, from 0 to 1. Nothing is known about the rest. |
 | `bowelPlacesToReview` | Number of places suggested for review in the bowel. |
 | `bowelGasMl` | Volume of the gas in the bowel. It changes from hour to hour. |

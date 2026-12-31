@@ -253,19 +253,21 @@ jobs:
         run: bash scripts/tests/test-source-encoding.sh
 
 
-  # The root package of services/mddbd, split three ways and run in both
-  # storage layouts. One job took 8 minutes on Linux and over 10 on Windows;
-  # a failure now names its shard, and re-running that shard alone takes a
-  # third of the time. scripts/go-test-shard.py picks the tests by name prefix
-  # and keeps the shards even as tests are added.
+  # The root package of services/mddbd, split eight ways and run in both
+  # storage layouts. Under the race detector the whole package takes well over
+  # an hour, most of it the imaging tests on drawn scans; a failure names its
+  # shard, and re-running that shard alone takes an eighth of the time.
+  # scripts/go-test-shard.py picks the tests by name prefix and keeps the
+  # shards even as tests are added.
   test-core:
-    name: Core tests (${{ matrix.layout }}, ${{ matrix.shard }}/3)
+    name: Core tests (${{ matrix.layout }}, ${{ matrix.shard }}/8)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The slowest shard takes 16 minutes on a desktop; a runner is slower.
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
         layout: [single, per-collection]
 
     steps:
@@ -288,8 +290,8 @@ jobs:
             cov=(-coverprofile="coverage-core-${{ matrix.shard }}.out")
           fi
           # The same flags for -list and the run, so the test binary is built once.
-          pattern="$(go test -race "${cov[@]}" -list '.*' . | python3 ../../scripts/go-test-shard.py 3 ${{ matrix.shard }})"
-          go test -v -race -timeout 25m "${cov[@]}" -run "${pattern}" .
+          pattern="$(go test -race "${cov[@]}" -list '.*' . | python3 ../../scripts/go-test-shard.py 8 ${{ matrix.shard }})"
+          go test -v -race -timeout 40m "${cov[@]}" -run "${pattern}" .
 
       - name: Keep the shard's coverage for the merge
         if: matrix.layout == 'single'

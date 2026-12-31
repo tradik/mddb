@@ -21,10 +21,12 @@ function stepOf(highest) {
   return [1, 2, 5, 10].map((factor) => factor * power).find((step) => highest / step <= TICKS);
 }
 
+const bandShade = (at) => (at % 2 ? 'fill-raised' : 'fill-lifted');
+
 /**
  * Values along the body. `lines` are `{ name, color, points }` with points
  * `{ index, x, y, low, high, isClear }`; a run that is not clear is dashed, and
- * the range from `low` to `high` is shaded. `bands` shade parts of the length,
+ * the range from `low` to `high` is shaded. `bands` shade parts of the length, one to review `isMarked`,
  * `limits` are dashed lines and `at` is the x of the place on screen. A click
  * gives the index of the nearest point to `onPick`, and the slider below does
  * the same for the keyboard. `start` names the left end.
@@ -50,9 +52,9 @@ export default function LineChart({ title, note, lines, bands = [], limits = [],
     <figure className="min-w-0">
       <figcaption className="text-sm font-semibold">{title}</figcaption>
       <svg viewBox={`0 0 ${width} ${height}`} className="w-full cursor-pointer" role="img" aria-label={`${title}, ${note}`} onClick={pick}>
-        {bands.map(({ name, start, end: last }, i) => (
+        {bands.map(({ name, start, end: last, isMarked }, i) => (
           <g key={`${name} ${start}`}>
-            <rect x={x(start)} y={top} width={x(last) - x(start)} height={height - top - bottom} className={i % 2 ? 'fill-raised' : 'fill-lifted'} fillOpacity="0.7" />
+            <rect x={x(start)} y={top} width={x(last) - x(start)} height={height - top - bottom} data-marked={isMarked} className={isMarked ? 'fill-warn' : bandShade(i)} fillOpacity={isMarked ? 0.25 : 0.7} />
             <text x={x(start) + 3} y={i % 2 ? 23 : 10} fontSize="12" className="fill-ink-soft">{name}</text>
           </g>
         ))}

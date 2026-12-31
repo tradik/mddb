@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { openStation, press, settle, stubStation } from '../../test/station-env';
+import { amount } from '../../test/systems-env';
 import { appendixComparison, appendixOf, appendixTendonAnswers, enthesesComparison, enthesesOf, noAppendix, noEntheses } from '../../test/appendix-tendon-env';
 
 vi.mock('@panel/lib/use-mesh-renderer', async () => (await import('../../test/mesh-stub')).meshRendererModule());
@@ -142,4 +143,21 @@ test('the page of results and its text have both', async () => {
   const text = writeText.mock.calls.at(-1)[0];
   expect(text).toContain('Largest outer diameter: 8 ± 0.8 mm.');
   expect(text).toContain('Dense focus 1, left greater trochanter: possible calcium in a tendon, longest 5 ± 0.8 mm');
+});
+
+test('a smaller left muscle keeps its difference below 0, with the error to both sides', async () => {
+  const { iliopsoas } = enthesesOf();
+  const sizes = { right: { ...iliopsoas.right, areaCm2: amount(27.4, 2) }, left: { ...iliopsoas.left, areaCm2: amount(24.6, 2) } };
+  const areaDifferenceCm2 = { ...amount(-2.8, 2.4), percent: -10.2, beyondMeasurementError: true };
+  await openStation({ answers: appendixTendonAnswers({ getDicomEntheses: async () => ({ entheses: enthesesOf({ iliopsoas: { ...iliopsoas, ...sizes, areaDifferenceCm2 } }), vesselsUsed: false, disclaimer: 'For a clinician to assess.' }) }) });
+  await press(new RegExp(`${ENTHESES}$`), panel());
+  await settle(12);
+  await press('Results');
+  await settle(20);
+  const page = within(screen.getByRole('dialog', { name: 'Results' }));
+  expect(page.getAllByText(/-2\.8 ± 2\.4 cm² \(-10\.2 %\)/).length).toBeGreaterThan(0);
+  await press('Copy this page as text', page);
+  const text = writeText.mock.calls.at(-1)[0];
+  expect(text).toContain('left less right -2.8 ± 2.4 cm² (-10.2 %)');
+  expect(`${text}${screen.getByRole('dialog', { name: 'Results' }).textContent}`).not.toMatch(/up to -/);
 });

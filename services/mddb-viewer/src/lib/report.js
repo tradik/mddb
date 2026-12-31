@@ -5,7 +5,7 @@
  */
 import { formatDifference, formatValue } from '@panel/lib/dicom-format';
 import { MEASURE_NAMES } from './measure-names';
-import { amountWithError, basisText, falseMarkText, withError } from './measurement-error';
+import { amountWithError, basisText, falseMarkText, isSignedMeasure, withError } from './measurement-error';
 import { setText } from './novelty';
 import { SYSTEMS } from './systems';
 
@@ -36,18 +36,15 @@ const unitOf = (unit = '') => unit.replaceAll(/m2\b/g, 'm²').replaceAll(/m3\b/g
 export const partText = ({ name, at }) => (at ? `${at}, ${nameText(name).toLowerCase()}` : nameText(name));
 
 const PERCENT = 100;
-/** Measures that can be below 0 whatever their unit is, as in the text of the server. */
-const SIGNED = ['skewness', 'differenceHu', 'zRobust', 'zClassic', 'zOfArea', 'cnr', 'placeZRobust', 'placeCnr', 'volumeDifferenceMl', 'offsetForwardMm', 'offsetSidewaysMm', 'groinAsymmetryMl'];
-const amountText = (name, value, unit, uncertainty) => (SIGNED.includes(name) ? withError(formatValue(value), unit, uncertainty) : amountWithError(formatValue(value), value, unit, uncertainty));
 /** The value of a measure with its unit and error; a share is given in percent. */
-export const amountOf = ({ name = '', value, unit, uncertainty }) => (name.endsWith('Share') && !unit
-  ? amountWithError(formatValue(Math.round(value * PERCENT)), value, '%', uncertainty, PERCENT)
-  : amountText(name, value, unitOf(unit), uncertainty));
+export const amountOf = ({ name = '', signed, value, unit, uncertainty }) => (name.endsWith('Share') && !unit
+  ? amountWithError(formatValue(Math.round(value * PERCENT)), value, '%', uncertainty, { scale: PERCENT })
+  : amountWithError(formatValue(value), value, unitOf(unit), uncertainty, { isSigned: isSignedMeasure({ name, unit, signed }) }));
 
 /** `{ name, value, from }`, where `from` says what the error comes from and what the value was set against. */
-export function measureRow({ name, at, value, unit, uncertainty, ci95, comparedWith }) {
+export function measureRow({ name, at, signed, value, unit, uncertainty, ci95, comparedWith }) {
   return {
-    name: partText({ name, at }), value: amountOf({ name: name.endsWith('Share') ? '' : name, value, unit, uncertainty }),
+    name: partText({ name, at }), value: amountOf({ name: name.endsWith('Share') ? '' : name, signed, value, unit, uncertainty }),
     from: [uncertainty && basisText(uncertainty), ci95 && `95 % confidence interval ${rangeText(ci95)}`, comparedWith && `${nameText(comparedWith.name).toLowerCase()} ${formatValue(comparedWith.value)}`].filter(Boolean).join('; '),
   };
 }

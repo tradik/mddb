@@ -44,7 +44,7 @@ export const siteRows = ({ sites }) => sites.map(({ name, side, assessed, reason
 }));
 
 export const MUSCLE_HEADS = ['Iliopsoas muscle', 'Right', 'Left', 'Left less right'];
-const differenceText = (difference, unit) => (difference ? `${amountText(difference, unit)} (${formatPercent(difference.percent)})${difference.beyondMeasurementError ? '' : `, ${WITHIN}`}` : '–');
+const differenceText = (difference, unit) => (difference ? `${amountText(difference, unit, true)} (${formatPercent(difference.percent)})${difference.beyondMeasurementError ? '' : `, ${WITHIN}`}` : '–');
 export const muscleRows = ({ iliopsoas: { right, left, areaDifferenceCm2, densityDifferenceHu } }) => [
   { id: 'area', isMuted: !areaDifferenceCm2?.beyondMeasurementError, cells: ['Cross-section', amountText(right.areaCm2, 'cm²'), amountText(left.areaCm2, 'cm²'), differenceText(areaDifferenceCm2, 'cm²')] },
   { id: 'density', isMuted: !densityDifferenceHu?.beyondMeasurementError, cells: ['Mean density', amountText(right.meanHu, 'HU'), amountText(left.meanHu, 'HU'), differenceText(densityDifferenceHu, 'HU')] },

@@ -22,7 +22,7 @@ func fullMidline(widest float64, named bool) wall.Midline {
 	return wall.Midline{
 		Assessable: true, Reason: "partly", Widest: new(wallValue(widest, "mm", 3)), WidestAt: new(placeAt(100)), WidestLocation: at, MedianWidthMm: new(12.0),
 		Profile:        []wall.MidlinePoint{{ZMm: 100, Level: "L3", WidthMm: &widest, PlusMinusMm: new(3.0)}, {ZMm: 90}},
-		AboveReference: []wall.MidlineSegment{{TopZMm: 120, BottomZMm: 80, TopLevel: "L2", BottomLevel: "L4", LengthMm: wallValue(40, "mm", 6), WidestMm: widest, AtLeast: true}},
+		AboveReference: []wall.MidlineSegment{{TopZMm: 120, BottomZMm: 80, TopLevel: "L2", BottomLevel: "L4", LengthMm: wallValue(40, "mm", 6), WidestMm: widest, BeyondMeasurementError: true, AtLeast: true}},
 		StandardPlaces: []wall.StandardPlace{
 			{Place: wall.PlaceAtUmbilicus, ZMm: new(88.0), Level: "L4", WidthMm: new(wallValue(18, "mm", 3)), Certain: true},
 			{Place: wall.PlaceBelowUmbilicus, FromUmbilicusMm: -20, ZMm: new(68.0), Reason: "an edge does not show"},
@@ -38,7 +38,7 @@ func TestBriefOfTheMidline(t *testing.T) {
 	if m.ReferenceMm != 20 || m.WidestAt.FromUmbilicusMm.Value != 12 || *m.WidestAt.FromXiphoidMm.Low != -102 || !m.WidestAt.NearCostalMargin || m.WidestAt.Level != "L3" {
 		t.Errorf("%+v", m.WidestAt)
 	}
-	if len(m.AboveReference) != 1 || m.AboveReference[0].LengthMm.Value != 40 || !m.AboveReference[0].AtLeast {
+	if len(m.AboveReference) != 1 || m.AboveReference[0].LengthMm.Value != 40 || !m.AboveReference[0].AtLeast || !m.AboveReference[0].BeyondMeasurementError {
 		t.Errorf("%+v", m.AboveReference)
 	}
 	if len(m.StandardPlaces) != 2 || m.StandardPlaces[0].WidthMm.Value != 18 || m.StandardPlaces[1].WidthMm != nil || m.StandardPlaces[1].Reason == "" {

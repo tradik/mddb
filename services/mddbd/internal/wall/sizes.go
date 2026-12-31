@@ -94,16 +94,22 @@ func (a *analysis) location(x, z int, atNavel bool) (name, side string) {
 		return LocationLateral, side
 	case atNavel:
 		return LocationUmbilicus, ""
-	case !a.navel.found:
-		return LocationMidline, ""
 	}
-	switch up := float64(z-a.navel.z) * s.grid.Size[2]; {
+	return a.alongMidline(z), ""
+}
+
+// alongMidline names a row of the midline by the umbilicus.
+func (a *analysis) alongMidline(z int) string {
+	if !a.navel.found {
+		return LocationMidline
+	}
+	switch up := float64(z-a.navel.z) * a.sheet.grid.Size[2]; {
 	case up > navelHeight:
-		return LocationAboveUmbilicus, ""
+		return LocationAboveUmbilicus
 	case up < -navelHeight:
-		return LocationBelowUmbilicus, ""
+		return LocationBelowUmbilicus
 	}
-	return LocationUmbilicus, ""
+	return LocationUmbilicus
 }
 
 // confidenceOf is the share of the checks that were passed.

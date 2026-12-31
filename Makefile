@@ -96,9 +96,9 @@ test: ## Run all Go tests
 	@echo "✅ Tests passed!"
 
 SHARD ?= 1
-SHARDS ?= 3
-test-shard: ## Run one shard of the server's root package, as CI does (SHARD=2 SHARDS=3; MDDB_STORAGE_LAYOUT=per-collection for the other layout)
-	cd services/mddbd && go test -v -race -timeout 25m -run "$$(go test -race -list '.*' . | python3 ../../scripts/go-test-shard.py $(SHARDS) $(SHARD))" .
+SHARDS ?= 8
+test-shard: ## Run one shard of the server's root package, as CI does on Linux (SHARD=2; SHARDS=3 for the Windows split; MDDB_STORAGE_LAYOUT=per-collection for the other layout)
+	cd services/mddbd && go test -v -race -timeout 40m -run "$$(go test -race -list '.*' . | python3 ../../scripts/go-test-shard.py $(SHARDS) $(SHARD))" .
 
 test-test-shards: ## Run the test-shard and coverage-merge guard test suite
 	bash scripts/tests/test-test-shards.sh

@@ -57,7 +57,9 @@ type dicomWallPlace struct {
 	Centre       dicomSeed            `json:"centre"`
 	Measurements map[string]dicomSpan `json:"measurements"`
 	Contents     *wall.Contents       `json:"contents,omitempty"`
-	Reasons      []string             `json:"reasons"`
+	// MidlineSegment is the part of the midline a midlineSeparation is about.
+	MidlineSegment *dicomWallPart `json:"midlineSegment,omitempty"`
+	Reasons        []string       `json:"reasons"`
 	// Confidence says how clearly the pictures show the place; it is no
 	// probability.
 	Confidence float64 `json:"confidence"`
@@ -109,7 +111,7 @@ func newDicomWallBrief(w *wall.Wall) dicomWallBrief {
 			values[name] = *wallSpan(&v)
 		}
 		b.PlacesToReview[i] = dicomWallPlace{
-			p.Kind, p.Location, p.Side, p.Level, p.Clock, dicomNearestVoxel(p.Centre.Voxel), values, p.Contents, p.Reasons, p.Confidence,
+			p.Kind, p.Location, p.Side, p.Level, p.Clock, dicomNearestVoxel(p.Centre.Voxel), values, p.Contents, briefWallPart(p.Segment), p.Reasons, p.Confidence,
 		}
 	}
 	return b

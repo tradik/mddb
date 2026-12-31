@@ -17,6 +17,7 @@ export const MEASURE_NAMES = {
   wallPlacesToReview: 'Places to review', wallUnclearPlaces: 'Places where the wall cannot be followed', wallAssessedShare: 'Part of the wall that was looked at',
   midlineWidestMm: 'Largest distance between the rectus muscles', midlineMedianMm: 'Usual distance between the rectus muscles',
   groinLeftCalibreMm: 'Thickest structure in the left groin', groinRightCalibreMm: 'Thickest structure in the right groin', groinAsymmetryMl: 'Left groin less right groin',
+  separationWidthMm: 'Largest distance between the rectus muscles', separationLengthMm: 'Height of the part above the reference',
   openingWidthMm: 'Width of the opening', openingLengthMm: 'Length of the opening', openingAreaCm2: 'Area of the opening', protrusionMl: 'Volume beyond the wall', protrusionHeightMm: 'Height beyond the wall',
   protrusionWidthMm: 'Width beyond the wall', protrusionLengthMm: 'Length beyond the wall', openingToProtrusion: 'Opening over the width beyond it', groinCalibreMm: 'Thickest structure', groinExcessMl: 'Volume above that of the other groin',
   hiatusAboveMm: 'Height above the diaphragm', hiatusWidthMm: 'Width of the opening of the diaphragm',

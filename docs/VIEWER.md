@@ -312,7 +312,8 @@ dates of the patient. **Analyse all dates** in the *Review* tab includes them.
   fat or bowel behind it, with the size of the gap and what lies in it. A line
   on the images follows the layer; it is dashed where the layer does not show. A
   chart has the distance between the rectus muscles over the height, with a line at
-  the reference of the server. The table gives the level of the widest place and
+  the reference of the server. A part above it by more than the measurement error is
+  coloured in the chart and listed for review. The table gives the level of the widest place and
   how far it is from the umbilicus and the breastbone. The groins are
   compared side with side, and the opening of the diaphragm for the oesophagus is
   measured. If the scan does not show one of them, the page says why.
@@ -433,7 +434,9 @@ contrast medium. Outlines made by a server before 2.19.16 have no error. Extract
 the organ again to get one.
 
 A length or volume cannot be below 0. If its error reaches that far, the page gives
-the upper end alone: *up to 3.4 mm*, or *2 mm (up to 5.4 mm)*.
+the upper end alone: *up to 3.4 mm*, or *2 mm (up to 5.4 mm)*. A
+difference, an angle or a density can be below 0 and keeps its error on both sides:
+*-2.8 ± 2.4 cm²*.
 
 ### Measurements of a possible stone
 

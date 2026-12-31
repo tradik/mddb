@@ -28,7 +28,7 @@ func TestCompareSecondDate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.AlignedBy != AlignedByVertebrae || c.ShiftMm != 0 || len(c.Places) != 1 {
+	if c.AlignedBy != AlignedByVertebrae || c.ShiftMm != 0 || len(c.Places) != 2 || c.Places[1].Kind != KindSeparation || c.Places[1].Status != StatusOnlyAfter {
 		t.Fatalf("got %+v", c)
 	}
 	p := c.Places[0]

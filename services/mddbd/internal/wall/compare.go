@@ -123,6 +123,7 @@ func Compare(before, after *Wall) (*Comparison, error) {
 var compared = []string{
 	MeasureOpeningWidth, MeasureOpeningLength, MeasureOpeningArea, MeasureVolume, MeasureHeight, MeasureSacWidth, MeasureSacLength,
 	MeasureCalibre, MeasureExcess, MeasureAboveDiaphragm, MeasureHiatusWidth,
+	MeasureSeparation, MeasureSeparationLength,
 }
 
 // align finds the difference in height from landmarks both results have.
@@ -169,6 +170,12 @@ func (c *Comparison) closest(old *PlaceToReview, places []PlaceToReview, used []
 		if used[j] || p.Kind != old.Kind || p.Clock == 0 && p.Side != old.Side {
 			continue
 		}
+		if p.Segment != nil && old.Segment != nil {
+			if shared := c.overlap(old.Segment, p.Segment); shared > 0 && -shared < least {
+				best, least = j, -shared
+			}
+			continue
+		}
 		hours := math.Abs(math.Remainder(p.Clock-old.Clock, 12))
 		up := math.Abs(p.Centre.Mm[2] - old.Centre.Mm[2] - c.ShiftMm)
 		if off := math.Hypot(hours/matchClock, up/matchMm); hours <= matchClock && up <= matchMm && off < least {
@@ -176,6 +183,12 @@ func (c *Comparison) closest(old *PlaceToReview, places []PlaceToReview, used []
 		}
 	}
 	return best
+}
+
+// overlap is the height in mm two parts of the midline share. The largest distance
+// can move a long way within one part, so the height it is at tells little.
+func (c *Comparison) overlap(before, after *MidlineSegment) float64 {
+	return min(before.TopZMm+c.ShiftMm, after.TopZMm) - max(before.BottomZMm+c.ShiftMm, after.BottomZMm)
 }
 
 func changed(p *PlaceToReview, status string) PlaceChange {

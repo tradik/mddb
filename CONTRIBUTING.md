@@ -45,10 +45,10 @@ make lint
 
 ### Re-running a failed CI shard
 
-CI splits the server's root package, which holds over 3,000 tests, into three
-shards per storage layout (`Core tests (single, 2/3)` and so on), plus three
-on Windows. The shards are chosen by `scripts/go-test-shard.py` from test name
-prefixes. To run the shard that failed:
+CI splits the server's root package, which holds over 3,000 tests, into eight
+shards per storage layout on Linux (`Core tests (single, 2/8)` and so on), and
+three on Windows, where the race detector is off. The shards are chosen by
+`scripts/go-test-shard.py` from test name prefixes. To run the shard that failed:
 
 ```bash
 make test-shard SHARD=2                                       # single-file layout

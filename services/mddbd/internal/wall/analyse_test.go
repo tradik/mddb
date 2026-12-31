@@ -19,13 +19,20 @@ func with(h ...hole) *phantom {
 	return p
 }
 
-// only gives the single suggestion of a result.
+// besides are the suggestions other than parts of the midline: a drawn opening in
+// the midline moves the rectus muscles apart, too.
+func besides(w *Wall) []PlaceToReview {
+	return slices.DeleteFunc(slices.Clone(w.PlacesToReview), func(p PlaceToReview) bool { return p.Kind == KindSeparation })
+}
+
+// only gives the single suggestion of a result besides parts of the midline.
 func only(t *testing.T, w *Wall) *PlaceToReview {
 	t.Helper()
-	if len(w.PlacesToReview) != 1 {
-		t.Fatalf("%d places are suggested: %+v", len(w.PlacesToReview), w.PlacesToReview)
+	places := besides(w)
+	if len(places) != 1 {
+		t.Fatalf("%d places are suggested: %+v", len(places), places)
 	}
-	return &w.PlacesToReview[0]
+	return &places[0]
 }
 
 // measured checks a suggestion against the drawn opening.
@@ -157,7 +164,7 @@ func TestOpeningsNearTheUmbilicus(t *testing.T) {
 				t.Fatalf("umbilicus %+v", w.Umbilicus)
 			}
 			var got []string
-			for _, place := range w.PlacesToReview {
+			for _, place := range besides(w) {
 				got = append(got, place.Location)
 			}
 			if !slices.Equal(got, c.want) {

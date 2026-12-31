@@ -38,6 +38,7 @@ var dicomReportLabels = map[string]string{
 	"protrusionMl": "volume beyond the wall", "protrusionHeightMm": "height beyond the wall", "protrusionWidthMm": "width beyond the wall", "protrusionLengthMm": "length beyond the wall",
 	"openingToProtrusion": "width of the opening over the width beyond it", "groinCalibreMm": "thickest structure in the groin", "groinExcessMl": "volume above that of the other groin",
 	"hiatusAboveMm": "height above the diaphragm", "hiatusWidthMm": "width of the opening of the diaphragm",
+	"separationWidthMm": "largest distance between the rectus muscles in this part", "separationLengthMm": "height over which the rectus muscles are apart",
 
 	"bowelTracedShare": "part of the bowel that was followed", "bowelPlacesToReview": "places of the bowel to review", "bowelGasMl": "gas in the bowel",
 	"bowelFluidMl": "fluid below gas", "bowelDenseMl": "stool and contrast agent", "gasOutsideBowelMl": "gas that may lie outside bowel", "gasFluidLevels": "gas-fluid levels",

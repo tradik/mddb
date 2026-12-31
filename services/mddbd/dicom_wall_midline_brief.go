@@ -41,7 +41,10 @@ type dicomWallPart struct {
 	TopLevel    string    `json:"topLevel,omitempty"`
 	BottomLevel string    `json:"bottomLevel,omitempty"`
 	WidestMm    float64   `json:"widestMm"`
-	AtLeast     bool      `json:"atLeast"`
+	// BeyondMeasurementError: the widest place is above the reference by more than
+	// its error, so the part is a place to review.
+	BeyondMeasurementError bool `json:"beyondMeasurementError"`
+	AtLeast                bool `json:"atLeast"`
 }
 
 type dicomWallStandard struct {
@@ -60,6 +63,13 @@ func briefLandmarkDistance(d wall.LandmarkDistance) *dicomSpan {
 	return new(spanOf(*d.Value, "mm", d.Uncertainty))
 }
 
+func briefWallPart(p *wall.MidlineSegment) *dicomWallPart {
+	if p == nil {
+		return nil
+	}
+	return &dicomWallPart{*wallSpan(&p.LengthMm), p.TopLevel, p.BottomLevel, p.WidestMm, p.BeyondMeasurementError, p.AtLeast}
+}
+
 func briefWallMidline(m *wall.Midline, reference float64) dicomWallMidline {
 	b := dicomWallMidline{
 		Assessable: m.Assessable, Reason: m.Reason, Widest: wallSpan(m.Widest), MedianWidthMm: m.MedianWidthMm, ReferenceMm: reference,
@@ -71,8 +81,7 @@ func briefWallMidline(m *wall.Midline, reference float64) dicomWallMidline {
 		}
 	}
 	for i := range m.AboveReference {
-		p := &m.AboveReference[i]
-		b.AboveReference[i] = dicomWallPart{*wallSpan(&p.LengthMm), p.TopLevel, p.BottomLevel, p.WidestMm, p.AtLeast}
+		b.AboveReference[i] = *briefWallPart(&m.AboveReference[i])
 	}
 	for i := range m.StandardPlaces {
 		p := &m.StandardPlaces[i]

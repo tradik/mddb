@@ -21,7 +21,7 @@ const zoneText = { ascendingOrArch: 'ascending aorta or arch', thoracic: 'thorac
 export const zoneName = (zone) => zoneText[zone] ?? '';
 
 const valueText = ({ measurement, unit, value }, uncertainty) => (SHARES.includes(measurement)
-  ? amountWithError(formatValue(Math.round(value * PERCENT)), value, '%', uncertainty, PERCENT)
+  ? amountWithError(formatValue(Math.round(value * PERCENT)), value, '%', uncertainty, { scale: PERCENT })
   : amountWithError(formatValue(value), value, unit === 'ratio' ? '' : unit, uncertainty));
 
 /** From when on the server marks a level: a share of the levels beside it, or a fixed limit. */

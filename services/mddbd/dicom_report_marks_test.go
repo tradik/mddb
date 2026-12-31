@@ -97,6 +97,14 @@ func TestReportReadsDecisionsAboutPlaces(t *testing.T) {
 	}
 }
 
+// The key is the one the viewer gives a decision about a part of the midline.
+func TestMarksOfTheMidline(t *testing.T) {
+	d := &dicomDecisions{list: []*dicomDecision{{key: "a/findings/wall-midlineseparation-midlineaboveumbilicus-l3-33-20-31", confirmed: true}}}
+	if got := d.marks(dicomAnalysisWall, "a", fullWall(false)); len(got) != 3 || got[0] != nil || got[1] != nil || got[2] == nil {
+		t.Errorf("%+v", got)
+	}
+}
+
 func TestMarksOfOtherAnalyses(t *testing.T) {
 	d := &dicomDecisions{}
 	if got := d.marks(dicomAnalysisBody, "a", &bodycomp.Body{}); got != nil {

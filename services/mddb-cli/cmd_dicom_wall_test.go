@@ -34,12 +34,12 @@ func TestDicomWallPrintsItsPlaces(t *testing.T) {
 func TestDicomWallPrintsTheMidline(t *testing.T) {
 	printed(t, `{"wall":{"assessedShare":1,"midline":{"assessable":true,"widest":{"value":30,"unit":"mm"},
 		"widestLocation":{"slice":7,"level":"L2","fromUmbilicusMm":{"value":45,"uncertainty":{"plusMinus":12},"certain":false},"fromXiphoidMm":{"value":null,"certain":false,"reason":"the lower chest is not in the scan"},"nearCostalMargin":true},
-		"aboveReference":[{"lengthMm":{"value":60,"unit":"mm","uncertainty":{"plusMinus":9}},"topLevel":"L1","bottomLevel":"L3","widestMm":30,"atLeast":true},{"lengthMm":{"value":12,"unit":"mm"},"widestMm":22}],
+		"aboveReference":[{"lengthMm":{"value":60,"unit":"mm","uncertainty":{"plusMinus":9}},"topLevel":"L1","bottomLevel":"L3","widestMm":30,"beyondMeasurementError":true,"atLeast":true},{"lengthMm":{"value":12,"unit":"mm"},"widestMm":22,"beyondMeasurementError":false}],
 		"standardPlaces":[{"place":"aboveUmbilicus","fromUmbilicusMm":30,"widthMm":{"value":24,"unit":"mm"},"certain":false},{"place":"atUmbilicus","widthMm":{"value":21,"unit":"mm"},"certain":true},{"place":"belowUmbilicus","widthMm":null,"reason":"no edge"}]},
 		"groin":{"reason":"g"},"hiatus":{"reason":"h"},"options":{"midlineReferenceMm":20}}}`,
 		"looked at\t100 % of the front and side wall\nlargest distance between the rectus muscles\t30 mm\n"+
 			"  at\tslice 7\tL2\n  above the umbilicus\t45 +/- 12 mm\tdoubtful landmark\n  above the xiphoid process\tnot known: the lower chest is not in the scan\n  near the ribs, where the muscles run apart in everyone\n"+
-			"  farther apart than the reference over\t60 +/- 9 mm or more\tL1 to L3\tup to 30 mm\n  farther apart than the reference over\t12 mm\tup to 22 mm\n"+
+			"  farther apart than the reference over\t60 +/- 9 mm or more\tL1 to L3\tup to 30 mm\n  farther apart than the reference over\t12 mm\tup to 22 mm, above the reference by no more than its error\n"+
 			"  30 mm above the umbilicus\t24 mm\tdoubtful landmark\n  at the umbilicus\t21 mm\n  20 mm below the umbilicus\tnot known: no edge\n"+
 			"thickest structure in the left groin\tnot assessed: g\nthickest structure in the right groin\tnot assessed: g\nheight above the opening of the diaphragm\tnot assessed: h\n",
 		"wall", testSeries)
