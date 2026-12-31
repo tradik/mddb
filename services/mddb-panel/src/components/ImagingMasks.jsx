@@ -16,8 +16,9 @@ import ImagingMeasurement from './ImagingMeasurement';
  * The masks of the series on screen. `outlined` is the key of the one drawn
  * on the images; `actions` is `{ remove(seriesKey, maskKey), build(label) }`.
  * `seriesList` is every series, because a 3D view shows a label on all dates.
+ * With `readOnly` no mask can be deleted.
  */
-export default function ImagingMasks({ collection, series, seriesList, outlined, onOutline, actions }) {
+export default function ImagingMasks({ collection, series, seriesList, outlined, onOutline, actions, readOnly }) {
   const id = useId();
   const titleRef = useRef(null);
   const [deleting, setDeleting] = useState(null);
@@ -53,7 +54,7 @@ export default function ImagingMasks({ collection, series, seriesList, outlined,
             <ImagingMaskFacts mask={mask} />
             <ImagingMaskActions mask={mask} solid={solid} outlined={mask.key === outlined}
               onOutline={() => onOutline(mask.key === outlined ? null : mask.key)}
-              onMeasure={() => measure(mask)} onBuild={() => actions.build(mask.label)} onDelete={() => setDeleting(mask)} />
+              onMeasure={() => measure(mask)} onBuild={() => actions.build(mask.label)} onDelete={readOnly ? undefined : () => setDeleting(mask)} />
           </li>
         ))}
       </ul>

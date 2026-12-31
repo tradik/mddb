@@ -4,6 +4,7 @@
  */
 
 import { authManager } from './auth';
+import { reportSessionRejected } from './session-events';
 import { reportLimit, limitFromBody, limitFromHeaders } from './limit-notice';
 
 const API_BASE = '/v1';
@@ -30,6 +31,7 @@ export const FORBIDDEN_HINT =
  * (e.g. READ_ONLY for a corpus-pack collection) and the parsed `body`.
  */
 export async function apiError(response, prefix = 'API Error') {
+  if (response.status === 401) reportSessionRejected();
   const text = await response.text();
   let body = null;
   try {

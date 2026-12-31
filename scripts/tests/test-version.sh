@@ -48,12 +48,14 @@ scaffold() {
 	# Package manifests. Added after 2.12.0 found five of them still declaring
 	# 2.11.4 because nothing was watching them.
 	mkdir -p "${dir}/clients/nodejs" "${dir}/clients/python" \
-		"${dir}/services/mddb-panel" "${dir}/services/php-extension" \
+		"${dir}/services/mddb-panel" "${dir}/services/mddb-viewer" "${dir}/services/php-extension" \
 		"${dir}/services/python-extension"
 	printf '{\n  "name": "@tradik/mddb-client",\n  "version": "%s"\n}\n' "${ver}" \
 		> "${dir}/clients/nodejs/package.json"
 	printf '{\n  "name": "mddb-panel",\n  "version": "%s"\n}\n' "${ver}" \
 		> "${dir}/services/mddb-panel/package.json"
+	printf '{\n  "name": "mddb-viewer",\n  "version": "%s"\n}\n' "${ver}" \
+		> "${dir}/services/mddb-viewer/package.json"
 	printf '{\n  "name": "tradik/mddb",\n  "version": "%s"\n}\n' "${ver}" \
 		> "${dir}/services/php-extension/composer.json"
 	printf '[project]\nversion = "%s"\n' "${ver}" > "${dir}/clients/python/pyproject.toml"

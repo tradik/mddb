@@ -111,6 +111,7 @@ make dev-start-with-ollama
 |---------|------|-------|-------------|
 | **mddbd** | 11023 (HTTP), 11024 (gRPC), 9000 (MCP), 11443 (HTTP/3) | `tradik/mddb:latest` | Database server with MCP built-in |
 | **mddb-panel** | 3000 | `tradik/mddb:panel` | React web admin UI |
+| **mddb-viewer** | 3200 | built from the repository | Imaging viewer for clinicians ([docs](docs/VIEWER.md)) |
 
 ### Index a Repository in One Command
 
@@ -301,6 +302,7 @@ MDDB ships as a monorepo with multiple packages:
 |---------|----------|----------|-------------|
 | **mddbd** | Go | `services/mddbd/` | Database server (HTTP + gRPC + GraphQL + MCP) |
 | **mddb-panel** | React/JS | `services/mddb-panel/` | Web admin panel |
+| **mddb-viewer** | React/JS | `services/mddb-viewer/` | Web app where clinicians sign in and read CT and X-ray studies |
 | **mddb-cli** | Go | `services/mddb-cli/` | Command-line client with GraphQL support |
 | **mddb-chat** | Rust | `services/mddb-chat/` | WebSocket chat server with LLM integration |
 | **mddb-chat-widget** | JS/TS | `services/mddb-chat-widget/` | Embeddable JS chat widget |
@@ -705,7 +707,7 @@ mddb-cli dicom import ./study -c imaging --subject SUBJ-001
 - **[Storage Tuning](docs/STORAGE-TUNING.md)** - Disks, filesystems, WSL2, macOS, FreeBSD, ZFS; fast restarts of large databases
 - **[Storage Layout](docs/STORAGE-LAYOUT.md)** - One file, or one file per collection (`MDDB_STORAGE_LAYOUT`)
 - **[Corpus Packs](docs/CORPUS-PACKS.md)** - Portable read-only collections: `mddb-cli corpus build` / `install` / `list` / `remove`
-- **[Medical Imaging](docs/DICOM.md)** - CT and X-ray studies in DICOM format: import, mark structures, measure, compare over time, view in 3D; [API reference](docs/DICOM-API.md)
+- **[Medical Imaging](docs/DICOM.md)** - CT and X-ray studies in DICOM format: import, mark structures, measure, compare over time, view in 3D; [API reference](docs/DICOM-API.md); [viewer for clinicians](docs/VIEWER.md)
 - **[Telemetry](docs/TELEMETRY.md)** - Prometheus metrics (with query-shape counters), Grafana, OpenTelemetry traces over OTLP (`MDDB_OTEL_ENDPOINT`), and the diagnose bundle without user data (`mddb-cli diagnose`) to attach to an issue
 - **[Health Checks](docs/HEALTHCHECK.md)** - Docker & Kubernetes
 - **[Benchmarks](docs/BENCHMARK.md)** - FTS algorithm comparison, measured; `make bench-profile PROFILE=small|full` measures search latency and recall@10 per vector algorithm, ingest, start-up, kill -9 recovery and follower catch-up into [docs/benchmarks/](docs/benchmarks/) (TEST-005)

@@ -1,0 +1,52 @@
+// Serves the built app and passes /v1/* to mddbd, so the browser sees one
+// address and mddbd needs no port of its own to the outside.
+import express from 'express';
+import { createProxyMiddleware } from 'http-proxy-middleware';
+import { fileURLToPath } from 'url';
+import { dirname, join } from 'path';
+
+const distDir = join(dirname(fileURLToPath(import.meta.url)), 'dist');
+
+const PORT = process.env.PORT || 3200;
+const MDDB_SERVER = process.env.MDDB_SERVER || 'http://localhost:11023';
+
+const app = express();
+app.disable('x-powered-by');
+
+app.use(createProxyMiddleware({
+  target: MDDB_SERVER,
+  changeOrigin: true,
+  pathFilter: '/v1/**',
+  on: {
+    error: (err, _req, res) => {
+      console.error(`Proxy error: ${err.message}`);
+      if (!res.headersSent) {
+        res.status(502).json({ error: 'backend unavailable' });
+      }
+    },
+  },
+}));
+
+// No other site may show the app in a frame, over or under its own content.
+app.use((_req, res, next) => {
+  res.set({
+    'Content-Security-Policy': "frame-ancestors 'none'",
+    'Referrer-Policy': 'no-referrer',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  next();
+});
+
+app.use(express.static(distDir));
+
+// Every other address is the app: a constant file, so nothing a caller sends
+// reaches the file system. Rate limits belong to the reverse proxy in front,
+// which sees the address of the client (services/mddb-panel/server.js).
+app.get('/{*path}', (_req, res) => {
+  res.sendFile('index.html', { root: distDir });
+});
+
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`mddb-viewer listening on :${PORT}`);
+  console.log(`  proxy: /v1/* -> ${MDDB_SERVER}`);
+});

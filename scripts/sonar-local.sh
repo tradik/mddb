@@ -69,6 +69,7 @@ fi
 run bash -c "cd '${REPO}/services/mddb-cli' && GOWORK=off go test -count=1 -coverprofile='${OUT}/in/go-cli.out' ./... >/dev/null"
 run bash -c "cd '${REPO}/clients/go/mddb' && go test -count=1 -coverprofile='${OUT}/in/go-client.out' ./... >/dev/null"
 run bash -c "cd '${REPO}/services/mddb-panel' && npx vitest run --coverage >/dev/null && cp coverage/lcov.info '${OUT}/in/panel.lcov'"
+run bash -c "cd '${REPO}/services/mddb-viewer' && npx vitest run --coverage >/dev/null && cp coverage/lcov.info '${OUT}/in/viewer.lcov'"
 run bash -c "cd '${REPO}/clients/nodejs' && npm run -s test:coverage >/dev/null && mv lcov.info '${OUT}/in/nodejs.lcov'"
 run bash -c "cd '${REPO}/clients/python' && '${UV}' sync -q --locked --extra test && '${UV}' run --no-sync pytest -q --cov=mddb_client --cov-report=xml:'${OUT}/in/python.xml' >/dev/null"
 run bash -c "cd '${REPO}/integrations/langchain-mddb' && '${UV}' sync -q --locked --extra test && '${UV}' run --no-sync pytest -q --cov=langchain_mddb --cov-report=xml:'${OUT}/in/langchain.xml' >/dev/null"
@@ -80,6 +81,7 @@ run bash -c "cd '${OUT}' && $(printf '%q ' "${fix[@]}") go '${REPO}' in/go-mddbd
 	&& $(printf '%q ' "${fix[@]}") go '${REPO}' in/go-cli.out reports/go-cli.out \
 	&& $(printf '%q ' "${fix[@]}") go '${REPO}' in/go-client.out reports/go-client.out \
 	&& $(printf '%q ' "${fix[@]}") lcov '${REPO}' in/panel.lcov reports/panel.lcov services/mddb-panel \
+	&& $(printf '%q ' "${fix[@]}") lcov '${REPO}' in/viewer.lcov reports/viewer.lcov services/mddb-viewer \
 	&& $(printf '%q ' "${fix[@]}") lcov '${REPO}' in/nodejs.lcov reports/nodejs.lcov clients/nodejs \
 	&& $(printf '%q ' "${fix[@]}") cobertura '${REPO}' in/python.xml reports/python.xml clients/python \
 	&& $(printf '%q ' "${fix[@]}") cobertura '${REPO}' in/langchain.xml reports/langchain.xml integrations/langchain-mddb"
@@ -96,5 +98,5 @@ run "${scanner[@]}" \
 	-Dsonar.projectBaseDir="${REPO}" -Dsonar.qualitygate.wait=true -Dsonar.qualitygate.timeout=600 \
 	"${target[@]}" \
 	-Dsonar.go.coverage.reportPaths="${R}/go-mddbd.out,${R}/go-cli.out,${R}/go-client.out" \
-	-Dsonar.javascript.lcov.reportPaths="${R}/panel.lcov,${R}/nodejs.lcov" \
+	-Dsonar.javascript.lcov.reportPaths="${R}/panel.lcov,${R}/viewer.lcov,${R}/nodejs.lcov" \
 	-Dsonar.python.coverage.reportPaths="${R}/python.xml,${R}/langchain.xml"

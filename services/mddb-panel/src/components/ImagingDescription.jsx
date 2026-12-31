@@ -6,6 +6,7 @@ const unixDate = (seconds) => new Date(seconds * 1000).toLocaleString('en-GB', {
  * One stored description with the label that no reader may miss. The text is
  * the output of a model and is shown as plain text only. Unless `orientation`
  * is `standard`, the model did not get the images in the reading layout.
+ * Without `onDelete` there is no button to delete it.
  */
 export default function ImagingDescription({ description, onDelete }) {
   const { text, model, createdAt, sliceIndexes, window, language, reviewStatus, stale, orientation, disclaimer, warning } = description;
@@ -27,7 +28,7 @@ export default function ImagingDescription({ description, onDelete }) {
         <dt>Written</dt><dd>{created}</dd>
         <dt>Review status</dt><dd>{reviewStatus}</dd>
       </dl>
-      <button type="button" className={secondaryButton} onClick={onDelete} aria-label={`Delete the description of ${created}`}>Delete</button>
+      {onDelete && <button type="button" className={secondaryButton} onClick={onDelete} aria-label={`Delete the description of ${created}`}>Delete</button>}
     </li>
   );
 }

@@ -107,6 +107,32 @@ services:
     deploy: *deploy-small
     command: npm run dev -- --host 0.0.0.0
 
+  # MDDB Viewer (imaging viewer for clinicians). It compiles the panel's
+  # sources, so they are mounted next to it, read-only.
+  mddb-viewer:
+    build:
+      context: .
+      dockerfile: services/mddb-viewer/Dockerfile
+      target: development
+    container_name: mddb-viewer
+    ports:
+      - "3200:3200"
+    volumes:
+      - ./services/mddb-viewer:/app/services/mddb-viewer
+      - /app/services/mddb-viewer/node_modules
+      - ./services/mddb-panel/src:/app/services/mddb-panel/src:ro
+    environment:
+      - MDDB_SERVER=http://mddbd:11023
+      - NODE_ENV=development
+    networks:
+      - mddb-network
+    depends_on:
+      - mddbd
+    restart: unless-stopped
+    logging: *default-logging
+    deploy: *deploy-small
+    command: npm run dev -- --host 0.0.0.0
+
   # MCP is built into mddbd — runs on port 9000 by default
 
   # MDDB Chat (Rust server)

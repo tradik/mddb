@@ -19,10 +19,11 @@ updates:
       go-minor-patch:
         update-types: [minor, patch]
 
-  # --- npm (5) ---
+  # --- npm (6) ---
   - package-ecosystem: npm
     directories:
       - /services/mddb-panel
+      - /services/mddb-viewer
       - /services/mddb-chat-widget
       - /integrations/chrome-extension
       - /integrations/github-action
@@ -91,6 +92,7 @@ updates:
       - /services/mddb-chat
       - /services/mddb-chat-widget
       - /services/mddb-panel
+      - /services/mddb-viewer
       - /integrations/airbyte-destination
       - /integrations/grafana-datasource
     schedule:

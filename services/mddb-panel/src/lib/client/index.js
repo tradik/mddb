@@ -21,6 +21,7 @@ import { trainingMethods } from './training';
 import { dicomMethods } from './dicom';
 import { dicomMaskMethods } from './dicom-masks';
 import { dicomDescribeMethods } from './dicom-describe';
+import { collectionAccessMethods } from './collection-access';
 
 export const adminMethods = {
   ...memoryMethods,
@@ -40,4 +41,5 @@ export const adminMethods = {
   ...dicomMethods,
   ...dicomMaskMethods,
   ...dicomDescribeMethods,
+  ...collectionAccessMethods,
 };

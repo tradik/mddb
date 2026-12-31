@@ -22,10 +22,14 @@ const REASONS = {
   recognizable: 'Not sent: the series shows a head or a face',
 };
 
+/** For a refusal that says no more than "forbidden". */
+const NO_PERMISSION = 'Your account has no permission for this in this collection. An administrator can grant it.';
+
 /** `{ title, detail }` of a failed request. */
 export function dicomErrorParts(error) {
   const title = error.body?.feature ? 'Medical imaging is switched off on this server' : REASONS[error.body?.reason] ?? TITLES[error.status];
-  return { title: title ?? 'The request failed', detail: error.body?.error ?? error.message };
+  const sentence = error.body?.error ?? error.message;
+  return { title: title ?? 'The request failed', detail: sentence === 'forbidden' ? NO_PERMISSION : sentence };
 }
 
 /** The same as one line, for a component that shows a message only. */

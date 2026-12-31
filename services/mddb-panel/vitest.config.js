@@ -411,6 +411,16 @@ const coverageFiles = [
   'src/lib/use-mesh-renderer.js',
   'src/components/ModelViewer.jsx',
   'src/components/ModelViewerControls.jsx',
+  // 2.19.16: what services/mddb-viewer imports as well — signing in, the
+  // collections an account may read and what it may change.
+  'src/lib/auth.js',
+  'src/lib/session-events.js',
+  'src/lib/use-imaging-collections.js',
+  'src/lib/client/collection-access.js',
+  'src/components/LoginForm.jsx',
+  'src/components/ImagingStudies.jsx',
+  'src/components/ImagingCollectionField.jsx',
+  'src/components/ImagingReadOnlyNotice.jsx',
 ];
 
 export default mergeConfig(

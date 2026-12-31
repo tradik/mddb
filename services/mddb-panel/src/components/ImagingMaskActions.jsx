@@ -1,6 +1,6 @@
 import { pressedClass, secondaryButton } from './training-styles';
 
-/** The buttons of one mask; a mask that is out of date can only be deleted. */
+/** The buttons of one mask; a mask that is out of date can only be deleted, by whoever may (`onDelete`). */
 export default function ImagingMaskActions({ mask, solid, outlined, onOutline, onMeasure, onBuild, onDelete }) {
   const action = (text, onClick, rest) => (
     <button type="button" className={`${secondaryButton} ${pressedClass}`} onClick={onClick} aria-label={`${text}: ${mask.label}`} {...rest}>
@@ -16,7 +16,7 @@ export default function ImagingMaskActions({ mask, solid, outlined, onOutline, o
           {solid && action('Build 3D view of mask', onBuild)}
         </>
       )}
-      {action('Delete', onDelete)}
+      {onDelete && action('Delete', onDelete)}
     </div>
   );
 }

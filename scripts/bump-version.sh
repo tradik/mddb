@@ -126,6 +126,9 @@ bump "clients/nodejs/package.json" \
 bump "services/mddb-panel/package.json" \
 	"^  \"version\": \"${V}\"" \
 	"  \"version\": \"${NEW}\"" || FAILED=1
+bump "services/mddb-viewer/package.json" \
+	"^  \"version\": \"${V}\"" \
+	"  \"version\": \"${NEW}\"" || FAILED=1
 bump "services/php-extension/composer.json" \
 	"^  \"version\": \"${V}\"" \
 	"  \"version\": \"${NEW}\"" || FAILED=1

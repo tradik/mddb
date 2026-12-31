@@ -1,0 +1,8 @@
+/* The panel's stylesheet: Tailwind, the colour tokens for light and dark, the
+   base rules. docs/PANEL.md ("Colours and contrast") describes the tokens. */
+@import "@panel/index.css";
+
+/* Tailwind looks for class names in this service by itself; the shared
+   components lie outside it. */
+@source "../../mddb-panel/src";
+@source not "../../mddb-panel/src/**/*.test.*";

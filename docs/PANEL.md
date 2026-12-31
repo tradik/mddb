@@ -674,10 +674,19 @@ are configured on the server only ([MODEL-TRAINING.md](MODEL-TRAINING.md)).
 ### Imaging
 
 **Collections → Imaging**, shown while the `dicom` module is on, opens the CT
-and X-ray studies of one subject ([DICOM.md](DICOM.md)). Enter the collection
-and the **Subject ID**, narrow by body part and modality if you like, and
+and X-ray studies of one subject ([DICOM.md](DICOM.md)). Clinicians who need
+only the studies can use a separate app with its own address, the
+[MDDB Viewer](VIEWER.md).
+
+*Collection* lists the collections that hold studies and starts on the only one
+if there is just one. An account that may not list collections types the name.
+Enter the **Subject ID**, narrow by body part and modality if you like, and
 press **Show studies**. The page counts slices, rows and columns from 1, the
 API from 0.
+
+An account with `read` alone can view, measure and compare. The controls that
+mark a structure, import or delete a mask, and generate or delete a description
+need `write`; without it they are left out, and a line in their place says why.
 
 **Studies** lists the studies by date with their series. *Open study in viewer*
 opens the study's series with the most slices, and *Open in viewer* beside a

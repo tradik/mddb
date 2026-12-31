@@ -15,7 +15,7 @@ MDDB_COMMIT := $(shell git describe --always --dirty --abbrev=12 --exclude='*' 2
 # because its version is a constant (OPS-022).
 CLI_LDFLAGS := -s -w -X main.Version=$(MDDB_VERSION) -X main.Commit=$(MDDB_COMMIT)
 
-.PHONY: build build-windows soak bench-profile bench-profile-docs check-source-encoding test-source-encoding test-shard test-test-shards check-sonar-exclusions sonar-local test-sonar test-es-compat test-qdrant-compat brand-icons test-export-brand docs-linkcheck help dev-start dev-stop dev-logs dev-build dev-clean test lint fmt fmt-check vet sec test-graphql lint-all test-all ci chat-build chat-dev chat-test widget-build widget-dev dev-logs-chat check-version test-version agent-instructions check-agent-instructions check-changelog test-changelog test-load-md-folder docs-dev docs-build openapi-lint airbyte-build airbyte-push airbyte-test airbyte-spec airbyte-check airbyte-clean gha-install gha-build gha-test gha-coverage gha-lint gha-check gha-verify-dist gha-clean chrome-install chrome-build chrome-package chrome-test chrome-coverage chrome-lint chrome-audit chrome-check chrome-clean grafana-install grafana-build grafana-test grafana-coverage grafana-lint grafana-check grafana-package grafana-docker grafana-clean
+.PHONY: build build-windows soak bench-profile bench-profile-docs check-source-encoding test-source-encoding test-shard test-test-shards check-sonar-exclusions sonar-local test-sonar test-es-compat test-qdrant-compat brand-icons test-export-brand docs-linkcheck help dev-start dev-stop dev-logs dev-build dev-clean test lint fmt fmt-check vet sec test-graphql lint-all test-all ci chat-build chat-dev chat-test widget-build widget-dev dev-logs-chat dev-logs-viewer dev-shell-viewer check-version test-version agent-instructions check-agent-instructions check-changelog test-changelog test-load-md-folder docs-dev docs-build openapi-lint airbyte-build airbyte-push airbyte-test airbyte-spec airbyte-check airbyte-clean gha-install gha-build gha-test gha-coverage gha-lint gha-check gha-verify-dist gha-clean chrome-install chrome-build chrome-package chrome-test chrome-coverage chrome-lint chrome-audit chrome-check chrome-clean grafana-install grafana-build grafana-test grafana-coverage grafana-lint grafana-check grafana-package grafana-docker grafana-clean
 
 help: ## Show this help message
 	@echo 'Usage: make [target]'
@@ -31,6 +31,7 @@ dev-start: ## Start all services in development mode
 	@echo "📍 Available services:"
 	@echo "   - MDDB Server:  http://localhost:11023"
 	@echo "   - MDDB Panel:   http://localhost:3000"
+	@echo "   - MDDB Viewer:  http://localhost:3200"
 	@echo "   - MCP Server:   http://localhost:9000"
 	@echo "   - gRPC:         localhost:11024"
 	@echo "   - Chat Server:  http://localhost:11030"
@@ -59,6 +60,9 @@ dev-logs-server: ## Show logs from MDDB server only
 dev-logs-panel: ## Show logs from MDDB panel only
 	docker compose -f docker-compose.dev.yml logs -f mddb-panel
 
+dev-logs-viewer: ## Show logs from the MDDB imaging viewer only
+	docker compose -f docker-compose.dev.yml logs -f mddb-viewer
+
 dev-logs-mcp: ## Show MCP logs (MCP is built into the mddbd server)
 	docker compose -f docker-compose.dev.yml logs -f mddbd
 
@@ -79,6 +83,9 @@ dev-shell-server: ## Open shell in MDDB server container
 
 dev-shell-panel: ## Open shell in MDDB panel container
 	docker compose -f docker-compose.dev.yml exec mddb-panel sh
+
+dev-shell-viewer: ## Open shell in the MDDB imaging viewer container
+	docker compose -f docker-compose.dev.yml exec mddb-viewer sh
 
 test: ## Run all Go tests
 	@echo "🧪 Running backend tests..."

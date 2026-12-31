@@ -44,14 +44,14 @@ function Intervals({ result }) {
 export default function ImagingMeasurement({ result }) {
   const { slices, voxels, padding, statistics, intervals, calibrated, geometryIssues } = result;
   return (
-    <div className="mt-4">
+    <div className="@container mt-4">
       <p className="text-sm text-fg">
         Slices {slices.start + 1} to {slices.end}: {formatCount(voxels)} voxels measured, {formatCount(padding)} padding voxels left out.
       </p>
       {!calibrated && <p className="text-sm text-fg-muted">The values are not calibrated and cannot be compared with those of another image.</p>}
       {geometryIssues.length > 0 && <p className="text-sm text-warning-strong">Geometry: {geometryLabel(geometryIssues)}.</p>}
       {geometryIssues.includes('sliceGap') && <p className="text-sm text-warning-strong">Slices are missing, so the volumes are lower bounds.</p>}
-      <div className="mt-3 grid items-start gap-6 lg:grid-cols-2">
+      <div className="mt-3 grid items-start gap-6 @2xl:grid-cols-2">
         {statistics && <Statistics result={result} />}
         {intervals.length > 0 && <Intervals result={result} />}
       </div>

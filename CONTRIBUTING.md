@@ -10,7 +10,7 @@ security concerns to **security@tradik.com**.
 - [Go 1.27+](https://golang.org/dl/)
 - [Make](https://www.gnu.org/software/make/)
 - [Protocol Buffers compiler](https://grpc.io/docs/protoc-installation/) (only if modifying `proto/mddb.proto`)
-- [Node.js 24+](https://nodejs.org/) (only for `mddb-panel` changes)
+- [Node.js 24+](https://nodejs.org/) (only for `mddb-panel` and `mddb-viewer` changes)
 
 ## Project Structure
 
@@ -21,6 +21,7 @@ MDDB is a monorepo with the following services:
 | `services/mddbd` | Core database server (HTTP/JSON + gRPC/Protobuf + MCP) |
 | `services/mddb-cli` | Command-line client |
 | `services/mddb-panel` | React web UI |
+| `services/mddb-viewer` | React imaging viewer for clinicians, built from the panel's imaging code |
 | `proto/` | Protocol Buffer definitions |
 | `docs/` | Documentation |
 
@@ -59,7 +60,7 @@ MDDB_STORAGE_LAYOUT=per-collection make test-shard SHARD=2    # per-collection l
 Pull requests and pushes to `main` are analysed by the SonarCloud scanner
 (OPS-021). The scan is the last job of the Tests workflow, so it can hand
 SonarCloud the coverage of the suites that run there: the Go server, CLI and
-client, the panel, the Node.js client, the Python client and the LangChain
+client, the panel, the imaging viewer, the Node.js client, the Python client and the LangChain
 adapter. A change the Tests workflow does not run for (an integration with its
 own workflow, docs) is scanned by `.github/workflows/sonarcloud.yml` instead,
 never by both. Code tested only in its own workflow is listed in
@@ -191,8 +192,8 @@ docs: update API reference with new endpoints
 The repository has two licences; [LICENSING.md](LICENSING.md) says which
 directory is under which. By contributing you agree to the following:
 
-- **Code under the Business Source License 1.1** (the server, CLI, panel, chat
-  service, scripts, tests and docs): you keep the copyright in your contribution
+- **Code under the Business Source License 1.1** (the server, CLI, panel, imaging
+  viewer, chat service, scripts, tests and docs): you keep the copyright in your contribution
   and grant Tradik Limited a perpetual, worldwide, royalty-free right to use,
   reproduce, modify, distribute and sublicense it under the Business Source
   License 1.1, under its Change License (Apache License, Version 2.0) and under

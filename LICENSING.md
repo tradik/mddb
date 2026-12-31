@@ -11,7 +11,7 @@ its directory.
 
 | Directory | SPDX | LICENSE file | Covers |
 |---|---|---|---|
-| `/` | BUSL-1.1 | `LICENSE` | the server `mddbd`, `mddb-cli`, the web panel, the chat service, scripts, tests, documentation and everything not listed below |
+| `/` | BUSL-1.1 | `LICENSE` | the server `mddbd`, `mddb-cli`, the web panel, the imaging viewer, the chat service, scripts, tests, documentation and everything not listed below |
 | `clients/` | BSD-3-Clause | `clients/LICENSE` | the Go, Node.js and Python client libraries |
 | `integrations/` | BSD-3-Clause | `integrations/LICENSE` | the Airbyte destination, the Chrome extension, the GitHub Action, the Grafana data source, the LangChain adapter and the WordPress plugin |
 | `proto/` | BSD-3-Clause | `proto/LICENSE` | the gRPC and Protobuf definitions, so anyone can generate a client |

@@ -65,6 +65,7 @@ extract ".ssg.yaml"                        "mddbVersion"    "^  mddbVersion: \"$
 # never been bumped — see VERSIONING.md for which components move together.
 extract "clients/nodejs/package.json"        "npm version"      "^  \"version\": \"${version_re}\""
 extract "services/mddb-panel/package.json"   "npm version"      "^  \"version\": \"${version_re}\""
+extract "services/mddb-viewer/package.json"  "npm version"      "^  \"version\": \"${version_re}\""
 extract "services/php-extension/composer.json" "composer version" "^  \"version\": \"${version_re}\""
 extract "clients/python/pyproject.toml"      "pypi version"     "^version = \"${version_re}\""
 # The LangChain adapter wraps mddb-client, so it speaks the server's protocol

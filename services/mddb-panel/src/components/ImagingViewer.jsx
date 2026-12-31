@@ -16,10 +16,10 @@ import ImagingViewerTools from './ImagingViewerTools';
  * The viewer of a subject's studies: the series on the left, three linked
  * planes and a 3D surface, or two dates side by side, and the tools on the
  * right. `workspace` is what the page keeps: `{ collection, studies,
- * seriesList, version, masks, descriptions }`; `start` is `{ key, index }`.
+ * seriesList, version, masks, descriptions, readOnly }`; `start` is `{ key, index }`.
  */
 export default function ImagingViewer({ workspace, subjectId, start, onClose }) {
-  const { collection, studies, seriesList, version } = workspace;
+  const { collection, studies, seriesList, version, readOnly } = workspace;
   const viewer = useViewer(collection, seriesList, start);
   const warnings = useWarnings(viewer.loader);
   const notes = viewer.sides.map((side) => storedLayoutNote(side.series)).filter(Boolean);
@@ -39,7 +39,7 @@ export default function ImagingViewer({ workspace, subjectId, start, onClose }) 
     setMaskRequest({ label });
     viewer.setOnly(viewer.sides.length > 1 ? 'surface' : null);
   };
-  const marks = tab === 'masks' && canSegment(series);
+  const marks = tab === 'masks' && canSegment(series) && !readOnly;
 
   return (
     <ImagingViewerFrame title={`Studies of ${subjectId}`} onClose={onClose}>

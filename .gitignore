@@ -121,6 +121,12 @@ yarn.lock
 services/mddb-panel/dist/
 services/mddb-panel/.env
 services/mddb-panel/.env.local
+
+# Imaging viewer build artifacts
+services/mddb-viewer/dist/
+services/mddb-viewer/.env
+services/mddb-viewer/.env.local
+
 services/mddb-cli/mddb-cli
 services/mddbd/mddb
 services/mddbd/mddb-server
@@ -196,6 +202,7 @@ services/mddb-cli/snapbuild/
 # Coverage reports the Tests workflow hands to the SonarCloud scan (OPS-021).
 clients/nodejs/lcov.info
 services/mddb-panel/coverage/
+services/mddb-viewer/coverage/
 .scannerwork/
 sonar-reports/
 

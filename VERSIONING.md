@@ -7,8 +7,8 @@ component that was never meant to follow the server.
 ## The release version
 
 The server's version is the product's version. It follows
-[Semantic Versioning](https://semver.org/), and it is written in **thirteen**
-places by hand. `scripts/check-version.sh` collects every one of them and fails
+[Semantic Versioning](https://semver.org/), and it is written by hand in the
+places below. `scripts/check-version.sh` collects every one of them and fails
 if they disagree; `make check-version` runs it, and so does the release
 workflow before anything is tagged.
 
@@ -23,6 +23,7 @@ workflow before anything is tagged.
 | `clients/nodejs/package.json` | the npm package |
 | `clients/python/pyproject.toml` | the PyPI package |
 | `services/mddb-panel/package.json` | the panel |
+| `services/mddb-viewer/package.json` | the imaging viewer |
 | `services/php-extension/composer.json` | the PHP extension |
 | `services/python-extension/pyproject.toml` | the Python extension |
 | `integrations/langchain-mddb/pyproject.toml` | the LangChain adapter, and the `mddb-client>=` floor it declares |

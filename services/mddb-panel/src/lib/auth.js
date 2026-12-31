@@ -72,8 +72,11 @@ export const authManager = {
     });
 
     if (!resp.ok) {
-      const error = await resp.text();
-      throw new Error(`Login failed: ${error}`);
+      const error = new Error(resp.status === 401
+        ? 'The username or password is not correct.'
+        : `The server did not sign you in (${resp.status}). Try again in a moment.`);
+      error.status = resp.status;
+      throw error;
     }
 
     const data = await resp.json();

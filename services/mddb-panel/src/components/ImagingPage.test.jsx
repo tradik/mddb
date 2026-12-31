@@ -3,10 +3,10 @@
 // from both into the viewer. The parts with their own suites are used as they are.
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { apiFailure, seriesOf, studyOf, timelineOf, twoStudies } from '../../test/imaging-fixtures.js';
+import { apiFailure, descriptionOf, maskOf, seriesOf, studyOf, timelineOf, twoStudies } from '../../test/imaging-fixtures.js';
 import { answerImage, stubViewerEnv } from '../../test/viewer-env.js';
 
-vi.mock('../lib/mddb-client', () => ({ default: { search: vi.fn(), getDicomTimeline: vi.fn(), getDicomImage: vi.fn(), measureDicom: vi.fn(), listFeatures: vi.fn() } }));
+vi.mock('../lib/mddb-client', () => ({ default: { search: vi.fn(), getDicomTimeline: vi.fn(), getDicomImage: vi.fn(), measureDicom: vi.fn(), listFeatures: vi.fn(), listReadableCollections: vi.fn(), mayWriteCollection: vi.fn() } }));
 
 const { default: client } = await import('../lib/mddb-client');
 const { useStore } = await import('../lib/store');
@@ -24,8 +24,10 @@ beforeEach(() => {
   vi.mocked(client.getDicomImage).mockImplementation(answerImage({ 'dicom/s2/a': 60 }));
   vi.mocked(client.measureDicom).mockResolvedValue({ unit: 'HU' });
   vi.mocked(client.listFeatures).mockResolvedValue({ features: [] });
+  vi.mocked(client.listReadableCollections).mockResolvedValue(['scans', 'other']);
+  vi.mocked(client.mayWriteCollection).mockResolvedValue(true);
   stubViewerEnv();
-  useStore.setState({ stats: { collections: [{ name: 'scans' }, { name: 'other' }] }, currentCollection: 'scans' });
+  useStore.setState({ currentCollection: 'scans' });
 });
 afterEach(cleanup);
 
@@ -41,9 +43,14 @@ async function open(timeline) {
 
 describe('choosing a subject', () => {
   test('suggests the subjects of the open collection, read from its study documents', async () => {
-    const { container } = render(<ImagingPage />);
+    vi.mocked(client.listReadableCollections).mockResolvedValue(['scans']);
+    const listed = Promise.resolve({ documents, totalCount: 2 });
+    let answer;
+    vi.mocked(client.search).mockReturnValueOnce(listed).mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    let container;
+    await act(async () => { ({ container } = render(<ImagingPage />)); });
     expect(screen.getByText('Reading the studies of this collection…')).toBeTruthy();
-    await act(async () => {});
+    await act(async () => answer({ documents, totalCount: 2 }));
     expect(client.search).toHaveBeenCalledWith({ collection: 'scans', filterMeta: { kind: ['dicomStudy'] }, sort: 'meta.studyDate', asc: false, limit: 500 });
     expect([...container.querySelectorAll('datalist option')].map((o) => o.value)).toEqual(['subject-1', 'subject-2', 'CHEST', 'HAND', 'CT', 'DX']);
     expect(screen.getByRole('button', { name: 'Show studies' }).disabled).toBe(true);
@@ -52,9 +59,10 @@ describe('choosing a subject', () => {
   test('no collection open: nothing is asked until one is chosen', async () => {
     useStore.setState({ currentCollection: null });
     await act(async () => render(<ImagingPage />));
-    expect(client.search).not.toHaveBeenCalled();
+    const suggested = () => client.search.mock.calls.map(([q]) => q).filter(({ limit }) => limit === 500);
+    expect(suggested()).toEqual([]);
     await act(async () => type('Collection', 'other'));
-    expect(client.search.mock.calls[0][0].collection).toBe('other');
+    expect(suggested().map(({ collection }) => collection)).toEqual(['other']);
   });
 
   test('another collection clears the fields', async () => {
@@ -71,7 +79,7 @@ describe('choosing a subject', () => {
     [{ documents, totalCount: 0 }, '', 'no total header'],
     [{ documents, totalCount: 900 }, 'The suggestions come from the newest 500 of 900 studies. Any other subject ID can be typed.'],
   ])('says what the suggestions are read from %#', async (answer, text) => {
-    vi.mocked(client.search).mockResolvedValue(answer);
+    vi.mocked(client.search).mockResolvedValueOnce({ documents }).mockResolvedValueOnce({ documents }).mockResolvedValue(answer);
     await act(async () => render(<ImagingPage />));
     expect(screen.getAllByRole('status')[0].textContent).toBe(text);
   });
@@ -79,7 +87,7 @@ describe('choosing a subject', () => {
   test('a collection the user may not read says so', async () => {
     vi.mocked(client.search).mockRejectedValue(apiFailure(403, 'forbidden'));
     await act(async () => render(<ImagingPage />));
-    expect(screen.getByRole('alert').textContent).toBe('Access refusedforbidden');
+    expect(screen.getByRole('alert').textContent).toBe('Access refusedYour account has no permission for this in this collection. An administrator can grant it.');
   });
 
   test('the filters go with the request', async () => {
@@ -90,6 +98,91 @@ describe('choosing a subject', () => {
     await submit();
     expect(client.getDicomTimeline).toHaveBeenCalledWith(
       { collection: 'scans', subjectId: 'subject-1', bodyPart: 'CHEST', modality: 'CT' }, { signal: expect.any(AbortSignal) });
+  });
+});
+
+describe('the collections on offer', () => {
+  const options = () => [...screen.getByLabelText('Collection').options].map((o) => o.textContent);
+
+  test('only those with studies; a single one is chosen already', async () => {
+    useStore.setState({ currentCollection: 'other' });
+    vi.mocked(client.search).mockImplementation(async ({ collection }) => ({ documents: collection === 'scans' ? documents : [], totalCount: 0 }));
+    render(<ImagingPage />);
+    expect(options()).toEqual(['Looking for studies…']);
+    await act(async () => {});
+    expect(options()).toEqual(['Choose a collection', 'scans']);
+    expect(screen.getByLabelText('Collection').value).toBe('scans');
+  });
+
+  test('none', async () => {
+    vi.mocked(client.search).mockResolvedValue({ documents: [], totalCount: 0 });
+    await act(async () => render(<ImagingPage />));
+    expect(screen.getByText('No collection you can read holds imaging studies.')).toBeTruthy();
+    expect(screen.getByLabelText('Collection').disabled).toBe(true);
+  });
+
+  test('an account that cannot list collections types the name', async () => {
+    vi.mocked(client.listReadableCollections).mockResolvedValue(null);
+    await act(async () => render(<ImagingPage />));
+    const field = screen.getByLabelText('Collection');
+    expect(field.getAttribute('aria-describedby')).toBe(screen.getByText(/Your account cannot list collections/).id);
+    expect(client.search).not.toHaveBeenCalled();
+
+    type('Collection', ' scans ');
+    expect(client.search).not.toHaveBeenCalled(); // not for every letter
+    await act(async () => fireEvent.blur(field));
+    expect(client.search.mock.calls.map(([q]) => q.collection)).toEqual(['scans']);
+    await act(async () => fireEvent.blur(field));
+    expect(client.search).toHaveBeenCalledTimes(1);
+
+    type('Collection', 'other');
+    let wentOn;
+    await act(async () => { wentOn = [fireEvent.keyDown(field, { key: 'a' }), fireEvent.keyDown(field, { key: 'Enter' })]; });
+    expect(wentOn).toEqual([true, false]);
+    expect(client.search.mock.calls.at(-1)[0].collection).toBe('other');
+    expect(fireEvent.keyDown(field, { key: 'Enter' })).toBe(true); // now it sends the form
+  });
+
+  test('a list that cannot be read is reported, and the name can be typed', async () => {
+    vi.mocked(client.listReadableCollections).mockRejectedValue(apiFailure(503, 'busy'));
+    await act(async () => render(<ImagingPage />));
+    expect(screen.getByRole('alert').textContent).toContain('The server is busy');
+    expect(screen.getByLabelText('Collection').tagName).toBe('INPUT');
+  });
+});
+
+describe('an account that may only read', () => {
+  const REASON = /^Your account can read this collection but not change it, so/;
+  const mask = maskOf(2, 'left');
+  const studies = () => timelineOf([
+    studyOf(1, '2025-01-10', [seriesOf(1)]), studyOf(2, '2025-07-09', [seriesOf(2, { sliceCount: 60, masks: [mask], descriptions: [descriptionOf('old')] })]),
+  ]);
+
+  test('is asked for with the studies, of the same collection', async () => {
+    await open();
+    expect(client.mayWriteCollection).toHaveBeenCalledWith('scans', { signal: expect.any(AbortSignal) });
+    expect(screen.getByRole('region', { name: 'Import a mask' })).toBeTruthy();
+    expect(screen.queryByText(REASON)).toBeNull();
+  });
+
+  test('sees everything, and a reason where a control is missing', async () => {
+    vi.mocked(client.mayWriteCollection).mockResolvedValue(false);
+    await open(studies());
+    expect(screen.queryByRole('region', { name: 'Import a mask' })).toBeNull();
+    expect(screen.getByText(REASON).textContent).toContain('imported or deleted here');
+    expect(screen.getByRole('region', { name: 'Compare dates' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open study 2025-07-09 in viewer' }));
+    const image = await screen.findByRole('application', { name: 'Axial image' });
+    const viewer = within(screen.getByRole('dialog'));
+    expect(viewer.getAllByText(REASON).map((p) => p.textContent.split('so ')[1])).toEqual(['masks cannot be made or deleted.', 'descriptions cannot be generated or deleted.']);
+    fireEvent.click(viewer.getByRole('tab', { name: 'Masks' }));
+    fireEvent.keyDown(image, { key: 'Enter' });
+    expect(viewer.queryByText(/Points set/)).toBeNull();
+    expect(viewer.getByRole('button', { name: 'Show outline: left' })).toBeTruthy();
+    fireEvent.click(viewer.getByRole('tab', { name: 'Descriptions' }));
+    expect(viewer.getByText('Text old')).toBeTruthy();
+    expect(viewer.queryByRole('button', { name: /Delete|Generate|Segment|Create mask/ })).toBeNull();
   });
 });
 

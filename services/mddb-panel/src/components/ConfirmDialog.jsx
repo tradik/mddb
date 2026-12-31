@@ -6,8 +6,9 @@ import { AlertTriangle } from 'lucide-react';
  * modal alertdialog: focus moves to Cancel when it opens (the safe choice),
  * Escape cancels, Tab stays inside, and focus returns to whatever opened it.
  * `message` should name what is affected — the collection, the key, the file.
+ * `cancelLabel` words the safe choice where "Cancel" does not.
  */
-export default function ConfirmDialog({ title, message, confirmLabel = 'Delete', busy = false, onConfirm, onCancel }) {
+export default function ConfirmDialog({ title, message, confirmLabel = 'Delete', cancelLabel = 'Cancel', busy = false, onConfirm, onCancel }) {
   const titleId = useId();
   const messageId = useId();
   const cancelRef = useRef(null);
@@ -61,7 +62,7 @@ export default function ConfirmDialog({ title, message, confirmLabel = 'Delete',
             onClick={onCancel}
             className="px-4 py-2 text-fg-soft bg-surface-subtle hover:bg-surface-strong rounded-lg"
           >
-            Cancel
+            {cancelLabel}
           </button>
           <button
             type="button"

@@ -124,6 +124,29 @@ services:
       - "com.mddb.description=MDDB Panel - Web Admin Interface"
       - "com.mddb.version=${MDDB_VERSION:-2.12.0}"
 
+  # Imaging viewer for clinicians (docs/VIEWER.md). The context is the
+  # repository root because the image compiles sources shared with the panel.
+  mddb-viewer:
+    build:
+      context: .
+      dockerfile: services/mddb-viewer/Dockerfile
+    container_name: mddb-viewer
+    restart: unless-stopped
+    ports:
+      - "${MDDB_BIND_ADDR:-127.0.0.1}:3200:3200" # Web UI
+    environment:
+      - MDDB_SERVER=http://mddb:11023
+    networks:
+      - mddb-network
+    logging: *default-logging
+    deploy: *deploy-small
+    depends_on:
+      mddb:
+        condition: service_healthy
+    labels:
+      - "com.mddb.description=MDDB Viewer - Imaging Viewer for Clinicians"
+      - "com.mddb.version=${MDDB_VERSION:-2.12.0}"
+
   # MCP is built into the mddb server — runs on port 9000 by default
   # For stdio mode, use: docker run -i --rm -e MDDB_MCP_STDIO=true tradik/mddb:latest
 

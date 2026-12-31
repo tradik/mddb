@@ -4,7 +4,7 @@
 
 | Component | Version | Supported |
 | --------- | ------- | --------- |
-| Core server / CLI / panel (`vX.Y.Z` tags) | 2.x | :white_check_mark: |
+| Core server / CLI / panel / viewer (`vX.Y.Z` tags) | 2.x | :white_check_mark: |
 | Core server / CLI / panel | 1.x | :x: |
 | Integrations (own release tags: `wp-v*`, `gha-v*`, `chrome-ext-v*`, Airbyte/Grafana `0.x`) | latest `0.x` | :white_check_mark: |
 
@@ -42,6 +42,7 @@ The following components are in scope:
 - `mddbd` - Database server (HTTP + gRPC, with the MCP server built in)
 - `mddb-cli` - Command-line client
 - `mddb-panel` - Web UI
+- `mddb-viewer` - Imaging viewer for clinicians
 - `mddb-chat` / `mddb-chat-widget` - Chat backend and embeddable widget
 - `integrations/*` - Airbyte destination, WordPress plugin, GitHub Action,
   Grafana datasource, Chrome extension

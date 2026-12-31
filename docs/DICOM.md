@@ -22,7 +22,8 @@ then answers questions about them:
 
 The same functions are open to programs over [REST](DICOM-API.md), to AI
 clients over [MCP](DICOM-API.md#mcp-tools), and to people on the panel's
-[Imaging page](#the-imaging-page).
+[Imaging page](#the-imaging-page) and in the [MDDB Viewer](VIEWER.md), a separate
+web app for clinicians.
 
 One function, off by default, sends images of a patient to a language model
 outside the server and stores the text it writes:
@@ -903,6 +904,9 @@ turned into the usual reading layout, with the patient's right on the left of an
 axial or coronal picture. A series scanned at an angle, or without a stated
 orientation, is shown as stored, with a note. The controls and keys are in
 [PANEL.md](PANEL.md#imaging).
+
+The [MDDB Viewer](VIEWER.md) is a separate app with the same studies and controls,
+for people who read studies and do not work in the panel.
 
 The 3D view draws the surface around a range of HU values, one date at a time
 or up to four over each other, or the surface of a mask. Each model is shown

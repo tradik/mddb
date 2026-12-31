@@ -38,6 +38,7 @@ on:
       # green checks (Sonar and gitleaks) and nothing that built or tested
       # what it changed.
       - 'services/mddb-panel/**'
+      - 'services/mddb-viewer/**'
       - 'services/mddb-chat/**'
       - 'services/mddb-chat-widget/**'
       - 'integrations/langchain-mddb/**'
@@ -77,6 +78,7 @@ on:
       # green checks (Sonar and gitleaks) and nothing that built or tested
       # what it changed.
       - 'services/mddb-panel/**'
+      - 'services/mddb-viewer/**'
       - 'services/mddb-chat/**'
       - 'services/mddb-chat-widget/**'
       - 'integrations/langchain-mddb/**'
@@ -732,7 +734,9 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-          cache-dependency-path: services/mddb-panel/package-lock.json
+          cache-dependency-path: |
+            services/mddb-panel/package-lock.json
+            services/mddb-viewer/package-lock.json
 
       - name: Install from lockfile
         working-directory: services/mddb-panel
@@ -762,6 +766,31 @@ jobs:
       # checking it.
       - name: Build
         working-directory: services/mddb-panel
+        run: npm run build
+
+      # The imaging viewer compiles the panel's sources (the `@panel` alias in
+      # its vite.config.js), so a panel change can break it: same job.
+      - name: Install the viewer from lockfile
+        working-directory: services/mddb-viewer
+        run: npm ci --ignore-scripts
+
+      - name: Lint the viewer
+        working-directory: services/mddb-viewer
+        run: npm run lint
+
+      - name: Test the viewer
+        working-directory: services/mddb-viewer
+        run: npm test
+
+      - name: Keep the viewer coverage for the scan
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: sonar-lcov-viewer
+          path: services/mddb-viewer/coverage/lcov.info
+          retention-days: 1
+
+      - name: Build the viewer
+        working-directory: services/mddb-viewer
         run: npm run build
 
   langchain-adapter:
@@ -1048,6 +1077,7 @@ jobs:
           $fix go "$repo" "${in}/sonar-go-modules/services/mddb-cli/coverage.out" "${REPORTS}/go-cli.out"
           $fix go "$repo" "${in}/sonar-go-modules/clients/go/mddb/coverage.out" "${REPORTS}/go-client.out"
           $fix lcov "$repo" "${in}/sonar-lcov-panel/lcov.info" "${REPORTS}/panel.lcov" services/mddb-panel
+          $fix lcov "$repo" "${in}/sonar-lcov-viewer/lcov.info" "${REPORTS}/viewer.lcov" services/mddb-viewer
           $fix lcov "$repo" "${in}/sonar-lcov-nodejs/lcov.info" "${REPORTS}/nodejs.lcov" clients/nodejs
           $fix cobertura "$repo" "${in}/sonar-cobertura-python/coverage.xml" "${REPORTS}/python.xml" clients/python
           $fix cobertura "$repo" "${in}/sonar-cobertura-langchain/coverage.xml" "${REPORTS}/langchain.xml" integrations/langchain-mddb
@@ -1058,5 +1088,5 @@ jobs:
         with:
           args: >
             -Dsonar.go.coverage.reportPaths=${{ runner.temp }}/sonar-reports/go-mddbd.out,${{ runner.temp }}/sonar-reports/go-cli.out,${{ runner.temp }}/sonar-reports/go-client.out
-            -Dsonar.javascript.lcov.reportPaths=${{ runner.temp }}/sonar-reports/panel.lcov,${{ runner.temp }}/sonar-reports/nodejs.lcov
+            -Dsonar.javascript.lcov.reportPaths=${{ runner.temp }}/sonar-reports/panel.lcov,${{ runner.temp }}/sonar-reports/viewer.lcov,${{ runner.temp }}/sonar-reports/nodejs.lcov
             -Dsonar.python.coverage.reportPaths=${{ runner.temp }}/sonar-reports/python.xml,${{ runner.temp }}/sonar-reports/langchain.xml

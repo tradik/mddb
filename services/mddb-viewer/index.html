@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MDDB Imaging Viewer</title>
+
+    <!-- The colour theme before the first paint: that of the system. Same key
+         and rules as the shared src/lib/theme.js of the panel, which takes over
+         once the app runs. -->
+    <script>
+      (function (w, d) {
+        var theme = 'system';
+        try { theme = w.localStorage.getItem('mddb.theme') || 'system'; } catch (e) { /* no storage */ }
+        var dark = theme === 'dark';
+        if (theme !== 'dark' && theme !== 'light') {
+          try { dark = w.matchMedia('(prefers-color-scheme: dark)').matches; } catch (e) { /* no matchMedia */ }
+        }
+        d.documentElement.classList.toggle('dark', dark);
+      })(window, document);
+    </script>
+
+    <meta
+      name="description"
+      content="Imaging viewer for MDDB: sign in and read CT and X-ray studies in three planes and 3D, measure them and compare dates."
+    />
+    <!-- The viewer sits behind a login, so it should not be indexed; the tags
+         below are for link previews in chat clients, not for search. -->
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="MDDB Imaging Viewer" />
+    <meta
+      property="og:description"
+      content="Sign in and read CT and X-ray studies stored in MDDB."
+    />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="MDDB Imaging Viewer" />
+    <meta
+      name="twitter:description"
+      content="Sign in and read CT and X-ray studies stored in MDDB."
+    />
+
+    <!-- Google Tag Manager — inert until a container is configured.
+         Set VITE_GTM_ID at build time to enable it; with the variable unset
+         Vite leaves the %VITE_GTM_ID% placeholder in place and the guard below
+         returns before any request is made, so no analytics call ever goes out
+         to a container that does not exist. Leave it unset where patient images are shown:
+         a container runs scripts of other parties on this page. -->
+    <script>
+      (function (w, d, s, l, i) {
+        if (!i || i.charAt(0) === '%' || i === 'GTM-XXXXXXX') return;
+        w[l] = w[l] || [];
+        w[l].push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
+        var f = d.getElementsByTagName(s)[0],
+          j = d.createElement(s),
+          dl = l != 'dataLayer' ? '&l=' + l : '';
+        j.async = true;
+        j.src = 'https://www.googletagmanager.com/gtm.js?id=' + i + dl;
+        f.parentNode.insertBefore(j, f);
+      })(window, document, 'script', 'dataLayer', '%VITE_GTM_ID%');
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

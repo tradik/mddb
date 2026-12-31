@@ -7,13 +7,14 @@ import ConfirmDialog from './ConfirmDialog';
 import ImagingDescribeForm from './ImagingDescribeForm';
 import ImagingDescription from './ImagingDescription';
 import ImagingError from './ImagingError';
+import ImagingReadOnlyNotice from './ImagingReadOnlyNotice';
 
 /**
  * The machine-written descriptions of a series, newest first, and the form
  * for another where the server can make one. `actions` is `{ add, remove }`
- * of the page's list.
+ * of the page's list. With `readOnly` the stored ones can only be read.
  */
-export default function ImagingDescriptions({ collection, series, slice, window, actions }) {
+export default function ImagingDescriptions({ collection, series, slice, window, actions, readOnly }) {
   const { dicomDescribe } = useFeatures();
   const titleRef = useRef(null);
   const [deleting, setDeleting] = useState(null);
@@ -31,14 +32,15 @@ export default function ImagingDescriptions({ collection, series, slice, window,
   return (
     <div className="space-y-4">
       <h3 ref={titleRef} tabIndex={-1} className="text-base font-semibold text-fg">Descriptions of this series</h3>
-      {dicomDescribe
+      {readOnly && <ImagingReadOnlyNotice>descriptions cannot be generated or deleted</ImagingReadOnlyNotice>}
+      {!readOnly && (dicomDescribe
         ? <ImagingDescribeForm collection={collection} series={series} slice={slice} window={window} onCreated={(created) => actions.add(series.key, [created])} />
-        : <p className="text-sm text-fg-muted">This server does not write descriptions. An administrator can set it up; stored ones are listed here.</p>}
+        : <p className="text-sm text-fg-muted">This server does not write descriptions. An administrator can set it up; stored ones are listed here.</p>)}
       <ImagingError error={removal.error} />
       {series.descriptions.length === 0 && <p className="text-sm text-fg-subtle">No descriptions stored.</p>}
       <ul className="space-y-3">
         {series.descriptions.toReversed().map((description) => (
-          <ImagingDescription key={description.key} description={description} onDelete={() => setDeleting(description)} />
+          <ImagingDescription key={description.key} description={description} onDelete={readOnly ? undefined : () => setDeleting(description)} />
         ))}
       </ul>
       {deleting && (
