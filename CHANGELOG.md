@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.19.16] - 2027-01-01
+
 Adds a module for medical images, off by default, and corrects search. Several search answers change because they were wrong; the lists under Fixed and Changed say which.
 
 ### Security

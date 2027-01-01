@@ -8,11 +8,11 @@
     "source": "github"
   },
   "websiteUrl": "https://mddb.tradik.com",
-  "version": "2.19.15",
+  "version": "2.19.16",
   "packages": [
     {
       "registryType": "oci",
-      "identifier": "docker.io/tradik/mddb:2.19.15",
+      "identifier": "docker.io/tradik/mddb:2.19.16",
       "runtimeHint": "docker",
       "transport": {
         "type": "stdio"

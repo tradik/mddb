@@ -1,7 +1,7 @@
 ---
 title: "Medical Imaging API"
 slug: "docs/dicom-api"
-description: "REST and MCP reference of the MDDB dicom module: timeline, images in three planes, measurements, masks, comparison across dates, analyses of the spine, the aorta, the body, the abdominal wall, the bowel and the vessels, 3D surfaces and machine-written descriptions, with a request and an answer for each."
+description: "REST and MCP reference of the MDDB dicom module: timeline, images in three planes, measurements, masks, comparison across dates, analyses of the spine, the aorta, the body, the abdominal wall, the bowel, the vessels, the appendix and the attachments of tendons, 3D surfaces and machine-written descriptions, with a request and an answer for each."
 status: publish
 ---
 

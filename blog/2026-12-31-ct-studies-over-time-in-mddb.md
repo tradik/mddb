@@ -1,7 +1,7 @@
 ---
 title: "Read CT Studies Over Time in MDDB 2.19.16"
 slug: "blog/ct-studies-over-time-in-mddb"
-status: draft
+status: publish
 type: post
 date: 2026-12-31
 tags: [release, operations]

@@ -75,7 +75,7 @@ info:
     collection from the body, a body that is not a single JSON object is refused
     with `400`.
 
-  version: "2.19.15"
+  version: "2.19.16"
   contact:
     name: MDDB Team
     url: https://github.com/tradik/mddb

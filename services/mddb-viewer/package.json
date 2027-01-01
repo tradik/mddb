@@ -1,6 +1,6 @@
 {
   "name": "mddb-viewer",
-  "version": "2.19.15",
+  "version": "2.19.16",
   "description": "Imaging viewer for MDDB: sign in and read CT and X-ray studies",
   "license": "BUSL-1.1",
   "private": true,

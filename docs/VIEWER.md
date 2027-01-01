@@ -813,7 +813,7 @@ estimates of a possible stone are left out of print and text until you tick
 
 ### Spine, aorta and body on every date
 
-For each of the eight that was measured on any date up to this study, the page has
+For each of the eight measurements made on any date up to this study, the page has
 a table with one row per date. The aorta, the body and the abdominal wall also have
 a chart of the main values with their measurement errors. The levels of the spine
 and the parts of the aorta that reached a limit are followed through all dates; the
@@ -862,7 +862,7 @@ The measurements and the status of the findings go to the model provider set up 
 the server, without the patient's identity, dates or images. A note is sent as
 typed, so do not put a name into it; the server refuses one that holds the ID, the
 name or a date it knows. The draft shows exactly what was sent.
-Before that the page says how many findings nobody has decided about, and
+Before a draft is made, the page says how many findings nobody has decided about, and
 **Decide them first** leads to them. The model is told to mention these only as
 points the clinician will assess. Published estimates of treatments are not sent
 unless **Include the published estimates of treatments** is ticked, because a patient

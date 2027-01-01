@@ -1811,7 +1811,7 @@ Fluid collects on the lower side, so the analysis has to know how the patient la
 the direction is taken from the pictures, and a warning says that the position is not
 stated ([Importing again](#importing-again)).
 
-**Read `coverage` first.** It says how much of what may be bowel was followed. That can
+Read `coverage` first. It says how much of what may be bowel was followed. That can
 be a small part, and nothing is known about the rest. Collapsed bowel and loops with
 fluid only are neither followed nor measured.
 
@@ -1855,8 +1855,8 @@ What the analysis cannot do:
 
 `/v1/dicom/bowel/compare` compares two series of one subject. Gas, fluid, calibre and
 levels change from hour to hour. Their changes have `beyondMeasurementError` like all
-others, and the report never marks them for review. Only outpouchings and abrupt changes of the calibre are matched between the
-dates. `notJudged` says why a change is not held against its error, such as another
+others, and the report never marks them for review. Only outpouchings and abrupt changes
+of the calibre are matched between the dates. `notJudged` says why a change is not held against its error, such as another
 position of the patient or another part of the abdomen in the scan.
 
 `storeMasks` stores the gas, the gas outside bowel, the outpouchings and the lumen of
@@ -1877,8 +1877,8 @@ curl -s -X POST http://localhost:11023/v1/dicom/vessels \
 `mddb-cli dicom vessels` and the MCP tool `dicom_vessels` give the same results. The
 fields are listed under [`POST /v1/dicom/vessels`](DICOM-API.md#post-v1dicomvessels).
 
-The branches were tried out on drawn vessels only, not on scans of patients with
-contrast agent. Check each of them in the images.
+Following the branches has not been validated on scans of patients. Check each branch
+in the images.
 
 `contrast` says where the contrast agent was at the time of the scan, and everything
 else depends on it:
@@ -3025,8 +3025,8 @@ The provider gets one request with:
 - the [report](#study-report) of the study in its de-identified form, without the
   sex, age band, weight, height and body part, without rejected findings, and with at
   most five undecided parts of another density and five unusual regions per organ. It
-  holds what was measured of the spine, the aorta, the body, the wall, the bowel and the
-  vessels. The published rates of
+  holds what was measured of the spine, the aorta, the body, the wall, the bowel, the
+  vessels, the appendix and the attachments of tendons. The published rates of
   success and the reference points of a stone are left out unless the request has
   `"includeOutcomeEstimates": true`;
 - the language, the reading level, and your `focus` as you typed it;
@@ -3196,12 +3196,12 @@ and subject, and whether it succeeded. The actions are `dicom.timeline`,
 `dicom.image`, `dicom.measure`, `dicom.compare`, `dicom.surface`,
 `dicom.segment`, `dicom.organs`, `dicom.mask`, `dicom.review`, `dicom.region`, `dicom.report`,
 `dicom.spine`, `dicom.aorta`, `dicom.body`, `dicom.wall`, `dicom.bowel`,
-`dicom.vessels`, the six with `.compare` at the end,
+`dicom.vessels`, `dicom.appendix`, `dicom.entheses`, these eight with `.compare` at the end,
 `dicom.collections`, `dicom.describe`, `dicom.explain`, `dicom.explain.approve`,
 `dicom.explanations`, `dicom.events`, `dicom.events.add`, `dicom.events.update`,
 `dicom.events.delete`, `dicom.attachments`, `dicom.attachments.add`,
 `dicom.attachments.delete`, `dicom.facts`, `dicom.facts.needed`, `dicom.facts.set`,
-`dicom.facts.delete`, `dicom.card`, `dicom.history`, `dicom.hypotheses`,
+`dicom.facts.delete`, `dicom.references`, `dicom.card`, `dicom.history`, `dicom.hypotheses`,
 `dicom.hypotheses.stored`, `dicom.hypotheses.scenarios`, `dicom.segmenter`,
 `dicom.segmenter.run`, `dicom.segmenter.send`, `dicom.segmenter.job`, `dicom.segmenter.cancel`,
 `dicom.mask.current` and `dicom.import`. An import
@@ -3360,14 +3360,14 @@ imports then need another key or a `subjectId`.
 - The server finds [organs, muscles and bones](#finding-an-organ) in CT scans of the
   abdomen of adults only. It does not look for the head of the pancreas, the duodenum,
   the adrenal glands, the prostate or the uterus. The [spine and the aorta](#spine-aorta-and-body),
-  the [abdominal wall](#the-abdominal-wall), the [bowel](#reviewing-the-bowel) and the
-  [vessels](#vessels) have analyses of their own. Other structures are marked from your points,
+  the [abdominal wall](#the-abdominal-wall), the [bowel](#reviewing-the-bowel), the
+  [vessels](#vessels), the [appendix](#the-appendix) and the
+  [attachments of tendons](#attachments-of-tendons) have analyses of their own. Other structures are marked from your points,
   imported, or outlined by a [segmentation model](#using-a-segmentation-model) that you run.
 - A review suggests places to look at from their density and texture. It does
   not recognise diseases, and it can miss what a clinician would see.
 - Measurement errors are worked out from each scan. The values of the spine have
-  none. The methods were checked on
-  synthetic volumes and not in a clinical study.
+  none. The methods have not been validated in a clinical study.
 - The [comparison of explanations](#comparing-explanations) has one scenario, a focus
   at the place of a stone treated with shock waves, and has not been validated on
   patients.
