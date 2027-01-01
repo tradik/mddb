@@ -2,6 +2,7 @@
 // address and mddbd needs no port of its own to the outside.
 import express from 'express';
 import { createProxyMiddleware } from 'http-proxy-middleware';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { CONFIG_PATH, viewerConfig } from './viewer-config.js';
@@ -44,11 +45,12 @@ app.get(CONFIG_PATH, (_req, res) => {
 
 app.use(express.static(distDir));
 
-// Every other address is the app: a constant file, so nothing a caller sends
-// reaches the file system. Rate limits belong to the reverse proxy in front,
-// which sees the address of the client (services/mddb-panel/server.js).
+// Every other address is the app. The page is read once at start and sent from
+// memory, so these requests never reach the file system. Rate limits belong to
+// the reverse proxy in front, which sees the address of the client.
+const page = readFileSync(join(distDir, 'index.html'));
 app.get('/{*path}', (_req, res) => {
-  res.sendFile('index.html', { root: distDir });
+  res.type('html').send(page);
 });
 
 app.listen(PORT, '0.0.0.0', () => {

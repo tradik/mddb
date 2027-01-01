@@ -120,19 +120,28 @@ jobs:
 
       # The root package holds most of the suite (over 3,000 tests) and runs
       # in the test-core shards below. Here: every other package.
-      - name: Run tests (packages other than the root)
+      #
+      # Coverage and the race detector run apart. Together they make the
+      # imaging packages about 13 times slower than the race detector alone
+      # (internal/segment: 6 s against 74 s on a desktop), and five packages
+      # passed a 25 minute limit on a runner. The mode stays atomic, as in the
+      # shards of the root package: the merge takes profiles of one mode.
+      - name: Run tests with coverage (packages other than the root)
         working-directory: services/mddbd
-        # internal/vector alone takes ~9 min under -race with coverage on a
-        # desktop; Go's default 10 min per package left no margin on a runner.
-        run: go test -v -race -timeout 25m -coverprofile=coverage-packages.out $(go list ./... | grep -vx mddb)
+        run: go test -v -timeout 25m -covermode=atomic -coverprofile=coverage-packages.out $(go list ./... | grep -vx mddb)
+
+      # The slowest package, internal/locate, takes 10 minutes here on a desktop.
+      - name: Run tests under the race detector (packages other than the root)
+        working-directory: services/mddbd
+        run: go test -race -timeout 45m $(go list ./... | grep -vx mddb)
 
       # #336: again with one file per collection, so the two storage layouts
-      # cannot drift apart.
+      # cannot drift apart. The race detector has seen these packages above.
       - name: Run tests (packages other than the root, per-collection storage layout)
         working-directory: services/mddbd
         env:
           MDDB_STORAGE_LAYOUT: per-collection
-        run: go test -race -timeout 25m $(go list ./... | grep -vx mddb)
+        run: go test -timeout 25m $(go list ./... | grep -vx mddb)
 
       - name: Keep the package coverage for the merge
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

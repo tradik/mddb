@@ -16,6 +16,8 @@ paths = [
   '''\.example\.''',                # *.example.* config templates (placeholders)
   '''_test\.go$''',                 # Go test fixtures
   '''\.test\.(js|jsx|ts|mjs|tsx)$''', # JS/TS test fixtures (panel suites are .test.jsx)
+  '''(^|/)services/mddb-(panel|viewer)/test/''', # shared JS test fixtures: document keys such as dicom/s2/hypotheses/1
+  '''(^|/)CHANGELOG\.md$''',       # release notes: names of settings such as MDDB_DESCRIBE_API_KEY
   '''(^|/)services/mddb-chat/src/(.*/)?testing/''', # mddb-chat test harness (a fixed RFC 6455 handshake key)
   '''\.1$''',                       # manpages with example commands
   '''(^|/)services/mddb-panel/src/lib/markdown-templates\.js$''',     # UI example snippets

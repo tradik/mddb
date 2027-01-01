@@ -66,7 +66,7 @@ func uplWait(t *testing.T, n int) {
 // upload can end gives its place back.
 func TestUploadsAreLimited(t *testing.T) {
 	s := serServer(t)
-	t.Setenv("TMPDIR", t.TempDir())
+	uplOwnTempDir(t)
 	routes := []struct {
 		name, contentType, start string
 		handler                  http.HandlerFunc
@@ -213,7 +213,7 @@ func TestUploadCollectionComesFirst(t *testing.T) {
 // transfers do not keep DICOM imports waiting.
 func TestDicomMaskSlotAfterTheVolume(t *testing.T) {
 	s := serServer(t)
-	t.Setenv("TMPDIR", t.TempDir())
+	uplOwnTempDir(t)
 	form := mskForm("docs", serKey, `{"1":"a"}`, mskHalves)
 	fields, volume := form[:strings.Index(form, mskHalves)], strings.NewReader(mskHalves+"\r\n--msk--\r\n")
 	taken := make([]func(), dicomMaxImports)
@@ -258,4 +258,14 @@ func TestDicomMaskSlotAfterTheVolume(t *testing.T) {
 	if left, err := os.ReadDir(os.TempDir()); err != nil || len(left) != 0 {
 		t.Errorf("files left: %v %v", left, err)
 	}
+}
+
+// uplOwnTempDir gives the test a temporary directory that holds nothing else, so
+// that it can see what an upload leaves behind. Windows reads TMP, the others
+// TMPDIR.
+func uplOwnTempDir(t *testing.T) {
+	t.Helper()
+	dir := t.TempDir()
+	t.Setenv("TMPDIR", dir)
+	t.Setenv("TMP", dir)
 }

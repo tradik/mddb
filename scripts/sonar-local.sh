@@ -64,7 +64,7 @@ UV="$(command -v uv || echo "${HOME}/.local/bin/uv")"
 if [[ -n "${GO_COVERPROFILE:-}" ]]; then
 	run cp "${GO_COVERPROFILE}" "${OUT}/in/go-mddbd.out"
 else
-	run bash -c "cd '${REPO}/services/mddbd' && go test -race -count=1 -timeout 40m -coverprofile='${OUT}/in/go-mddbd.out' ./... >/dev/null"
+	run bash -c "cd '${REPO}/services/mddbd' && go test -count=1 -timeout 40m -covermode=atomic -coverprofile='${OUT}/in/go-mddbd.out' ./... >/dev/null"
 fi
 run bash -c "cd '${REPO}/services/mddb-cli' && GOWORK=off go test -count=1 -coverprofile='${OUT}/in/go-cli.out' ./... >/dev/null"
 run bash -c "cd '${REPO}/clients/go/mddb' && go test -count=1 -coverprofile='${OUT}/in/go-client.out' ./... >/dev/null"

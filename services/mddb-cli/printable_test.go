@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"unicode"
@@ -53,6 +54,7 @@ func mustBePrintable(t *testing.T, what, text string) {
 // S-16: neither a file name nor anything the server says reaches the terminal
 // with its control characters.
 func TestDicomImportPrintsNoControlCharacters(t *testing.T) {
+	needsControlCharactersInFileNames(t)
 	dir := t.TempDir()
 	writeTestFile(t, fakeDicom("one"), dir, "IM\x1b]0;x\a")
 	raw, err := json.Marshal(map[string]any{
@@ -93,6 +95,7 @@ func TestDicomImportPrintsNoControlCharacters(t *testing.T) {
 // The error of a failed import is printed too: it can carry the server's
 // answer or a path.
 func TestDicomImportErrorsArePrintable(t *testing.T) {
+	needsControlCharactersInFileNames(t)
 	dir := t.TempDir()
 	image := writeTestFile(t, fakeDicom("one"), dir, "IM1")
 	other := writeTestFile(t, []byte("text"), dir, "a\x1b[2Jb")
@@ -109,5 +112,14 @@ func TestDicomImportErrorsArePrintable(t *testing.T) {
 	}
 	if err := (printableError{os.ErrNotExist}); !errors.Is(err, os.ErrNotExist) {
 		t.Error("the cause is not reachable")
+	}
+}
+
+// needsControlCharactersInFileNames skips a test on Windows, where a file name
+// cannot hold a control character, so no such name can reach the terminal.
+func needsControlCharactersInFileNames(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows file names cannot hold control characters")
 	}
 }
