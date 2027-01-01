@@ -54,52 +54,59 @@ func (a *analysis) groinPlaces(g *Groin, sides [2]*grooveSide) {
 	if !g.Assessable {
 		return
 	}
+	excess := g.AsymmetryMl.Value
+	a.groinPlace(SideRight, g.Right, sides[0], Value{Value: -excess, Uncertainty: g.AsymmetryMl.Uncertainty})
+	a.groinPlace(SideLeft, g.Left, sides[1], Value{Value: excess, Uncertainty: g.AsymmetryMl.Uncertainty})
+}
+
+// groinPlace lists one groin when something there stands out. excess is by how
+// much it holds more than the other side.
+func (a *analysis) groinPlace(name string, s *GroinSide, held *grooveSide, excess Value) {
 	o := &a.opts
-	for side, s := range [2]*GroinSide{g.Right, g.Left} {
-		excess := g.AsymmetryMl.Value
-		name := SideLeft
-		if side == 0 {
-			excess, name = -excess, SideRight
-		}
-		var reasons []string
-		calibre, atLeast := s.calibre()
-		if calibre >= o.MinGrooveCalibreMm {
-			reasons = append(reasons, "A structure in the fat in front of the pubic bone is thicker than a normal cord.")
-		}
-		if s.GasMl >= leastGrooveGasMl {
-			reasons = append(reasons, "There is gas in the groin, as in bowel.")
-		}
-		larger := excess >= o.MinGrooveExcessMl && calibre >= enlarged*o.MinGrooveCalibreMm
-		if larger {
-			reasons = append(reasons, "This side holds clearly more than the other.")
-		}
-		if len(reasons) == 0 {
-			continue
-		}
-		at := sides[side].centre
-		for axis := range at {
-			at[axis] /= sides[side].ml
-		}
-		mask, box := a.maskOfPlanes(sides[side].cells)
-		place := PlaceToReview{
-			Kind: KindGroin, Location: LocationGroin, Side: name, Level: a.level(at[2]), Centre: locate(a.Geometry, at), Box: box, Mask: mask,
-			Reasons: reasons,
-			Measurements: map[string]Value{
-				MeasureVolume: s.VolumeMl,
-				MeasureExcess: {Value: round1(excess), Unit: "ml", Uncertainty: g.AsymmetryMl.Uncertainty},
-			},
-			Checks: []Check{
-				{"landmarksFound", true},
-				{"calibreAboveError", atLeast >= enlarged*o.MinGrooveCalibreMm},
-				{"largerThanOtherSide", larger},
-				{"gasPresent", s.GasMl >= leastGrooveGasMl},
-				{"thinSlices", a.sliceMm <= thinSliceMm},
-			},
-		}
-		if s.CalibreMm != nil {
-			place.Measurements[MeasureCalibre] = *s.CalibreMm
-		}
-		place.Confidence = confidenceOf(place.Checks)
-		a.wall.PlacesToReview = append(a.wall.PlacesToReview, place)
+	calibre, atLeast := s.calibre()
+	larger := excess.Value >= o.MinGrooveExcessMl && calibre >= enlarged*o.MinGrooveCalibreMm
+	reasons := s.reasons(calibre >= o.MinGrooveCalibreMm, larger)
+	if len(reasons) == 0 {
+		return
 	}
+	at := held.centre
+	for axis := range at {
+		at[axis] /= held.ml
+	}
+	mask, box := a.maskOfPlanes(held.cells)
+	place := PlaceToReview{
+		Kind: KindGroin, Location: LocationGroin, Side: name, Level: a.level(at[2]), Centre: locate(a.Geometry, at), Box: box, Mask: mask,
+		Reasons: reasons,
+		Measurements: map[string]Value{
+			MeasureVolume: s.VolumeMl,
+			MeasureExcess: {Value: round1(excess.Value), Unit: "ml", Uncertainty: excess.Uncertainty},
+		},
+		Checks: []Check{
+			{"landmarksFound", true},
+			{"calibreAboveError", atLeast >= enlarged*o.MinGrooveCalibreMm},
+			{"largerThanOtherSide", larger},
+			{"gasPresent", s.GasMl >= leastGrooveGasMl},
+			{"thinSlices", a.sliceMm <= thinSliceMm},
+		},
+	}
+	if s.CalibreMm != nil {
+		place.Measurements[MeasureCalibre] = *s.CalibreMm
+	}
+	place.Confidence = confidenceOf(place.Checks)
+	a.wall.PlacesToReview = append(a.wall.PlacesToReview, place)
+}
+
+// reasons are the texts for what stands out in a groin.
+func (s *GroinSide) reasons(thick, larger bool) []string {
+	var out []string
+	if thick {
+		out = append(out, "A structure in the fat in front of the pubic bone is thicker than a normal cord.")
+	}
+	if s.GasMl >= leastGrooveGasMl {
+		out = append(out, "There is gas in the groin, as in bowel.")
+	}
+	if larger {
+		out = append(out, "This side holds clearly more than the other.")
+	}
+	return out
 }

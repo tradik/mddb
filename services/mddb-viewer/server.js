@@ -2,8 +2,8 @@
 // address and mddbd needs no port of its own to the outside.
 import express from 'express';
 import { createProxyMiddleware } from 'http-proxy-middleware';
-import { fileURLToPath } from 'url';
-import { dirname, join } from 'path';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
 import { CONFIG_PATH, viewerConfig } from './viewer-config.js';
 
 const distDir = join(dirname(fileURLToPath(import.meta.url)), 'dist');

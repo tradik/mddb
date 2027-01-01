@@ -14,7 +14,7 @@ type Spacing struct {
 
 func (s Spacing) validate() error {
 	for _, distance := range []float64{s.Slice, s.Row, s.Column} {
-		if !(distance > 0) || math.IsInf(distance, 0) {
+		if math.IsNaN(distance) || distance <= 0 || math.IsInf(distance, 0) {
 			return fmt.Errorf("%w: spacing of %g × %g × %g mm", ErrOptions, s.Slice, s.Row, s.Column)
 		}
 	}

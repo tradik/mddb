@@ -110,13 +110,7 @@ func (g *grid) headsBySlice(l *landmarks, bone []bool, side float64) []ball {
 		if d < headBallMm*headBallMm/4 || beside < headSideLeast || beside > headSideMost || !g.belowCrest(l, z) {
 			continue
 		}
-		n := 0
-		for _, c := range inBall {
-			if cx, cy, cz := x+c[0], y+c[1], z+c[2]; g.holds(cx, cy, cz) && bone[g.Index(cx, cy, cz)] {
-				n++
-			}
-		}
-		if float64(n) < leastBall*float64(len(inBall)) {
+		if float64(g.countAround(bone, [3]int{x, y, z}, inBall)) < leastBall*float64(len(inBall)) {
 			continue
 		}
 		b := ball{at: [3]float64{g.mmOf(0, float64(x)), g.mmOf(1, float64(y)), g.mmOf(2, float64(z))}}
@@ -127,6 +121,17 @@ func (g *grid) headsBySlice(l *landmarks, bone []bool, side float64) []ball {
 		}
 	}
 	return best
+}
+
+// countAround is how many of the cells some steps away from one are in a set.
+func (g *grid) countAround(set []bool, at [3]int, steps [][3]int) int {
+	n := 0
+	for _, c := range steps {
+		if x, y, z := at[0]+c[0], at[1]+c[1], at[2]+c[2]; g.holds(x, y, z) && set[g.Index(x, y, z)] {
+			n++
+		}
+	}
+	return n
 }
 
 // belowCrest reports whether a cross-section is as far below the iliac crests as
@@ -309,19 +314,26 @@ func (g *grid) ballVoxels(dims segment.Dims, b *ball) *segment.Mask {
 	mask, _ := segment.NewMask(dims) // the dimensions are those of the grid
 	for slice, a := range away[0] {
 		for row, b2 := range away[1] {
-			start, end := -1, -1
-			for column, c := range away[2] {
-				if a+b2+c <= b.radius*b.radius {
-					if start < 0 {
-						start = column
-					}
-					end = column + 1
-				}
-			}
-			if start >= 0 {
+			if start, end := spanWithin(away[2], a+b2, b.radius*b.radius); start >= 0 {
 				mask.Add(slice, segment.Run{Row: row, Start: start, End: end})
 			}
 		}
 	}
 	return mask
+}
+
+// spanWithin is from the first to after the last value that is at most most
+// together with sum; start is -1 without any.
+func spanWithin(values []float64, sum, most float64) (start, end int) {
+	start, end = -1, -1
+	for i, v := range values {
+		if sum+v > most {
+			continue
+		}
+		if start < 0 {
+			start = i
+		}
+		end = i + 1
+	}
+	return start, end
 }

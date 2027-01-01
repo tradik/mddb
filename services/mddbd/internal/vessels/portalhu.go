@@ -24,35 +24,46 @@ func (w *work) portalHu() (hu float64, ok bool) {
 	low := Vec{top[0] - 70, top[1] - 75, top[2] - 110}
 	high := Vec{top[0], top[1] - 12, top[2]}
 	part, values := w.lattice.part(low, high)
-	set := make([]bool, len(values))
 	if artery := w.aorta.LumenHu - w.soft; w.cava != nil && w.cava.hu-w.soft < veinsEmpty*artery {
 		// Before the vena cava is filled, what is as dense as the aorta is one of its
 		// branches or calcium in its wall.
-		for i, v := range values {
-			set[i] = float64(v) >= w.soft+arteryPart*artery
-		}
-		for i, near := range part.Near(set, 2*part.Size[0]) {
+		for i, near := range part.Near(setFrom(values, w.soft+arteryPart*artery), 2*part.Size[0]) {
 			if near {
 				values[i] = int16(w.soft)
 			}
 		}
 	}
 	for level := min(w.aorta.LumenHu, w.soft+600) * 1.1; level >= w.soft+enhancedHu; level -= portalStep {
-		for i, v := range values {
-			set[i] = float64(v) >= level
-		}
-		depth := part.Distances(set, true)
-		for _, c := range part.Components(set, 1) {
-			deepest := float32(0)
-			for _, i := range c {
-				deepest = max(deepest, depth[i])
-			}
-			if r := math.Sqrt(float64(deepest)); r >= portalThin && r <= portalWide && float64(len(c))*part.CellVolume() >= 1500 {
-				return level + portalStep/2, true
-			}
+		if holdsPortal(&part, setFrom(values, level)) {
+			return level + portalStep/2, true
 		}
 	}
 	return 0, false
+}
+
+// setFrom are the cells from a density on.
+func setFrom(values []int16, level float64) []bool {
+	set := make([]bool, len(values))
+	for i, v := range values {
+		set[i] = float64(v) >= level
+	}
+	return set
+}
+
+// holdsPortal reports whether a part of a set is as thick and as large as the
+// portal vein.
+func holdsPortal(part *cells.Grid, set []bool) bool {
+	depth := part.Distances(set, true)
+	for _, c := range part.Components(set, 1) {
+		deepest := float32(0)
+		for _, i := range c {
+			deepest = max(deepest, depth[i])
+		}
+		if r := math.Sqrt(float64(deepest)); r >= portalThin && r <= portalWide && float64(len(c))*part.CellVolume() >= 1500 {
+			return true
+		}
+	}
+	return false
 }
 
 // part copies the cells between two corners, with a layer of air around them so

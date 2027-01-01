@@ -38,15 +38,25 @@ export const spaceText = ({ source, model, modelVersion }) => (source === 'segme
 
 const THREE_DECIMALS = 1000;
 /** How far the organ as a whole lies from those it was compared with, where the model gives a vector for it. `dateOf(maskKey)` is the date of an outline of this patient. */
-export const wholeDistances = ({ sets }, dateOf) => sets.flatMap(({ name, structureDistances = [] }) => structureDistances.map(({ maskKey, distance }) => (
-  `The organ as a whole and ${setText(name)}${dateOf(maskKey) ? `, ${dateOf(maskKey)}` : ''}: distance ${formatValue(Math.round(distance * THREE_DECIMALS) / THREE_DECIMALS)}, where 0 is the same.`)));
+export const wholeDistances = ({ sets }, dateOf) => sets.flatMap(({ name, structureDistances = [] }) => structureDistances.map(({ maskKey, distance }) => {
+  const date = dateOf(maskKey);
+  const on = date ? `, ${date}` : '';
+  return `The organ as a whole and ${setText(name)}${on}: distance ${formatValue(Math.round(distance * THREE_DECIMALS) / THREE_DECIMALS)}, where 0 is the same.`;
+}));
+
+/** By what the other patients were limited, and why if they were not. */
+function chosenText({ filter, reason, leftOut }) {
+  if (filter !== 'none') return `${leftOut} left out for another sex or a distant age band`;
+  const why = reason ? `: ${reason}` : '';
+  return `not limited to patients of the same sex and a similar age${why}`;
+}
 
 /** How the other patients were chosen by sex and age band, or null where the server does not say. */
 export function demographicsText({ demographics }) {
   if (!demographics) return null;
-  const { filter, reason, leftOut, unknown } = demographics;
-  const chosen = filter === 'none' ? `not limited to patients of the same sex and a similar age${reason ? `: ${reason}` : ''}` : `${leftOut} left out for another sex or a distant age band`;
-  return `Other patients: ${chosen}${unknown > 0 ? `; sex or age not known for ${unknown}` : ''}.`;
+  const { unknown } = demographics;
+  const rest = unknown > 0 ? `; sex or age not known for ${unknown}` : '';
+  return `Other patients: ${chosenText(demographics)}${rest}.`;
 }
 
 /** The places like an area, without the area itself. */
@@ -54,7 +64,7 @@ export function othersThan({ centreMm }, maskKey, places, cubeMm) {
   return places.filter((place) => place.maskKey !== maskKey || Math.hypot(...place.centreMm.map((mm, axis) => mm - centreMm[axis])) >= cubeMm);
 }
 
-const bytesOf = (base64) => Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+const bytesOf = (base64) => Uint8Array.from(atob(base64), (char) => char.codePointAt(0));
 
 /**
  * The scores of an answer on their grid: `{ grid, scores, anchors }`. `scores`
@@ -129,7 +139,8 @@ export function paintScores(data, values) {
 const TWO_DECIMALS = 100;
 /** The place of a match in words. */
 export function matchText({ set, studyDate, distance }) {
-  return `${set === 'reference' ? 'Another patient' : `${studyDate}, ${setText(set)}`}, distance ${formatValue(Math.round(distance * TWO_DECIMALS) / TWO_DECIMALS)}`;
+  const source = set === 'reference' ? 'Another patient' : `${studyDate}, ${setText(set)}`;
+  return `${source}, distance ${formatValue(Math.round(distance * TWO_DECIMALS) / TWO_DECIMALS)}`;
 }
 
 /** What tells matches apart in a list. */

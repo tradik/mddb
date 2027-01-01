@@ -26,7 +26,8 @@ func newAffine(s Series) (affine, error) {
 	whole := s.Spacing.Slice * s.Spacing.Row * s.Spacing.Column
 	// A gantry tilt leans the slices by up to 30 degrees. Directions closer to
 	// one plane than that do not describe a volume.
-	if !(whole > 0) || !(math.Abs(volume) > whole/2) || math.IsInf(whole, 0) {
+	solid := whole > 0 && math.Abs(volume) > whole/2 && !math.IsInf(whole, 0)
+	if !solid {
 		return a, refuse(ReasonGeometry, "the spacing and the directions of the series do not describe a volume")
 	}
 	for i := range a.inverse {

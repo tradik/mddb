@@ -67,7 +67,10 @@ export function diameterPoints({ centreline }) {
   return centreline.flatMap(({ alongMm, diameterMm }, index) => (diameterMm ? [{ index, x: alongMm, y: diameterMm.value, low: diameterMm.uncertainty.low, high: diameterMm.uncertainty.high, isClear: Boolean(centreline[index - 1]?.diameterMm ?? index === 0) }] : []));
 }
 export const appendixChart = (appendix) => [{ name: 'Outer diameter', color: systemOf('appendix').color, points: diameterPoints(appendix) }];
-export const crossSectionText = ({ alongMm, diameterMm, wallMm, content }) => `${formatValue(Math.round(alongMm))} mm from the caecum: ${amountText(diameterMm, 'mm')}${wallMm === null ? '' : `, wall ${formatValue(wallMm)} mm`}, holds ${CONTENTS[content] ?? content}`;
+export function crossSectionText({ alongMm, diameterMm, wallMm, content }) {
+  const wall = wallMm === null ? '' : `, wall ${formatValue(wallMm)} mm`;
+  return `${formatValue(Math.round(alongMm))} mm from the caecum: ${amountText(diameterMm, 'mm')}${wall}, holds ${CONTENTS[content] ?? content}`;
+}
 
 const FOUND = {
   both: 'A tube that may be the appendix was found on both dates.', neither: 'No tube was found on either date.',

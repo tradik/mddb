@@ -46,10 +46,14 @@ export function curveTexts({ curvatures }) {
   });
 }
 
-const changeRow = ({ measurement, unit, before, after, change, changePercent, threshold, marked }) => ({
-  name: measurementText(measurement), before: formatValue(before), after: formatValue(after), isMarked: marked,
-  change: `${formatDifference(change)} ${unit === 'degrees' ? '°' : unit}${changePercent === null ? '' : ` (${formatPercent(changePercent)})`}`, threshold: `${formatValue(threshold)} ${unit === 'degrees' ? '°' : unit}`,
-});
+const changeRow = ({ measurement, unit, before, after, change, changePercent, threshold, marked }) => {
+  const sign = unit === 'degrees' ? '°' : unit;
+  const share = changePercent === null ? '' : ` (${formatPercent(changePercent)})`;
+  return {
+    name: measurementText(measurement), before: formatValue(before), after: formatValue(after), isMarked: marked,
+    change: `${formatDifference(change)} ${sign}${share}`, threshold: `${formatValue(threshold)} ${sign}`,
+  };
+};
 
 /** The changes by level, those with a mark first: `{ id, label, centreAfter, isMarked, rows }`. */
 export function levelChanges({ levels }) {

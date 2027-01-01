@@ -131,7 +131,7 @@ func TestDicomStoneFactsStop(t *testing.T) {
 		uneven.Geometry = nil
 		bent := *d
 		bent.manifest = &uneven
-		stones, err := s.measureStones(t.Context(), &bent, q, mask, nil, make([]review.DenseFocus, 1), true, revMemory(t))
+		stones, err := s.measureStones(t.Context(), &bent, q, &dicomKidneyFoci{mask: mask, list: make([]review.DenseFocus, 1), own: true}, revMemory(t))
 		if err != nil || stones[0].facts != nil || stones[0].reason != errDicomNotEven.Error() {
 			t.Errorf("%+v %v", stones, err)
 		}

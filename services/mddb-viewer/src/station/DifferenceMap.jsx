@@ -39,7 +39,7 @@ export default function DifferenceMap({ first, geometry, box, second, overlay, s
   }, [bitmap, second, place, info.width, threshold]);
   return (
     <>
-      <canvas ref={ref} aria-hidden="true" className="absolute max-w-none" style={box} />
+      <span aria-hidden="true" className="contents"><canvas ref={ref} className="absolute max-w-none" style={box} /></span>
       {marked !== null && (
         <p className="on-image absolute inset-x-0 bottom-8 text-center font-mono text-xs text-warn">{formatValue(marked * 100)} % of the common area differs by more than {threshold} {info.unit}</p>
       )}

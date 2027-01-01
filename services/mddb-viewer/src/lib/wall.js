@@ -1,6 +1,6 @@
 /** The layer of muscle and fascia around the abdomen as numbers with their errors, sentences and the points of its chart. */
 import { formatPercent, formatValue } from '@panel/lib/dicom-format';
-import { WITHIN, amountWithError, basisText, differenceWithError, isSignedMeasure, withError } from './measurement-error';
+import { amountWithError, basisText, differenceWithError, isSignedMeasure, withError, withinText } from './measurement-error';
 import { clarityTexts, heightAxis, nearestTo } from './places';
 import { measurementText, systemOf } from './systems';
 
@@ -24,7 +24,10 @@ export const amountText = (amount, isSigned = undefined) => {
 };
 
 const CONTENTS = { fat: 'fat', softTissue: 'soft tissue', fluid: 'fluid', gas: 'gas' };
-const contentsText = (contents) => `Holds ${Object.entries(CONTENTS).filter(([name]) => contents[name] > 0).map(([name, words]) => `${words} ${formatValue(Math.round(contents[name] * PERCENT))} %`).join(', ')}, told by density`;
+function contentsText(contents) {
+  const held = Object.entries(CONTENTS).filter(([name]) => contents[name] > 0).map(([name, words]) => `${words} ${formatValue(Math.round(contents[name] * PERCENT))} %`).join(', ');
+  return `Holds ${held}, told by density`;
+}
 
 /** A place to look at, for the list and for the decision about it. */
 export function wallReview(place) {
@@ -59,22 +62,30 @@ function widestRows(location) {
     { name: 'Level of the largest', value: level || 'not known', from: level ? '' : plainEnd(levelUnknown) },
     ...LANDMARKS.map(([field, landmark]) => {
       const { value, certain, reason = '' } = location[field];
-      return { name: `Largest, from the ${landmark}`, value: value === null ? 'not known' : heightText(location[field]), from: value === null ? plainEnd(reason) : (certain ? '' : doubtful(landmark)) };
+      const name = `Largest, from the ${landmark}`;
+      if (value === null) return { name, value: 'not known', from: plainEnd(reason) };
+      return { name, value: heightText(location[field]), from: certain ? '' : doubtful(landmark) };
     }),
     { name: 'Rib beside the largest', value: nearCostalMargin ? `near the ribs, ${rib}` : rib, from: 'cartilage without calcium does not show' },
   ];
 }
 
-function standardRow({ fromUmbilicusMm: at, level, widthMm, certain, reason = '' }) {
-  const place = at === 0 ? 'At the umbilicus' : `${formatValue(Math.abs(at))} mm ${at > 0 ? 'above' : 'below'} the umbilicus`;
-  return { name: [place, level].filter(Boolean).join(', '), value: widthMm ? amountText(widthMm) : 'not measured', from: widthMm && !certain ? doubtful('umbilicus') : plainEnd(reason) };
+/** A height beside the umbilicus, given in millimetres above it. */
+function umbilicusText(at) {
+  if (at === 0) return 'At the umbilicus';
+  return `${formatValue(Math.abs(at))} mm ${at > 0 ? 'above' : 'below'} the umbilicus`;
+}
+
+function standardRow({ fromUmbilicusMm, level, widthMm, certain, reason = '' }) {
+  return { name: [umbilicusText(fromUmbilicusMm), level].filter(Boolean).join(', '), value: widthMm ? amountText(widthMm) : 'not measured', from: widthMm && !certain ? doubtful('umbilicus') : plainEnd(reason) };
 }
 
 /** Whether a part above the reference is a place to review; an older server does not say. */
 const REVIEWED = { true: 'listed for review', false: 'above the reference by no more than the measurement error' };
 function wideRow({ topZMm, bottomZMm, topLevel, bottomLevel, lengthMm, widestMm, atLeast, beyondMeasurementError }) {
   const levels = [...new Set([topLevel, bottomLevel])].filter(Boolean).join(' to ') || `Height ${formatValue(Math.round(topZMm))} to ${formatValue(Math.round(bottomZMm))} mm`;
-  return { name: levels, value: `${atLeast ? `at least ${formatValue(lengthMm.value)} mm` : amountText(lengthMm)} long, up to ${formatValue(widestMm)} mm wide`, from: [atLeast && 'it goes on where the distance does not show', REVIEWED[beyondMeasurementError]].filter(Boolean).join('; ') };
+  const length = atLeast ? `at least ${formatValue(lengthMm.value)} mm` : amountText(lengthMm);
+  return { name: levels, value: `${length} long, up to ${formatValue(widestMm)} mm wide`, from: [atLeast && 'it goes on where the distance does not show', REVIEWED[beyondMeasurementError]].filter(Boolean).join('; ') };
 }
 
 /** What the limit in the chart and the fixed places are; neither is a norm for this patient. */
@@ -122,9 +133,10 @@ export function wallNotes(wall) {
 }
 
 /** The places where the layer cannot be followed. They are no suggestions. */
-export const unclearPlaces = ({ unclearPlaces: list }) => list.map(({ centre, level, clock, widthMm, lengthMm, reason }) => ({
-  voxel: centre.voxel, text: `${[level, `${clockText(clock)} on a clock seen from the feet`].filter(Boolean).join(', ')}: ${formatValue(Math.round(widthMm))} × ${formatValue(Math.round(lengthMm))} mm, ${plainEnd(reason)}`,
-}));
+export const unclearPlaces = ({ unclearPlaces: list }) => list.map(({ centre, level, clock, widthMm, lengthMm, reason }) => {
+  const place = [level, `${clockText(clock)} on a clock seen from the feet`].filter(Boolean).join(', ');
+  return { voxel: centre.voxel, text: `${place}: ${formatValue(Math.round(widthMm))} × ${formatValue(Math.round(lengthMm))} mm, ${plainEnd(reason)}` };
+});
 
 /** Whether a part of the midline is wider than the reference, listed for review or not. */
 export const isMidlineWide = ({ midline: { aboveReference = [] } }) => aboveReference.length > 0;
@@ -162,11 +174,15 @@ export function heightAt({ contour, midline }, volume, voxel) {
   return contour.reduce((best, ring) => (Math.abs(ring.points[0][axis] - voxel[axis]) < Math.abs(best.points[0][axis] - voxel[axis]) ? ring : best)).zMm;
 }
 
-const changeRow = ({ measurement, unit, before, after, change, changePercent, uncertainty, beyondMeasurementError }) => ({
-  id: measurement, isMuted: beyondMeasurementError === false,
-  cells: [measurementText(measurement), `${formatValue(before)} ${unitText(unit)}`.trim(), `${formatValue(after)} ${unitText(unit)}`.trim(),
-    `${differenceWithError(change, unitText(unit), uncertainty ?? undefined)}${changePercent === null ? '' : ` (${formatPercent(changePercent)})`}${beyondMeasurementError === false ? `, ${WITHIN}` : ''}`],
-});
+const changeRow = ({ measurement, unit, before, after, change, changePercent, uncertainty, beyondMeasurementError }) => {
+  const isWithin = beyondMeasurementError === false;
+  const share = changePercent === null ? '' : ` (${formatPercent(changePercent)})`;
+  return {
+    id: measurement, isMuted: isWithin,
+    cells: [measurementText(measurement), `${formatValue(before)} ${unitText(unit)}`.trim(), `${formatValue(after)} ${unitText(unit)}`.trim(),
+      `${differenceWithError(change, unitText(unit), uncertainty ?? undefined)}${share}${withinText(isWithin)}`],
+  };
+};
 const ON_ONE_DATE = { onlyBefore: 'Listed on the earlier date only.', onlyAfter: 'Listed on the later date only.' };
 
 /** What changed between two dates: `{ midline, places }`, each place with a `title`, its `rows` and a `note`. */

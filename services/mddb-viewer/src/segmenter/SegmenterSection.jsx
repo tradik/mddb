@@ -25,9 +25,9 @@ function Job({ segmenter: { job, isCancelling, cancel, dismiss }, seriesList, re
   const running = isRunning(job);
   return (
     <div className="space-y-2 rounded-sm border border-line p-2">
-      <p role="status" className="flex items-center gap-2 text-sm">
+      <output className="flex items-center gap-2 text-sm">
         {running && <LoaderCircle {...icon} className="h-4 w-4 shrink-0 animate-spin text-mark motion-reduce:animate-none" />}{isCancelling ? 'Cancelling…' : `${jobText(job)}.`}
-      </p>
+      </output>
       <ul className="space-y-2">{job.series.map((item) => <JobSeries key={item.key} item={item} series={seriesList.find(({ key }) => key === item.key)} />)}</ul>
       {running && <p className="text-ink-soft">You can go on working or leave: the job runs on the server.</p>}
       {running && !readOnly && <button type="button" className={button} disabled={isCancelling} onClick={cancel}><X {...icon} /> Cancel the job</button>}

@@ -45,7 +45,10 @@ export default function ImagingPane({ viewer, side, plane, collection, mask, ver
       setView: (next) => viewer.setView(plane, next), window: picture?.info, setWindow: viewer.setWindow, toggleOnly: onToggleOnly, mark: onMark,
     };
   });
-  useEffect(() => attachPaneInput(frameRef.current, () => pane.current), []);
+  useEffect(() => {
+    frameRef.current.tabIndex = 0; // it takes the focus once its keys do something
+    return attachPaneInput(frameRef.current, () => pane.current);
+  }, []);
 
   const alone = viewer.only === plane;
   const name = viewer.sides.length > 1 ? `${label}, ${series.studyDate}` : label;
@@ -67,10 +70,10 @@ export default function ImagingPane({ viewer, side, plane, collection, mask, ver
           </button>
         )}
       </div>
-      <div className="h-0.5" role="status" aria-label={isCurrent ? undefined : 'Loading image'}>
-        {!isCurrent && <div className="h-full animate-pulse bg-accent motion-reduce:animate-none" />}
-      </div>
-      <div ref={frameRef} role="application" tabIndex={0} aria-label={`${name} image`} aria-describedby={helpId}
+      <output className="block h-0.5" aria-label={isCurrent ? undefined : 'Loading image'}>
+        {!isCurrent && <span className="block h-full animate-pulse bg-accent motion-reduce:animate-none" />}
+      </output>
+      <div ref={frameRef} role="application" aria-label={`${name} image`} aria-describedby={helpId}
         className={`relative min-h-0 flex-1 touch-none select-none overflow-hidden bg-black focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white ${CURSORS[viewer.tool]}`}>
         {picture && area && <ImagingPicture picture={picture} geometry={geometry} axes={volume.axes} plane={plane} count={count} area={area} view={view} voxel={voxel} points={points} />}
         <span id={helpId} className="sr-only">Arrow keys, Page Up and Page Down move through the positions. The Keys and mouse help lists every key.</span>

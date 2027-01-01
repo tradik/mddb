@@ -43,14 +43,8 @@ func (b *baseline) surroundings(rest []circle, z int) circle {
 		reach := int(aroundMm / (max(40, b.outer[z][at]) * 2 * math.Pi / rays))
 		values = values[:0]
 		for near := max(0, z-planes); near <= min(len(rest)-1, z+planes); near++ {
-			if !b.valid[near] {
-				continue
-			}
-			for off := -reach; off <= reach; off += every {
-				ray := (at + off + 2*rays) % rays
-				if v := rest[near][ray]; v > -hollow(ray) && v < bulge {
-					values = append(values, v)
-				}
+			if b.valid[near] {
+				values = appendRest(values, &rest[near], at, reach)
 			}
 		}
 		if len(values) > 0 {
@@ -64,6 +58,18 @@ func (b *baseline) surroundings(rest []circle, z int) circle {
 		out[ray] = out[low] + part*(out[(low+every)%rays]-out[low])
 	}
 	return out
+}
+
+// appendRest adds what is left within reach rays of a ray in one plane, without
+// hollows and bulges.
+func appendRest(values []float64, rest *circle, at, reach int) []float64 {
+	for off := -reach; off <= reach; off += every {
+		ray := (at + off + 2*rays) % rays
+		if v := rest[ray]; v > -hollow(ray) && v < bulge {
+			values = append(values, v)
+		}
+	}
+	return values
 }
 
 // flankMm is how far beside a bulge or a gap its own flanks may reach.

@@ -13,7 +13,7 @@ export default function Influences({ result }) {
   const chosen = hypotheses[index];
   return (
     <div className="space-y-3 text-sm">
-      <div role="group" aria-label="Explanation" className="flex flex-wrap gap-2 print:hidden">{hypotheses.map(({ id, name }, i) => <button key={id} type="button" aria-pressed={i === index} className={`${button} text-left`} onClick={() => setIndex(i)}>{name}</button>)}</div>
+      <fieldset aria-label="Explanation" className="flex min-w-0 flex-wrap gap-2 print:hidden">{hypotheses.map(({ id, name }, i) => <button key={id} type="button" aria-pressed={i === index} className={`${button} text-left`} onClick={() => setIndex(i)}>{name}</button>)}</fieldset>
       <p>{chosen.name}: {percentText(chosen.value)}, the line in the chart. Each bar shows where it goes while one input moves from its lowest to its highest value.</p>
       {rows.length === 0 && <p>No input moves this explanation.</p>}
       <ul className="space-y-2">

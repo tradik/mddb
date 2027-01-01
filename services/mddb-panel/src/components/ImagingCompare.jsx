@@ -23,7 +23,7 @@ function Result({ result, labels }) {
   const { summary, points } = result;
   return (
     <div className="mt-4 space-y-4">
-      <p role="status" className="text-sm font-medium text-fg">{summary.statement}</p>
+      <output className="block text-sm font-medium text-fg">{summary.statement}</output>
       <ul className="list-disc space-y-1 pl-5 text-sm text-fg-muted">
         {summary.caveats.map((caveat) => <li key={caveat}>{caveat}</li>)}
       </ul>
@@ -93,7 +93,7 @@ export default function ImagingCompare({ collection, seriesList, current }) {
             <p id={`${id}-change-hint`} className="mt-1 text-xs text-fg-subtle">Used while fewer than four other dates can be compared.</p>
           </div>
         </div>
-        {!countFits && <p role="status" className="text-sm text-warning-strong">Choose 2 to {MAX_SERIES} series.</p>}
+        {!countFits && <output className="block text-sm text-warning-strong">Choose 2 to {MAX_SERIES} series.</output>}
         <button type="submit" disabled={busy || !countFits || label === ''} className={primaryButton}>{busy ? 'Comparing…' : 'Compare'}</button>
       </form>
       <ImagingError error={error} />

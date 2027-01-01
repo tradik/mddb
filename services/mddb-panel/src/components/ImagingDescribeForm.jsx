@@ -56,7 +56,7 @@ export default function ImagingDescribeForm({ collection, series, slice, window,
         <p id={`${id}-focus-hint`} className={hintClass}>Sent to the model as typed. Do not enter names, numbers or dates of a patient.</p>
       </div>
       <button type="submit" disabled={busy || slice === undefined} className={primaryButton}>{busy ? 'Waiting for the model…' : 'Generate description'}</button>
-      <p role="status" className={hintClass}>{busy && 'This can take up to two minutes.'}</p>
+      <output className={`${hintClass} block`}>{busy && 'This can take up to two minutes.'}</output>
       <ImagingError error={error} />
       {error?.body?.reason === 'recognizable' && (
         <div className="space-y-2 rounded border border-warning-line bg-warning-soft p-2 text-sm text-warning-strong">

@@ -128,19 +128,26 @@ func chooseRange(ctx context.Context, dims Dims, reader SliceReader, opts Option
 			return valueRange{}, err
 		}
 		for _, seed := range seeds {
-			for row := max(0, seed.Row-1); row <= min(dims.Rows-1, seed.Row+1); row++ {
-				for column := max(0, seed.Column-1); column <= min(dims.Columns-1, seed.Column+1); column++ {
-					value := raw[row*dims.Columns+column]
-					if opts.Padding == nil || value != *opts.Padding {
-						sum += int64(value)
-						count++
-					}
-				}
-			}
+			s, n := sumAround(raw, dims, seed, opts.Padding)
+			sum, count = sum+s, count+n
 		}
 	}
 	if count == 0 {
 		return valueRange{}, fmt.Errorf("%w: only padding around the seeds", ErrSeedOutOfRange)
 	}
 	return around(float64(sum)/float64(count), opts.Tolerance), nil
+}
+
+// sumAround adds up the values of a slice at a seed and next to it, without padding.
+func sumAround(raw []int16, dims Dims, seed Voxel, padding *int16) (sum, count int64) {
+	for row := max(0, seed.Row-1); row <= min(dims.Rows-1, seed.Row+1); row++ {
+		for column := max(0, seed.Column-1); column <= min(dims.Columns-1, seed.Column+1); column++ {
+			value := raw[row*dims.Columns+column]
+			if padding == nil || value != *padding {
+				sum += int64(value)
+				count++
+			}
+		}
+	}
+	return sum, count
 }

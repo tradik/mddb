@@ -1,6 +1,6 @@
 /** The build of the trunk as numbers with their errors, sentences and the points of its chart. */
 import { formatDifference, formatPercent, formatValue } from '@panel/lib/dicom-format';
-import { WITHIN, differenceWithError } from './measurement-error';
+import { differenceWithError, withinText } from './measurement-error';
 import { amountText, rangeOf, sourcesOf, unitOf } from './measured-value';
 import { measurementText } from './systems';
 
@@ -52,12 +52,21 @@ export const statedFacts = ({ stated: { weightKg, heightM } = {} }) => [['Weight
 
 export const statedTexts = (body) => statedFacts(body).map(([name, value]) => `${name}, stated with the scan and not measured: ${value}.`);
 
+/** A difference with its error and its share, and whether it lies within the error. */
+function differenceText({ unit, change, uncertainty, percent }, isWithin) {
+  const share = percent === null ? '' : ` (${formatPercent(percent)})`;
+  return `${differenceWithError(change, unit, rangeOf({ value: change, uncertainty }))}${share}${withinText(isWithin)}`;
+}
+
 /** The changes at the level or over the range: `{ name, before, after, change, isWithin, note }`. */
-export const bodyChanges = (list) => list.map(({ measure, unit, before, after, change, uncertainty, percent, beyondMeasurementError, notJudged }) => ({
-  name: measurementText(measure), before: amountText(before, unit), after: amountText(after, unit), isWithin: !notJudged && !beyondMeasurementError,
-  change: `${differenceWithError(change, unit, rangeOf({ value: change, uncertainty }))}${percent === null ? '' : ` (${formatPercent(percent)})`}${notJudged || beyondMeasurementError ? '' : `, ${WITHIN}`}`,
-  note: notJudged ? `Not judged: ${notJudged}.` : '',
-}));
+export const bodyChanges = (list) => list.map((item) => {
+  const { measure, unit, before, after, beyondMeasurementError, notJudged } = item;
+  const isWithin = !notJudged && !beyondMeasurementError;
+  return {
+    name: measurementText(measure), before: amountText(before, unit), after: amountText(after, unit), isWithin, change: differenceText(item, isWithin),
+    note: notJudged ? `Not judged: ${notJudged}.` : '',
+  };
+});
 
 const MATCHED = { vertebrae: 'the same vertebrae', levelRule: 'the same rule for the level only' };
 export const bodyMatchText = ({ matchedBy }) => `Both dates are compared at the same height, by ${MATCHED[matchedBy] ?? matchedBy}.`;

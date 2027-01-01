@@ -14,15 +14,16 @@ import { vesselReview } from './vessels';
 import { wallReview } from './wall';
 
 const PERCENT = 100;
-const SHARES = ['calciumShare', 'endplateUnclear'];
+const SHARES = new Set(['calciumShare', 'endplateUnclear']);
 const zoneText = { ascendingOrArch: 'ascending aorta or arch', thoracic: 'thoracic part', abdominalAboveRenal: 'abdominal part above the renal arteries', abdominalBelowRenal: 'abdominal part below the renal arteries', abdominal: 'abdominal part' };
 
 /** The part of the aorta in words, empty where it is not known. */
 export const zoneName = (zone) => zoneText[zone] ?? '';
 
-const valueText = ({ measurement, unit, value }, uncertainty) => (SHARES.includes(measurement)
-  ? amountWithError(formatValue(Math.round(value * PERCENT)), value, '%', uncertainty, { scale: PERCENT })
-  : amountWithError(formatValue(value), value, unit === 'ratio' ? '' : unit, uncertainty));
+function valueText({ measurement, unit, value }, uncertainty) {
+  if (SHARES.has(measurement)) return amountWithError(formatValue(Math.round(value * PERCENT)), value, '%', uncertainty, { scale: PERCENT });
+  return amountWithError(formatValue(value), value, unit === 'ratio' ? '' : unit, uncertainty);
+}
 
 /** From when on the server marks a level: a share of the levels beside it, or a fixed limit. */
 function spineRule({ measurement, unit, comparison, threshold }) {

@@ -56,10 +56,9 @@ func (a *analysis) judge(c candidate, barriers []float32) {
 	s, o := a.sheet, &a.opts
 	layerHu := a.tones.at(layerPart)
 	hole := s.sized(c.open)
-	wide := hole.width >= o.MinOpeningMm && hole.length >= o.MinOpeningMm
 	ring := s.aroundRing(c.all, ringFrom, ringTo)
 	thick := s.thicknessAround(ring, layerHu)
-	through := wide && s.reachesCavity(hole, thick, layerHu)
+	through := a.wideEnough(hole) && s.reachesCavity(hole, thick, layerHu)
 	var starts []int32
 	if through {
 		starts = c.open
@@ -70,12 +69,11 @@ func (a *analysis) judge(c candidate, barriers []float32) {
 	gas := shape.gasMl >= leastGasMl
 	byGas := !through && gas && !atNavel
 	if byGas {
-		passing := s.passing(c.all, thick, layerHu)
-		hole = s.sized(passing)
-		through = hole.width >= o.MinOpeningMm && hole.length >= o.MinOpeningMm
+		hole = s.sized(s.passing(c.all, thick, layerHu))
+		through = a.wideEnough(hole)
 	}
 	if !through {
-		if shape.ml >= unclearSoftMl && shape.height >= o.MinProtrusionMm && !atNavel {
+		if !atNavel && shape.ml >= unclearSoftMl && shape.height >= o.MinProtrusionMm {
 			a.unclear(s.sized(c.all), unclearSoft)
 		}
 		return
@@ -90,12 +88,24 @@ func (a *analysis) judge(c candidate, barriers []float32) {
 		a.unclear(s.sized(c.all), unclearSoft)
 		return
 	}
-	if !atNavel && a.navel.found && p.covers(a.navel.x, a.navel.z) {
-		// The rim of the protrusion was taken for the umbilicus.
+	if !atNavel {
+		a.dropNavelUnder(p)
+	}
+	a.suggest(found{p: p, shape: shape, hole: hole, ring: ring, barriers: barriers, atNavel: atNavel, gas: gas, byGas: byGas})
+}
+
+// wideEnough reports whether an opening reaches the least size in both directions.
+func (a *analysis) wideEnough(hole opening) bool {
+	return hole.width >= a.opts.MinOpeningMm && hole.length >= a.opts.MinOpeningMm
+}
+
+// dropNavelUnder takes the umbilicus back when a protrusion covers it: its rim was
+// taken for the umbilicus.
+func (a *analysis) dropNavelUnder(p *protrusion) {
+	if a.navel.found && p.covers(a.navel.x, a.navel.z) {
 		a.sheet.hollow = nil
 		a.navel.found, a.wall.Umbilicus, a.wall.UmbilicusReason = false, nil, reasonNoNavel
 	}
-	a.suggest(found{p: p, shape: shape, hole: hole, ring: ring, barriers: barriers, atNavel: atNavel, gas: gas, byGas: byGas})
 }
 
 // membraneHu is the value from which fat has a border, out of reach of the noise
@@ -162,11 +172,11 @@ func (a *analysis) suggest(f found) {
 	place.Location, place.Side = a.location(x, z, f.atNavel)
 	place.Mask, place.Box = f.p.mask(f.shape)
 	place.Reasons = a.reasons(f)
-	around, fat, clear := a.surroundings(f)
+	around, fat, complete := a.surroundings(f)
 	place.Checks = []Check{
 		{"layerSeenAround", around >= 0.85}, {"borderSeen", f.p.bounded}, {"gasBeyondLayer", f.gas},
 		{"fatOverLayer", fat >= skinDeep+2*thinMm}, {"openingStable", spread <= 0.4},
-		{"thinSlices", a.sliceMm <= thinSliceMm}, {"fieldComplete", clear},
+		{"thinSlices", a.sliceMm <= thinSliceMm}, {"fieldComplete", complete},
 	}
 	place.Confidence = confidenceOf(place.Checks)
 	a.wall.PlacesToReview = append(a.wall.PlacesToReview, place)

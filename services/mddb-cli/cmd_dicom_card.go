@@ -48,39 +48,47 @@ func printDicomCard(a map[string]any) {
 		}
 	}
 	for _, item := range asList(a["studies"]) {
-		study := asMap(item)
-		printCardEntry("", study)
-		for _, o := range asList(study["organs"]) {
-			organ := asMap(o)
-			line := "  organ " + printable(asString(organ["organ"])) + "\t" + printable(asString(organ["state"]))
-			if ml, ok := organ["volumeMl"].(float64); ok {
-				line += "\t" + dicomVolume(1000*ml)
-			}
-			fmt.Println(line)
-		}
-		for _, f := range asList(study["findings"]) {
-			finding := asMap(f)
-			fmt.Println("  " + dicomColumns(asString(finding["ref"])+" "+asString(finding["kind"])+" "+asString(finding["organ"])) + "\t" + dicomFindingAt(finding))
-		}
-		printCardEntries("  ", study["notes"])
+		printCardStudy(asMap(item))
 	}
 	printCardEntries("", a["events"])
 	for _, item := range asList(a["results"]) {
-		group := asMap(item)
-		fmt.Println(printable(asString(group["examination"])))
-		printCardEntries("  ", group["entries"])
-		for _, s := range asList(group["series"]) {
-			series := asMap(s)
-			line := "  over time\t" + dicomColumns(asString(series["name"]), asString(series["unit"]))
-			for _, p := range asList(series["points"]) {
-				point := asMap(p)
-				line += "\t" + dicomHistoryDay(point) + " " + dicomNumber(point["value"])
-			}
-			fmt.Println(line)
-		}
+		printCardResults(asMap(item))
 	}
 	for _, list := range []string{"notes", "decisions", "conclusions", "explanations", "calculations"} {
 		printCardEntries("", a[list])
+	}
+}
+
+// printCardStudy prints a study with its organs, its findings and the notes about it.
+func printCardStudy(study map[string]any) {
+	printCardEntry("", study)
+	for _, o := range asList(study["organs"]) {
+		organ := asMap(o)
+		line := "  organ " + printable(asString(organ["organ"])) + "\t" + printable(asString(organ["state"]))
+		if ml, ok := organ["volumeMl"].(float64); ok {
+			line += "\t" + dicomVolume(1000*ml)
+		}
+		fmt.Println(line)
+	}
+	for _, f := range asList(study["findings"]) {
+		finding := asMap(f)
+		fmt.Println("  " + dicomColumns(asString(finding["ref"])+" "+asString(finding["kind"])+" "+asString(finding["organ"])) + "\t" + dicomFindingAt(finding))
+	}
+	printCardEntries("  ", study["notes"])
+}
+
+// printCardResults prints the results of one examination and its values over time.
+func printCardResults(group map[string]any) {
+	fmt.Println(printable(asString(group["examination"])))
+	printCardEntries("  ", group["entries"])
+	for _, s := range asList(group["series"]) {
+		series := asMap(s)
+		line := "  over time\t" + dicomColumns(asString(series["name"]), asString(series["unit"]))
+		for _, p := range asList(series["points"]) {
+			point := asMap(p)
+			line += "\t" + dicomHistoryDay(point) + " " + dicomNumber(point["value"])
+		}
+		fmt.Println(line)
 	}
 }
 

@@ -15,7 +15,11 @@ type dicomSegmenterJobRequest struct {
 
 func (q *dicomSegmenterJobRequest) collectionName() string { return q.Collection }
 func (*dicomSegmenterJobRequest) action() string           { return "segmenter.job" }
-func (*dicomSegmenterJobRequest) takesPlaceItself()        {}
+
+// takesPlaceItself: asking about a job reads no series.
+func (*dicomSegmenterJobRequest) takesPlaceItself() {
+	// A marker: having the method is what dicomSlot asks for.
+}
 
 func (q *dicomSegmenterJobRequest) validate() error {
 	if q.Collection == "" || q.ID == "" {

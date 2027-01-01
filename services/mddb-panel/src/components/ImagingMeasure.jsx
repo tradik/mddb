@@ -35,7 +35,8 @@ export default function ImagingMeasure({ collection, series }) {
         <button type="submit" disabled={busy} className={primaryButton}>{busy ? 'Measuring…' : 'Measure'}</button>
       </form>
       <ImagingError error={error} />
-      <div role="status">{data && <ImagingMeasurement result={data} />}</div>
+      {/* Not an <output>: that element cannot hold tables. */}
+      <div aria-live="polite" aria-atomic="true">{data && <ImagingMeasurement result={data} />}</div>
     </section>
   );
 }

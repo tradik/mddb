@@ -18,7 +18,9 @@ export function registrationText(registration) {
   const { status, meanMm, p95Mm, rotationDegrees } = registration;
   if (status === 'identity') return 'the frame of the others';
   const fit = meanMm === undefined ? '' : `outlines ${mm(meanMm)} apart on average, 95 % within ${mm(p95Mm)}, turned by ${formatValue(Math.round(rotationDegrees * 10) / 10)}°`;
-  return isDoubtful(registration) ? `the fit is not reliable${fit && `: ${fit}`}` : fit;
+  if (!isDoubtful(registration)) return fit;
+  const detail = fit && `: ${fit}`;
+  return `the fit is not reliable${detail}`;
 }
 
 /** Whether a date lies only roughly on the others. */
@@ -35,7 +37,10 @@ const REASONS = {
 const levelText = ({ matchedBy }) => `by the spine${matchedBy === 'labels' ? '' : ', whose levels were matched by their shape'}`;
 const WAYS = {
   spine: (placement) => `placed ${levelText(placement)}`,
-  organ: ({ guide, registration: { meanMm } }) => `placed by the ${guide.toLowerCase()}${meanMm === undefined ? '' : ` (fit ${mm(meanMm)})`}`,
+  organ: ({ guide, registration: { meanMm } }) => {
+    const fit = meanMm === undefined ? '' : ` (fit ${mm(meanMm)})`;
+    return `placed by the ${guide.toLowerCase()}${fit}`;
+  },
   middle: ({ guide }) => `placed by the middle of the ${guide.toLowerCase()}`,
   scan: () => 'placed by the position in the scan only',
 };
@@ -48,7 +53,8 @@ export function placementText(placement, label) {
   if (registration?.status === 'identity') return null;
   if (by === 'outline') return `Registered: ${registrationText(registration)}.`;
   const way = `${WAYS[by](placement)}, not turned.`;
-  return `${why ? `${reason}. ` : ''}P${way.slice(1)}`;
+  const before = why ? `${reason}. ` : '';
+  return `${before}P${way.slice(1)}`;
 }
 
 /** The same in a few words, for the corner of an image that is not approximate. */

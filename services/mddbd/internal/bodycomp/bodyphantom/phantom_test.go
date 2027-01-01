@@ -76,7 +76,7 @@ func TestLevels(t *testing.T) {
 }
 
 func TestCountdown(t *testing.T) {
-	c := &Countdown{Context: t.Context()}
+	c := &Countdown{}
 	c.Left.Store(1)
 	if c.Err() != nil || c.Err() == nil {
 		t.Error("the context ends at the wrong look")

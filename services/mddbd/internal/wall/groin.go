@@ -86,22 +86,9 @@ func (b *baseline) groins(ctx context.Context, bone *pelvis, t tones, voxel floa
 // a thin border encloses belongs to them, so a protrusion of fat counts.
 func (b *baseline) groove(z int, bone *pelvis, t tones) [2]*grooveSide {
 	g := b.Layer()
-	body, values := b.Grid.Layer(b.Body, z), b.LayerOf(z)
-	set, room := make([]bool, len(body)), make([]bool, len(body))
-	front := (bone.heads[0][1] + bone.heads[1][1]) / 2
-	for i, d := range g.Distances(body, true) {
-		x, y := b.Cell(i)
-		dx, dy := x-b.centre[z][0], y-b.centre[z][1]
-		ray := (int(math.Round(math.Atan2(dx, -dy)/(2*math.Pi)*rays)) + rays) % rays
-		aside := math.Abs(x - bone.middle)
-		room[i] = body[i] && d > skinDeep*skinDeep && y < front && aside >= grooveFrom && aside <= grooveTo &&
-			math.Hypot(dx, dy) > b.outer[z][ray]+grooveOff
-		v := float64(values[i])
-		set[i] = room[i] && (v >= t.at(layerPart) || v < gasHu)
-	}
+	set := b.grooveSet(z, bone, t)
 	g.FillHoles(set)
 	set = trunk.Open(&g, set, strandBesideMm)
-	out := [2]*grooveSide{{}, {}}
 	inner := g.Distances(set, true)
 	parts := [2][][]int32{}
 	for _, part := range g.Components(set, 1) {
@@ -112,27 +99,53 @@ func (b *baseline) groove(z int, bone *pelvis, t tones) [2]*grooveSide {
 		}
 		parts[side] = append(parts[side], part)
 	}
-	cell := g.Size[0] * g.Size[1]
-	for side, s := range out {
-		largest, radius := 0.0, 0.0
-		for _, part := range parts[side] {
-			largest = max(largest, float64(len(part))*cell/100)
-			s.surfaceMl += math.Sqrt(4*math.Pi*float64(len(part))*cell) * b.Grid.Size[2] / 1000
-			for _, i := range part {
-				radius = max(radius, math.Sqrt(float64(inner[i])))
-				s.cells = append(s.cells, z*len(body)+int(i))
-				ml := b.Grid.CellVolume() / 1000
-				s.ml += ml
-				if values[i] < gasHu {
-					s.gasMl += ml
-				}
-				x, y := b.Cell(int(i))
-				s.centre[0], s.centre[1], s.centre[2] = s.centre[0]+x*ml, s.centre[1]+y*ml, s.centre[2]+b.Height(z)*ml
-			}
-		}
-		s.area, s.radius = []float64{largest}, []float64{radius}
+	return [2]*grooveSide{b.grooveParts(z, parts[0], inner), b.grooveParts(z, parts[1], inner)}
+}
+
+// grooveSet are the cells of one plane with soft tissue or gas in the region in
+// front of the pubic bones and beyond the muscles.
+func (b *baseline) grooveSet(z int, bone *pelvis, t tones) []bool {
+	g := b.Layer()
+	body, values := b.Grid.Layer(b.Body, z), b.LayerOf(z)
+	set := make([]bool, len(body))
+	front := (bone.heads[0][1] + bone.heads[1][1]) / 2
+	for i, d := range g.Distances(body, true) {
+		x, y := b.Cell(i)
+		dx, dy := x-b.centre[z][0], y-b.centre[z][1]
+		ray := (int(math.Round(math.Atan2(dx, -dy)/(2*math.Pi)*rays)) + rays) % rays
+		aside := math.Abs(x - bone.middle)
+		room := body[i] && d > skinDeep*skinDeep && y < front && aside >= grooveFrom && aside <= grooveTo &&
+			math.Hypot(dx, dy) > b.outer[z][ray]+grooveOff
+		v := float64(values[i])
+		set[i] = room && (v >= t.at(layerPart) || v < gasHu)
 	}
-	return out
+	return set
+}
+
+// grooveParts adds up the structures on one side of a plane. inner are the
+// squared distances of their cells from the border.
+func (b *baseline) grooveParts(z int, parts [][]int32, inner []float32) *grooveSide {
+	g, values := b.Layer(), b.LayerOf(z)
+	cell := g.Size[0] * g.Size[1]
+	s := &grooveSide{}
+	largest, radius := 0.0, 0.0
+	for _, part := range parts {
+		largest = max(largest, float64(len(part))*cell/100)
+		s.surfaceMl += math.Sqrt(4*math.Pi*float64(len(part))*cell) * b.Grid.Size[2] / 1000
+		for _, i := range part {
+			radius = max(radius, math.Sqrt(float64(inner[i])))
+			s.cells = append(s.cells, z*len(inner)+int(i))
+			ml := b.Grid.CellVolume() / 1000
+			s.ml += ml
+			if values[i] < gasHu {
+				s.gasMl += ml
+			}
+			x, y := b.Cell(int(i))
+			s.centre[0], s.centre[1], s.centre[2] = s.centre[0]+x*ml, s.centre[1]+y*ml, s.centre[2]+b.Height(z)*ml
+		}
+	}
+	s.area, s.radius = []float64{largest}, []float64{radius}
+	return s
 }
 
 func (s *grooveSide) add(o *grooveSide) {

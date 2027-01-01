@@ -31,9 +31,10 @@ const parentOf = ({ key, focus }) => (focus ? slug(plainTail(tailOf(focus.parent
 
 /** The voxel a person clicked for a focus, or null for one the server placed. */
 export function clickedAt({ key }) {
-  const [, , ...place] = KEY.exec(key) ?? [];
-  const [slice, row, column] = place.map(Number);
-  return column === undefined ? null : { slice, row, column };
+  const match = KEY.exec(key);
+  if (!match) return null;
+  const [slice, row, column] = match.slice(2).map(Number);
+  return { slice, row, column };
 }
 
 /** The organ a stored focus lies in, in words, whatever the focus itself is called. */
@@ -80,7 +81,8 @@ export function storeFocus({ collection, series, organ, label, centre, stored },
 export async function growFocus({ collection, series, volume, organ, label, voxel }, { signal } = {}) {
   const asPart = ({ slice, row, column }) => ({ slices: slice, box: { rows: row, columns: column } });
   const { statistics } = await mddbClient.measureDicom({ collection, key: series.key, ...asPart(boxAround([voxel], PROBE_MM, volume)) }, { signal });
-  if (!(statistics?.max >= DENSE_HU)) throw new Error(`There is nothing dense here. A dense focus has ${DENSE_HU} HU or more: zoom in and click the middle of it.`);
+  const isDense = statistics?.max >= DENSE_HU;
+  if (!isDense) throw new Error(`There is nothing dense here. A dense focus has ${DENSE_HU} HU or more: zoom in and click the middle of it.`);
   return mddbClient.segmentDicom({
     collection, key: series.key, label, name: nameOf(organ.label, voxel), seeds: [voxel], huMin: limitOf(organ, statistics.max), huMax: MAX_HU, openingRadius: 0, ...asPart(boxAround([voxel], REACH_MM, volume)),
   }, { signal });

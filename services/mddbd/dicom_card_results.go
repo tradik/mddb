@@ -38,17 +38,9 @@ func (h *dicomPatientHistory) results() []dicomCardResults {
 		}) {
 			group.Entries = append(group.Entries, h.cardEvent(e))
 			for _, item := range e.Event.items(examination) {
-				if item.Value == nil {
-					continue
+				if item.Value != nil {
+					group.addPoint(at, &e, &item)
 				}
-				i, known := at[item.series]
-				if !known {
-					i, at[item.series] = len(group.Series), len(group.Series)
-					group.Series = append(group.Series, dicomCardSeries{Name: item.Name, Unit: item.Unit})
-				}
-				group.Series[i].Points = append(group.Series[i].Points, dicomCardPoint{
-					e.Ref, e.Date, e.DatePrecision, e.DaysFromFirst, *item.Value, item.Low, item.High, item.Flag,
-				})
 			}
 		}
 		if len(group.Entries) > 0 {
@@ -56,6 +48,19 @@ func (h *dicomPatientHistory) results() []dicomCardResults {
 		}
 	}
 	return out
+}
+
+// addPoint adds a value of the entry e to its series. at is the place in Series by
+// dicomResultItem.series.
+func (r *dicomCardResults) addPoint(at map[string]int, e *dicomHistoryEntry, item *dicomResultItem) {
+	i, known := at[item.series]
+	if !known {
+		i, at[item.series] = len(r.Series), len(r.Series)
+		r.Series = append(r.Series, dicomCardSeries{Name: item.Name, Unit: item.Unit})
+	}
+	r.Series[i].Points = append(r.Series[i].Points, dicomCardPoint{
+		e.Ref, e.Date, e.DatePrecision, e.DaysFromFirst, *item.Value, item.Low, item.High, item.Flag,
+	})
 }
 
 // items are those of a result; a laboratory value is one of its own.

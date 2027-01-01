@@ -64,7 +64,8 @@ const FACTORS = [
 ];
 const EXPLANATIONS = [{ id: 'residualFragment', name: 'A fragment left by the treatment', prior: 'priorResidual' }, { id: 'newStone', name: 'A new stone', prior: 'priorCleared' }];
 const withShares = (...shares) => EXPLANATIONS.map((item, i) => ({ ...item, ...shares[i] }));
-const curve = (id, value = 0.5) => ({ factor: id, points: [0, 1].map((at) => ({ at, hypotheses: [{ value, low: 0.2, high: 0.8 }, { value: value === null ? null : 1 - value, low: 0.2, high: 0.8 }] })) });
+/** The result over the input `id`, with the same value of each explanation at both ends. */
+const curve = (id, values) => ({ factor: id, points: [0, 1].map((at) => ({ at, hypotheses: values.map((value) => ({ value, low: 0.2, high: 0.8 })) })) });
 
 const evidence = {
   dates: [{ studyDate: '2025-01-10', state: 'detected' }, { studyDate: '2025-07-09', state: 'notAssessable', reason: 'contrast medium' }],
@@ -80,7 +81,7 @@ const answerOf = (result, patch) => ({
 });
 
 /** Inputs are missing: only ranges. */
-export const needsInput = answerOf({ status: 'needsInput', missing: ['priorResidual', 'priorCleared', 'stays'], hypotheses: withShares({ value: null, low: 0, high: 0.9 }, { value: null, low: 0.1, high: 1 }), functions: [curve('stays', null)] });
+export const needsInput = answerOf({ status: 'needsInput', missing: ['priorResidual', 'priorCleared', 'stays'], hypotheses: withShares({ value: null, low: 0, high: 0.9 }, { value: null, low: 0.1, high: 1 }), functions: [curve('stays', [null, null])] });
 
 /** Everything is known. */
 export const calculated = (patch = {}) => answerOf({
@@ -89,7 +90,7 @@ export const calculated = (patch = {}) => answerOf({
     { factor: 'recurrence', name: 'A new stone forms', class: 'published', low: 0.05, high: 0.2, atLow: [0.4, 0.6], atHigh: [0.2, 0.8] }, { factor: 'priorResidual', name: PRIORS[0], class: 'assumed', low: 0.2, high: 0.6, atLow: [0.1, 0.5], atHigh: [0.5, 0.9] },
     { factor: 'position', name: 'It is found again', class: 'measured', low: 1, high: 1, atLow: [0.3, 0.7], atHigh: [0.3, 0.7] },
   ],
-  functions: [curve('stays'), curve('other')],
+  functions: [curve('stays', [0.5, 0.5]), curve('other', [0.5, 0.5])],
 }, { settings: { factors: { priorResidual: { value: 0.4, low: 0.2, high: 0.6 }, priorCleared: { value: 0.6 }, stays: { value: 0.8 }, recurrence: { value: 0.1 } } }, ...patch });
 
 export const notApplicable = answerOf({ status: 'notApplicable', reasons: ['No treatment lies between the scans.'] }, { evidence: { ...evidence, events: [], displacementMm: undefined, notes: [] } });

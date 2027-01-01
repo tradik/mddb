@@ -2,7 +2,7 @@
 // The patient card: from the list and from the station, with the events a clinician enters.
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
-import { apiFailure, openList, openStation, press, settle, stubStation, type, withFeatures } from '../../test/station-env';
+import { apiFailure, expectFocusBack, openList, openStation, press, settle, stubStation, type, withFeatures } from '../../test/station-env';
 import { EVENTS, SHOCK_WAVE, SYMPTOM, calculated, historyOf, storedCalculation } from '../../test/history-env';
 import { reviewOf } from '../../test/review-env';
 
@@ -97,6 +97,11 @@ describe('what is on the page', () => {
     expect(print).toHaveBeenCalled();
     await act(async () => fireEvent(screen.getByRole('dialog', { name: /^Patient card of/ }), new Event('cancel', { cancelable: true })));
     expect(screen.queryByRole('dialog', { name: /^Patient card of/ })).toBeNull();
+  });
+
+  test('Escape gives the focus back to the button that opened it', async () => {
+    await openStation({ answers: answersOf() });
+    await expectFocusBack('Patient card', /^Patient card of/);
   });
 
   test('a history that does not load can be asked for again', async () => {

@@ -8,6 +8,21 @@ import (
 // the head to the feet.
 const stepMm = 2
 
+// boneSums puts into sums, for every corner of a cell of a cross-section, how many
+// cells of bone lie before it in both directions.
+func (s *survey) boneSums(sums []float32, z int) {
+	nx, ny := s.n[0], s.n[1]
+	for y := range ny {
+		var line float32
+		for x := range nx {
+			if float64(s.values[s.index(x, y, z)]) >= s.bone {
+				line++
+			}
+			sums[(y+1)*(nx+1)+x+1] = sums[y*(nx+1)+x+1] + line
+		}
+	}
+}
+
 // boxPath follows the place with the most bone through the cross-sections. No
 // other structure of the trunk has as much bone near one line.
 func (s *survey) boxPath() []Vec {
@@ -17,15 +32,7 @@ func (s *survey) boxPath() []Vec {
 	scores := make([][]float32, s.n[2])
 	sums := make([]float32, (nx+1)*(ny+1))
 	for z := range scores {
-		for y := range ny {
-			var line float32
-			for x := range nx {
-				if float64(s.values[s.index(x, y, z)]) >= s.bone {
-					line++
-				}
-				sums[(y+1)*(nx+1)+x+1] = sums[y*(nx+1)+x+1] + line
-			}
-		}
+		s.boneSums(sums, z)
 		layer := make([]float32, nx*ny)
 		for y := range ny {
 			for x := range nx {
@@ -71,18 +78,23 @@ func canalScore(p *patch, x, y, soft, bone float64) float32 {
 		if i == canalRays/4 && hits == 0 {
 			return 0 // nothing in four directions at right angles: most places
 		}
-		ray := i%4*canalRays/4 + i/4
-		dx, dy := direction(ray * rays / canalRays)
-		for r := 1.0; r <= canalMax; r++ {
-			if p.at(x+r*dx, y+r*dy) >= bone {
-				if r >= canalMin {
-					hits++
-				}
-				break
-			}
+		if p.canalWall(x, y, i%4*canalRays/4+i/4, bone) {
+			hits++
 		}
 	}
 	return float32(hits) / canalRays
+}
+
+// canalWall reports whether the first bone in a direction from a place lies where
+// the wall of a canal does.
+func (p *patch) canalWall(x, y float64, ray int, bone float64) bool {
+	dx, dy := direction(ray * rays / canalRays)
+	for r := 1.0; r <= canalMax; r++ {
+		if p.at(x+r*dx, y+r*dy) >= bone {
+			return r >= canalMin
+		}
+	}
+	return false
 }
 
 // canal is the middle of the spinal canal in the cross-sections that show it,

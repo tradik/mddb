@@ -15,13 +15,13 @@ function BesideControls({ viewer, plane }) {
   const LockIcon = locked ? Lock : LockOpen;
   return (
     <>
-      <div role="group" aria-label="Plane of both series" className="flex gap-1">
+      <fieldset aria-label="Plane of both series" className="flex min-w-0 gap-1">
         {Object.entries(PLANES).map(([id, { label }]) => (
           <button key={id} type="button" aria-pressed={plane === id} onClick={() => viewer.setOnly(id)} className={button}>{label}</button>
         ))}
-      </div>
+      </fieldset>
       <button type="button" aria-pressed={locked} onClick={() => viewer.setLocked(!locked)} className={button}><LockIcon {...icon} /> Move together</button>
-      <p role="status" className="max-w-md text-xs text-fg-muted">{locked ? SYNC_RULES[rule] : 'Each series moves on its own.'}</p>
+      <output className="block max-w-md text-xs text-fg-muted">{locked ? SYNC_RULES[rule] : 'Each series moves on its own.'}</output>
     </>
   );
 }
@@ -30,7 +30,7 @@ function BesideControls({ viewer, plane }) {
 export default function ImagingViewerToolbar({ viewer, plane }) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-3 py-1.5">
-      <div role="group" aria-label="Image tools" className="flex flex-wrap items-center gap-1">
+      <fieldset aria-label="Image tools" className="flex min-w-0 flex-wrap items-center gap-1">
         {TOOLS.map(({ id, label }) => {
           const Icon = ICONS[id];
           return (
@@ -39,7 +39,7 @@ export default function ImagingViewerToolbar({ viewer, plane }) {
         })}
         <button type="button" onClick={viewer.reset} className={button} title="Puts zoom, picture position and window back"><RotateCcw {...icon} /> Reset</button>
         <ImagingViewerHelp />
-      </div>
+      </fieldset>
       {viewer.sides.length > 1 && <BesideControls viewer={viewer} plane={plane} />}
     </div>
   );

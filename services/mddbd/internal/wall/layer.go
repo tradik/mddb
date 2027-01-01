@@ -29,32 +29,39 @@ func (s *sheet) findEdge(ctx context.Context, t tones) error {
 	}); err != nil {
 		return err
 	}
+	return s.parallel(ctx, nz, func(z int) { s.edgeRow(z, own, found) })
+}
+
+// edgeRow places the edge in one row from the crossings found around each place.
+func (s *sheet) edgeRow(z int, own []float64, found []bool) {
+	var near []float64
+	for x := range across {
+		near = s.edgesAround(near[:0], x, z, own, found)
+		if len(near) == 0 {
+			continue
+		}
+		slices.Sort(near)
+		i, middle := s.at(x, z), near[len(near)/2]
+		s.edge[i] = middle
+		if found[i] && own[i] > middle-edgeOff && own[i] < middle+edgeOff {
+			s.edge[i], s.seen[i] = own[i], true
+		}
+	}
+	row := s.at(0, z)
+	drawnBetween(s.edge[row:row+across], s.seen[row:row+across], false)
+}
+
+// edgesAround adds the crossings found in the surroundings of a place.
+func (s *sheet) edgesAround(near []float64, x, z int, own []float64, found []bool) []float64 {
 	rows := int(edgeAlong / s.grid.Size[2])
-	return s.parallel(ctx, nz, func(z int) {
-		var near []float64
-		for x := range across {
-			near = near[:0]
-			for row := max(0, z-rows); row <= min(nz-1, z+rows); row += 2 {
-				for col := max(0, x-edgeAcross); col <= min(across-1, x+edgeAcross); col += 4 {
-					if i := s.at(col, row); found[i] {
-						near = append(near, own[i])
-					}
-				}
-			}
-			i := s.at(x, z)
-			if len(near) == 0 {
-				continue
-			}
-			slices.Sort(near)
-			middle := near[len(near)/2]
-			s.edge[i] = middle
-			if found[i] && own[i] > middle-edgeOff && own[i] < middle+edgeOff {
-				s.edge[i], s.seen[i] = own[i], true
+	for row := max(0, z-rows); row <= min(s.grid.NZ-1, z+rows); row += 2 {
+		for col := max(0, x-edgeAcross); col <= min(across-1, x+edgeAcross); col += 4 {
+			if i := s.at(col, row); found[i] {
+				near = append(near, own[i])
 			}
 		}
-		row := s.at(0, z)
-		drawnBetween(s.edge[row:row+across], s.seen[row:row+across], false)
-	})
+	}
+	return near
 }
 
 // crossing is where the value rises to that of muscle, coming from the outside,

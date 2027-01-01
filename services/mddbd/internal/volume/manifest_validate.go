@@ -100,8 +100,7 @@ func (g Geometry) check() error {
 		return invalid("origin is not finite")
 	}
 	for _, direction := range []Vector{g.RowDirection, g.ColDirection} {
-		// The negated form also refuses NaN.
-		if !(math.Abs(dot(direction, direction)-1) <= directionAccuracy) {
+		if !isNear(dot(direction, direction), 1, directionAccuracy) {
 			return invalid("a direction does not have length 1")
 		}
 	}
@@ -196,7 +195,7 @@ func (h Histogram) check() error {
 		return invalid("histogram range is not finite or binWidth is not positive")
 	}
 	high := h.Low + h.BinWidth*float64(len(h.Counts))
-	if !(math.Abs(high-h.High) <= sumAccuracy*(1+math.Abs(h.Low)+math.Abs(h.High))) {
+	if !isNear(high, h.High, sumAccuracy*(1+math.Abs(h.Low)+math.Abs(h.High))) {
 		return invalid("histogram range does not match its bins")
 	}
 	for _, count := range h.Counts {
@@ -215,6 +214,10 @@ func isFinite(numbers ...float64) bool {
 	}
 	return true
 }
+
+// isNear reports whether a number is at most tolerance from another. It is false for
+// NaN.
+func isNear(a, b, tolerance float64) bool { return math.Abs(a-b) <= tolerance }
 
 func isPositive(number float64) bool {
 	return isFinite(number) && number > 0

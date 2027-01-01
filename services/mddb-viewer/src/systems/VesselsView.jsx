@@ -44,7 +44,8 @@ export default function VesselsView({ station, series, data }) {
         <section aria-label="Measurements of the blood vessels" className="min-w-0 space-y-3 overflow-x-auto">
           {segment && main.volume && (
             <>
-              <label className="flex flex-wrap items-center gap-2 text-sm">Vessel in the chart
+              <label className="flex flex-wrap items-center gap-2 text-sm">
+                Vessel in the chart{' '}
                 <select value={chosen} onChange={(event) => open(event.target.value)} className={`${field} min-h-7! w-auto!`}>{segments.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}</select>
               </label>
               <LineChart key={chosen} title="Diameter along the vessel, mm" note="Shaded: measurement error. Dotted: not measured clearly. Yellow: the smallest diameter this scan can measure." start="Beginning" {...vesselChart(data, segment)}

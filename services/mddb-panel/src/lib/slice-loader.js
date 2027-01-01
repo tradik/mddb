@@ -19,7 +19,7 @@ export const REST_MS = 80;
 export const PATIENCE_MS = 300;
 const MAX_PAUSE_S = 30;
 
-const BUSY = [429, 503];
+const BUSY = new Set([429, 503]);
 
 /** The identity of a request; undefined fields do not count. */
 export function sliceId(request) {
@@ -94,7 +94,7 @@ export function createSliceLoader(fetchSlice) {
       answer.bitmap?.close();
       return;
     }
-    if (BUSY.includes(answer.error?.status)) {
+    if (BUSY.has(answer.error?.status)) {
       if (!paused) pause(answer.error);
     } else {
       busyAnswers = 0;

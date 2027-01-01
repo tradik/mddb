@@ -41,6 +41,96 @@ type section struct {
 	atEnd bool
 }
 
+// raster is the plane of a cross-section in pixels.
+type raster struct {
+	*scene
+	centre, e1, e2 Vec
+	pixel          float64
+	// n is how many pixels it has to each side of the centre, side in all.
+	n, side int
+	values  []float64
+	isGas   []bool
+}
+
+// where is the place of a pixel.
+func (r *raster) where(i int) Vec {
+	u, v := float64(i%r.side-r.n)*r.pixel, float64(i/r.side-r.n)*r.pixel
+	return trunk.Along(trunk.Along(r.centre, r.e1, u), r.e2, v)
+}
+
+// look reads a pixel, and reports whether it lies in the lumen.
+func (r *raster) look(i int) bool {
+	p := r.where(i)
+	r.values[i], _ = r.At(p)
+	what := r.is(p)
+	r.isGas[i] = r.values[i] < gasHu && what != outside && what != lung
+	return r.isGas[i] || what > gas
+}
+
+// start is the pixel of the lumen closest to the centre, -1 without one. The middle
+// of a bent or half-filled lumen can lie just outside it.
+func (r *raster) start(radius float64) int {
+	start, best := -1, math.Inf(1)
+	near := min(int(radius/r.pixel)+1, r.n)
+	for dv := -near; dv <= near; dv++ {
+		for du := -near; du <= near; du++ {
+			i := (dv+r.n)*r.side + du + r.n
+			if d := math.Hypot(float64(du), float64(dv)); d < best && r.look(i) {
+				best, start = d, i
+			}
+		}
+	}
+	return start
+}
+
+// flood is the lumen that hangs together in a cross-section.
+type flood struct {
+	pixels []int
+	// inner and outer are the pixels another threshold of gas takes away or adds.
+	inner, outer, gasCount int
+	sum                    [2]float64
+	clipped                bool
+}
+
+// count adds a pixel of the lumen to the sums.
+func (f *flood) count(r *raster, i int) {
+	f.sum[0], f.sum[1] = f.sum[0]+float64(i%r.side-r.n), f.sum[1]+float64(i/r.side-r.n)
+	if !r.isGas[i] {
+		return
+	}
+	f.gasCount++
+	if r.values[i] >= gasHu-edgeSpreadHu {
+		f.inner++
+	}
+}
+
+// flood follows the lumen from a pixel.
+func (r *raster) flood(start int) *flood {
+	f := &flood{pixels: []int{start}}
+	seen := make([]bool, r.side*r.side)
+	seen[start] = true
+	for next := 0; next < len(f.pixels); next++ {
+		i := f.pixels[next]
+		f.count(r, i)
+		if math.Hypot(float64(i%r.side-r.n), float64(i/r.side-r.n)) >= float64(r.n) {
+			f.clipped = true
+			continue
+		}
+		for _, j := range [4]int{i - 1, i + 1, i - r.side, i + r.side} {
+			if seen[j] {
+				continue
+			}
+			seen[j] = true
+			if r.look(j) {
+				f.pixels = append(f.pixels, j)
+			} else if r.values[j] < gasHu+edgeSpreadHu {
+				f.outer++
+			}
+		}
+	}
+	return f
+}
+
 // sectionAt measures the lumen around a place. ok is false when the place is not
 // in the lumen.
 func (c *scene) sectionAt(centre, along Vec, radius float64) (s section, ok bool) {
@@ -49,71 +139,20 @@ func (c *scene) sectionAt(centre, along Vec, radius float64) (s section, ok bool
 	reach := min(mostReachMm, reachPart*radius+reachMm)
 	n := int(reach / pixel)
 	side := 2*n + 1
-	where := func(i int) Vec {
-		u, v := float64(i%side-n)*pixel, float64(i/side-n)*pixel
-		return trunk.Along(trunk.Along(centre, e1, u), e2, v)
-	}
-	seen := make([]bool, side*side)
-	start := -1
-	best := math.Inf(1)
-	values := make([]float64, side*side)
-	isGas := make([]bool, side*side)
-	lumen := func(i int) bool {
-		p := where(i)
-		values[i], _ = c.At(p)
-		what := c.is(p)
-		isGas[i] = values[i] < gasHu && what != outside && what != lung
-		return isGas[i] || what > gas
-	}
-	// The middle of a bent or half-filled lumen can lie just outside it.
-	near := int(radius/pixel) + 1
-	for dv := -min(near, n); dv <= min(near, n); dv++ {
-		for du := -min(near, n); du <= min(near, n); du++ {
-			if d := math.Hypot(float64(du), float64(dv)); d < best && lumen((dv+n)*side+du+n) {
-				best, start = d, (dv+n)*side+du+n
-			}
-		}
-	}
+	r := &raster{scene: c, centre: centre, e1: e1, e2: e2, pixel: pixel, n: n, side: side, values: make([]float64, side*side), isGas: make([]bool, side*side)}
+	start := r.start(radius)
 	if start < 0 {
 		return s, false
 	}
-	seen[start] = true
-	queue := []int{start}
-	inner, outer, gasCount := 0, 0, 0
-	var sum [2]float64
-	for next := 0; next < len(queue); next++ {
-		i := queue[next]
-		x, y := i%side, i/side
-		sum[0], sum[1] = sum[0]+float64(x-n), sum[1]+float64(y-n)
-		if isGas[i] {
-			gasCount++
-			if values[i] >= gasHu-edgeSpreadHu {
-				inner++
-			}
-		}
-		if math.Hypot(float64(x-n), float64(y-n)) >= float64(n) {
-			s.clipped = true
-			continue
-		}
-		for _, j := range [4]int{i - 1, i + 1, i - side, i + side} {
-			if seen[j] {
-				continue
-			}
-			seen[j] = true
-			if lumen(j) {
-				queue = append(queue, j)
-			} else if values[j] < gasHu+edgeSpreadHu {
-				outer++
-			}
-		}
-	}
+	f := r.flood(start)
 	diameter := func(count int) float64 { return 2 * math.Sqrt(float64(count)*pixel*pixel/math.Pi) }
-	area := len(queue)
+	area := len(f.pixels)
+	s.clipped = f.clipped
 	s.calibre = diameter(area)
-	s.minus, s.plus = s.calibre-diameter(area-min(inner, area-1)), diameter(area+outer)-s.calibre
-	s.gasShare = float64(gasCount) / float64(area)
-	s.centre = trunk.Along(trunk.Along(centre, e1, sum[0]/float64(area)*pixel), e2, sum[1]/float64(area)*pixel)
-	s.widest, s.narrowest = extents(queue, side, pixel)
+	s.minus, s.plus = s.calibre-diameter(area-min(f.inner, area-1)), diameter(area+f.outer)-s.calibre
+	s.gasShare = float64(f.gasCount) / float64(area)
+	s.centre = trunk.Along(trunk.Along(centre, e1, f.sum[0]/float64(area)*pixel), e2, f.sum[1]/float64(area)*pixel)
+	s.widest, s.narrowest = extents(f.pixels, side, pixel)
 	return s, true
 }
 

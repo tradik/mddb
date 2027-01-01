@@ -83,15 +83,11 @@ func (c *scene) crowded(all []*traced, owner []int16) [][]bool {
 
 // fatAround measures the fat around every section, and that far from any lumen.
 func (c *scene) fatAround(all []*traced, owner []int16) (around [][]surrounding, elsewhere surrounding) {
-	set := make([]bool, len(c.what))
-	for i, what := range c.what {
-		set[i] = lumen(what)
-	}
 	for _, t := range all {
 		around = append(around, make([]surrounding, len(t.sections)))
 	}
 	crowded := c.crowded(all, owner)
-	for i, square := range c.grid.Distances(set, false) {
+	for i, square := range c.grid.Distances(c.lumens(), false) {
 		mm := math.Sqrt(float64(square))
 		if mm < fatFromMm || mm > fatToMm && mm < farFatMm || !c.clearFat(i) {
 			continue
@@ -102,11 +98,13 @@ func (c *scene) fatAround(all []*traced, owner []int16) (around [][]surrounding,
 		}
 		if mm >= farFatMm {
 			elsewhere = append(elsewhere, float64(c.hu[i]))
-		} else if len(all) > 0 {
-			of, at := nearest(all, p)
-			if !crowded[of][at] {
-				around[of][at] = append(around[of][at], float64(c.hu[i]))
-			}
+			continue
+		}
+		if len(all) == 0 {
+			continue
+		}
+		if of, at := nearest(all, p); !crowded[of][at] {
+			around[of][at] = append(around[of][at], float64(c.hu[i]))
 		}
 	}
 	return around, elsewhere

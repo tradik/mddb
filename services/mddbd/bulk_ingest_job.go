@@ -261,19 +261,7 @@ func (m *BulkIngestManager) process(item bulkWorkItem) {
 		}
 		chunk := item.docs[i:end]
 
-		resp, processed, perr := m.server.processBatchWithDocs(ctx, item.collection, chunk)
-		if perr != nil {
-			job.Failed += len(chunk)
-			job.Errors = appendCapped(job.Errors, perr.Error(), bulkJobErrorCap)
-		} else {
-			job.Added += int(resp.Added)
-			job.Updated += int(resp.Updated)
-			job.Failed += int(resp.Failed)
-			for _, e := range resp.Errors {
-				job.Errors = appendCapped(job.Errors, e, bulkJobErrorCap)
-			}
-			m.server.firePostBatchHooks(item.collection, processed, postBatchOptions{})
-		}
+		m.processChunk(ctx, item.collection, job, chunk)
 		job.Processed = i + len(chunk)
 		_ = m.saveJob(job)
 		m.publishJobEvent(SSEJobProgress, job)
@@ -294,6 +282,24 @@ func (m *BulkIngestManager) process(item bulkWorkItem) {
 	if m.server.Metrics != nil {
 		m.server.Metrics.IncOp("bulk_ingest_job", string(job.Status))
 	}
+}
+
+// processChunk writes one chunk, adds its outcome to the job and fires the
+// post-batch hooks.
+func (m *BulkIngestManager) processChunk(ctx context.Context, collection string, job *BulkIngestJob, chunk []*proto.BatchDocument) {
+	resp, processed, err := m.server.processBatchWithDocs(ctx, collection, chunk)
+	if err != nil {
+		job.Failed += len(chunk)
+		job.Errors = appendCapped(job.Errors, err.Error(), bulkJobErrorCap)
+		return
+	}
+	job.Added += int(resp.Added)
+	job.Updated += int(resp.Updated)
+	job.Failed += int(resp.Failed)
+	for _, e := range resp.Errors {
+		job.Errors = appendCapped(job.Errors, e, bulkJobErrorCap)
+	}
+	m.server.firePostBatchHooks(collection, processed, postBatchOptions{})
 }
 
 // saveJob persists a job record under its ID.

@@ -74,7 +74,9 @@ export function useOrgans({ collection, masks, onStored, onRemoved }) {
       onStored(mask);
     }
   });
-  const addPoint = () => setState({ ...state, armed: review.label });
+  const addPoint = () => {
+    if (review) setState({ ...state, armed: review.label });
+  };
   const keep = () => setState(IDLE);
   const remove = (key, mask) => run(async () => {
     await mddbClient.deleteDocument({ collection, key: mask.key, lang: DICOM_LANG });

@@ -5,6 +5,12 @@ import { plural, studyOfSeries } from '../lib/worklist';
 import IconButton from '../ui/IconButton';
 import Thumbnail from '../ui/Thumbnail';
 
+/** The border of a series: open, beside or over the open one, or neither. */
+function borderOf(isMain, isSecond) {
+  if (isMain) return 'border-mark bg-raised';
+  return isSecond ? 'border-info bg-raised' : 'border-line';
+}
+
 /** One series: its picture opens it, and the buttons put it beside or over the open one. */
 function SeriesCard({ station, series }) {
   const { viewer, main, second, mode } = station;
@@ -13,7 +19,7 @@ function SeriesCard({ station, series }) {
   const usable = isUsable(series);
   const badge = second && ((isMain && 'A') || (isSecond && 'B'));
   return (
-    <li className={`relative rounded-sm border ${isMain ? 'border-mark bg-raised' : isSecond ? 'border-info bg-raised' : 'border-line'}`}>
+    <li className={`relative rounded-sm border ${borderOf(isMain, isSecond)}`}>
       <button type="button" disabled={!usable} aria-pressed={isMain} aria-label={`Open ${seriesName(series)}, ${series.studyDate}`} onClick={() => station.open(series.key)}
         className="flex w-full items-center gap-2 p-1.5 text-left enabled:hover:bg-lifted focus-visible:outline-2 focus-visible:outline-mark">
         <Thumbnail loader={viewer.loader} collection={station.collection} series={series} className="h-16 w-16" />

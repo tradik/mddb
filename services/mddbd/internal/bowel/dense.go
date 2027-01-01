@@ -25,27 +25,35 @@ func (c *scene) markDense(from float64) (unclearMl float64) {
 	}
 	near := c.grid.Near(free, gasBesideMm)
 	for _, part := range c.grid.Components(set, int(math.Ceil(leastDenseMl*1000/c.grid.CellVolume()))) {
-		beside, vessel, pelvis := 0, 0, 0
+		beside := 0
 		all := make([]float64, 0, len(part))
 		for _, i := range part {
 			if near[i] {
 				beside++
 			}
 			all = append(all, float64(c.hu[i]))
-			at, _ := c.spotOf(c.place(int(i)))
-			if math.Abs(at.besideMm) < vesselMm && at.toColumnMm < vesselFrontMm || at.toColumnMm < 0 {
-				vessel++
-			}
-			if at.pelvic && math.Abs(at.besideMm) < vesselMm {
-				pelvis++
-			}
 		}
-		elsewhere := 2*vessel < len(part) && 2*pelvis < len(part)
-		if beside >= 5 || elsewhere && median(all) >= from+clearlyDense {
+		if beside >= 5 || !c.amongVessels(part) && median(all) >= from+clearlyDense {
 			c.mark(part, dense)
 		} else {
 			unclearMl += c.ml(len(part))
 		}
 	}
 	return unclearMl
+}
+
+// amongVessels reports whether at least half of a part lies where vessels, ureters
+// and kidneys do, or where the bladder does.
+func (c *scene) amongVessels(part []int32) bool {
+	vessel, pelvis := 0, 0
+	for _, i := range part {
+		at, _ := c.spotOf(c.place(int(i)))
+		if math.Abs(at.besideMm) < vesselMm && at.toColumnMm < vesselFrontMm || at.toColumnMm < 0 {
+			vessel++
+		}
+		if at.pelvic && math.Abs(at.besideMm) < vesselMm {
+			pelvis++
+		}
+	}
+	return 2*vessel >= len(part) || 2*pelvis >= len(part)
 }

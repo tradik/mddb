@@ -37,47 +37,69 @@ func (t *tree) disturb() {
 		if c.dead {
 			continue
 		}
-		heart := c.parent < 0 && t.work.zoneAt(c.stations[0].at) == aorta.ZoneArch ||
-			c.parent >= 0 && t.courses[c.parent].stations[0].disturbed == DisturbedHeart
+		heart := t.nearHeart(c)
 		for k := range c.stations {
-			s := &c.stations[k]
-			switch {
-			case heart:
-				s.disturbed = DisturbedHeart
-			case t.work.lattice.touches(metal, s.at, metalMm):
-				s.disturbed = DisturbedMetal
-			case c.cut && c.stations[len(c.stations)-1].dist-s.dist < cutMm:
-				s.disturbed = DisturbedDense
-			case s.clear < clearEnough:
-				s.disturbed = DisturbedEdge
+			if why := t.disturbance(c, &c.stations[k], metal, heart); why != "" {
+				c.stations[k].disturbed = why
 			}
 		}
 	}
 	for i := range t.courses {
 		c := &t.courses[i]
-		if !c.dead && c.gap > 0 {
+		if c.dead {
+			continue
+		}
+		switch {
+		case c.gap > 0:
 			before := t.courses[c.parent].stations
 			before[len(before)-1].mark(DisturbedStop)
 			c.stations[0].mark(DisturbedStop)
-		}
-		if !c.dead && c.parent >= 0 && c.gap == 0 {
-			// Where a branch leaves, a cross-section cuts both vessels.
-			parent := &t.courses[c.parent]
-			from := &parent.stations[c.joint]
-			for k := range parent.stations {
-				s := &parent.stations[k]
-				if distance(s.at, from.at) < c.stations[0].equivalent/2+stationMm {
-					s.mark(DisturbedBranch)
-				}
-			}
-			for k := range c.stations {
-				if s := &c.stations[k]; distance(s.at, from.at) < from.equivalent/2+stationMm {
-					s.mark(DisturbedBranch)
-				}
-			}
+		case c.parent >= 0 && c.gap == 0:
+			t.disturbBranch(c)
 		}
 	}
 	t.besides()
+}
+
+// nearHeart: the vessel leaves the arch, or one that does.
+func (t *tree) nearHeart(c *course) bool {
+	if c.parent < 0 {
+		return t.work.zoneAt(c.stations[0].at) == aorta.ZoneArch
+	}
+	return t.courses[c.parent].stations[0].disturbed == DisturbedHeart
+}
+
+// disturbance is why a station does not count by itself, empty when it does.
+func (t *tree) disturbance(c *course, s *station, metal []bool, heart bool) string {
+	switch {
+	case heart:
+		return DisturbedHeart
+	case t.work.lattice.touches(metal, s.at, metalMm):
+		return DisturbedMetal
+	case c.cut && c.stations[len(c.stations)-1].dist-s.dist < cutMm:
+		return DisturbedDense
+	case s.clear < clearEnough:
+		return DisturbedEdge
+	}
+	return ""
+}
+
+// disturbBranch marks the stations of a branch and of its parent near the place
+// where it leaves: a cross-section cuts both vessels there.
+func (t *tree) disturbBranch(c *course) {
+	parent := &t.courses[c.parent]
+	from := &parent.stations[c.joint]
+	parent.markNear(from.at, c.stations[0].equivalent/2+stationMm)
+	c.markNear(from.at, from.equivalent/2+stationMm)
+}
+
+// markNear marks the stations closer than mm to a place as those of a branch.
+func (c *course) markNear(at Vec, mm float64) {
+	for k := range c.stations {
+		if s := &c.stations[k]; distance(s.at, at) < mm {
+			s.mark(DisturbedBranch)
+		}
+	}
 }
 
 func (s *station) mark(why string) {
@@ -95,15 +117,21 @@ func (t *tree) besides() {
 			if i == j || a.dead || b.dead {
 				continue
 			}
-			for k := range a.stations {
-				s := &a.stations[k]
-				for m := range b.stations {
-					o := &b.stations[m]
-					if distance(s.at, o.at) < s.grid+o.grid+1.5*t.work.lattice.Size[0] {
-						s.mark(DisturbedVessel)
-						break
-					}
-				}
+			a.markBeside(b, t.work.lattice.Size[0])
+		}
+	}
+}
+
+// markBeside marks the stations that lie closer to a station of another course
+// than both radii and one and a half cells.
+func (c *course) markBeside(other *course, cell float64) {
+	for k := range c.stations {
+		s := &c.stations[k]
+		for m := range other.stations {
+			o := &other.stations[m]
+			if distance(s.at, o.at) < s.grid+o.grid+1.5*cell {
+				s.mark(DisturbedVessel)
+				break
 			}
 		}
 	}

@@ -28,7 +28,7 @@ export default function CrossSection({ collection, series, volume, section }) {
       <svg viewBox={`0 0 ${side} ${side}`} aria-hidden="true" className="absolute inset-0 h-full w-full">
         <polygon points={outlineIn(section).map(({ x, y }) => `${x},${y}`).join(' ')} fill="none" stroke={systemOf('aorta').color} strokeWidth="0.5" strokeDasharray={section.boundaryClear ? undefined : '1.5 1.5'} />
       </svg>
-      {!data && !error && <p role="status" className="on-image absolute inset-x-0 bottom-5 text-center">Reading the images…</p>}
+      {!data && !error && <output className="on-image absolute inset-x-0 bottom-5 text-center">Reading the images…</output>}
       <ErrorNote error={error} />
       <span className="on-image absolute bottom-1 right-2 font-mono">{side} mm wide</span>
     </div>

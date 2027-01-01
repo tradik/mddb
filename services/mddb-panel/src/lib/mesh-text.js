@@ -23,7 +23,7 @@ export function describeResult(result) {
   if (!result) return 'loading';
   if (result.error) return 'could not be loaded';
   const range = valueRange(result.mesh.meta);
-  if (result.mesh.empty) return `no voxels in this range${range && ` (${range})`}`;
+  if (result.mesh.empty) return range ? `no voxels in this range (${range})` : 'no voxels in this range';
   return [range, triangles(result.mesh)].filter(Boolean).join(', ');
 }
 

@@ -22,7 +22,7 @@ export default function ImagingViewerPanes({ viewer, shared, outlined, seeds, su
   const pane = (side, plane, rest) => {
     const key = `${side.slot} ${side.series.key} ${plane}`;
     if (side.error) return <div key={key} className="p-4"><ImagingError error={side.error} /></div>;
-    if (!side.volume) return <p key={key} role="status" className="p-4 text-sm text-fg-muted">Reading the series…</p>;
+    if (!side.volume) return <output key={key} className="block p-4 text-sm text-fg-muted">Reading the series…</output>;
     return <ImagingPane key={key} viewer={viewer} side={side} plane={plane} {...shared} {...rest} />;
   };
 

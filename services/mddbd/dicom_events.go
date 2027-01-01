@@ -94,12 +94,8 @@ type dicomEventFields struct {
 	Note string `json:"note,omitempty"`
 }
 
-// check refuses fields that say nothing or contradict each other.
-func (f *dicomEventFields) check() error {
-	from, _, precision := dicomEventPeriod(f.Date)
-	if precision == "" || from.Year() < dicomEventFirstYear || from.After(time.Now().UTC().AddDate(0, 0, 1)) {
-		return dicomInvalid("date must be a past date, written YYYY-MM-DD, YYYY-MM or YYYY")
-	}
+// checkPicked refuses a value that is not in the list of its field.
+func (f *dicomEventFields) checkPicked() error {
 	for _, field := range []struct {
 		name, value string
 		allowed     []string
@@ -116,6 +112,18 @@ func (f *dicomEventFields) check() error {
 		if (field.needed || field.value != "") && !slices.Contains(field.allowed, field.value) {
 			return dicomInvalid("%s must be one of %s", field.name, strings.Join(field.allowed, ", "))
 		}
+	}
+	return nil
+}
+
+// check refuses fields that say nothing or contradict each other.
+func (f *dicomEventFields) check() error {
+	from, _, precision := dicomEventPeriod(f.Date)
+	if precision == "" || from.Year() < dicomEventFirstYear || from.After(time.Now().UTC().AddDate(0, 0, 1)) {
+		return dicomInvalid("date must be a past date, written YYYY-MM-DD, YYYY-MM or YYYY")
+	}
+	if err := f.checkPicked(); err != nil {
+		return err
 	}
 	if (f.Test != "" || f.Value != nil || f.Unit != "") && f.Kind != dicomEventLaboratory {
 		return dicomInvalid("test, value and unit belong to the kind %s", dicomEventLaboratory)

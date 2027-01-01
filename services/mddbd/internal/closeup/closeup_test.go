@@ -123,7 +123,7 @@ func TestNewStops(t *testing.T) {
 		t.Errorf("beyond the series: %v", err)
 	}
 	for n := range 50 {
-		ctx := &bodyphantom.Countdown{Context: context.Background()}
+		ctx := &bodyphantom.Countdown{}
 		ctx.Left.Store(int64(n))
 		if _, err := New(ctx, s, g, low, high, 1); !errors.Is(err, context.Canceled) {
 			t.Errorf("after %d looks: %v", n, err)

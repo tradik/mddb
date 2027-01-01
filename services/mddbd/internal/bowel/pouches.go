@@ -41,21 +41,7 @@ type pouch struct {
 // findPouches looks for outpouchings on segments like large bowel. assessed is
 // the part of their length where that is possible.
 func (c *scene) findPouches(all []*traced) (out []pouch, assessed float64) {
-	var large []*traced
-	var numbers []int
-	seen, total := 0, 0
-	for n, t := range all {
-		if t.class != ClassLarge {
-			continue
-		}
-		large, numbers = append(large, t), append(numbers, n)
-		for i := range t.sections {
-			total++
-			if t.sections[i].gasShare >= gasFilled {
-				seen++
-			}
-		}
-	}
+	large, numbers := largeOf(all)
 	if len(large) == 0 {
 		return nil, 0
 	}
@@ -79,7 +65,31 @@ func (c *scene) findPouches(all []*traced) (out []pouch, assessed float64) {
 			c.mark(part, gas)
 		}
 	}
-	return out, float64(seen) / float64(max(1, total))
+	return out, filledShare(large)
+}
+
+// largeOf are the segments like large bowel, and their numbers among all.
+func largeOf(all []*traced) (large []*traced, numbers []int) {
+	for n, t := range all {
+		if t.class == ClassLarge {
+			large, numbers = append(large, t), append(numbers, n)
+		}
+	}
+	return large, numbers
+}
+
+// filledShare is the part of the sections of some segments that is mostly gas.
+func filledShare(all []*traced) float64 {
+	seen, total := 0, 0
+	for _, t := range all {
+		total += len(t.sections)
+		for i := range t.sections {
+			if t.sections[i].gasShare >= gasFilled {
+				seen++
+			}
+		}
+	}
+	return float64(seen) / float64(max(1, total))
 }
 
 // pouchLike checks the size and the form of a candidate, and that it reaches from

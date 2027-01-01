@@ -62,31 +62,7 @@ type fork struct {
 // forkAt looks for the two vessels the aorta parts into at a place, nil when
 // they do not both show.
 func (s *survey) forkAt(end *section, contrast bool) *fork {
-	top := int(math.Round((end.origin[2] - s.origin[2]) / s.cell[2]))
-	down := int(branchMm / s.cell[2])
-	if top-down < 0 {
-		return nil
-	}
-	// They are looked for where they already lie apart, and followed both ways.
-	start := top - down/2
-	plane, radius := s.plane(start), end.shape.equivalent()/2
-	var found [][]node
-	var tried []circle
-	for dy := float64(-branchSide); dy <= branchSide; dy += branchGrid {
-		for dx := float64(-branchSide); dx <= branchSide; dx += branchGrid {
-			c, ok := s.circleAt(plane, end.origin[0]+dx, end.origin[1]+dy, branchMin, branchMax)
-			if !ok || (c.hu > s.soft+contrastAboveSoft) != contrast || c.r < branchThin*radius || c.r > branchWide*radius {
-				continue
-			}
-			if known(tried, c) {
-				continue
-			}
-			tried = append(tried, c)
-			if line := s.follow(c, start, top, top-down, end); line != nil {
-				found = append(found, line)
-			}
-		}
-	}
+	found := s.branchesAt(end, contrast)
 	var best *fork
 	for _, a := range found {
 		for _, b := range found {
@@ -105,6 +81,36 @@ func (s *survey) forkAt(end *section, contrast bool) *fork {
 		}
 	}
 	return best
+}
+
+// branchesAt lists the vessels around and below a place that the aorta can part
+// into.
+func (s *survey) branchesAt(end *section, contrast bool) (found [][]node) {
+	top := int(math.Round((end.origin[2] - s.origin[2]) / s.cell[2]))
+	down := int(branchMm / s.cell[2])
+	if top-down < 0 {
+		return nil
+	}
+	// They are looked for where they already lie apart, and followed both ways.
+	start := top - down/2
+	plane, radius := s.plane(start), end.shape.equivalent()/2
+	var tried []circle
+	for dy := float64(-branchSide); dy <= branchSide; dy += branchGrid {
+		for dx := float64(-branchSide); dx <= branchSide; dx += branchGrid {
+			c, ok := s.circleAt(plane, end.origin[0]+dx, end.origin[1]+dy, branchMin, branchMax)
+			if !ok || (c.hu > s.soft+contrastAboveSoft) != contrast || c.r < branchThin*radius || c.r > branchWide*radius {
+				continue
+			}
+			if known(tried, c) {
+				continue
+			}
+			tried = append(tried, c)
+			if line := s.follow(c, start, top, top-down, end); line != nil {
+				found = append(found, line)
+			}
+		}
+	}
+	return found
 }
 
 // lostAbove is the number of heights at the upper end where a branch does not

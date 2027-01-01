@@ -206,6 +206,12 @@ func (r LiverRules) Judge(liver Tissue, parts []TissuePart, spleen *Tissue) []Lo
 	if len(reasons) > 0 {
 		out = append(out, LowLiver{Suggestion: SuggestLowLiver, Reasons: reasons, Beyond: beyond})
 	}
+	return append(out, r.judgeParts(parts)...)
+}
+
+// judgeParts lists the parts that are less dense than the others.
+func (r LiverRules) judgeParts(parts []TissuePart) []LowLiver {
+	var out []LowLiver
 	for i, part := range parts {
 		var others []float64
 		for j := range parts {

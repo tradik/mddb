@@ -24,7 +24,8 @@ export function diametersOf(sizeMm, { orientation }) {
 /** The extents as one text. That across the slices names their spacing, on which its precision depends. */
 export function diametersText(sizeMm, series) {
   const spacing = sliceSpacingOf(series);
-  return diametersOf(sizeMm, series).map(({ mm, axis, direction }) => `${mmText(mm)} ${direction}${axis === 'slice' && spacing !== undefined ? ` (slices ${mmText(spacing)} apart)` : ''}`).join(', ');
+  const spacingNote = spacing === undefined ? '' : ` (slices ${mmText(spacing)} apart)`;
+  return diametersOf(sizeMm, series).map(({ mm, axis, direction }) => `${mmText(mm)} ${direction}${axis === 'slice' ? spacingNote : ''}`).join(', ');
 }
 
 /** The longest diameter of a stored focus; the server measures it between voxels in any direction. */

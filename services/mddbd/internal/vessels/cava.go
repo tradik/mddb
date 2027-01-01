@@ -76,33 +76,19 @@ func (w *work) trace(r *round, step float64) bool {
 	if middle < 0 {
 		return false
 	}
-	values := []float64{float64(l.values[middle])}
-	for _, d := range cavaDirections {
-		if i := l.at(Vec{r.at[0] + 2*d[0], r.at[1] + 2*d[1], r.at[2]}); i >= 0 {
-			values = append(values, float64(l.values[i]))
-		}
-	}
-	r.hu = quantile(values, 0.5)
+	r.hu = l.densityAround(r.at, middle)
 	if r.hu < 5 { // fat, gas and lung are no blood
 		return false
 	}
-	hits, found := []float64{}, 0
+	hits := []float64{}
 	for i, d := range cavaDirections {
-		r.seen[i] = false
-		for reach := l.Size[0]; reach <= cavaWide+3; reach += l.Size[0] / 2 {
-			c := l.at(Vec{r.at[0] + reach*d[0], r.at[1] + reach*d[1], r.at[2]})
-			if c < 0 {
-				break
-			}
-			if math.Abs(float64(l.values[c])-r.hu) > step {
-				r.radii[i], r.seen[i] = reach-l.Size[0]/4, true
-				hits = append(hits, r.radii[i])
-				found++
-				break
-			}
+		var radius float64
+		if radius, r.seen[i] = l.edgeToward(r.at, d, r.hu, step); r.seen[i] {
+			r.radii[i] = radius
+			hits = append(hits, radius)
 		}
 	}
-	if found < cavaRays/2 {
+	if len(hits) < cavaRays/2 {
 		return false
 	}
 	usual, area := quantile(hits, 0.5), 0.0
@@ -114,6 +100,33 @@ func (w *work) trace(r *round, step float64) bool {
 		area += r.radii[i] * r.radii[i] / cavaRays
 		r.rough += math.Abs(r.radii[i]-usual) / usual / cavaRays
 	}
-	r.radius, r.clear = math.Sqrt(area), float64(found)/cavaRays
+	r.radius, r.clear = math.Sqrt(area), float64(len(hits))/cavaRays
 	return r.radius >= cavaThin && r.radius <= cavaWide
+}
+
+// densityAround is the median of the cell in the middle and of those 2 mm around
+// the place.
+func (l *lattice) densityAround(at Vec, middle int) float64 {
+	values := []float64{float64(l.values[middle])}
+	for _, d := range cavaDirections {
+		if i := l.at(Vec{at[0] + 2*d[0], at[1] + 2*d[1], at[2]}); i >= 0 {
+			values = append(values, float64(l.values[i]))
+		}
+	}
+	return quantile(values, 0.5)
+}
+
+// edgeToward is how far from a place the density differs from hu by more than a
+// step. It is false when it does not before the lattice or the search ends.
+func (l *lattice) edgeToward(at Vec, d [2]float64, hu, step float64) (float64, bool) {
+	for reach := l.Size[0]; reach <= cavaWide+3; reach += l.Size[0] / 2 {
+		c := l.at(Vec{at[0] + reach*d[0], at[1] + reach*d[1], at[2]})
+		if c < 0 {
+			break
+		}
+		if math.Abs(float64(l.values[c])-hu) > step {
+			return reach - l.Size[0]/4, true
+		}
+	}
+	return 0, false
 }

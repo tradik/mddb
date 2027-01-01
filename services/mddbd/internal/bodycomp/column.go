@@ -28,19 +28,10 @@ const (
 // columns finds the column in every plane: from the levels, or else from the
 // bone in the middle of the back.
 func columns(p *trunk.Planes, s *spine.Spine, bone float64) []column {
-	out := make([]column, p.Grid.NZ)
 	if s != nil && len(s.Centreline) > 0 {
-		depth, width := usualDepth/2.0, usualWidth/2.0
-		if len(s.Vertebrae) > 0 {
-			middle := s.Vertebrae[len(s.Vertebrae)/2]
-			depth, width = middle.DepthMm/2, middle.WidthMm/2
-		}
-		for z := range out {
-			at := nearest(s.Centreline, p.Height(z))
-			out[z] = column{x: at[0], front: at[1] - depth, back: at[1] + depth, half: width, known: true}
-		}
-		return out
+		return columnsOf(p, s)
 	}
+	out := make([]column, p.Grid.NZ)
 	var found []column
 	for z := range out {
 		if c, ok := searchColumn(p, z, bone); ok {
@@ -51,6 +42,32 @@ func columns(p *trunk.Planes, s *spine.Spine, bone float64) []column {
 	if len(found) == 0 {
 		return out
 	}
+	usual := usualColumn(found)
+	for z := range out {
+		if !out[z].known {
+			out[z] = usual
+		}
+	}
+	return out
+}
+
+// columnsOf takes the column in every plane from the levels.
+func columnsOf(p *trunk.Planes, s *spine.Spine) []column {
+	out := make([]column, p.Grid.NZ)
+	depth, width := usualDepth/2.0, usualWidth/2.0
+	if len(s.Vertebrae) > 0 {
+		middle := s.Vertebrae[len(s.Vertebrae)/2]
+		depth, width = middle.DepthMm/2, middle.WidthMm/2
+	}
+	for z := range out {
+		at := nearest(s.Centreline, p.Height(z))
+		out[z] = column{x: at[0], front: at[1] - depth, back: at[1] + depth, half: width, known: true}
+	}
+	return out
+}
+
+// usualColumn has the median of every place of some columns.
+func usualColumn(found []column) column {
 	usual := column{known: true, half: usualWidth / 2}
 	for _, part := range []func(*column) *float64{
 		func(c *column) *float64 { return &c.x }, func(c *column) *float64 { return &c.front }, func(c *column) *float64 { return &c.back },
@@ -61,12 +78,7 @@ func columns(p *trunk.Planes, s *spine.Spine, bone float64) []column {
 		}
 		*part(&usual) = median(all)
 	}
-	for z := range out {
-		if !out[z].known {
-			out[z] = usual
-		}
-	}
-	return out
+	return usual
 }
 
 func nearest(line []spine.Place, z float64) trunk.Vec {

@@ -42,6 +42,17 @@ func (q *queue) Pop() any {
 	return last
 }
 
+// cellAt is the cell so many cells away from another. ok is false outside the lumen.
+func (l *lumen) cellAt(from, columns, rows, slices int) (cell int, ok bool) {
+	x, y, z := l.grid.Place(from)
+	x, y, z = x+columns, y+rows, z+slices
+	if x < 0 || y < 0 || z < 0 || x >= l.grid.NX || y >= l.grid.NY || z >= l.grid.NZ {
+		return 0, false
+	}
+	cell = l.grid.Index(x, y, z)
+	return cell, l.set[cell]
+}
+
 // search finds the ways through the lumen that keep to its middle: a step close
 // to the wall costs several times its length.
 func (l *lumen) search(ctx context.Context, start int) (*ways, error) {
@@ -62,15 +73,10 @@ func (l *lumen) search(ctx context.Context, start int) (*ways, error) {
 		if at.cost > cost[at.cell] {
 			continue
 		}
-		x, y, z := l.grid.Place(at.cell)
 		for i := range 2 * len(steps) {
 			s, sign := steps[i/2], 1-2*(i%2)
-			x1, y1, z1 := x+sign*s.Column, y+sign*s.Row, z+sign*s.Slice
-			if x1 < 0 || y1 < 0 || z1 < 0 || x1 >= l.grid.NX || y1 >= l.grid.NY || z1 >= l.grid.NZ {
-				continue
-			}
-			next := l.grid.Index(x1, y1, z1)
-			if !l.set[next] {
+			next, ok := l.cellAt(at.cell, sign*s.Column, sign*s.Row, sign*s.Slice)
+			if !ok {
 				continue
 			}
 			mm := trunk.Length(Vec{float64(s.Column) * l.grid.Size[0], float64(s.Row) * l.grid.Size[1], float64(s.Slice) * l.grid.Size[2]})

@@ -116,28 +116,8 @@ func refine(s *Shape, points []Vec, r Rigid, centre Vec, steps int) (Rigid, floa
 	cost := costOf(s, points, r)
 	damping := 1e-3
 	for range steps {
-		var h [6][6]float64
-		var g [6]float64
 		pivot := r.Apply(centre)
-		for _, p := range points {
-			q := r.Apply(p)
-			if !s.visible(q) {
-				continue
-			}
-			d, n := s.at(q)
-			weight := 1.0
-			if off := math.Abs(d); off > softMm {
-				weight = softMm / off
-			}
-			turned := cross(sub(q, pivot), n)
-			j := [6]float64{turned[0], turned[1], turned[2], n[0], n[1], n[2]}
-			for a := range 6 {
-				g[a] += weight * j[a] * d
-				for b := range 6 {
-					h[a][b] += weight * j[a] * j[b]
-				}
-			}
-		}
+		h, g := equations(s, points, r, pivot)
 		for a := range 6 {
 			h[a][a] += damping*h[a][a] + 1e-9
 		}
@@ -159,6 +139,31 @@ func refine(s *Shape, points []Vec, r Rigid, centre Vec, steps int) (Rigid, floa
 		}
 	}
 	return r, cost
+}
+
+// equations are those of a step of Gauss and Newton for a turn around pivot and a
+// shift: the matrix and the right side.
+func equations(s *Shape, points []Vec, r Rigid, pivot Vec) (h [6][6]float64, g [6]float64) {
+	for _, p := range points {
+		q := r.Apply(p)
+		if !s.visible(q) {
+			continue
+		}
+		d, n := s.at(q)
+		weight := 1.0
+		if off := math.Abs(d); off > softMm {
+			weight = softMm / off
+		}
+		turned := cross(sub(q, pivot), n)
+		j := [6]float64{turned[0], turned[1], turned[2], n[0], n[1], n[2]}
+		for a := range 6 {
+			g[a] += weight * j[a] * d
+			for b := range 6 {
+				h[a][b] += weight * j[a] * j[b]
+			}
+		}
+	}
+	return h, g
 }
 
 // costOf is the mean of the squared distances, those above softMm counted

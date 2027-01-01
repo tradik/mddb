@@ -16,7 +16,8 @@ export function rangeOf({ value, uncertainty: { low, high } }) {
 /** "182 ± 6 cm²", "at least 182 cm²" where the scan does not show all of it, or a dash. A difference `isSigned`. */
 export function amountText(amount, unit = '', isSigned = undefined) {
   if (!amount) return '–';
-  if (amount.lowerBound) return `at least ${formatValue(amount.value)}${unit && ` ${unit}`}`;
+  const unitPart = unit && ` ${unit}`;
+  if (amount.lowerBound) return `at least ${formatValue(amount.value)}${unitPart}`;
   return amountWithError(formatValue(amount.value), amount.value, unit, rangeOf(amount), { isSigned });
 }
 

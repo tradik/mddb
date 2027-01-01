@@ -26,7 +26,8 @@ const isYear = (fact) => fact === 'patientBirthYear';
 /** "82.5 kg", "Yes, 2010" or "Female". */
 export function factText({ fact, value, answer, year }, unit) {
   if (value === undefined) return [answerText(fact, answer), year].filter(Boolean).join(', ');
-  return `${isYear(fact) ? value : formatValue(value)}${unit ? ` ${unit}` : ''}`;
+  const unitPart = unit ? ` ${unit}` : '';
+  return `${isYear(fact) ? value : formatValue(value)}${unitPart}`;
 }
 export const sourceText = (source) => (source === 'clinician' ? 'entered by a clinician' : 'stated in the study');
 
@@ -72,35 +73,54 @@ export function neededGroups(needed) {
   return { values: needed.filter(adds), background: needed.filter((need) => !adds(need)) };
 }
 
-const apartText = (days) => (days ? `, ${formatValue(Math.abs(days))} days ${days < 0 ? 'before' : 'after'} the study` : '');
-const CLEAR = ['no', 'never', 'unknown'];
+/** How far from the study something was measured, or nothing on its own day. */
+function apartText(days) {
+  if (!days) return '';
+  return `, ${formatValue(Math.abs(days))} days ${days < 0 ? 'before' : 'after'} the study`;
+}
+const CLEAR = new Set(['no', 'never', 'unknown']);
+const SMOKERS = { former: 'former smoker', current: 'smoker' };
+
+/** An operation or a condition: "diabetes (2010)". */
+function knownText({ fact, answer, year }) {
+  const since = year ? ` (${year})` : '';
+  return `${fact === 'smoking' ? SMOKERS[answer] : factName(fact).toLowerCase()}${since}`;
+}
+
+/** What was entered or stated, where it comes from and what disagrees with it. */
+function entryText(fact) {
+  const { unit, source, measuredDaysFromStudy, statedInFiles, warning } = fact;
+  const stated = statedInFiles ? `; the study states ${factText(statedInFiles, unit)}` : '';
+  const warned = warning ? `. ${warning}` : '';
+  return `${factText(fact, unit)}, ${sourceText(source)}${apartText(measuredDaysFromStudy)}${stated}${warned}`;
+}
 
 /** The facts of a report for its header, `[name, text]`; operations and conditions share one line. */
 export function reportedFacts({ facts }) {
   const isBackground = ({ fact, answer }) => answer !== undefined && fact !== 'patientSex';
-  const known = facts.filter((fact) => isBackground(fact) && !CLEAR.includes(fact.answer)).map(({ fact, answer, year }) => `${fact === 'smoking' ? { former: 'former smoker', current: 'smoker' }[answer] : factName(fact).toLowerCase()}${year ? ` (${year})` : ''}`);
+  const known = facts.filter((fact) => isBackground(fact) && !CLEAR.has(fact.answer)).map((fact) => knownText(fact));
   return [
-    ...facts.filter((fact) => !isBackground(fact)).map((fact) => {
-      const { unit, source, measuredDaysFromStudy, statedInFiles, warning } = fact;
-      return [factName(fact.fact), `${factText(fact, unit)}, ${sourceText(source)}${apartText(measuredDaysFromStudy)}${statedInFiles ? `; the study states ${factText(statedInFiles, unit)}` : ''}${warning ? `. ${warning}` : ''}`];
-    }),
+    ...facts.filter((fact) => !isBackground(fact)).map((fact) => [factName(fact.fact), entryText(fact)]),
     ...(known.length > 0 ? [['Known, as entered', known.join('; ')]] : []),
   ];
 }
 
-const FROM_SCAN = ['Sex', 'Age band', 'Weight', 'Height'];
+const FROM_SCAN = new Set(['Sex', 'Age band', 'Weight', 'Height']);
 /** The header of the results without what it says about the patient. */
-export const studyRows = (header) => header.filter(([name]) => !FROM_SCAN.includes(name));
+export const studyRows = (header) => header.filter(([name]) => !FROM_SCAN.has(name));
 /** What is known of the patient: from the report, or as stored with the scan while there is none. The age band stays unless the year of birth is known. */
 export function patientRows(header, patient) {
-  const stored = header.filter(([name]) => FROM_SCAN.includes(name));
+  const stored = header.filter(([name]) => FROM_SCAN.has(name));
   if (!patient) return stored;
   const rows = reportedFacts(patient);
   return [...stored.filter(([name]) => name === 'Age band' && !rows.some(([other]) => other === 'Year of birth')), ...rows];
 }
 
 /** What a calculated value rests on: "height 1.8 m, stated; muscle 120 ± 4 cm², measured". */
-const inputText = ({ name, kind, signed, value, unit, uncertainty, source, measuredDaysFromStudy }) => `${factName(name).toLowerCase()} ${isYear(name) ? value : amountOf({ signed, value, unit, uncertainty })}, ${kind === 'measured' ? 'measured' : `stated, ${sourceText(source)}${apartText(measuredDaysFromStudy)}`}`;
+function inputText({ name, kind, signed, value, unit, uncertainty, source, measuredDaysFromStudy }) {
+  const origin = kind === 'measured' ? 'measured' : `stated, ${sourceText(source)}${apartText(measuredDaysFromStudy)}`;
+  return `${factName(name).toLowerCase()} ${isYear(name) ? value : amountOf({ signed, value, unit, uncertainty })}, ${origin}`;
+}
 
 /** A place in words of the server keeps its level: "at L2". */
 const placeName = (at) => (at.includes(' ') ? `${at.charAt(0).toUpperCase()}${at.slice(1)}` : nameText(at));

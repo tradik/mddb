@@ -76,21 +76,8 @@ func (s *Server) noveltyReview(ctx context.Context, q *dicomReviewRequest, own *
 	var scored []*noveltyGroup
 	var scores []novelty.Score
 	for _, g := range groups {
-		set := dicomNoveltySet{Name: g.name, Reason: g.reason, Masks: []string{}, Demographics: g.filter}
-		for _, v := range g.vectors {
-			set.ReferenceSize += len(v.set.Patches)
-			set.Masks = append(set.Masks, v.mask.Key)
-			if mm, ok := mine.set.WholeDistance(v.set); ok && v != mine {
-				set.StructureDistances = append(set.StructureDistances, dicomStructureDistance{v.mask.Key, roundTo(mm, 3)})
-			}
-			if v != mine {
-				s.keepVectors(v)
-			}
-		}
-		if set.InsufficientReference = set.ReferenceSize < novelty.LeastPatches; set.InsufficientReference {
-			if set.Reason == "" {
-				set.Reason = noveltySmall
-			}
+		set := s.noveltySet(g, mine)
+		if set.InsufficientReference {
 			out.Sets = append(out.Sets, set)
 			continue
 		}
@@ -109,6 +96,27 @@ func (s *Server) noveltyReview(ctx context.Context, q *dicomReviewRequest, own *
 	out.addRegions(mine, scored, scores, q.laidOn(own))
 	out.addSimilar(mine, scored, q.Novelty.SimilarTo)
 	return out, s.measureRegions(ctx, q.Collection, own, out.Regions, memory)
+}
+
+// noveltySet describes the set of a group and keeps the vectors of its structures.
+func (s *Server) noveltySet(g *noveltyGroup, mine *dicomVectors) dicomNoveltySet {
+	set := dicomNoveltySet{Name: g.name, Reason: g.reason, Masks: []string{}, Demographics: g.filter}
+	for _, v := range g.vectors {
+		set.ReferenceSize += len(v.set.Patches)
+		set.Masks = append(set.Masks, v.mask.Key)
+		if v == mine {
+			continue
+		}
+		if mm, ok := mine.set.WholeDistance(v.set); ok {
+			set.StructureDistances = append(set.StructureDistances, dicomStructureDistance{v.mask.Key, roundTo(mm, 3)})
+		}
+		s.keepVectors(v)
+	}
+	set.InsufficientReference = set.ReferenceSize < novelty.LeastPatches
+	if set.InsufficientReference && set.Reason == "" {
+		set.Reason = noveltySmall
+	}
+	return set
 }
 
 // The sources of an expected rate of false marks.

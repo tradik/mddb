@@ -65,8 +65,14 @@ func (s *survey) circles(z int, column vec) []circle {
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].score > out[j].score })
-	kept := out[:0]
-	for _, c := range out {
+	return distinct(out)
+}
+
+// distinct keeps the first circles that differ from each other, up to
+// trackPerPlane, in the memory of the list.
+func distinct(circles []circle) []circle {
+	kept := circles[:0]
+	for _, c := range circles {
 		same := false
 		for _, k := range kept {
 			same = same || math.Hypot(c.x-k.x, c.y-k.y) < 3 && math.Abs(c.r-k.r) < 2
@@ -86,40 +92,52 @@ func position(left, front float64) float64 {
 	return p * clamped((front+10)/20, 0, 1) * clamped((95-front)/20, 0, 1)
 }
 
+// linkState is the best line from the head to a circle.
+type linkState struct {
+	total         float64
+	plane, circle int // the one before, plane -1 for none
+}
+
 // link joins the circles of neighbouring heights to the line with the highest
 // sum of scores less what the changes cost.
 func (s *survey) link(found [][]circle) ([]circle, []int) {
-	type state struct {
-		total         float64
-		plane, circle int // the one before, plane -1 for none
-	}
-	states := make([][]state, len(found))
-	reach := max(1, int(trackGap/s.cell[2]))
-	bestPlane, bestCircle, best := -1, 0, 0.0
+	states := make([][]linkState, len(found))
+	end, best := linkState{plane: -1}, 0.0
 	for i := range found { // from the head to the feet
 		z := len(found) - 1 - i
-		states[z] = make([]state, len(found[z]))
+		states[z] = make([]linkState, len(found[z]))
 		for j := range found[z] {
 			c := &found[z][j]
-			now := state{plane: -1}
-			for up := z + 1; up <= min(z+reach, len(found)-1); up++ {
-				gap := float64(up-z) * s.cell[2]
-				for k := range found[up] {
-					if v := states[up][k].total - change(&found[up][k], c, gap) - trackGapCost*(gap-s.cell[2]); v > now.total {
-						now = state{v, up, k}
-					}
-				}
-			}
+			now := s.linkAbove(found, states, z, c)
 			now.total += (c.score - trackGain) * s.cell[2]
 			states[z][j] = now
 			if now.total > best {
-				best, bestPlane, bestCircle = now.total, z, j
+				best, end = now.total, linkState{plane: z, circle: j}
 			}
 		}
 	}
-	var circles []circle
-	var heights []int
-	for z, j := bestPlane, bestCircle; z >= 0; {
+	return lineTo(end, found, states)
+}
+
+// linkAbove is the best line to the circle c at height z from those above it.
+func (s *survey) linkAbove(found [][]circle, states [][]linkState, z int, c *circle) linkState {
+	reach := max(1, int(trackGap/s.cell[2]))
+	now := linkState{plane: -1}
+	for up := z + 1; up <= min(z+reach, len(found)-1); up++ {
+		gap := float64(up-z) * s.cell[2]
+		for k := range found[up] {
+			if v := states[up][k].total - change(&found[up][k], c, gap) - trackGapCost*(gap-s.cell[2]); v > now.total {
+				now = linkState{v, up, k}
+			}
+		}
+	}
+	return now
+}
+
+// lineTo lists the circles of the line to its lower end and their heights, from
+// the head on, and fills the heights without one from those above and below.
+func lineTo(end linkState, found [][]circle, states [][]linkState) (circles []circle, heights []int) {
+	for z, j := end.plane, end.circle; z >= 0; {
 		c, came := found[z][j], states[z][j]
 		circles, heights = append(circles, c), append(heights, z)
 		for up := z + 1; up < came.plane; up++ {

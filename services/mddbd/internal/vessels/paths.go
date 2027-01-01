@@ -71,6 +71,18 @@ func abs(v int) int { return max(v, -v) }
 // contacts are the cells of the set beside the trunk: one for every place where
 // something leaves it, the one deepest inside.
 func (f *forest) contacts(trunkSet []bool) []int32 {
+	beside := f.beside(trunkSet)
+	var roots []int32
+	for _, i := range sortedKeys(beside) {
+		if beside[i] {
+			roots = append(roots, f.deepest(f.takeGroup(beside, i)))
+		}
+	}
+	return roots
+}
+
+// beside are the cells of the set that have a neighbour in the trunk.
+func (f *forest) beside(trunkSet []bool) map[int32]bool {
 	beside := map[int32]bool{}
 	for i, in := range f.set {
 		if !in {
@@ -82,38 +94,41 @@ func (f *forest) contacts(trunkSet []bool) []int32 {
 			}
 		})
 	}
-	var roots []int32
-	for _, i := range sortedKeys(beside) {
-		if !beside[i] {
-			continue
-		}
-		beside[i] = false
-		group := []int32{i}
-		for next := 0; next < len(group); next++ {
-			f.around(group[next], func(j int32, _ float64) {
-				if beside[j] {
-					beside[j] = false
-					group = append(group, j)
-				}
-			})
-		}
-		// The largest depth, and of equal ones the one nearest to the middle.
-		var middle Vec
-		for _, j := range group {
-			p := f.l.middle(int(j))
-			for axis := range middle {
-				middle[axis] += p[axis] / float64(len(group))
+	return beside
+}
+
+// takeGroup are the cells connected with the first one. They are set to false.
+func (f *forest) takeGroup(cells map[int32]bool, first int32) []int32 {
+	cells[first] = false
+	group := []int32{first}
+	for next := 0; next < len(group); next++ {
+		f.around(group[next], func(j int32, _ float64) {
+			if cells[j] {
+				cells[j] = false
+				group = append(group, j)
 			}
-		}
-		best, value := group[0], math.Inf(-1)
-		for _, j := range group {
-			if v := f.radius(j) - 0.3*distance(f.l.middle(int(j)), middle); v > value {
-				best, value = j, v
-			}
-		}
-		roots = append(roots, best)
+		})
 	}
-	return roots
+	return group
+}
+
+// deepest is the cell of a group with the largest depth, and of equal ones the one
+// nearest to the middle.
+func (f *forest) deepest(group []int32) int32 {
+	var middle Vec
+	for _, j := range group {
+		p := f.l.middle(int(j))
+		for axis := range middle {
+			middle[axis] += p[axis] / float64(len(group))
+		}
+	}
+	best, value := group[0], math.Inf(-1)
+	for _, j := range group {
+		if v := f.radius(j) - 0.3*distance(f.l.middle(int(j)), middle); v > value {
+			best, value = j, v
+		}
+	}
+	return best
 }
 
 func sortedKeys(m map[int32]bool) []int32 {
@@ -150,35 +165,44 @@ func (f *forest) follow(ctx context.Context, roots []int32, parent, joint int, g
 			break
 		}
 		p := path{parent: parent, joint: joint, gap: gap}
-		fresh, at := 0.0, end
-		for at >= 0 {
-			if owner, ok := f.owner[at]; ok {
-				p.parent, p.joint, p.gap = owner[0], owner[1], 0
-				break
-			}
-			if !f.covered[at] {
-				fresh = done[end].length - done[at].length
-			}
-			p.cells = append(p.cells, at)
-			at = done[at].from
-		}
-		if fresh < leastCourseMm {
+		if f.trace(&p, done, end) < leastCourseMm {
 			f.covered[end] = true
 			continue
 		}
 		slices.Reverse(p.cells)
-		for i, cell := range p.cells {
-			f.owner[cell] = [2]int{len(f.paths), i}
-		}
-		for i, cell := range p.cells {
-			f.l.ball(f.l.middle(int(cell)), besideLine*f.radius(cell), func(j int, _ float64) {
-				if _, ok := f.owner[int32(j)]; !ok { // #nosec G115 -- far fewer cells than 2^31
-					f.owner[int32(j)] = [2]int{len(f.paths), i} // #nosec G115 -- as above
-				}
-			})
-			f.l.ball(f.l.middle(int(cell)), sidewaysTimes*f.radius(cell)+sidewaysMm, func(j int, _ float64) { f.covered[j] = true })
-		}
+		f.claim(p.cells)
 		f.paths = append(f.paths, p)
 	}
 	return nil
+}
+
+// trace adds the cells from an end back to a line that was followed before, or to
+// a root, and gives the length of the part that no line covers.
+func (f *forest) trace(p *path, done map[int32]reached, end int32) (fresh float64) {
+	for at := end; at >= 0; at = done[at].from {
+		if owner, ok := f.owner[at]; ok {
+			p.parent, p.joint, p.gap = owner[0], owner[1], 0
+			break
+		}
+		if !f.covered[at] {
+			fresh = done[end].length - done[at].length
+		}
+		p.cells = append(p.cells, at)
+	}
+	return fresh
+}
+
+// claim gives the cells of the next path, and those close to them, to that path.
+func (f *forest) claim(cells []int32) {
+	for i, cell := range cells {
+		f.owner[cell] = [2]int{len(f.paths), i}
+	}
+	for i, cell := range cells {
+		f.l.ball(f.l.middle(int(cell)), besideLine*f.radius(cell), func(j int, _ float64) {
+			if _, ok := f.owner[int32(j)]; !ok { // #nosec G115 -- far fewer cells than 2^31
+				f.owner[int32(j)] = [2]int{len(f.paths), i} // #nosec G115 -- as above
+			}
+		})
+		f.l.ball(f.l.middle(int(cell)), sidewaysTimes*f.radius(cell)+sidewaysMm, func(j int, _ float64) { f.covered[j] = true })
+	}
 }

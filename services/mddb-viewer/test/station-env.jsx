@@ -2,7 +2,7 @@
 // A station on made-up studies: the client answers from memory, and what jsdom
 // lacks (a 2D canvas that keeps nothing but gives pixels, WebGL, dialogs) is
 // stubbed. Every pane is 400 × 400 pixels.
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { apiFailure, maskOf, seriesOf, studyOf, timelineOf } from '@panel-test/imaging-fixtures.js';
 import { answerImage, stubViewerEnv } from '@panel-test/viewer-env.js';
@@ -10,9 +10,9 @@ import mddbClient from '@panel/lib/mddb-client';
 import { resetFeatures } from '@panel/lib/features';
 import { ORGANS } from '../src/lib/organs';
 import SignedIn from '../src/screens/SignedIn';
-import { gpu, renderer } from './mesh-stub';
+import { gpu } from './mesh-stub';
 
-export { gpu, renderer };
+export { gpu, renderer } from './mesh-stub';
 export { answerImage, apiFailure, maskOf, seriesOf, studyOf, timelineOf };
 
 const ORIGIN = [10, -20, -40];
@@ -42,6 +42,20 @@ export function pixels(width, height) {
   return data;
 }
 
+/** Dialogs with the focus of a browser: it goes into the window, and back only when that is closed while still on the page. */
+function stubDialogs() {
+  const openers = new WeakMap();
+  window.HTMLDialogElement.prototype.showModal = function showModal() {
+    openers.set(this, document.activeElement);
+    this.open = true;
+    this.querySelector('button:enabled')?.focus();
+  };
+  window.HTMLDialogElement.prototype.close = function close() {
+    this.open = false;
+    if (this.isConnected) openers.get(this)?.focus();
+  };
+}
+
 export function stubStation() {
   stubViewerEnv();
   gpu.status = 'ready';
@@ -50,8 +64,7 @@ export function stubStation() {
     getImageData: (_x, _y, width, height) => ({ width, height, data: pixels(width, height) }),
     createImageData: (width, height) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) }),
   } : null));
-  window.HTMLDialogElement.prototype.showModal = function showModal() { this.open = true; };
-  window.HTMLDialogElement.prototype.close = function close() { this.open = false; };
+  stubDialogs();
   // The settings of the viewer: none, as of a server that does not have them.
   vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 404 })));
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -106,6 +119,17 @@ export const settle = async (rounds = 6) => {
 export const press = async (name, within = screen) => {
   await act(async () => fireEvent.click(within.getByRole('button', { name })));
   await settle(3);
+};
+/** Opens the dialog `title` with the button `name`, closes it with Escape and expects the focus on that button again. */
+export const expectFocusBack = async (name, title, within = screen) => {
+  const opener = within.getByRole('button', { name });
+  opener.focus();
+  await press(name, within);
+  const dialog = screen.getByRole('dialog', { name: title });
+  expect(dialog.contains(document.activeElement)).toBe(true);
+  await act(async () => fireEvent(dialog, new Event('cancel', { cancelable: true })));
+  expect(screen.queryByRole('dialog', { name: title })).toBeNull();
+  expect(document.activeElement).toBe(opener);
 };
 export const type = (label, value, within = screen) => act(async () => fireEvent.change(within.getByLabelText(label), { target: { value } }));
 export const key = (name, options = {}, target = document.body) => act(async () => fireEvent.keyDown(target, { key: name, ...options }));

@@ -10,13 +10,13 @@ export default function ModeSwitch({ station: { overTime, timeMode } }) {
     { label: 'Over time', icon: CalendarRange, isOn: overTime.isOpen, choose: timeMode.enter, isOff: !timeMode.isPossible },
   ];
   return (
-    <div role="group" aria-label="View" className="flex overflow-hidden rounded-sm border border-mark">
+    <fieldset aria-label="View" className="flex overflow-hidden rounded-sm border border-mark">
       {modes.map(({ label, icon: Icon, isOn, isOff, choose }) => (
         <button key={label} type="button" aria-pressed={isOn} disabled={isOff} title={isOff ? NO_DATES : undefined} onClick={() => !isOn && choose()}
           className={`flex min-h-8 items-center gap-1.5 px-3 text-sm font-semibold text-ink hover:bg-lifted disabled:text-ink-faint aria-pressed:bg-mark aria-pressed:text-black ${focusRing}`}>
           <Icon {...icon} /> {label}
         </button>
       ))}
-    </div>
+    </fieldset>
   );
 }

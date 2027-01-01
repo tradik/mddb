@@ -67,7 +67,16 @@ func Together(before, after Stated, c *Comparison) SideBySide {
 			out.Notes = append(out.Notes, "The weight or height stated on "+out.Dates[i]+" cannot be right for an adult and is left out.")
 		}
 	}
-	var index [2]*float64
+	out.Rows = append([]Row{
+		row("weight", "kg", SourceStated, weights),
+		row("height", "cm", SourceStated, tall),
+		row("bodyMassIndex", "kg/m²", SourceStatedCalculated, massIndex(weights, tall)),
+	}, measuredRows(c)...)
+	return out
+}
+
+// massIndex is the body mass index at both dates, nil where a number is missing.
+func massIndex(weights, tall [2]*float64) (index [2]*float64) {
 	for i := range index {
 		if weights[i] != nil && tall[i] != nil {
 			metres := *tall[i] / 100
@@ -75,18 +84,19 @@ func Together(before, after Stated, c *Comparison) SideBySide {
 			index[i] = &v
 		}
 	}
-	out.Rows = []Row{
-		row("weight", "kg", SourceStated, weights),
-		row("height", "cm", SourceStated, tall),
-		row("bodyMassIndex", "kg/m²", SourceStatedCalculated, index),
-	}
+	return index
+}
+
+// measuredRows are the measures of a comparison as rows.
+func measuredRows(c *Comparison) []Row {
+	var out []Row
 	for _, list := range [2][]Difference{c.AtLevel, c.OverRange} {
 		for _, d := range list {
 			r := row(d.Measure, d.Unit, SourceMeasured, [2]*float64{&d.Before.Value, &d.After.Value})
 			if d.NotJudged == "" {
 				r.BeyondMeasurementError = &d.BeyondMeasurementError
 			}
-			out.Rows = append(out.Rows, r)
+			out = append(out, r)
 		}
 	}
 	return out

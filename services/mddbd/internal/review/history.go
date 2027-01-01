@@ -60,41 +60,48 @@ func Track(dates []Seen) []History {
 	var last []register.Vec
 	for at, seen := range dates {
 		for i := range out {
-			state := StateAbsent
-			if !seen.Assessed {
-				state = StateNotAssessed
-			}
-			out[i].Dates = append(out[i].Dates, Sighting{State: state, Focus: -1})
+			out[i].Dates = append(out[i].Dates, unseen(&seen))
 		}
 		if !seen.Assessed {
 			continue
 		}
-		used := make([]bool, len(seen.Foci))
-		for _, p := range pairs(last, seen.Places) {
-			if s := &out[p.known].Dates[at]; !used[p.focus] && s.Focus < 0 {
-				used[p.focus] = true
-				*s = sighting(seen.Foci, p.focus)
-				s.DisplacementMm = new(stats.Rounded(p.mm, 1))
-				last[p.known] = seen.Places[p.focus]
-			}
-		}
+		used := match(out, last, at, &seen)
 		for i := range seen.Foci {
 			if used[i] {
 				continue
 			}
 			h := History{Place: seen.Places[i]}
-			for _, before := range dates[:at] {
-				state := StateAbsent
-				if !before.Assessed {
-					state = StateNotAssessed
-				}
-				h.Dates = append(h.Dates, Sighting{State: state, Focus: -1})
+			for k := range dates[:at] {
+				h.Dates = append(h.Dates, unseen(&dates[k]))
 			}
 			h.Dates = append(h.Dates, sighting(seen.Foci, i))
 			out, last = append(out, h), append(last, seen.Places[i])
 		}
 	}
 	return out
+}
+
+// match gives the known foci those of the date at, moves their places in last there
+// and tells which foci are used.
+func match(out []History, last []register.Vec, at int, seen *Seen) (used []bool) {
+	used = make([]bool, len(seen.Foci))
+	for _, p := range pairs(last, seen.Places) {
+		if s := &out[p.known].Dates[at]; !used[p.focus] && s.Focus < 0 {
+			used[p.focus] = true
+			*s = sighting(seen.Foci, p.focus)
+			s.DisplacementMm = new(stats.Rounded(p.mm, 1))
+			last[p.known] = seen.Places[p.focus]
+		}
+	}
+	return used
+}
+
+// unseen is the entry of a date without the focus.
+func unseen(date *Seen) Sighting {
+	if !date.Assessed {
+		return Sighting{State: StateNotAssessed, Focus: -1}
+	}
+	return Sighting{State: StateAbsent, Focus: -1}
 }
 
 func sighting(foci []DenseFocus, i int) Sighting {

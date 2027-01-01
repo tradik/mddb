@@ -58,43 +58,25 @@ func (s *Structure) Candidates(ctx context.Context, minZ, minMl float64) ([]Cand
 		return nil, err
 	}
 	core := make([]bool, len(area))
-	var known stats.Histogram
 	for i, d := range s.grid.Distances(area, true) {
 		if core[i] = area[i] && float64(d) > rimMm*rimMm; core[i] {
 			means[i] = s.around(means, area, i)
 		}
 	}
-	for i, in := range core {
-		if in {
-			known.Add(int16(math.Round(means[i]))) // #nosec G115 -- a mean of int16 values
-		}
-	}
+	known := histogramOf(means, core)
 	if known.Count() == 0 {
 		return nil, ctx.Err()
 	}
 	usual := known.Density()
-	sd := max(leastSD, usual.RobustSD)
+	o := outliers{means: means, core: core, median: usual.Median, sd: max(leastSD, usual.RobustSD), minZ: minZ}
 	var found []Candidate
 	for direction, sign := range map[string]float64{Lower: -1, Higher: 1} {
-		off := make([]bool, len(core))
-		for i, in := range core {
-			off[i] = in && sign*(means[i]-usual.Median) >= minZ*sd
-		}
-		for _, part := range s.grid.Components(off, 1) {
+		for _, part := range s.grid.Components(o.cells(sign), 1) {
 			c := Candidate{Direction: direction, VolumeMl: float64(len(part)) * s.grid.CellVolume() / 1000}
 			if c.VolumeMl < minMl {
 				continue
 			}
-			voxels := s.voxels(part)
-			c.Focus, c.Measured = s.focus(voxels), s.measured(voxels, math.Inf(1))
-			c.VolumeError = s.cellsError(part, func(i int) bool { return sign*(means[i]-usual.Median) < (1+edgeStep)*minZ*sd })
-			c.MeanError = c.Measured.Density.MeanUncertainty()
-			for _, i := range part {
-				c.MeanHU += means[i] / float64(len(part))
-			}
-			c.DifferenceHU = stats.Rounded(c.MeanHU-usual.Median, 1)
-			c.Z = stats.Rounded(c.DifferenceHU/sd, 1)
-			c.MeanHU, c.VolumeMl = stats.Rounded(c.MeanHU, 1), stats.Rounded(c.VolumeMl, 2)
+			s.describeCandidate(&c, part, &o, sign)
 			found = append(found, c)
 		}
 	}
@@ -102,6 +84,49 @@ func (s *Structure) Candidates(ctx context.Context, minZ, minMl float64) ([]Cand
 		return cmp.Or(cmp.Compare(b.VolumeMl, a.VolumeMl), slices.Compare(a.CentreMm[:], b.CentreMm[:]))
 	})
 	return found, ctx.Err()
+}
+
+// histogramOf has the means of the cells of a set.
+func histogramOf(means []float64, set []bool) stats.Histogram {
+	var h stats.Histogram
+	for i, in := range set {
+		if in {
+			h.Add(int16(math.Round(means[i]))) // #nosec G115 -- a mean of int16 values
+		}
+	}
+	return h
+}
+
+// outliers says which cells of core lie off the median. A sign of -1 stands for lower
+// means, 1 for higher ones.
+type outliers struct {
+	means            []float64
+	core             []bool
+	median, sd, minZ float64
+}
+
+// cells marks those at least minZ standard deviations off.
+func (o *outliers) cells(sign float64) []bool {
+	off := make([]bool, len(o.core))
+	for i, in := range o.core {
+		off[i] = in && sign*(o.means[i]-o.median) >= o.minZ*o.sd
+	}
+	return off
+}
+
+// describeCandidate fills in all but the direction of a part, whose VolumeMl is not
+// rounded yet.
+func (s *Structure) describeCandidate(c *Candidate, part []int32, o *outliers, sign float64) {
+	voxels := s.voxels(part)
+	c.Focus, c.Measured = s.focus(voxels), s.measured(voxels, math.Inf(1))
+	c.VolumeError = s.cellsError(part, func(i int) bool { return sign*(o.means[i]-o.median) < (1+edgeStep)*o.minZ*o.sd })
+	c.MeanError = c.Measured.Density.MeanUncertainty()
+	for _, i := range part {
+		c.MeanHU += o.means[i] / float64(len(part))
+	}
+	c.DifferenceHU = stats.Rounded(c.MeanHU-o.median, 1)
+	c.Z = stats.Rounded(c.DifferenceHU/o.sd, 1)
+	c.MeanHU, c.VolumeMl = stats.Rounded(c.MeanHU, 1), stats.Rounded(c.VolumeMl, 2)
 }
 
 // cellsError is the error of the volume of a set of cells in ml: its surface

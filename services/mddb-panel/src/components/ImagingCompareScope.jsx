@@ -28,7 +28,7 @@ export default function ImagingCompareScope({ label, labels, missing, onChange }
               {labels.map((name) => <option key={name}>{name}</option>)}
             </select>
           </div>
-          {labels.length === 0 && <p role="status" className="text-sm text-warning-strong">No label is on two of the chosen series. Make a mask with the same label on each date first.</p>}
+          {labels.length === 0 && <output className="block text-sm text-warning-strong">No label is on two of the chosen series. Make a mask with the same label on each date first.</output>}
           <p className="text-sm text-fg-muted">Masks are made separately for each date. Compare only masks made with the same value range and opening radius.</p>
           {labels.length > 0 && missing.length > 0 && (
             <div className="text-sm text-fg-muted">

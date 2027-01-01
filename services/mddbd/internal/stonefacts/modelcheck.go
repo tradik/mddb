@@ -22,7 +22,7 @@ func (m *Model) check() error {
 		return errors.New("the number of criteria is not usable")
 	}
 	for i, c := range m.Criteria {
-		if !slices.Contains(measures, c.Measure) || !(c.Below > 0) {
+		if !slices.Contains(measures, c.Measure) || !isPositive(c.Below) {
 			return fmt.Errorf("criterion %d needs a known measure and a number above 0", i+1)
 		}
 		if slices.ContainsFunc(m.Criteria[:i], func(o Criterion) bool { return o.Measure == c.Measure }) {

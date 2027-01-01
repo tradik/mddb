@@ -35,6 +35,38 @@ func (w *work) nativeCalcium(ctx context.Context, v *Vessels) error {
 	from := w.calciumFrom(w.soft)
 	v.Calcium.ThresholdHu = measured.Rounded(from, 0)
 	step := max(20, w.noise)
+	found, err := w.nativeGrains(ctx, from-step)
+	if err != nil {
+		return err
+	}
+	var sum deposit
+	voxel := w.geometry.VoxelVolume()
+	for _, spot := range spotsOf(found, from, voxel) {
+		region := spot[0].region
+		volume := float64(len(spot)) * voxel
+		if !w.isCalcium(spot, from, volume) {
+			continue
+		}
+		v.addSpot(w, spot, region, region != RegionElsewhere)
+		if region == RegionElsewhere {
+			continue
+		}
+		sum.volume += volume
+		sum.addDense(spot, from+step, voxel)
+	}
+	for _, g := range found {
+		if g.region != RegionElsewhere && g.value >= from+2*w.noise-step {
+			sum.most += voxel
+		}
+	}
+	sum.most = min(sum.most, 2*sum.volume)
+	v.Calcium.VolumeMm3 = sum.value()
+	return nil
+}
+
+// nativeGrains are the voxels from a density on that lie in no bone, aorta or
+// kidney.
+func (w *work) nativeGrains(ctx context.Context, least float64) ([]grain, error) {
 	box := w.field.Part.Box
 	bone := w.obstacles(w.soft, w.soft+60, w.trunkSet) // whatever is large and dense
 	near := w.lattice.Near(w.nativeBone(bone), boneNearMm)
@@ -44,7 +76,7 @@ func (w *work) nativeCalcium(ctx context.Context, v *Vessels) error {
 		for row := box.Rows.Start; row < box.Rows.End; row++ {
 			for column := box.Columns.Start; column < box.Columns.End; column++ {
 				hu := float64(w.field.Part.At(slice, row, column))
-				if hu < from-step || hu >= metalHu {
+				if hu < least || hu >= metalHu {
 					continue
 				}
 				p := w.geometry.Place(float64(slice), float64(row), float64(column))
@@ -54,40 +86,26 @@ func (w *work) nativeCalcium(ctx context.Context, v *Vessels) error {
 			}
 		}
 	})
-	if err != nil {
-		return err
-	}
-	var sum deposit
-	voxel := w.geometry.VoxelVolume()
-	for _, spot := range spotsOf(slices.Concat(found...), from, voxel) {
-		region := spot[0].region
-		volume := float64(len(spot)) * voxel
-		above := max(courseAbove, 2*w.noise)
-		if region == RegionElsewhere {
-			above = elsewhereAbove
-		}
-		if !stands(spot, from+above, volume) || volume > spotLargest || !w.inSoftTissue(spot) {
-			continue
-		}
-		v.addSpot(w, spot, region, region != RegionElsewhere)
-		if region == RegionElsewhere {
-			continue
-		}
-		sum.volume += volume
-		for _, g := range spot {
-			if g.value >= from+step {
-				sum.least += voxel
-			}
+	return slices.Concat(found...), err
+}
+
+// addDense adds the grains of a spot from a density on to the least volume.
+func (d *deposit) addDense(spot []grain, from, voxel float64) {
+	for _, g := range spot {
+		if g.value >= from {
+			d.least += voxel
 		}
 	}
-	for _, g := range slices.Concat(found...) {
-		if g.region != RegionElsewhere && g.value >= from+2*w.noise-step {
-			sum.most += voxel
-		}
+}
+
+// isCalcium reports whether a spot is dense and small enough and lies in soft
+// tissue.
+func (w *work) isCalcium(spot []grain, from, volume float64) bool {
+	above := max(courseAbove, 2*w.noise)
+	if spot[0].region == RegionElsewhere {
+		above = elsewhereAbove
 	}
-	sum.most = min(sum.most, 2*sum.volume)
-	v.Calcium.VolumeMm3 = sum.value()
-	return nil
+	return stands(spot, from+above, volume) && volume <= spotLargest && w.inSoftTissue(spot)
 }
 
 // inKidney reports whether a cell lies in the mask of a kidney. What is dense there

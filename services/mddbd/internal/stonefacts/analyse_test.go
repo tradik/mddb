@@ -157,7 +157,7 @@ func TestStops(t *testing.T) {
 	in.CollectingSystem = systemOf(b, in.Series)
 	stops := 0
 	for left := int64(0); ; left++ {
-		counted := &bodyphantom.Countdown{Context: t.Context()}
+		counted := &bodyphantom.Countdown{}
 		counted.Left.Store(left)
 		f, err := Analyse(counted, in, Options{})
 		if err == nil {

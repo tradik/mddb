@@ -82,6 +82,8 @@ test('studyChoices lists each value once, sorted, without empty ones', () => {
     { meta: { subjectId: ['b'], bodyPart: [''], modality: ['DX'] } },
   ];
   expect(studyChoices(documents)).toEqual({ subjects: ['a', 'b'], bodyParts: ['CHEST'], modalities: ['CT', 'DX'] });
+  const subjects = ['b', 'B', 'a', 'a10', 'a2', 'ą'].map((id) => ({ meta: { subjectId: [id] } }));
+  expect(studyChoices(subjects).subjects).toEqual(['B', 'a', 'a10', 'a2', 'b', 'ą']); // by character code
 });
 
 describe('refusals', () => {

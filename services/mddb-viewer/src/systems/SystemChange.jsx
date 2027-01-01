@@ -16,6 +16,12 @@ import ReducedNote from './ReducedNote';
 
 const Notes = ({ texts }) => <div className="space-y-0.5 text-xs text-ink-soft">{texts.map((text) => <p key={text}>{text}</p>)}</div>;
 
+/** How many entries reached the limit, and where they stand. */
+function markedText(marked, total, isBrief) {
+  if (marked === 0) return 'No level changed by as much as the limit.';
+  return `${marked} of ${total} entries changed by as much as the limit. They ${isBrief ? 'are listed here' : 'stand first'}.`;
+}
+
 function SpineChange({ data: { comparison, beforeDate, afterDate }, isBrief, onGoTo }) {
   const levels = levelChanges(comparison);
   const shown = levels.filter(({ isMarked }) => isMarked || !isBrief);
@@ -23,7 +29,7 @@ function SpineChange({ data: { comparison, beforeDate, afterDate }, isBrief, onG
   const heads = ['Measure', beforeDate, afterDate, 'Change', 'Marked from'];
   return (
     <>
-      <p className="text-sm">{marked === 0 ? 'No level changed by as much as the limit.' : `${marked} of ${levels.length} entries changed by as much as the limit. They ${isBrief ? 'are listed here' : 'stand first'}.`}</p>
+      <p className="text-sm">{markedText(marked, levels.length, isBrief)}</p>
       <div className="@container"><div className="grid gap-x-6 gap-y-4 @5xl:grid-cols-2">
         {shown.map(({ id, label, isMarked, centreAfter, rows }) => (
           <details key={id} open={isMarked} className="border-t border-line pt-1">
@@ -137,7 +143,7 @@ export function Change({ station, id, before, after, isBrief, onGoTo }) {
   const View = CHANGES[id];
   return (
     <div className="space-y-4">
-      {busy && <p role="status" className="flex items-center gap-2 text-sm"><LoaderCircle className="h-4 w-4 animate-spin text-mark motion-reduce:animate-none" aria-hidden="true" /> Measuring and comparing both dates…</p>}
+      {busy && <output className="flex items-center gap-2 text-sm"><LoaderCircle className="h-4 w-4 animate-spin text-mark motion-reduce:animate-none" aria-hidden="true" /> Measuring and comparing both dates…</output>}
       <ErrorNote error={error} onRetry={retry} />
       {error?.body?.series && <p className="text-sm text-warn">This is about the study of {(error.body.series === 'before' ? before : after).studyDate}.</p>}
       {data && [[data.beforeReducedResolution, before], [data.afterReducedResolution, after]].map(([reduced, { key, studyDate }]) => <ReducedNote key={key} reduced={reduced} date={studyDate} />)}

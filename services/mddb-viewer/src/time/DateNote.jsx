@@ -10,6 +10,8 @@ export default function DateNote({ station, date: { series }, placement }) {
   const { why } = placement;
   const isBusy = organs.locate.at?.key === series.key && organs.locate.at.label === label;
   const canExtract = why && why !== 'cut' && !isStoredFocus;
+  let action = why === 'missing' ? 'Extract on this date' : 'Extract again';
+  if (isBusy) action = 'Extracting…';
   const extract = () => {
     if (canLocate && organOf(label).name) organs.find(series, [label]);
     else {
@@ -20,7 +22,7 @@ export default function DateNote({ station, date: { series }, placement }) {
   return (
     <div data-own-keys className="on-image absolute inset-x-2 bottom-8 mx-auto flex max-w-lg flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-sm bg-black/75 px-2 py-1 text-center text-xs">
       <p><strong className="font-semibold text-warn">Approximate.</strong> {placementText(placement, label)}{canExtract && readOnly && ORGANS.some((organ) => organ.label === label) && ` A user with write access can extract it${why === 'missing' ? '' : ' again'}.`}{isStoredFocus && ' The review of its organ on this date says whether it was seen there.'}</p>
-      {canExtract && !readOnly && <button type="button" className={button} disabled={isBusy} onClick={extract}><ScanSearch {...icon} /> {isBusy ? 'Extracting…' : (why === 'missing' ? 'Extract on this date' : 'Extract again')}</button>}
+      {canExtract && !readOnly && <button type="button" className={button} disabled={isBusy} onClick={extract}><ScanSearch {...icon} /> {action}</button>}
     </div>
   );
 }

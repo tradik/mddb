@@ -35,7 +35,8 @@ export const itemId = (typed) => Object.entries(ITEM_NAMES).find(([id, label]) =
 /** A value as it was entered, not rounded. */
 export function valueText({ value, text, unit }) {
   if (value === undefined && !text) return '';
-  return `${value ?? text}${unit && unit !== NO_UNIT ? ` ${unit}` : ''}`;
+  const unitPart = unit && unit !== NO_UNIT ? ` ${unit}` : '';
+  return `${value ?? text}${unitPart}`;
 }
 /** The range printed on the result, in its own words where they were kept. */
 export function statedRange({ low, high, rangeText }) {

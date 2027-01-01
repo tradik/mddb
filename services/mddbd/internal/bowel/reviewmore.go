@@ -45,12 +45,16 @@ func (t *traced) inside(number int, least float64) (best change, ok bool) {
 	return best, ok
 }
 
-// ends are the calibres near both ends of a segment.
-func (t *traced) endsOf() (out [2]struct {
+// segmentEnd is the calibre near an end of a segment, the place of the end and the
+// section next to it that shows the whole lumen.
+type segmentEnd struct {
 	mm float64
 	at Vec
 	k  int
-}) {
+}
+
+// endsOf are the calibres near both ends of a segment.
+func (t *traced) endsOf() (out [2]segmentEnd) {
 	at, mm := t.calibres()
 	if len(at) < leastChangeRun {
 		return out
@@ -76,25 +80,29 @@ func (a *analysis) changes() []change {
 			all = append(all, ch)
 		}
 		for j := i + 1; j < len(a.traced); j++ {
-			other := a.traced[j]
-			if !compared(other.class) {
+			if compared(a.traced[j].class) {
+				all = append(all, a.changesBetween(i, j)...)
+			}
+		}
+	}
+	return all
+}
+
+// changesBetween are the changes from one segment to another where their ends face
+// each other.
+func (a *analysis) changesBetween(i, j int) []change {
+	var all []change
+	for _, one := range a.traced[i].endsOf() {
+		for _, two := range a.traced[j].endsOf() {
+			if one.mm == 0 || two.mm == 0 || distance(one.at, two.at) > joinEndsMm {
 				continue
 			}
-			for _, one := range t.endsOf() {
-				for _, two := range other.endsOf() {
-					if one.mm == 0 || two.mm == 0 || distance(one.at, two.at) > joinEndsMm {
-						continue
-					}
-					ch := change{wide: one.mm, narrow: two.mm, at: one.at, segment: i, k: one.k, between: true}
-					least := mark
-					if two.mm > one.mm {
-						ch = change{wide: two.mm, narrow: one.mm, at: two.at, segment: j, k: two.k, between: true}
-						least, _ = a.calibreMark(other, 0)
-					}
-					if ch.wide >= least {
-						all = append(all, ch)
-					}
-				}
+			ch := change{wide: one.mm, narrow: two.mm, at: one.at, segment: i, k: one.k, between: true}
+			if two.mm > one.mm {
+				ch = change{wide: two.mm, narrow: one.mm, at: two.at, segment: j, k: two.k, between: true}
+			}
+			if least, _ := a.calibreMark(a.traced[ch.segment], 0); ch.wide >= least {
+				all = append(all, ch)
 			}
 		}
 	}
@@ -127,38 +135,52 @@ func (a *analysis) reviewChange() {
 	}
 }
 
-func (a *analysis) reviewPouches() {
-	for i, t := range a.traced {
-		n, dense, most := 0, 0, -1
-		var cells []int32
-		for k := range a.pouches {
-			p := &a.pouches[k]
-			if p.segment != i {
-				continue
-			}
-			n++
-			cells = append(cells, p.cells...)
-			if p.dense {
-				dense++
-			}
-			if most < 0 || p.shape.long > a.pouches[most].shape.long {
-				most = k
-			}
-		}
-		if n < a.opts.MinOutpouchings {
+// pouchGroup are the outpouchings of a segment.
+type pouchGroup struct {
+	n, dense int
+	// most is the number of the largest one, -1 without any.
+	most  int
+	cells []int32
+}
+
+// pouchesOf collects the outpouchings of a segment.
+func (a *analysis) pouchesOf(segment int) pouchGroup {
+	out := pouchGroup{most: -1}
+	for k := range a.pouches {
+		p := &a.pouches[k]
+		if p.segment != segment {
 			continue
 		}
-		reasons := []string{fmt.Sprintf("%d small round bulges with gas or dense content lie on the outer side of the segment. The centre is that of the largest one.", n)}
-		if dense > 0 {
-			reasons = append(reasons, fmt.Sprintf("%d of them hold dense content.", dense))
+		out.n++
+		out.cells = append(out.cells, p.cells...)
+		if p.dense {
+			out.dense++
 		}
+		if out.most < 0 || p.shape.long > a.pouches[out.most].shape.long {
+			out.most = k
+		}
+	}
+	return out
+}
+
+func (a *analysis) reviewPouches() {
+	for i, t := range a.traced {
+		group := a.pouchesOf(i)
+		if group.n < a.opts.MinOutpouchings {
+			continue
+		}
+		reasons := []string{fmt.Sprintf("%d small round bulges with gas or dense content lie on the outer side of the segment. The centre is that of the largest one.", group.n)}
+		if group.dense > 0 {
+			reasons = append(reasons, fmt.Sprintf("%d of them hold dense content.", group.dense))
+		}
+		largest := &a.pouches[group.most]
 		a.suggest(PlaceToReview{
-			Kind: KindOutpouchings, Segment: i + 1, Class: t.class, Centre: locate(a.Geometry, a.pouches[most].shape.centre), Box: a.boxAround(cells),
-			Measurements: map[string]Value{MeasureCount: countValue(n), MeasureSize: a.pouchSize(&a.pouches[most])},
+			Kind: KindOutpouchings, Segment: i + 1, Class: t.class, Centre: locate(a.Geometry, largest.shape.centre), Box: a.boxAround(group.cells),
+			Measurements: map[string]Value{MeasureCount: countValue(group.n), MeasureSize: a.pouchSize(largest)},
 			ComparedWith: Mark{MeasureCount, float64(a.opts.MinOutpouchings), "", basisCommon}, Reasons: reasons,
 			Checks: []Check{
-				{"moreThanLeast", n > a.opts.MinOutpouchings}, {"mostlyGas", a.out.OutpouchingsAssessed >= gasFilled},
-				{"severalMillimetres", a.pouches[most].shape.long >= 3*a.grid.Size[0]}, {"thinSlices", a.sliceMm <= thinSliceMm},
+				{"moreThanLeast", group.n > a.opts.MinOutpouchings}, {"mostlyGas", a.out.OutpouchingsAssessed >= gasFilled},
+				{"severalMillimetres", largest.shape.long >= 3*a.grid.Size[0]}, {"thinSlices", a.sliceMm <= thinSliceMm},
 			},
 		})
 	}

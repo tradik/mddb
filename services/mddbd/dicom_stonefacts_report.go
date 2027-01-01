@@ -51,15 +51,24 @@ func (r *dicomReport) addStones(a *dicomReviewAnswer) {
 			continue
 		}
 		stone := newReportStone(organ, d)
-		for n := range a.FocusHistory {
-			if h := &a.FocusHistory[n]; h.has(a.Key, d.Centre) {
-				if followed := stoneHistory(h.Dates, a.StudyDate); followed != nil {
-					stone.History = &dicomStoneHistory{*followed}
-				}
-			}
-		}
+		stone.History = a.stoneHistoryAt(d.Centre)
 		r.StoneFacts = append(r.StoneFacts, stone)
 	}
+}
+
+// stoneHistoryAt follows the focus at a place over the dates, nil when it was not
+// followed.
+func (a *dicomReviewAnswer) stoneHistoryAt(centre dicomSeed) (out *dicomStoneHistory) {
+	for n := range a.FocusHistory {
+		h := &a.FocusHistory[n]
+		if !h.has(a.Key, centre) {
+			continue
+		}
+		if followed := stoneHistory(h.Dates, a.StudyDate); followed != nil {
+			out = &dicomStoneHistory{*followed}
+		}
+	}
+	return out
 }
 
 func newReportStone(organ string, d *dicomDenseFocus) dicomReportStoneFacts {

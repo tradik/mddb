@@ -23,12 +23,12 @@ function Suggestion({ station, suggestion }) {
   const { label, reasons, seriesKey, findingKey } = suggestion;
   const stored = station.seriesList.find(({ key }) => key === seriesKey).findings.find(({ key }) => key === findingKey);
   return (
-    <div role="group" aria-label={`${LOW_DENSITY}, ${label}`} className="space-y-2 border-l-2 border-l-mark pl-2">
+    <fieldset aria-label={`${LOW_DENSITY}, ${label}`} className="min-w-0 space-y-2 border-l-2 border-l-mark pl-2">
       <p className="text-sm font-medium">{LOW_DENSITY}, {label}</p>
       {reasons.map((reason) => <p key={reason} className="text-ink-soft">{reason}</p>)}
       {stored && <p className="font-medium text-info">{decisionText(suggestion, stored.reviewStatus)}, by a clinician</p>}
       <Decision station={station} area={suggestion} stored={stored} />
-    </div>
+    </fieldset>
   );
 }
 

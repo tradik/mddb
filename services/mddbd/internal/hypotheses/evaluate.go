@@ -95,18 +95,7 @@ func (m *model) describe(out *Result, open bool) {
 	for i := range m.inputs {
 		in := &m.inputs[i]
 		f := in.factor
-		s, unknown := in.span, in.open
-		if in.depends != nil {
-			seen := m.inputs[in.on]
-			s, unknown = in.depends(seen.value), seen.open
-			if unknown {
-				s = in.depends(seen.low)
-			}
-			for k := range steps + 1 {
-				a := in.depends(seen.at(pick{true, float64(k) / steps}))
-				s.low, s.high = min(s.low, a.low), max(s.high, a.high)
-			}
-		}
+		s, unknown := m.reach(in)
 		v := FactorValue{ID: f.ID, Name: f.Name, Class: in.class, Used: in.used, Share: share(s.value, s.low, s.high, unknown), Basis: in.basis, Hint: f.Hint}
 		if in.class == ClassPublished {
 			v.Studies = f.Studies
@@ -130,6 +119,24 @@ func (m *model) describe(out *Result, open bool) {
 	}
 }
 
+// reach is the value of an input with its whole range. unknown: there is only the
+// range.
+func (m *model) reach(in *input) (s span, unknown bool) {
+	if in.depends == nil {
+		return in.span, in.open
+	}
+	seen := m.inputs[in.on]
+	s, unknown = in.depends(seen.value), seen.open
+	if unknown {
+		s = in.depends(seen.low)
+	}
+	for k := range steps + 1 {
+		a := in.depends(seen.at(pick{true, float64(k) / steps}))
+		s.low, s.high = min(s.low, a.low), max(s.high, a.high)
+	}
+	return s, unknown
+}
+
 // classes are those of all used inputs: every posterior depends on the products
 // of all explanations.
 func (m *model) classes() []string {
@@ -151,7 +158,7 @@ func (m *model) notes(out *Result) {
 	if c.treatment.ClearedConfirmedByImaging == ClearedYes {
 		out.Notes = append(out.Notes, "A scan after the treatment is entered as free of stones. The calculation uses this only through the priors.")
 	}
-	if n := len(c.before) - 1; n > 0 {
+	if len(c.before) > 1 {
 		out.Notes = append(out.Notes, "Scans before the last one ahead of the treatment are not used: the treated stone explains what they show under every explanation.")
 	}
 }

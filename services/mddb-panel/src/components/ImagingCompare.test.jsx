@@ -94,6 +94,7 @@ describe('the answer', () => {
     expect(screen.getByText('Technical differences only. X-ray values are not compared.')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'dicom/unknown' })).toBeTruthy();
     expect(screen.getAllByRole('table')).toHaveLength(2); // none for the X-ray
+    expect(screen.getAllByRole('table').map((table) => table.parentElement.tabIndex)).toEqual([0, 0]); // wide tables scroll by key
   });
 
   test('values with their differences, rule and statement', () => {

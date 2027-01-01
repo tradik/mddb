@@ -11,6 +11,44 @@ func (t *tally) join(o tally) { t.n, t.minus, t.plus = t.n+o.n, t.minus+o.minus,
 
 const kinds = int(dense) + 1
 
+// besideOf is the kind of content that borders on a cell: for a cell that is none,
+// the content beside it, and for content without gas its own kind where it ends.
+// It is other when nothing borders.
+func (c *scene) besideOf(i int, what uint8) uint8 {
+	beside := other
+	c.grid.Neighbours(i, func(j int) {
+		switch {
+		case what == other && c.what[j] >= gas:
+			beside = c.what[j]
+		case what > gas && c.what[j] == other:
+			beside = what
+		}
+	})
+	return beside
+}
+
+// add counts a cell of a kind with what borders on it.
+func (c *scene) add(q *[kinds]tally, i int, what, beside uint8) {
+	switch {
+	case what == gas:
+		q[gas].n++
+		if c.hu[i] >= gasHu-edgeSpreadHu {
+			q[gas].minus++
+		}
+	case what == other && beside == gas:
+		if c.hu[i] < gasHu+edgeSpreadHu {
+			q[gas].plus++
+		}
+	case what == other:
+		q[beside].plus++
+	default:
+		q[what].n++
+		if beside != other {
+			q[what].minus++
+		}
+	}
+}
+
 // contents measures what lies in the lumen, for the whole and for every part.
 func (c *scene) contents() (all Contents, parts []RegionContents) {
 	var counts [4][kinds]tally
@@ -23,37 +61,11 @@ func (c *scene) contents() (all Contents, parts []RegionContents) {
 		if what < gas && what != other {
 			continue
 		}
-		beside := other
-		c.grid.Neighbours(i, func(j int) {
-			if what == other && c.what[j] >= gas || what > gas && c.what[j] == other {
-				beside = c.what[j]
-				if what > gas {
-					beside = what
-				}
-			}
-		})
+		beside := c.besideOf(i, what)
 		if what == other && beside == other {
 			continue
 		}
-		q := &counts[number[c.quadrant(c.place(i))]]
-		switch {
-		case what == gas:
-			q[gas].n++
-			if c.hu[i] >= gasHu-edgeSpreadHu {
-				q[gas].minus++
-			}
-		case what == other && beside == gas:
-			if c.hu[i] < gasHu+edgeSpreadHu {
-				q[gas].plus++
-			}
-		case what == other:
-			q[beside].plus++
-		default:
-			q[what].n++
-			if beside != other {
-				q[what].minus++
-			}
-		}
+		c.add(&counts[number[c.quadrant(c.place(i))]], i, what, beside)
 	}
 	sum := func(of ...int) Contents {
 		var t [kinds]tally

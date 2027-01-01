@@ -9,9 +9,15 @@ const DAYS = 'Dates are left out: day 0 is the day of the first entry. Notes and
 const section = (title, lines) => (lines.length > 0 ? `\n${title}\n${lines.join('\n')}` : null);
 const line = (text, depth = 1) => `${'  '.repeat(depth)}${text}`;
 
-const factLine = (fact) => line(`${factName(fact.fact)}: ${factText(fact, fact.unit)}${fact.date || fact.daysFromFirst !== undefined ? `, ${whenText(fact).toLowerCase()}` : ''}`);
+function factLine(fact) {
+  const when = fact.date || fact.daysFromFirst !== undefined ? `, ${whenText(fact).toLowerCase()}` : '';
+  return line(`${factName(fact.fact)}: ${factText(fact, fact.unit)}${when}`);
+}
 const entryLines = ({ date, title, rows, facts, texts }) => [line(`${date}: ${title}`), ...rows.map(([name, text]) => line(`${name}: ${text || 'given in words, left out'}`, 2)), ...facts.map((fact) => line(fact, 2)), ...texts.map((text) => line(text.replaceAll('\n', `\n${line('', 2)}`), 2))];
-const tableLines = ({ title, dates, rows }) => [line(title), ...rows.map((row) => line(`${row.title}: ${row.cells.map(({ text }, at) => `${text} (${whenText(dates[at]).toLowerCase()})`).join('; ')}`, 2))];
+function tableLines({ title, dates, rows }) {
+  const cellsText = (cells) => cells.map(({ text }, at) => `${text} (${whenText(dates[at]).toLowerCase()})`).join('; ');
+  return [line(title), ...rows.map((row) => line(`${row.title}: ${cellsText(row.cells)}`, 2))];
+}
 
 export function cardText(history) {
   const { subjectId, deidentified, patient = { facts: [], studies: [] }, entries, disclaimer } = history;

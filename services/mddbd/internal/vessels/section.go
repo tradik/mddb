@@ -117,20 +117,25 @@ func edge(profile []float64, start int, level, calcium float64) (r float64, seen
 		case v < level:
 			return sampleMm * (float64(n-1) + max(0, min(1, (before-level)/max(before-v, 1)))), true, false
 		case v > calcium:
-			peak := v
-			for k := n; k < min(len(profile), n+calciumSamples); k++ {
-				peak = max(peak, profile[k])
-			}
-			// The edge of calcium lies halfway up to it.
-			half, k := (level+peak)/2, n
-			for k > 1 && profile[k-1] > half {
-				k--
-			}
-			for k < len(profile)-1 && profile[k] < half {
-				k++
-			}
-			return sampleMm * float64(k), true, true
+			return sampleMm * float64(calciumEdge(profile, n, level)), true, true
 		}
 	}
 	return sampleMm * float64(max(0, len(profile)-1)), false, false
+}
+
+// calciumEdge is the sample at the edge of the calcium that shows at sample n. It
+// lies halfway up to the highest value of the calcium.
+func calciumEdge(profile []float64, n int, level float64) int {
+	peak := profile[n]
+	for k := n; k < min(len(profile), n+calciumSamples); k++ {
+		peak = max(peak, profile[k])
+	}
+	half, k := (level+peak)/2, n
+	for k > 1 && profile[k-1] > half {
+		k--
+	}
+	for k < len(profile)-1 && profile[k] < half {
+		k++
+	}
+	return k
 }

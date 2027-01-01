@@ -69,22 +69,20 @@ func (s *scene) layer(up float64) (grid cells.Grid, hu []float64, bone []bool, o
 	return grid, hu, bone, true
 }
 
-// muscle measures the iliopsoas of a side.
-func (s *scene) muscle(up float64) Muscle {
-	grid, hu, bone, ok := s.layer(up)
-	if !ok {
-		return Muscle{Reason: reasonNoLevel}
-	}
-	// The front end of the iliac bone.
-	tip, front := Vec{}, math.Inf(1)
+// frontEnd is the front end of the iliac bone in a layer, ok false without one.
+func (s *scene) frontEnd(bone []bool) (tip Vec, ok bool) {
+	front := math.Inf(1)
 	for i, in := range bone {
 		if p := s.Place(i); in && p[1] < front && s.aside(p) > s.aside(s.head)-40 {
 			tip, front = p, p[1]
 		}
 	}
-	if math.IsInf(front, 1) {
-		return Muscle{Reason: reasonNoMuscle}
-	}
+	return tip, !math.IsInf(front, 1)
+}
+
+// softBeside are the cells of a layer with the value of soft tissue, inside of the
+// front end of the iliac bone.
+func (s *scene) softBeside(tip Vec, hu []float64, bone []bool) []bool {
 	middle := (s.pelvis.FatHu + s.soft) / 2
 	soft := make([]bool, len(hu))
 	for i, v := range hu {
@@ -92,6 +90,20 @@ func (s *scene) muscle(up float64) Muscle {
 		in := (tip[0] - p[0]) * s.out
 		soft[i] = !bone[i] && v >= middle && v <= s.soft+aboveSoft && in >= tipMm && in <= muscleIn && p[1] >= tip[1]-muscleFront && p[1] <= tip[1]+muscleBack
 	}
+	return soft
+}
+
+// muscle measures the iliopsoas of a side.
+func (s *scene) muscle(up float64) Muscle {
+	grid, hu, bone, ok := s.layer(up)
+	if !ok {
+		return Muscle{Reason: reasonNoLevel}
+	}
+	tip, ok := s.frontEnd(bone)
+	if !ok {
+		return Muscle{Reason: reasonNoMuscle}
+	}
+	soft := s.softBeside(tip, hu, bone)
 	// The largest part that hangs together over bridges wider than twice some mm.
 	cut := func(mm float64) []int32 { return grid.Largest(trunk.Open(&grid, soft, mm)) }
 	now, less, more := cut(splitMm), cut(splitMm+splitOff), cut(splitMm-splitOff)
@@ -104,31 +116,36 @@ func (s *scene) muscle(up float64) Muscle {
 		return Muscle{Reason: reasonNotSeparable}
 	}
 	set := grid.SetOf(now)
-	edge := 0
-	centre := Vec{}
-	for _, i := range now {
-		grid.Neighbours(int(i), func(j int) {
-			if !set[j] {
-				edge++
-			}
-		})
-		centre = trunk.Along(centre, s.Place(int(i)), 1/float64(len(now)))
-	}
+	edge, centre := s.outlineOf(&grid, now, set)
 	centre[2] = s.head[2] + up
+	blur := s.InPlaneMm / 2
+	m := Muscle{Centre: new(s.Where(centre)), AreaCm2: new(measured.New(cm2, 1,
+		measured.Source{Basis: basisCut, Minus: cm2 - area(less), Plus: area(more) - cm2},
+		measured.Even(basisEdge, float64(edge)*s.mm*blur/100)).NotBelow(0))}
 	sum, n := 0.0, 0.0
 	for i, d := range grid.Distances(set, true) {
 		if set[i] && d > coreMm*coreMm {
 			sum, n = sum+hu[i], n+1
 		}
 	}
-	blur := s.InPlaneMm / 2
-	m := Muscle{Centre: new(s.Where(centre)), AreaCm2: new(measured.New(cm2, 1,
-		measured.Source{Basis: basisCut, Minus: cm2 - area(less), Plus: area(more) - cm2},
-		measured.Even(basisEdge, float64(edge)*s.mm*blur/100)).NotBelow(0))}
 	if n > 0 {
 		m.MeanHu = new(measured.New(sum/n, 0, measured.Even(basisNoise, 2*s.noise/math.Sqrt(n)), measured.Even(basisEven, closeup.AccuracyHu)))
 	}
 	return m
+}
+
+// outlineOf counts the sides of the cells at the edge of a part of a layer, and
+// finds its middle.
+func (s *scene) outlineOf(grid *cells.Grid, part []int32, set []bool) (edge int, centre Vec) {
+	for _, i := range part {
+		grid.Neighbours(int(i), func(j int) {
+			if !set[j] {
+				edge++
+			}
+		})
+		centre = trunk.Along(centre, s.Place(int(i)), 1/float64(len(part)))
+	}
+	return edge, centre
 }
 
 // between compares the sides.

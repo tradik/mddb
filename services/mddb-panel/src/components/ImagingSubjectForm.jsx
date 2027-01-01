@@ -59,10 +59,10 @@ export default function ImagingSubjectForm({ busy, onSubmit }) {
         <SuggestField label="Body part (optional)" value={bodyPart} onChange={setBodyPart} options={choices.bodyParts} maxLength={64} />
         <SuggestField label="Modality (optional)" value={modality} onChange={setModality} options={choices.modalities} maxLength={16} />
       </div>
-      <p role="status" className={`${hintClass} mt-2`}>
+      <output className={`block ${hintClass} mt-2`}>
         {names?.length === 0 && 'No collection you can read holds imaging studies.'}
         {note}
-      </p>
+      </output>
       <ImagingError error={listError ?? error} />
       <button type="submit" className={`${primaryButton} mt-3`} disabled={busy || !collection || !subjectId.trim()}>
         {busy ? 'Loading studies…' : 'Show studies'}

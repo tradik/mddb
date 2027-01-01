@@ -139,12 +139,21 @@ func byLikeness(a, b *candidate) int {
 
 func (c *candidate) tip() Vec { return c.line[len(c.line)-1] }
 
-// candidate follows a chain back to the caecum. It is nil for one that is no tube.
-func (s *scene) candidate(all []*front, end *front) *candidate {
-	c := &candidate{}
-	branches := 0
+// tubeFacts are the sums over the fronts of a tube from which its checks are made.
+type tubeFacts struct {
+	diameters []float64
+	// round are the fronts as round as those of a tube, and branches the side
+	// branches that count.
+	round, branches int
+	// touch and hu are the means of the fronts.
+	touch, hu float64
+}
+
+// chain lists the fronts from the caecum to an end, and counts the side branches on
+// the way.
+func chain(all []*front, end *front) (fronts []*front, branches int) {
 	for f, from := end, -1; ; f = all[f.parent] {
-		c.fronts = append(c.fronts, f)
+		fronts = append(fronts, f)
 		for _, child := range f.children {
 			if child != from && float64(all[child].height+1)*layerMm >= branchMm {
 				branches++
@@ -155,7 +164,42 @@ func (s *scene) candidate(all []*front, end *front) *candidate {
 		}
 		from = f.id
 	}
-	slices.Reverse(c.fronts)
+	slices.Reverse(fronts)
+	return fronts, branches
+}
+
+// factsOf sums up the fronts of a candidate.
+func (s *scene) factsOf(c *candidate) tubeFacts {
+	var out tubeFacts
+	for _, f := range c.fronts {
+		out.diameters = append(out.diameters, f.diameter)
+		if f.long <= roundLong*f.diameter+2*cellMm {
+			out.round++
+		}
+		out.touch += f.touch / float64(len(c.fronts))
+		out.hu += s.middleHu(f) / float64(len(c.fronts))
+	}
+	return out
+}
+
+// jumps reports whether the fronts lie farther apart than those of a tube.
+func (c *candidate) jumps() bool {
+	if c.length > mostStep*layerMm*float64(len(c.fronts)) { // the wave runs through a lump
+		return true
+	}
+	for i := 1; i < len(c.line); i++ {
+		if trunk.Length(trunk.Minus(c.line[i], c.line[i-1])) > longestStep*layerMm {
+			return true
+		}
+	}
+	return false
+}
+
+// candidate follows a chain back to the caecum. It is nil for one that is no tube.
+func (s *scene) candidate(all []*front, end *front) *candidate {
+	c := &candidate{}
+	branches := 0
+	c.fronts, branches = chain(all, end)
 	c.trim()
 	c.fronts = s.tissue(c.fronts)
 	if len(c.fronts) < 3 || s.fromCaecum(c.fronts[0]) > leavesMm {
@@ -165,24 +209,18 @@ func (s *scene) candidate(all []*front, end *front) *candidate {
 		c.line = append(c.line, f.centre)
 	}
 	c.length = length(c.line)
-	var diameters []float64
-	round, touch, hu := 0, 0.0, 0.0
-	for _, f := range c.fronts {
-		diameters = append(diameters, f.diameter)
-		if f.long <= roundLong*f.diameter+2*cellMm {
-			round++
-		}
-		touch += f.touch / float64(len(c.fronts))
-		hu += s.middleHu(f) / float64(len(c.fronts))
-	}
-	c.diameter = median(diameters)
-	jumps := c.length > mostStep*layerMm*float64(len(c.fronts)) // the wave runs through a lump
-	for i := 1; i < len(c.line); i++ {
-		jumps = jumps || trunk.Length(trunk.Minus(c.line[i], c.line[i-1])) > longestStep*layerMm
-	}
-	if jumps || c.length < leastLengthMm || c.length > mostLengthMm || c.diameter < leastDiameterMm || c.diameter > s.maxDiameterMm {
+	facts := s.factsOf(c)
+	facts.branches = branches
+	c.diameter = median(facts.diameters)
+	if c.jumps() || c.length < leastLengthMm || c.length > mostLengthMm || c.diameter < leastDiameterMm || c.diameter > s.maxDiameterMm {
 		return nil
 	}
+	s.check(c, facts)
+	return c
+}
+
+// check makes the checks of a candidate, and takes the share of those it passes.
+func (s *scene) check(c *candidate, facts tubeFacts) {
 	last := c.fronts[max(0, len(c.fronts)-endFronts):]
 	ending, against := 0.0, 0.0
 	for _, f := range last {
@@ -190,13 +228,13 @@ func (s *scene) candidate(all []*front, end *front) *candidate {
 		against += f.touch / endFronts
 	}
 	c.checks = []bowel.Check{
-		{Name: checkRound, Passed: float64(round) >= roundShare*float64(len(c.fronts))},
+		{Name: checkRound, Passed: float64(facts.round) >= roundShare*float64(len(c.fronts))},
 		{Name: checkBlind, Passed: against <= endTouch},
-		{Name: checkCalibre, Passed: ending >= keptPart*c.diameter && share(diameters, 0.9) <= widens*share(diameters, 0.1)},
-		{Name: checkVessel, Passed: hu <= s.soft+vesselHu},
-		{Name: checkBranch, Passed: branches <= 1},
+		{Name: checkCalibre, Passed: ending >= keptPart*c.diameter && share(facts.diameters, 0.9) <= widens*share(facts.diameters, 0.1)},
+		{Name: checkVessel, Passed: facts.hu <= s.soft+vesselHu},
+		{Name: checkBranch, Passed: facts.branches <= 1},
 		{Name: checkBase, Passed: c.line[0][2] <= s.caecum.lowest[2]+belowMm},
-		{Name: checkFree, Passed: touch <= alongTouch},
+		{Name: checkFree, Passed: facts.touch <= alongTouch},
 		{Name: checkLumen, Passed: s.gasIn(c.fronts[1:])},
 		{Name: checkSlices, Passed: s.SliceMm <= 2.01},
 		{Name: checkCaecum, Passed: s.caecum.basis == BasisLarge},
@@ -208,7 +246,6 @@ func (s *scene) candidate(all []*front, end *front) *candidate {
 		}
 	}
 	c.share = round2(float64(n) / float64(len(c.checks)))
-	return c
 }
 
 // trim leaves out the first fronts, which spread over the wall of the caecum

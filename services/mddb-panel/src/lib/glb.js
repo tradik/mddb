@@ -32,7 +32,7 @@ function check(condition, what) {
   if (!condition) throw malformed(what);
 }
 
-/** The `{ json, bin }` byte ranges of the container; `bin` is null without a BIN chunk. */
+/** The `{ json, bin }` byte ranges of the container; `bin` is undefined without a BIN chunk. */
 function splitChunks(view) {
   const size = view.byteLength;
   const word = (at) => view.getUint32(at, true);
@@ -52,7 +52,7 @@ function splitChunks(view) {
     at = start + length;
   }
   check(at === size, 'there is data after the last chunk');
-  return { json: chunks[0], bin: chunks[1] ?? null };
+  return { json: chunks[0], bin: chunks[1] };
 }
 
 function readDocument(buffer, { start, length }) {
@@ -139,10 +139,10 @@ export function parseGlb(buffer) {
   const meta = document.asset.extras ?? {};
 
   if (document.nodes[0]?.mesh === undefined) {
-    check(bin === null && !document.meshes && !document.accessors, 'it has data without a mesh');
+    check(!bin && !document.meshes && !document.accessors, 'it has data without a mesh');
     return { empty: true, meta };
   }
-  check(bin !== null, 'the mesh has no data');
+  check(bin, 'the mesh has no data');
   const { vertexCount, indexCount } = checkLayout(document, bin.length);
 
   // Chunks start at multiples of four, so the views are always aligned.

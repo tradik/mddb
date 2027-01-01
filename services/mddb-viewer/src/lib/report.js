@@ -25,7 +25,8 @@ const UNITS = { Hu: 'HU', Cm2: 'cm²', Mm2: 'mm²', Mm3: 'mm³', Kv: 'kV' };
 /** A name with its unit, which tells "Volume (ml)" of an organ from "Volume (mm³)" of a focus. */
 export function termText(name) {
   const [, unit] = UNIT.exec(name) ?? [];
-  return `${nameText(name)}${unit ? ` (${UNITS[unit] ?? unit.toLowerCase()})` : ''}`;
+  const unitPart = unit ? ` (${UNITS[unit] ?? unit.toLowerCase()})` : '';
+  return `${nameText(name)}${unitPart}`;
 }
 
 const rangeText = ({ low, high }) => `${formatValue(low)} to ${formatValue(high)}`;
@@ -71,13 +72,19 @@ export function trendTexts({ trends, trendNote }) {
 export function referenceTexts(sets) {
   return sets.map(({ organ, set, referenceSize, insufficientReference, reason, expectedFalseMarkRate }) => {
     const pair = `${nameText(organ)} against ${setText(set)}`;
-    if (insufficientReference) return `${pair}: not compared${reason ? `, ${reason}` : ''}.`;
-    return `${pair}: ${formatValue(referenceSize)} cubes.${expectedFalseMarkRate ? ` ${falseMarkText(expectedFalseMarkRate)}.` : ''}`;
+    const why = reason ? `, ${reason}` : '';
+    if (insufficientReference) return `${pair}: not compared${why}.`;
+    const falseMarks = expectedFalseMarkRate ? ` ${falseMarkText(expectedFalseMarkRate)}.` : '';
+    return `${pair}: ${formatValue(referenceSize)} cubes.${falseMarks}`;
   });
 }
 
 /** Who decided and on which day, or nothing where the report does not say it. */
-const decidedTexts = ({ decidedAt, decidedBy }) => (decidedAt || decidedBy ? [`${['Decided', decidedBy && `by ${decidedBy}`, decidedAt && `on ${decidedAt.slice(0, 10)}`].filter(Boolean).join(' ')}.`] : []);
+function decidedTexts({ decidedAt, decidedBy }) {
+  if (!decidedAt && !decidedBy) return [];
+  const words = ['Decided', decidedBy && `by ${decidedBy}`, decidedAt && `on ${decidedAt.slice(0, 10)}`].filter(Boolean).join(' ');
+  return [`${words}.`];
+}
 /** What a clinician decided about the places of a whole-series analysis. */
 export const placeDecisions = (decisions = []) => decisions.map(({ place, status, ...decided }) => [`${place.replace(/\.$/, '')}: ${status} by a clinician.`, ...decidedTexts(decided)].join(' '));
 

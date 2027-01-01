@@ -82,20 +82,25 @@ func (l *dicomReadingLayout) turn(img *image.Gray) *image.Gray {
 	out := image.NewGray(image.Rectangle{Max: size})
 	for y := range size.Y {
 		for x := range size.X {
-			fromX, fromY := x, y
-			if l.flipX {
-				fromX = size.X - 1 - x
-			}
-			if l.flipY {
-				fromY = size.Y - 1 - y
-			}
-			if l.transpose {
-				fromX, fromY = fromY, fromX
-			}
+			fromX, fromY := l.source(x, y, size)
 			out.Pix[out.PixOffset(x, y)] = img.Pix[img.PixOffset(from.Min.X+fromX, from.Min.Y+fromY)]
 		}
 	}
 	return out
+}
+
+// source is the pixel of the slice that is shown at x, y of a picture of that size.
+func (l *dicomReadingLayout) source(x, y int, size image.Point) (fromX, fromY int) {
+	if l.flipX {
+		x = size.X - 1 - x
+	}
+	if l.flipY {
+		y = size.Y - 1 - y
+	}
+	if l.transpose {
+		return y, x
+	}
+	return x, y
 }
 
 // dicomSideText is what a reader of pictures without letters has to be told,

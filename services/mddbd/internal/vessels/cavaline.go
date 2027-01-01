@@ -57,34 +57,25 @@ func known(list []round, r round) bool {
 	return false
 }
 
+// lineStep is the best line that ends at a round thing: its sum, and the
+// cross-section and the number of the round thing before, -1 for none.
+type lineStep struct {
+	sum  float64
+	from [2]int
+}
+
 // bestLine picks one round thing in every cross-section so that the sum of how
 // well they show, less how much they change, is largest.
 func (w *work) bestLine(planes [][]round) []round {
-	type step struct {
-		sum  float64
-		from [2]int
-	}
-	steps := make([][]step, len(planes))
+	steps := make([][]lineStep, len(planes))
 	best, end := 0.0, [2]int{-1, -1}
 	for k := range planes {
-		steps[k] = make([]step, len(planes[k]))
+		steps[k] = make([]lineStep, len(planes[k]))
 		for i := range planes[k] {
 			r := &planes[k][i]
 			aorta := w.aortaAt(r.at[2])
 			away := math.Hypot(aorta[0]-cavaExpectX-r.at[0], aorta[1]-expectY-r.at[1])
-			s := step{from: [2]int{-1, -1}}
-			for back := 1; back <= min(cavaSkip, k); back++ {
-				for j := range planes[k-back] {
-					b := &planes[k-back][j]
-					moved, grown := math.Hypot(b.at[0]-r.at[0], b.at[1]-r.at[1]), math.Abs(b.radius-r.radius)
-					if moved > 1.5+1.5*float64(back) || grown > 3 {
-						continue
-					}
-					if sum := steps[k-back][j].sum - 0.08*moved - 0.08*grown - 0.1*float64(back-1); sum > s.sum {
-						s = step{sum, [2]int{k - back, j}}
-					}
-				}
-			}
+			s := stepBefore(planes, steps, k, r)
 			s.sum += r.clear - 0.35 - r.rough - 0.01*away
 			steps[k][i] = s
 			if s.sum > best {
@@ -97,6 +88,25 @@ func (w *work) bestLine(planes [][]round) []round {
 		line = append([]round{planes[at[0]][at[1]]}, line...)
 	}
 	return line
+}
+
+// stepBefore is the best way to a round thing of cross-section k from those of
+// the cross-sections before.
+func stepBefore(planes [][]round, steps [][]lineStep, k int, r *round) lineStep {
+	s := lineStep{from: [2]int{-1, -1}}
+	for back := 1; back <= min(cavaSkip, k); back++ {
+		for j := range planes[k-back] {
+			b := &planes[k-back][j]
+			moved, grown := math.Hypot(b.at[0]-r.at[0], b.at[1]-r.at[1]), math.Abs(b.radius-r.radius)
+			if moved > 1.5+1.5*float64(back) || grown > 3 {
+				continue
+			}
+			if sum := steps[k-back][j].sum - 0.08*moved - 0.08*grown - 0.1*float64(back-1); sum > s.sum {
+				s = lineStep{sum, [2]int{k - back, j}}
+			}
+		}
+	}
+	return s
 }
 
 // holds reports whether a place lies inside the outline, grown by some mm.

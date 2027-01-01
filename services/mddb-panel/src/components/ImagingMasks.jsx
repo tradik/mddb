@@ -34,10 +34,10 @@ export default function ImagingMasks({ collection, series, seriesList, outlined,
     const result = await mddbClient.measureDicom({ collection, key: series.key, mask: mask.key }, { signal });
     return { mask, result };
   });
-  const remove = async () => {
+  const remove = async (mask) => {
     await removal.run(async () => {
-      await mddbClient.deleteDocument({ collection, key: deleting.key, lang: DICOM_LANG });
-      actions.remove(series.key, deleting.key);
+      await mddbClient.deleteDocument({ collection, key: mask.key, lang: DICOM_LANG });
+      actions.remove(series.key, mask.key);
       titleRef.current.focus(); // the button that opened the dialog goes with the mask
     });
     setDeleting(null);
@@ -60,7 +60,8 @@ export default function ImagingMasks({ collection, series, seriesList, outlined,
       </ul>
       <ImagingError error={removal.error} />
       <ImagingError error={measurement.error} />
-      <div role="status" className="text-sm text-fg">
+      {/* Not an <output>: that element cannot hold tables. */}
+      <div aria-live="polite" aria-atomic="true" className="text-sm text-fg">
         {measurement.busy && 'Measuring…'}
         {measured && (
           <>
@@ -70,7 +71,7 @@ export default function ImagingMasks({ collection, series, seriesList, outlined,
         )}
       </div>
       {deleting && (
-        <ConfirmDialog title="Delete mask" busy={removal.busy} onCancel={() => setDeleting(null)} onConfirm={remove}
+        <ConfirmDialog title="Delete mask" busy={removal.busy} onCancel={() => setDeleting(null)} onConfirm={() => remove(deleting)}
           message={`The mask "${deleting.label}" of ${series.studyDate} is deleted. The series and its images stay.`} />
       )}
     </section>

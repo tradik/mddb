@@ -202,19 +202,24 @@ func (l *lattice) finish() {
 	l.depth = l.grid.Distances(l.inside, true)
 	l.smooth = make([]float32, len(l.value))
 	for c := range l.value {
-		var sum, n float32
-		x, y, z := l.grid.Place(c)
-		for dz := max(0, z-1); dz <= min(l.grid.NZ-1, z+1); dz++ {
-			for dy := max(0, y-1); dy <= min(l.grid.NY-1, y+1); dy++ {
-				for dx := max(0, x-1); dx <= min(l.grid.NX-1, x+1); dx++ {
-					if i := l.grid.Index(dx, dy, dz); l.inside[i] == l.inside[c] {
-						sum, n = sum+l.value[i], n+1
-					}
+		l.smooth[c] = l.smoothAt(c)
+	}
+}
+
+// smoothAt is the mean of a cell and those next to it on the same side of the surface.
+func (l *lattice) smoothAt(c int) float32 {
+	var sum, n float32
+	x, y, z := l.grid.Place(c)
+	for dz := max(0, z-1); dz <= min(l.grid.NZ-1, z+1); dz++ {
+		for dy := max(0, y-1); dy <= min(l.grid.NY-1, y+1); dy++ {
+			for dx := max(0, x-1); dx <= min(l.grid.NX-1, x+1); dx++ {
+				if i := l.grid.Index(dx, dy, dz); l.inside[i] == l.inside[c] {
+					sum, n = sum+l.value[i], n+1
 				}
 			}
 		}
-		l.smooth[c] = sum / n
 	}
+	return sum / n
 }
 
 // quantile sorts values and returns the one that the given part does not

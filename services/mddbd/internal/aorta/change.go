@@ -101,25 +101,8 @@ func variation(stations []Station, distance, within float64) float64 {
 // whole compares the largest diameters and the calcium of the common part. The
 // place of the largest one may differ, so its match does not count.
 func (c *Comparison) whole(before, after *Aorta, shift float64, alike bool) {
-	common := func(stations, others []Station, shift float64) (widest, equal, calcium measured) {
-		for i := range stations {
-			s := &stations[i]
-			if nearest(others, s.DistanceMm+shift) < 0 {
-				continue
-			}
-			calcium.value += s.CalciumMm3
-			calcium.error += s.CalciumUncertainty.PlusMinus
-			if s.BoundaryClear && s.MaxMm > widest.value {
-				widest = measured{s.MaxMm, s.DiameterUncertainty.PlusMinus}
-			}
-			if s.BoundaryClear && s.EquivalentMm > equal.value {
-				equal = measured{s.EquivalentMm, s.DiameterUncertainty.PlusMinus}
-			}
-		}
-		return widest, equal, calcium
-	}
-	widest, equal, calcium := common(before.Stations, after.Stations, shift)
-	widest2, equal2, calcium2 := common(after.Stations, before.Stations, -shift)
+	widest, equal, calcium := commonPart(before.Stations, after.Stations, shift)
+	widest2, equal2, calcium2 := commonPart(after.Stations, before.Stations, -shift)
 	if widest.value > 0 && widest2.value > 0 {
 		c.Maximum = append(c.Maximum,
 			c.change(-1, MeasureDiameter, "mm", widest, widest2, 0, c.Options.DiameterChangeMm),
@@ -129,6 +112,26 @@ func (c *Comparison) whole(before, after *Aorta, shift float64, alike bool) {
 		change := c.change(-1, MeasureVolume, "mm³", calcium, calcium2, 0, c.Options.CalciumChangeMm3)
 		c.Calcium = &change
 	}
+}
+
+// commonPart gives the largest diameters and the calcium of the stations that
+// have one of the others beside them, shift mm further along.
+func commonPart(stations, others []Station, shift float64) (widest, equal, calcium measured) {
+	for i := range stations {
+		s := &stations[i]
+		if nearest(others, s.DistanceMm+shift) < 0 {
+			continue
+		}
+		calcium.value += s.CalciumMm3
+		calcium.error += s.CalciumUncertainty.PlusMinus
+		if s.BoundaryClear && s.MaxMm > widest.value {
+			widest = measured{s.MaxMm, s.DiameterUncertainty.PlusMinus}
+		}
+		if s.BoundaryClear && s.EquivalentMm > equal.value {
+			equal = measured{s.EquivalentMm, s.DiameterUncertainty.PlusMinus}
+		}
+	}
+	return widest, equal, calcium
 }
 
 // change sets two values against each other and notes the marked ones. place is

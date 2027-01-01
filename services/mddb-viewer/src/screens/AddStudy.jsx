@@ -44,7 +44,7 @@ function Progress({ share, onCancel }) {
   const percent = Math.round(share * 100);
   return (
     <div className="space-y-2 text-sm">
-      <p role="status" className="flex items-center gap-2"><LoaderCircle {...icon} className="h-4 w-4 animate-spin text-mark motion-reduce:animate-none" /> {share < 1 ? `Sending, ${percent} %` : 'The server is reading the images…'}</p>
+      <output className="flex items-center gap-2"><LoaderCircle {...icon} className="h-4 w-4 animate-spin text-mark motion-reduce:animate-none" /> {share < 1 ? `Sending, ${percent} %` : 'The server is reading the images…'}</output>
       <progress max={1} value={share} aria-label="Sent" className="h-2 w-full accent-mark" />
       <button type="button" className={button} onClick={onCancel}>Cancel</button>
     </div>
@@ -55,7 +55,7 @@ function Progress({ share, onCancel }) {
 function Summary({ summary: { complete, others, problems, skipped, best }, onOpen, onClose }) {
   return (
     <div className="space-y-3 text-sm">
-      <p role="status" className="font-medium">{complete.length > 0 ? `${plural(complete.length, 'series', 'series')} with images stored.` : 'No series with images was stored.'}</p>
+      <output className="block font-medium">{complete.length > 0 ? `${plural(complete.length, 'series', 'series')} with images stored.` : 'No series with images was stored.'}</output>
       {complete.length > 0 && <ul className="text-ink-soft">{complete.map(({ key, sliceCount }, i) => <li key={key}>Series {i + 1}: {plural(sliceCount, 'image')}</li>)}</ul>}
       {others.length > 0 && (
         <div>

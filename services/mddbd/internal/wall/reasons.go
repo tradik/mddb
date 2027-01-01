@@ -7,19 +7,19 @@ import (
 
 // surroundings are the share of the ring around an opening in which the layer
 // shows, the usual fat over it, and whether all of it lies in the field.
-func (a *analysis) surroundings(f found) (seen, fat float64, clear bool) {
+func (a *analysis) surroundings(f found) (seen, fat float64, complete bool) {
 	s := a.sheet
 	n, sum := 0.0, 0.0
-	clear = true
+	complete = true
 	for _, i := range f.ring {
-		clear = clear && s.skipped[i] != skipCut
+		complete = complete && s.skipped[i] != skipCut
 		if float64(f.barriers[i]) >= a.tones.at(openPart) {
 			n++
 		}
 		sum += s.top[i] - s.edge[i]
 	}
 	total := math.Max(1, float64(len(f.ring)))
-	return n / total, sum / total, clear
+	return n / total, sum / total, complete
 }
 
 func (a *analysis) reasons(f found) []string {

@@ -8,6 +8,7 @@ import (
 
 	"mddb/internal/register"
 	"mddb/internal/review"
+	"mddb/internal/segment"
 	"mddb/internal/stats"
 )
 
@@ -121,45 +122,61 @@ func (s *Server) reviewOneDate(ctx context.Context, q *dicomReviewRequest, mask 
 		if res.align, err = s.alignDicomMask(ctx, d, mask, q.Collection, reference, memory); err != nil {
 			return err
 		}
-		res.used = mask.used(d.manifest)
-		structure, err := d.reviewStructure(ctx, res.kind, res.align, mask, memory)
-		if err != nil {
-			return err
-		}
-		res.density, res.filledMl = structure.Density, roundTo(structure.VolumeMl(), 1)
-		if a := structure.Errors; a != nil {
-			if res.mask.Errors.meanHu == nil { // of a mask stored without errors
-				res.mask.Errors.fill(a, d)
-			}
-			half, blocks := a.NoiseError()
-			res.density.SetMeanError(half, blocks)
-			if a.NoiseBlocks > 0 {
-				res.noise = &dicomNoise{a.NoiseHU, a.NoiseBlocks}
-			}
-		}
-		if candidates {
-			res.shape = newDicomShape(structure, mask, res.align.own)
-			if res.kind == review.Pancreas {
-				res.thickness = new(structure.ThicknessOfHalves(1))
-			}
-			if res.kind.HasCandidates() {
-				res.candidates, err = structure.Candidates(ctx, *q.MinZ, *q.MinVolumeMl)
-			}
-			if err != nil {
-				return err
-			}
-		}
-		if res.kind.HasFoci() {
-			if res.foci, err = structure.DenseFoci(ctx, *q.DenseMinHu, *q.DenseMinVoxels); err != nil {
-				return err
-			}
-		}
-		if res.kind == review.Kidney && !q.fociOnly {
-			res.stones, err = s.measureStones(ctx, d, q, mask, structure, res.foci.List, candidates, memory)
-		}
-		return err
+		return s.measureReviewed(ctx, d, q, mask, res, candidates, memory)
 	})
 	return res, err
+}
+
+// measureReviewed measures the structure of a mask that is laid on the reference.
+// candidates: also its shape, and what may be a finding in it.
+func (s *Server) measureReviewed(ctx context.Context, d *dicomSeries, q *dicomReviewRequest, mask *dicomMask, res *dicomReviewed, candidates bool, memory *dicomMemory) error {
+	res.used = mask.used(d.manifest)
+	structure, err := d.reviewStructure(ctx, res.kind, res.align, mask, memory)
+	if err != nil {
+		return err
+	}
+	res.density, res.filledMl = structure.Density, roundTo(structure.VolumeMl(), 1)
+	if a := structure.Errors; a != nil {
+		res.setErrors(a, d)
+	}
+	if candidates {
+		if err = res.describe(ctx, q, structure, mask); err != nil {
+			return err
+		}
+	}
+	if res.kind.HasFoci() {
+		if res.foci, err = structure.DenseFoci(ctx, *q.DenseMinHu, *q.DenseMinVoxels); err != nil {
+			return err
+		}
+	}
+	if res.kind == review.Kidney && !q.fociOnly {
+		res.stones, err = s.measureStones(ctx, d, q, &dicomKidneyFoci{mask, structure, res.foci.List, candidates}, memory)
+	}
+	return err
+}
+
+// setErrors takes over how exact the density is, and the noise of the scan.
+func (r *dicomReviewed) setErrors(a *segment.Assessment, d *dicomSeries) {
+	if r.mask.Errors.meanHu == nil { // of a mask stored without errors
+		r.mask.Errors.fill(a, d)
+	}
+	half, blocks := a.NoiseError()
+	r.density.SetMeanError(half, blocks)
+	if a.NoiseBlocks > 0 {
+		r.noise = &dicomNoise{a.NoiseHU, a.NoiseBlocks}
+	}
+}
+
+// describe measures the shape of the structure and looks for candidates in it.
+func (r *dicomReviewed) describe(ctx context.Context, q *dicomReviewRequest, structure *review.Structure, mask *dicomMask) (err error) {
+	r.shape = newDicomShape(structure, mask, r.align.own)
+	if r.kind == review.Pancreas {
+		r.thickness = new(structure.ThicknessOfHalves(1))
+	}
+	if r.kind.HasCandidates() {
+		r.candidates, err = structure.Candidates(ctx, *q.MinZ, *q.MinVolumeMl)
+	}
+	return err
 }
 
 // reviewStructure reads the surroundings of a mask, within the memory of the

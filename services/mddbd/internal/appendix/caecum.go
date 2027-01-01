@@ -118,6 +118,71 @@ func contents(g *cells.Grid, hu []int16) []bool {
 	return trunk.Open(g, g.Close(gas, bubblesMm), lumenMm)
 }
 
+// knownCells marks the cells of the places the bowel analysis reached: 2 for a part
+// like large bowel, 1 for one of undetermined class.
+func knownCells(view *closeup.View, all []seed) []uint8 {
+	known := make([]uint8, view.Grid.Count())
+	for _, s := range all {
+		i, ok := view.Cell(s.at)
+		if !ok {
+			continue
+		}
+		known[i] = 1
+		if s.large {
+			known[i] = 2
+		}
+	}
+	return known
+}
+
+// factsOf are the best mark of the cells of a part, its mean x, and whether it
+// reaches the edge of the view.
+func factsOf(view *closeup.View, part []int32, known []uint8) (best uint8, side float64, atEdge bool) {
+	for _, i := range part {
+		best, atEdge = max(best, known[i]), atEdge || view.AtEdge(int(i), 0)
+		side += view.Place(int(i))[0] / float64(len(part))
+	}
+	return best, side, atEdge
+}
+
+// partsNear lists the parts of the content that may belong to the caecum, and as
+// reached those that are large enough and that the bowel analysis knows.
+func partsNear(view *closeup.View, known []uint8, middle float64) (parts [][]int32, reached []*caecum) {
+	set := contents(&view.Grid, view.Hu)
+	ml := view.Grid.CellVolume() / 1000
+	for _, part := range view.Grid.Components(set, int(leastMoreMl/ml)) {
+		best, side, atEdge := factsOf(view, part, known)
+		if side > middle-meanAsideMm || atEdge && best == 0 { // the last is the air around the body
+			continue
+		}
+		parts = append(parts, part)
+		if size := float64(len(part)) * ml; best > 0 && size >= leastCaecumMl {
+			c := &caecum{content: view, basis: BasisUndetermined, ml: size, lowest: view.Place(int(slices.Min(part))), inside: view.Grid.SetOf(part)}
+			if best == 2 {
+				c.basis = BasisLarge
+			}
+			reached = append(reached, c)
+		}
+	}
+	return parts, reached
+}
+
+// lowestOf is the lowest of the parts of about the size of the largest one, nil
+// without any.
+func lowestOf(reached []*caecum) *caecum {
+	largest := 0.0
+	for _, c := range reached {
+		largest = max(largest, c.ml)
+	}
+	var out *caecum
+	for _, c := range reached {
+		if c.ml >= partOfLargest*largest && (out == nil || c.lowest[2] < out.lowest[2]) {
+			out = c
+		}
+	}
+	return out
+}
+
 // findCaecum takes the lowest of the wide parts of the bowel in the lower right that
 // the bowel analysis reached, nil without one.
 func (in *Input) findCaecum(ctx context.Context, g *trunk.Geometry, all []seed, middle float64) (*caecum, error) {
@@ -129,44 +194,8 @@ func (in *Input) findCaecum(ctx context.Context, g *trunk.Geometry, all []seed, 
 	if err != nil {
 		return nil, err
 	}
-	known := make([]uint8, view.Grid.Count())
-	for _, s := range all {
-		if i, ok := view.Cell(s.at); ok {
-			known[i] = 1
-			if s.large {
-				known[i] = 2
-			}
-		}
-	}
-	set := contents(&view.Grid, view.Hu)
-	ml := view.Grid.CellVolume() / 1000
-	var parts [][]int32 // that may belong to it
-	var reached []*caecum
-	largest := 0.0
-	for _, part := range view.Grid.Components(set, int(leastMoreMl/ml)) {
-		best, side, atEdge := uint8(0), 0.0, false
-		for _, i := range part {
-			best, atEdge = max(best, known[i]), atEdge || view.AtEdge(int(i), 0)
-			side += view.Place(int(i))[0] / float64(len(part))
-		}
-		if side > middle-meanAsideMm || atEdge && best == 0 { // the last is the air around the body
-			continue
-		}
-		parts = append(parts, part)
-		if size := float64(len(part)) * ml; best > 0 && size >= leastCaecumMl {
-			c := &caecum{content: view, basis: BasisUndetermined, ml: size, lowest: view.Place(int(slices.Min(part))), inside: view.Grid.SetOf(part)}
-			if best == 2 {
-				c.basis = BasisLarge
-			}
-			reached, largest = append(reached, c), max(largest, size)
-		}
-	}
-	var out *caecum
-	for _, c := range reached {
-		if c.ml >= partOfLargest*largest && (out == nil || c.lowest[2] < out.lowest[2]) {
-			out = c
-		}
-	}
+	parts, reached := partsNear(view, knownCells(view, all), middle)
+	out := lowestOf(reached)
 	if out != nil {
 		out.join(parts)
 	}
@@ -190,16 +219,22 @@ func (c *caecum) join(parts [][]int32) {
 			}
 		}
 	}
+	c.measure()
+}
+
+// measure takes the lowest place and the volume from the cells inside.
+func (c *caecum) measure() {
 	count := 0
 	for i, in := range c.inside {
-		if in {
-			if count == 0 { // the cells run upwards
-				c.lowest = c.content.Place(i)
-			}
-			count++
+		if !in {
+			continue
 		}
+		if count == 0 { // the cells run upwards
+			c.lowest = c.content.Place(i)
+		}
+		count++
 	}
-	c.ml = float64(count) * g.CellVolume() / 1000
+	c.ml = float64(count) * c.content.Grid.CellVolume() / 1000
 }
 
 // holds reports whether a place lies in the content of the caecum.

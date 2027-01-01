@@ -82,7 +82,7 @@ func newMapping(s Series, mm float64) (mapping, [3]int, [3]float64, error) {
 				best, along = axis, a
 			}
 		}
-		if along < math.Sqrt2/2 || !(spacing[best] > 0) {
+		if along < math.Sqrt2/2 || spacing[best] <= 0 || math.IsNaN(spacing[best]) {
 			return m, counts, size, refuse(ReasonGeometry, "the slices do not lie across the patient")
 		}
 		taken[best] = true
@@ -168,18 +168,9 @@ func readGrid(ctx context.Context, s Series, m mapping, counts [3]int, size [3]f
 	g := &grid{Grid: cells.Grid{NX: counts[0], NY: counts[1], NZ: counts[2], Size: size}, source: m}
 	g.values = make([]int16, g.NX*g.NY*g.NZ)
 	sums := make([]int32, len(g.values))
-	// strides[axis][i] is what index i along an axis of the series adds to the
-	// index of its cell.
-	var strides [3][]int
-	for patient, stride := range [3]int{1, g.NX, g.NX * g.NY} {
-		cells := m.cells(patient, counts[patient])
-		for i, cell := range cells {
-			cells[i] = max(-1, cell*stride)
-		}
-		strides[m.axis[patient]] = cells
-	}
+	steps := g.strides()
 	raw := make([]int16, s.Dims.Rows*s.Dims.Columns)
-	for slice, bySlice := range strides[0] {
+	for slice, bySlice := range steps[0] {
 		if bySlice < 0 {
 			continue
 		}
@@ -189,16 +180,7 @@ func readGrid(ctx context.Context, s Series, m mapping, counts [3]int, size [3]f
 		if err := s.Reader.ReadSlice(ctx, slice, raw); err != nil {
 			return nil, fmt.Errorf("locate: read slice %d: %w", slice, err)
 		}
-		for row, byRow := range strides[1] {
-			if byRow < 0 {
-				continue
-			}
-			for column, value := range raw[row*s.Dims.Columns : (row+1)*s.Dims.Columns] {
-				if byColumn := strides[2][column]; byColumn >= 0 {
-					sums[bySlice+byRow+byColumn] += int32(max(value, airValue))
-				}
-			}
-		}
+		steps.addSlice(sums, bySlice, raw)
 	}
 	voxels := int32(m.factor[0] * m.factor[1] * m.factor[2]) // #nosec G115 -- a few voxels along each axis
 	for i, sum := range sums {
@@ -207,11 +189,42 @@ func readGrid(ctx context.Context, s Series, m mapping, counts [3]int, size [3]f
 	return g, nil
 }
 
+// strides is for every index along an axis of the series what it adds to the index
+// of its cell, -1 when it has none.
+type strides [3][]int
+
+func (g *grid) strides() *strides {
+	out := &strides{}
+	counts := [3]int{g.NX, g.NY, g.NZ}
+	for patient, stride := range [3]int{1, g.NX, g.NX * g.NY} {
+		cells := g.source.cells(patient, counts[patient])
+		for i, cell := range cells {
+			cells[i] = max(-1, cell*stride)
+		}
+		out[g.source.axis[patient]] = cells
+	}
+	return out
+}
+
+// addSlice adds the voxels of a slice to the sums of their cells.
+func (s *strides) addSlice(sums []int32, bySlice int, raw []int16) {
+	columns := len(s[2])
+	for row, byRow := range s[1] {
+		if byRow < 0 {
+			continue
+		}
+		for column, value := range raw[row*columns : (row+1)*columns] {
+			if byColumn := s[2][column]; byColumn >= 0 {
+				sums[bySlice+byRow+byColumn] += int32(max(value, airValue))
+			}
+		}
+	}
+}
+
 // smooth replaces every value inside the set by the median of its
 // neighbourhood, which lowers the noise and keeps the edges.
 func (g *grid) smooth(ctx context.Context, inside []bool) error {
 	out := slices.Clone(g.values)
-	var around [27]int16
 	for z := 1; z < g.NZ-1; z++ {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -219,22 +232,27 @@ func (g *grid) smooth(ctx context.Context, inside []bool) error {
 		for y := 1; y < g.NY-1; y++ {
 			for x := 1; x < g.NX-1; x++ {
 				i := g.Index(x, y, z)
-				if !inside[i] || g.values[i] < softMin || g.values[i] > softMax {
-					continue
+				if inside[i] && g.values[i] >= softMin && g.values[i] <= softMax {
+					out[i] = g.medianAround(x, y, z)
 				}
-				n := 0
-				for dz := -1; dz <= 1; dz++ {
-					for dy := -1; dy <= 1; dy++ {
-						at := g.Index(x-1, y+dy, z+dz)
-						n += copy(around[n:], g.values[at:at+3])
-					}
-				}
-				out[i] = median(&around)
 			}
 		}
 	}
 	g.values = out
 	return nil
+}
+
+// medianAround is the median of a cell that is not at the edge and those around it.
+func (g *grid) medianAround(x, y, z int) int16 {
+	var around [27]int16
+	n := 0
+	for dz := -1; dz <= 1; dz++ {
+		for dy := -1; dy <= 1; dy++ {
+			at := g.Index(x-1, y+dy, z+dz)
+			n += copy(around[n:], g.values[at:at+3])
+		}
+	}
+	return median(&around)
 }
 
 // median sorts by insertion, the fastest way for so few values.

@@ -29,7 +29,7 @@ impl FakeMddbd {
             chat: true,
             chat_external_mcp: false,
         };
-        state.excluded_kinds = kinds.iter().map(|k| k.to_string()).collect();
+        state.excluded_kinds = kinds.iter().map(ToString::to_string).collect();
     }
 }
 

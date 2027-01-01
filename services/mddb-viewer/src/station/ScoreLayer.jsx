@@ -19,7 +19,9 @@ export default function ScoreLayer({ map, set, label, plane, index, volume, geom
   if (!layer) return null;
   const { left, top, width, height } = layer.share;
   return (
-    <canvas ref={ref} data-scores={label} aria-hidden="true" className="pointer-events-none absolute max-w-none"
-      style={{ left: box.left + left * box.width, top: box.top + top * box.height, width: width * box.width, height: height * box.height }} />
+    <span aria-hidden="true" className="contents">
+      <canvas ref={ref} data-scores={label} className="pointer-events-none absolute max-w-none"
+        style={{ left: box.left + left * box.width, top: box.top + top * box.height, width: width * box.width, height: height * box.height }} />
+    </span>
   );
 }

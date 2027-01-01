@@ -55,14 +55,8 @@ func Whole() *Body {
 
 // whole is the value where Whole draws something else than Plain.
 func (b *Body) whole(x, y, z float64) (hu float64, ok bool) {
-	for _, name := range []string{Stomach, Pancreas, UrinaryBladder, LeftFemoralHead, RightFemoralHead} {
-		if b.Missing[name] || !More[name].Holds(x, y, z) {
-			continue
-		}
-		if name == Stomach && y < StomachGas {
-			return -950, true
-		}
-		return b.Density[name], true
+	if hu, ok = b.moreOrgan(x, y, z); ok {
+		return hu, true
 	}
 	wall := math.Hypot(x/150, (y+45)/100)
 	if z > pelvisUp {
@@ -92,6 +86,21 @@ func (b *Body) whole(x, y, z float64) (hu float64, ok bool) {
 		return 55, true // muscle
 	}
 	return -100, true
+}
+
+// moreOrgan is the value where one of the organs of More lies, without the psoas
+// muscles.
+func (b *Body) moreOrgan(x, y, z float64) (hu float64, ok bool) {
+	for _, name := range []string{Stomach, Pancreas, UrinaryBladder, LeftFemoralHead, RightFemoralHead} {
+		if b.Missing[name] || !More[name].Holds(x, y, z) {
+			continue
+		}
+		if name == Stomach && y < StomachGas {
+			return -950, true
+		}
+		return b.Density[name], true
+	}
+	return 0, false
 }
 
 // pelvicBone reports whether a place, x from the middle, lies in the sacrum, a hip

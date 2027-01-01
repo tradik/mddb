@@ -107,31 +107,37 @@ func (s *scene) foremost(r *region, surface []int32) []Vec {
 	return marks
 }
 
+// upright is a line of cells from the feet to the head.
+type upright struct{ x, y int }
+
+// isHighest reports whether no place around one on the crest lies clearly higher.
+// tops are the highest places of bone, and reach is in cells.
+func isHighest(tops map[upright]Vec, at upright, p Vec, reach int) bool {
+	for dx := -reach; dx <= reach; dx += 2 {
+		for dy := -reach; dy <= reach; dy += 2 {
+			if q, ok := tops[upright{at.x + dx, at.y + dy}]; ok && q[2] > p[2]+crestDeep {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 // crest are the highest places of the iliac wing.
 func (s *scene) crest(surface []int32) []Vec {
-	type column struct{ x, y int }
-	tops := map[column]Vec{}
+	tops := map[upright]Vec{}
 	for _, i := range surface {
 		p := s.Place(int(i))
 		if _, _, up := s.from(p); up < crestUp || s.aside(p) < crestAside {
 			continue
 		}
 		x, y, _ := s.Grid.Place(int(i))
-		tops[column{x, y}] = p // the cells run upwards
+		tops[upright{x, y}] = p // the cells run upwards
 	}
 	var marks []Vec
 	reach := int(crestMm / s.mm)
 	for at, p := range tops {
-		highest := true
-		for dx := -reach; dx <= reach && highest; dx += 2 {
-			for dy := -reach; dy <= reach; dy += 2 {
-				if q, ok := tops[column{at.x + dx, at.y + dy}]; ok && q[2] > p[2]+crestDeep {
-					highest = false
-					break
-				}
-			}
-		}
-		if highest {
+		if isHighest(tops, at, p, reach) {
 			marks = append(marks, p)
 		}
 	}
@@ -182,36 +188,43 @@ func centreOf(marks []Vec) Vec {
 	return sum
 }
 
+// siteAt makes a site from its marks. shown says whether the scan reaches it.
+func (s *scene) siteAt(name, side string, marks []Vec, shown bool) Site {
+	site := Site{Name: name, Side: side, Assessed: true, marks: marks}
+	if len(marks) < leastMarks {
+		site.Assessed, site.Reason, site.marks = false, reasonSiteNotFound, nil
+	} else {
+		site.Place = new(s.Where(middleMark(marks)))
+	}
+	if !shown {
+		site.Assessed, site.Reason = false, reasonSiteOutside
+	}
+	return site
+}
+
+// middleMark is the mark closest to the middle of all, as the middle of a bent site
+// lies off the bone.
+func middleMark(marks []Vec) Vec {
+	middle := centreOf(marks)
+	near := marks[0]
+	for _, p := range marks {
+		if trunk.Length(trunk.Minus(p, middle)) < trunk.Length(trunk.Minus(near, middle)) {
+			near = p
+		}
+	}
+	return near
+}
+
 // sites finds the sites of a side. The symphysis is listed with the right side.
 func (s *scene) sites() []Site {
 	surface := s.surface()
 	low, high := s.Ends()
-	var out []Site
-	add := func(name, side string, marks []Vec, shown bool) {
-		site := Site{Name: name, Side: side, Assessed: true, marks: marks}
-		if len(marks) < leastMarks {
-			site.Assessed, site.Reason, site.marks = false, reasonSiteNotFound, nil
-		} else {
-			middle := centreOf(marks)
-			near := marks[0] // a mark, as the middle of a bent site lies off the bone
-			for _, p := range marks {
-				if trunk.Length(trunk.Minus(p, middle)) < trunk.Length(trunk.Minus(near, middle)) {
-					near = p
-				}
-			}
-			site.Place = new(s.Where(near))
-		}
-		if !shown {
-			site.Assessed, site.Reason = false, reasonSiteOutside
-		}
-		out = append(out, site)
-	}
 	highest := math.Inf(-1)
 	crest := s.crest(surface)
 	for _, p := range crest {
 		highest = max(highest, p[2])
 	}
-	add(SiteIliacCrest, s.sideName(), crest, highest < high[2]-2*s.mm)
+	out := []Site{s.siteAt(SiteIliacCrest, s.sideName(), crest, highest < high[2]-2*s.mm)}
 	var lesser []Vec
 	for i := range regions {
 		r := &regions[i]
@@ -224,11 +237,11 @@ func (s *scene) sites() []Site {
 		if r.name == SiteLesserTrochanter && shown {
 			lesser = marks
 		}
-		add(r.name, s.sideName(), marks, shown)
+		out = append(out, s.siteAt(r.name, s.sideName(), marks, shown))
 	}
-	add(SiteIliopsoasTendon, s.sideName(), s.tendon(lesser), len(lesser) > 0)
+	out = append(out, s.siteAt(SiteIliopsoasTendon, s.sideName(), s.tendon(lesser), len(lesser) > 0))
 	if s.side == 0 {
-		add(SiteSymphysis, SideMiddle, s.symphysis(surface), s.pelvis.PubisTop-symphysisDown >= low[2])
+		out = append(out, s.siteAt(SiteSymphysis, SideMiddle, s.symphysis(surface), s.pelvis.PubisTop-symphysisDown >= low[2]))
 	}
 	return out
 }

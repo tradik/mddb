@@ -73,12 +73,19 @@ export const factorGroups = ({ factors }) => ({
   asked: factors.filter((factor) => factor.used && factor.class === 'assumed'), given: factors.filter((factor) => factor.used && factor.class !== 'assumed'), unused: factors.filter(({ used }) => !used),
 });
 
+/** "50 % after 5 years", or the range of the rate where the source gives no more. */
+function studyRate({ years, percent: rate, lowPercent, highPercent }) {
+  const share = rate === null || rate === undefined ? `${formatValue(lowPercent)} to ${formatValue(highPercent)}` : formatValue(rate);
+  if (!years) return `${share} %`;
+  return `${share} % after ${formatValue(years)} ${years === 1 ? 'year' : 'years'}`;
+}
+
 /** The studies behind the inputs, each once: `{ id, text, rates, about }`. */
 export function sourcesOf({ factors }) {
   const studies = new Map(factors.flatMap(({ studies: list = [] }) => list).map((study) => [`${study.citation.doi} ${study.outcome}`, study]));
   return [...studies].map(([id, { citation: { authors, title, journal, year, volume, pages, doi }, patients, population, outcome, derivation, rates, checkedAgainst }]) => ({
     id, doi, text: `${authors}. ${title}${/[?.]$/.test(title) ? '' : '.'} ${journal} ${year};${volume}:${pages}.`,
-    rates: rates.map(({ years, percent: rate, lowPercent, highPercent }) => `${rate === null || rate === undefined ? `${formatValue(lowPercent)} to ${formatValue(highPercent)}` : formatValue(rate)} %${years ? ` after ${formatValue(years)} ${years === 1 ? 'year' : 'years'}` : ''}`).join(', '),
+    rates: rates.map((rate) => studyRate(rate)).join(', '),
     about: [`${formatValue(patients)} patients. ${population}`, `Counted: ${outcome}`, derivation, `Checked against: ${checkedAgainst}.`].filter(Boolean).join(' '),
   }));
 }
@@ -86,13 +93,24 @@ export function sourcesOf({ factors }) {
 const STATES = { detected: 'dense focus seen', raisedDensity: 'raised density', notRaised: 'density not raised', notAssessable: 'cannot be judged' };
 const REASONS = { otherOrgan: 'it is about another organ', otherSide: 'it is about the other side', otherFocus: 'it is about another finding' };
 
+/** What one scan showed of the focus. */
+function seenText({ studyDate, state, reason }) {
+  const why = reason ? `, ${reason}` : '';
+  return `${studyDate}: ${STATES[state] ?? state}${why}`;
+}
+
+/** An entered event, the day it was counted as, and why it was not used. */
+function eventText({ date, usedDate, datePrecision, kind, used, reason }) {
+  const counted = datePrecision === 'day' ? '' : `, counted as ${usedDate}`;
+  const unused = used ? '' : `. Not used: ${REASONS[reason] ?? reason}`;
+  return `${date}: ${kindText(kind)}${counted}${unused}`;
+}
+
 /** What the scans and the entered events say: `{ dates, events, distance, notes }` as texts. */
 export function evidenceTexts({ dates, events, displacementMm, matchMm, notes }) {
   return {
-    dates: dates.map(({ studyDate, state, reason }) => `${studyDate}: ${STATES[state] ?? state}${reason ? `, ${reason}` : ''}`),
-    events: events.map(({ key, date, usedDate, datePrecision, kind, used, reason }) => ({
-      key, isUsed: used, text: `${date}: ${kindText(kind)}${datePrecision === 'day' ? '' : `, counted as ${usedDate}`}${used ? '' : `. Not used: ${REASONS[reason] ?? reason}`}`,
-    })),
+    dates: dates.map((seen) => seenText(seen)),
+    events: events.map((event) => ({ key: event.key, isUsed: event.used, text: eventText(event) })),
     distance: displacementMm
       ? `The focus lies ${measured(displacementMm.value, 'mm')} (${formatValue(displacementMm.uncertainty.low)} to ${formatValue(displacementMm.uncertainty.high)}) from its place before the treatment. Places up to ${formatValue(matchMm)} mm apart are followed as one.`
       : 'How far the focus lies from its place before the treatment is not known.',

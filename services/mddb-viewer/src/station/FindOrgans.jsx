@@ -7,11 +7,11 @@ export default function FindOrgans({ finder, isFinding, answer }) {
   return (
     <div className="space-y-2 px-2 pt-2 text-xs">
       {isFinding && (
-        <div role="status" className="flex flex-wrap items-center gap-2 text-sm">
+        <output className="flex flex-wrap items-center gap-2 text-sm">
           <LoaderCircle {...icon} className="h-4 w-4 animate-spin text-mark motion-reduce:animate-none" />
           <span className="flex-1">Looking for the organs. This can take a few minutes.</span>
           <button type="button" className={button} onClick={finder.cancel}><X {...icon} /> Stop the search</button>
-        </div>
+        </output>
       )}
       <ErrorNote error={finder.error} />
       {answer && (

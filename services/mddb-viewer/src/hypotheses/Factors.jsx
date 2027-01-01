@@ -4,14 +4,14 @@ import { field, label } from '../ui/styles';
 import ClassMark from './ClassMark';
 
 /** What the server says of an input that rests on the clinician alone, which the page shows by itself. */
-const ENTERED = ['not entered', 'entered by the clinician'];
+const ENTERED = new Set(['not entered', 'entered by the clinician']);
 
 /** Three fields for a share in per cent. They are empty until a clinician fills them in. */
 function Fields({ factor: { id, name }, typed = {}, onChange }) {
   const base = useId();
   const problem = problemOf(typed);
   return (
-    <div role="group" aria-label={name} className="flex flex-wrap items-end gap-2">
+    <fieldset aria-label={name} className="flex min-w-0 flex-wrap items-end gap-2">
       {FIELDS.map(([part, title]) => (
         <div key={part} className="w-24">
           <label htmlFor={`${base} ${part}`} className={label}>{title}, %</label>
@@ -20,7 +20,7 @@ function Fields({ factor: { id, name }, typed = {}, onChange }) {
         </div>
       ))}
       {problem && <p id={`${base} problem`} className="basis-full text-xs text-danger">{problem}</p>}
-    </div>
+    </fieldset>
   );
 }
 
@@ -40,7 +40,7 @@ export default function Factors({ result, inputs, readOnly, onChange }) {
               <li key={factor.id} className="space-y-2 py-3">
                 <p className="flex flex-wrap items-baseline justify-between gap-x-4"><span className="font-medium">{factor.name}</span>{result.missing.includes(factor.id) ? <span className="text-xs font-semibold text-warn">To be entered</span> : <ClassMark kind={factor.class} />}</p>
                 <Hint>{factor.hint}</Hint>
-                {!ENTERED.includes(factor.basis) && <Hint>Basis: {factor.basis}.</Hint>}
+                {!ENTERED.has(factor.basis) && <Hint>Basis: {factor.basis}.</Hint>}
                 <Fields factor={factor} typed={inputs[factor.id]} onChange={onChange} />
               </li>
             ))}

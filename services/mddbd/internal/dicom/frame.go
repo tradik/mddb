@@ -102,7 +102,7 @@ func (in *Instance) Hounsfield(frame int) ([]float32, error) {
 }
 
 // mapFrame converts a frame through a lookup table and appends it to dst.
-func mapFrame[T any](p *pixelStore, frame int, dst []T, lut []T) ([]T, error) {
+func mapFrame[T any](p *pixelStore, frame int, dst, lut []T) ([]T, error) {
 	err := p.eachRow(frame, func(_ int, codes []uint16) error {
 		for _, c := range codes {
 			dst = append(dst, lut[c])

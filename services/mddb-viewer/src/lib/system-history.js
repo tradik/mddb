@@ -41,7 +41,10 @@ const pointsOf = (dates, find) => dates.flatMap((date) => {
 });
 
 /** Whether a text names a part: "L1" is in "part 2, L1", not in "L12" or in the disc space "L1/L2". */
-const isNamed = (text, at) => new RegExp(String.raw`(?<![\w/])${at.replaceAll(/[^\w\s]/g, String.raw`\$&`)}(?![\w/])`).test(text);
+function isNamed(text, at) {
+  const part = at.replaceAll(/[^\w\s]/g, String.raw`\$&`);
+  return new RegExp(String.raw`(?<![\w/])${part}(?![\w/])`).test(text);
+}
 
 /** Tells the parts of the body to look at first: those that reached a limit on a date or changed beyond one, with the disc spaces beside a vertebra. */
 function reviewedParts({ dates, changes }) {

@@ -132,11 +132,18 @@ const (
 	atBorder
 )
 
+// pile holds what was read into the cells.
+type pile struct {
+	sums   []int32
+	counts []uint16
+	marks  []uint8
+}
+
 // read averages the voxels over the cells and marks tissue at the border of the
 // scanned field.
 func (p *Planes) read(ctx context.Context, s spine.Series) error {
 	count := p.Grid.Count()
-	sums, counts, marks := make([]int32, count), make([]uint16, count), make([]uint8, count)
+	in := &pile{sums: make([]int32, count), counts: make([]uint16, count), marks: make([]uint8, count)}
 	raw := make([]int16, s.Dims.Rows*s.Dims.Columns)
 	for slice := range s.Dims.Slices {
 		if err := ctx.Err(); err != nil {
@@ -148,50 +155,64 @@ func (p *Planes) read(ctx context.Context, s spine.Series) error {
 		if err := s.Reader.ReadSlice(ctx, slice, raw); err != nil {
 			return fmt.Errorf("read slice %d: %w", slice, err)
 		}
-		border := p.borderOf(&s, slice, raw)
-		for i, v := range raw {
-			row, column := i/s.Dims.Columns, i%s.Dims.Columns
-			cell, ok := p.At(p.Place(float64(slice), float64(row), float64(column)))
-			if !ok {
-				continue
-			}
-			marks[cell] |= reached
-			if void(&s, v) {
-				continue
-			}
-			if counts[cell] < math.MaxUint16 {
-				sums[cell] += int32(v)
-				counts[cell]++
-			}
-			if v > tissueHu && border(row, column) {
-				marks[cell] |= atBorder
-			}
+		p.pour(in, &s, slice, raw)
+	}
+	p.settle(in)
+	return nil
+}
+
+// pour adds the voxels of a slice to the cells they lie in.
+func (p *Planes) pour(in *pile, s *spine.Series, slice int, raw []int16) {
+	border := p.borderOf(s, slice, raw)
+	for i, v := range raw {
+		row, column := i/s.Dims.Columns, i%s.Dims.Columns
+		cell, ok := p.At(p.Place(float64(slice), float64(row), float64(column)))
+		if !ok {
+			continue
+		}
+		in.marks[cell] |= reached
+		if void(s, v) {
+			continue
+		}
+		if in.counts[cell] < math.MaxUint16 {
+			in.sums[cell] += int32(v)
+			in.counts[cell]++
+		}
+		if v > tissueHu && border(row, column) {
+			in.marks[cell] |= atBorder
 		}
 	}
-	p.Values, p.cut = make([]int16, count), make([]bool, count)
-	for i, n := range counts {
-		p.cut[i] = marks[i]&atBorder != 0
+}
+
+// settle takes the means of the cells once all slices are read.
+func (p *Planes) settle(in *pile) {
+	p.Values, p.cut = make([]int16, len(in.sums)), make([]bool, len(in.sums))
+	for i, n := range in.counts {
+		p.cut[i] = in.marks[i]&atBorder != 0
 		if p.Values[i] = AirHu; n > 0 {
-			p.Values[i] = int16(sums[i] / int32(n)) // #nosec G115 -- a mean of int16 values
+			p.Values[i] = int16(in.sums[i] / int32(n)) // #nosec G115 -- a mean of int16 values
 		}
 	}
 	// Slices at an angle leave cells between their voxels. Those take the mean of
 	// the cells beside them.
-	for i, mark := range marks {
-		if mark&reached != 0 {
-			continue
-		}
-		sum, n := int32(0), int32(0)
-		p.Grid.Neighbours(i, func(j int) {
-			if marks[j]&reached != 0 {
-				sum, n = sum+int32(p.Values[j]), n+1
-			}
-		})
-		if n > 0 {
-			p.Values[i] = int16(sum / n) // #nosec G115 -- a mean of int16 values
+	for i, mark := range in.marks {
+		if mark&reached == 0 {
+			p.bridge(i, in.marks)
 		}
 	}
-	return nil
+}
+
+// bridge gives a cell without a voxel the mean of the cells beside it that have one.
+func (p *Planes) bridge(i int, marks []uint8) {
+	sum, n := int32(0), int32(0)
+	p.Grid.Neighbours(i, func(j int) {
+		if marks[j]&reached != 0 {
+			sum, n = sum+int32(p.Values[j]), n+1
+		}
+	})
+	if n > 0 {
+		p.Values[i] = int16(sum / n) // #nosec G115 -- a mean of int16 values
+	}
 }
 
 // meets reports whether a slice reaches the heights of the planes.
@@ -222,23 +243,25 @@ func (p *Planes) borderOf(s *spine.Series, slice int, raw []int16) func(row, col
 	sideways := func(step Vec) bool { return math.Abs(step[2]) < Length(step)/2 }
 	acrossRows, acrossColumns := sideways(p.Steps[1]), sideways(p.Steps[2])
 	outer := sideways(p.Steps[0]) && (slice == 0 || slice == p.Dims.Slices-1)
-	// ends reports whether from a voxel on there is only filling or nothing.
-	ends := func(row, column, down, right int) bool {
-		for range fillingVoxels {
-			row, column = row+down, column+right
-			if row < 0 || column < 0 || row >= p.Dims.Rows || column >= p.Dims.Columns {
-				return true
-			}
-			if !void(s, raw[row*p.Dims.Columns+column]) {
-				return false
-			}
-		}
-		return true
-	}
+	ends := func(row, column, down, right int) bool { return p.ends(s, raw, row, column, down, right) }
 	return func(row, column int) bool {
 		return outer || acrossRows && (ends(row, column, -1, 0) || ends(row, column, 1, 0)) ||
 			acrossColumns && (ends(row, column, 0, -1) || ends(row, column, 0, 1))
 	}
+}
+
+// ends reports whether from a voxel on there is only filling or nothing.
+func (p *Planes) ends(s *spine.Series, raw []int16, row, column, down, right int) bool {
+	for range fillingVoxels {
+		row, column = row+down, column+right
+		if row < 0 || column < 0 || row >= p.Dims.Rows || column >= p.Dims.Columns {
+			return true
+		}
+		if !void(s, raw[row*p.Dims.Columns+column]) {
+			return false
+		}
+	}
+	return true
 }
 
 // LayerOf are the values of a plane.

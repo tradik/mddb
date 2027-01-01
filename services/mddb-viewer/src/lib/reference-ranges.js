@@ -35,7 +35,10 @@ export function ordinal(value) {
 }
 
 /** A rank as "47th", or "below the 5th percentile" where the group says no more. */
-const rankText = ({ percent, edge }) => (edge ? `${edge} the ${ordinal(percent)} percentile` : `${ordinal(percent >= 1 && percent <= 99 ? Math.round(percent) : percent)} percentile`);
+function rankText({ percent, edge }) {
+  if (edge) return `${edge} the ${ordinal(percent)} percentile`;
+  return `${ordinal(percent >= 1 && percent <= 99 ? Math.round(percent) : percent)} percentile`;
+}
 const isOne = ({ value, low, high }) => [low, high].every((end) => end.percent === value.percent && end.edge === value.edge);
 
 /** Where the value stands among the persons of a group: "at the 47th percentile (below the 25th percentile to 83rd percentile with the measurement error)". */
@@ -105,7 +108,8 @@ function shortText({ study: { citation }, percentile, range, cutOffs = [] }) {
   const name = shortName(citation);
   if (percentile) return `${name}: ${percentile.value.edge ? '' : 'at the '}${rankText(percentile.value)}`;
   if (range) return `${name}: ${range.side} the range`;
-  return `${name}: ${cutOffs.map(({ side, value }) => `${side} ${formatValue(value)}`).join(', ')}`;
+  const sides = cutOffs.map(({ side, value }) => `${side} ${formatValue(value)}`).join(', ');
+  return `${name}: ${sides}`;
 }
 
 /** The studies that say something about the patient, and those that do not, with the reasons. */
@@ -154,7 +158,7 @@ export function barOf({ unit, compared, range, expected, cutOffs = [] }) {
 }
 
 /** The assessment of one measurement among those of an answer. */
-export const assessmentOf = (references = [], name, place) => references.find(({ measurement }) => measurement.name === name && (place === undefined || measurement.place === place));
+export const assessmentOf = (references, name, place) => references?.find(({ measurement }) => measurement.name === name && (place === undefined || measurement.place === place));
 
 /** Everything as lines for the text of the results. */
 export function referenceLines(references = []) {

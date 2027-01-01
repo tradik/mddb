@@ -123,7 +123,6 @@ func (d *tileDecoder) layOutBands(r int, q *quantParams) error {
 
 // decodeBlocks runs the entropy decoder over every code-block with data.
 func (d *tileDecoder) decodeBlocks() error {
-	stride := d.area.width()
 	for r := range d.resolutions {
 		res := &d.resolutions[r]
 		for _, p := range res.precincts {
@@ -131,19 +130,27 @@ func (d *tileDecoder) decodeBlocks() error {
 				continue
 			}
 			for i := range p.grids {
-				b := &res.bands[i]
-				for k := range p.grids[i].blocks {
-					block := &p.grids[i].blocks[k]
-					if block.passes == 0 {
-						continue
-					}
-					if err := d.t1.decode(block, b.orientation, d.coding.style); err != nil {
-						return err
-					}
-					d.t1.store(d.plane[block.y*stride+block.x:], stride)
+				if err := d.decodeGrid(&p.grids[i], res.bands[i].orientation); err != nil {
+					return err
 				}
 			}
 		}
+	}
+	return nil
+}
+
+// decodeGrid decodes the code-blocks of a subband in one precinct.
+func (d *tileDecoder) decodeGrid(g *blockGrid, orientation int) error {
+	stride := d.area.width()
+	for k := range g.blocks {
+		block := &g.blocks[k]
+		if block.passes == 0 {
+			continue
+		}
+		if err := d.t1.decode(block, orientation, d.coding.style); err != nil {
+			return err
+		}
+		d.t1.store(d.plane[block.y*stride+block.x:], stride)
 	}
 	return nil
 }

@@ -38,9 +38,12 @@ func (s *survey) at(plane []int16, x, y float64) float64 {
 	return near + y*(far-near)
 }
 
-// ray is the distance in mm from a place, up to reach, where the values leave low
-// to high, NaN when they do not. hu is the value it starts with.
-func (s *survey) ray(plane []int16, x, y float64, d [2]float64, hu, low, high, reach float64) float64 {
+// band is a range of values in HU.
+type band struct{ low, high float64 }
+
+// ray is the distance in mm from a place, up to reach, where the values leave the
+// blood, NaN when they do not. hu is the value it starts with.
+func (s *survey) ray(plane []int16, x, y float64, d [2]float64, hu float64, blood band, reach float64) float64 {
 	x, y = (x-s.origin[0])/s.cell[0], (y-s.origin[1])/s.cell[1]
 	dx, dy := d[0]/s.cell[0], d[1]/s.cell[1]
 	// Outside the scan there is air, so a ray ends there at the latest.
@@ -53,8 +56,8 @@ func (s *survey) ray(plane []int16, x, y float64, d [2]float64, hu, low, high, r
 		i := iy*n + ix
 		v := (float64(plane[i])*(1-px)+float64(plane[i+1])*px)*(1-py) + (float64(plane[i+n])*(1-px)+float64(plane[i+n+1])*px)*py
 		before := hu
-		if hu = v; v < low || v > high {
-			return r - 1 + clamped((max(low, min(high, v))-before)/(v-before), 0, 1)
+		if hu = v; v < blood.low || v > blood.high {
+			return r - 1 + clamped((max(blood.low, min(blood.high, v))-before)/(v-before), 0, 1)
 		}
 	}
 	if inside < reach {
@@ -107,26 +110,11 @@ func newSurvey(ctx context.Context, series Series, a affine) (*survey, error) {
 	s.values = make([]int16, count)
 	sums, counts := make([]int32, count), make([]int32, count)
 	raw := make([]int16, series.Dims.Rows*series.Dims.Columns)
-	// Of voxels much smaller than a cell a part is enough.
-	stride := func(spacing float64) int { return max(1, int(surveyCellMm/2/spacing)) }
-	rows, columns := stride(series.Spacing.Row), stride(series.Spacing.Column)
 	for slice := range series.Dims.Slices {
 		if err := readSlice(ctx, series, slice, raw); err != nil {
 			return nil, err
 		}
-		for row := 0; row < series.Dims.Rows; row += rows {
-			start := a.place(float64(slice), float64(row), 0).minus(s.origin)
-			for column := 0; column < series.Dims.Columns; column += columns {
-				p := start.plus(a.steps[2].times(float64(column)))
-				x, y, z := int(p[0]/s.cell[0]+0.5), int(p[1]/s.cell[1]+0.5), int(p[2]/s.cell[2]+0.5)
-				if x >= s.n[0] || y >= s.n[1] || z >= s.n[2] {
-					continue
-				}
-				i := (z*s.n[1]+y)*s.n[0] + x
-				sums[i] += int32(raw[row*series.Dims.Columns+column])
-				counts[i]++
-			}
-		}
+		s.addSlice(series, a, slice, raw, sums, counts)
 	}
 	for i, n := range counts {
 		s.values[i] = airValue
@@ -136,6 +124,27 @@ func newSurvey(ctx context.Context, series Series, a affine) (*survey, error) {
 	}
 	s.thresholds()
 	return s, nil
+}
+
+// addSlice adds the values of a slice to the sums of the cells they lie in, and
+// counts them.
+func (s *survey) addSlice(series Series, a affine, slice int, raw []int16, sums, counts []int32) {
+	// Of voxels much smaller than a cell a part is enough.
+	stride := func(spacing float64) int { return max(1, int(surveyCellMm/2/spacing)) }
+	rows, columns := stride(series.Spacing.Row), stride(series.Spacing.Column)
+	for row := 0; row < series.Dims.Rows; row += rows {
+		start := a.place(float64(slice), float64(row), 0).minus(s.origin)
+		for column := 0; column < series.Dims.Columns; column += columns {
+			p := start.plus(a.steps[2].times(float64(column)))
+			x, y, z := int(p[0]/s.cell[0]+0.5), int(p[1]/s.cell[1]+0.5), int(p[2]/s.cell[2]+0.5)
+			if x >= s.n[0] || y >= s.n[1] || z >= s.n[2] {
+				continue
+			}
+			i := (z*s.n[1]+y)*s.n[0] + x
+			sums[i] += int32(raw[row*series.Dims.Columns+column])
+			counts[i]++
+		}
+	}
 }
 
 const (

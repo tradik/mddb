@@ -36,12 +36,15 @@ func (g *Group) check() error {
 	return forms[0]
 }
 
+// isPositive reports whether a number is above 0. It is false for NaN.
+func isPositive(v float64) bool { return v > 0 }
+
 func (d *Distribution) check() error {
 	spread := d.SD
 	if spread == nil {
 		spread = d.HalfWidth95
 	}
-	if spread == nil || d.SD != nil && d.HalfWidth95 != nil || !(*spread > 0) {
+	if spread == nil || d.SD != nil && d.HalfWidth95 != nil || !isPositive(*spread) {
 		return errors.New("a distribution needs either sd or halfWidth95, above 0")
 	}
 	return nil
@@ -79,7 +82,7 @@ func (r *Regression) check() error {
 		return errors.New("a regression needs a term")
 	case r.ResidualSD == nil && r.MeanAbsoluteError == nil:
 		return errors.New("a regression needs residualSd, or meanAbsoluteError when the study gives no residualSd")
-	case r.ResidualSD != nil && !(*r.ResidualSD > 0), r.MeanAbsoluteError != nil && !(*r.MeanAbsoluteError > 0):
+	case r.ResidualSD != nil && !isPositive(*r.ResidualSD), r.MeanAbsoluteError != nil && !isPositive(*r.MeanAbsoluteError):
 		return errors.New("residualSd and meanAbsoluteError must be above 0")
 	}
 	return r.Linear.check()

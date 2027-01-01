@@ -23,9 +23,12 @@ func (s *sheet) fatOver() []float64 {
 		x, z := i%across, i/across
 		soft := func(depth int) bool { return s.hu[s.cell(x, depth, z)] >= navelHu }
 		depth := int(s.top[i])
-		for skin := depth - skinEdge; depth > skin && !soft(depth); depth-- {
+		skin := depth - skinEdge
+		for depth > skin && !soft(depth) {
+			depth--
 		}
-		for ; float64(depth) > s.edge[i] && soft(depth); depth-- {
+		for float64(depth) > s.edge[i] && soft(depth) {
+			depth--
 		}
 		own[i] = max(0, float64(depth)-s.edge[i])
 	}
@@ -64,44 +67,56 @@ type navelPlace struct {
 // returned, the clearest first.
 func (s *sheet) findNavel() []navelPlace {
 	reach := int(navelMm / s.grid.Size[0])
-	step := s.grid.Size
 	var out []navelPlace
 	fat := s.fatOver()
 	for row := range s.grid.NZ {
 		for col := arcRays - reach; col <= arcRays+reach; col++ {
-			i := s.at(col, row)
-			if s.skipped[i] != skipNothing && s.skipped[i] != skipThin {
-				continue
-			}
-			own := fat[i]
-			var around, along []float64
-			for turn := range 16 {
-				sin, cos := math.Sincos(2 * math.Pi * float64(turn) / 16)
-				for r := float64(navelInner); r <= navelOuter; r += 8 {
-					c, w := col+int(r*sin/step[0]), row+int(r*cos/step[2])
-					if w >= 0 && w < s.grid.NZ {
-						j := s.at(c, w)
-						around = append(around, fat[j])
-						if turn%8 == 0 {
-							along = append(along, fat[j])
-						}
-					}
-				}
-			}
-			if len(around) < 30 { // too close to the end of the scan
-				continue
-			}
-			slices.Sort(along)
-			if along[len(along)/2] < own+navelLess { // a scar goes on above and below
-				continue
-			}
-			slices.Sort(around)
-			usual := around[len(around)/4]
-			if less := usual - own; less >= navelLess && own <= navelShare*usual {
-				out = append(out, navelPlace{col, row, own, less})
+			if place, ok := s.navelAt(fat, col, row); ok {
+				out = append(out, place)
 			}
 		}
 	}
 	slices.SortStableFunc(out, func(a, b navelPlace) int { return cmp.Compare(b.less, a.less) })
 	return out
+}
+
+// navelAt reports whether the fat over a place is clearly less than around it.
+func (s *sheet) navelAt(fat []float64, col, row int) (navelPlace, bool) {
+	i := s.at(col, row)
+	if s.skipped[i] != skipNothing && s.skipped[i] != skipThin {
+		return navelPlace{}, false
+	}
+	own := fat[i]
+	around, along := s.fatAround(fat, col, row)
+	if len(around) < 30 { // too close to the end of the scan
+		return navelPlace{}, false
+	}
+	slices.Sort(along)
+	if along[len(along)/2] < own+navelLess { // a scar goes on above and below
+		return navelPlace{}, false
+	}
+	slices.Sort(around)
+	usual := around[len(around)/4]
+	less := usual - own
+	return navelPlace{col, row, own, less}, less >= navelLess && own <= navelShare*usual
+}
+
+// fatAround is the fat on rings around a place, and that above and below it alone.
+func (s *sheet) fatAround(fat []float64, col, row int) (around, along []float64) {
+	step := s.grid.Size
+	for turn := range 16 {
+		sin, cos := math.Sincos(2 * math.Pi * float64(turn) / 16)
+		for r := float64(navelInner); r <= navelOuter; r += 8 {
+			c, w := col+int(r*sin/step[0]), row+int(r*cos/step[2])
+			if w < 0 || w >= s.grid.NZ {
+				continue
+			}
+			j := s.at(c, w)
+			around = append(around, fat[j])
+			if turn%8 == 0 {
+				along = append(along, fat[j])
+			}
+		}
+	}
+	return around, along
 }

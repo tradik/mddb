@@ -16,7 +16,7 @@ const PEEK = 64;
 async function isUseful(file) {
   const head = new Uint8Array(await file.slice(0, HEAD_BYTES).arrayBuffer());
   if (isDicomHead(head)) return true;
-  return [...ZIP].every((char, i) => head[i] === char.charCodeAt(0)) && zipHoldsDicom(file);
+  return [...ZIP].every((char, i) => head[i] === char.codePointAt(0)) && zipHoldsDicom(file);
 }
 
 /** Splits files into those to send and the number of the others: `{ files, skipped }`. */

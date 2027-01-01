@@ -7,6 +7,9 @@ import (
 	"mddb/internal/bodycomp/measured"
 )
 
+// basisAorta is what the error of a value from package aorta comes from.
+const basisAorta = "measurement of the aorta"
+
 // trunkOfAorta is segment 0 of the arterial system, from package aorta.
 func (w *work) trunkOfAorta() (Segment, []Node) {
 	a := w.aorta
@@ -14,7 +17,7 @@ func (w *work) trunkOfAorta() (Segment, []Node) {
 	for i := range a.Stations {
 		x := &a.Stations[i]
 		value := func(mm float64, u aorta.Uncertainty) Value {
-			return measured.New(mm, 1, measured.Even("measurement of the aorta", u.PlusMinus))
+			return measured.New(mm, 1, measured.Even(basisAorta, u.PlusMinus))
 		}
 		s.Stations = append(s.Stations, Station{
 			DistanceMm: x.DistanceMm, Centre: x.Centre, RadiusMm: measured.Rounded(x.EquivalentMm/2, 2),
@@ -22,9 +25,9 @@ func (w *work) trunkOfAorta() (Segment, []Node) {
 			LumenHu: x.LumenHu, CalciumMm3: x.CalciumMm3, CalciumShare: x.CalciumShare, ClearShare: x.ClearShare,
 		})
 	}
-	s.LengthMm = measured.New(a.Summary.LengthMm, 1, measured.Even("measurement of the aorta", a.Summary.LengthUncertainty.PlusMinus))
-	s.LumenHu = measured.New(a.LumenHu, 0, measured.Even("measurement of the aorta", a.LumenUncertainty.PlusMinus))
-	s.CalciumMm3 = measured.New(a.Calcium.VolumeMm3, 1, measured.Even("measurement of the aorta", a.Calcium.VolumeUncertainty.PlusMinus)).NotBelow(0)
+	s.LengthMm = measured.New(a.Summary.LengthMm, 1, measured.Even(basisAorta, a.Summary.LengthUncertainty.PlusMinus))
+	s.LumenHu = measured.New(a.LumenHu, 0, measured.Even(basisAorta, a.LumenUncertainty.PlusMinus))
+	s.CalciumMm3 = measured.New(a.Calcium.VolumeMm3, 1, measured.Even(basisAorta, a.Calcium.VolumeUncertainty.PlusMinus)).NotBelow(0)
 	first, last := a.Stations[0].Centre, a.Stations[len(a.Stations)-1].Centre
 	return s, []Node{{ID: 0, Kind: NodeOrigin, Centre: first}, {ID: 1, Kind: NodeEnd, Centre: last}}
 }

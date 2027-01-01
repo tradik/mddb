@@ -12,7 +12,7 @@ const idOf = (id, seriesKey) => `${id} ${seriesKey}`;
 /** The answer of the server as one object: the measured system with what is said beside it. */
 const flat = (id, { [id]: measured, spineUsed, organsUsed, stated, references, disclaimer }) => ({ ...withReduced(measured), spineUsed, organsUsed, stated, references, disclaimer });
 /** Published values stand beside the measurements of these. */
-const COMPARED = ['spine', 'aorta', 'body'];
+const COMPARED = new Set(['spine', 'aorta', 'body']);
 
 /**
  * The spine, the aorta and the build of the trunk, for as long as the station
@@ -31,8 +31,8 @@ export function useSystems({ collection, available, references, onStored, onSele
   const [at, setAt] = useState(null);
   const [shown, setShown] = useState(null);
   const [selected, setSelected] = useState(null);
-  const [hasMarks, setMarks] = useState(true);
-  const [hasTissue, setTissue] = useState(true);
+  const [hasMarks, setHasMarks] = useState(true);
+  const [hasTissue, setHasTissue] = useState(true);
   const [solid, setSolid] = useState([]);
   const { run, cancel } = useLatest();
   const systems = SYSTEMS.filter(({ id }) => available.includes(id));
@@ -42,14 +42,16 @@ export function useSystems({ collection, available, references, onStored, onSele
   const work = (jobs, withReferences = references) => run(async (signal) => {
     const known = { ...answers };
     const queue = [...jobs];
-    for (let done = 0; queue.length > 0; done += 1) {
+    let place = 0;
+    while (queue.length > 0) {
+      place += 1;
       const { id, series, storeMasks } = queue.shift();
       const { label, method } = systemOf(id);
-      setAt({ id, seriesKey: series.key, label, date: series.studyDate, place: done + 1, total: done + 1 + queue.length });
+      setAt({ id, seriesKey: series.key, label, date: series.studyDate, place, total: place + queue.length });
       const name = idOf(id, series.key);
       let answer;
       try {
-        answer = { id, series, isWithoutReferences: COMPARED.includes(id) && withReferences === false, data: flat(id, await whenFree(() => mddbClient[method]({ collection, key: series.key, storeMasks, ...(COMPARED.includes(id) && { references: withReferences }) }, { signal }), signal)) };
+        answer = { id, series, isWithoutReferences: COMPARED.has(id) && withReferences === false, data: flat(id, await whenFree(() => mddbClient[method]({ collection, key: series.key, storeMasks, ...(COMPARED.has(id) && { references: withReferences }) }, { signal }), signal)) };
         if (storeMasks) {
           await onStored(series);
           setSolid((all) => [...new Set([...all, id])]);
@@ -70,7 +72,7 @@ export function useSystems({ collection, available, references, onStored, onSele
   /** The spine of a series, unless it was asked for already. */
   const spineFirst = (series) => (hasSpine && !answerOf(SPINE, series) ? [{ id: SPINE, series }] : []);
   return {
-    systems, at, shown, setShown, selected, hasMarks, setMarks, hasTissue, setTissue, solid,
+    systems, at, shown, setShown, selected, hasMarks, setMarks: setHasMarks, hasTissue, setTissue: setHasTissue, solid,
     toggleSolid: (id) => setSolid((all) => (all.includes(id) ? all.filter((item) => item !== id) : [...all, id])),
     dataOf: (id, series) => answerOf(id, series)?.data,
     errorOf: (id, series) => answerOf(id, series)?.error,

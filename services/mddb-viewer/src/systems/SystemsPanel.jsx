@@ -7,12 +7,18 @@ import ErrorNote from '../ui/ErrorNote';
 import IconButton from '../ui/IconButton';
 import { button, icon } from '../ui/styles';
 
+/** How many places of a measured system are to be looked at. */
+function countText(count) {
+  if (count === 0) return 'measured, no place reaches a limit';
+  return `measured, ${count} ${count === 1 ? 'place' : 'places'} to review`;
+}
+
 /** What a row says below the name of a system. */
 function stateOf({ isBusy, data, error, count, hasReviews, isWide }) {
   if (isBusy) return 'being measured…';
   if (data && !hasReviews) return 'measured';
   if (data && count === 0 && isWide) return 'measured, the rectus muscles are farther apart than the reference';
-  if (data) return count === 0 ? 'measured, no place reaches a limit' : `measured, ${count} ${count === 1 ? 'place' : 'places'} to review`;
+  if (data) return countText(count);
   return error ? 'could not be measured' : 'not measured';
 }
 
@@ -26,9 +32,10 @@ function Outlines({ station, system, series }) {
     if (isAsking) systems.store(system.id, series);
   };
   if (readOnly) return null;
+  const storeText = isStored ? 'Store outlines again' : 'Store outlines';
   return (
     <button type="button" className={`${button} min-h-7! px-2! text-xs!`} disabled={Boolean(systems.at)} onClick={store}>
-      <Save {...icon} /> {isAsking ? 'Store them for everyone?' : `Store outlines${isStored ? ' again' : ''}`}
+      <Save {...icon} /> {isAsking ? 'Store them for everyone?' : storeText}
     </button>
   );
 }
@@ -83,7 +90,7 @@ export default function SystemsPanel({ station }) {
           </div>
         </>
       )}
-      {at && <div role="status" className="flex items-center gap-2 px-2 text-sm"><span className="flex-1">{at.label}, {at.date}: {at.place} of {at.total}</span><IconButton icon={X} label="Stop measuring" place="left" onClick={systems.stop} /></div>}
+      {at && <output className="flex items-center gap-2 px-2 text-sm"><span className="flex-1">{at.label}, {at.date}: {at.place} of {at.total}</span><IconButton icon={X} label="Stop measuring" place="left" onClick={systems.stop} /></output>}
     </section>
   );
 }

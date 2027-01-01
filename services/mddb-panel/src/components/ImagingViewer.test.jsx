@@ -75,8 +75,9 @@ describe('opening and closing', () => {
     Element.prototype.requestFullscreen = element.requestFullscreen;
     await open();
     await press('Full screen');
-    expect(element.requestFullscreen.mock.contexts).toEqual([viewer()]);
-    element.current = viewer();
+    expect(element.requestFullscreen.mock.contexts).toEqual([viewer().firstElementChild]);
+    expect(element.requestFullscreen.mock.contexts[0].matches('dialog')).toBe(false); // a browser refuses that element
+    element.current = viewer().firstElementChild;
     fireEvent(document, new Event('fullscreenchange'));
     expect(button('Full screen').getAttribute('aria-pressed')).toBe('true');
     await press('Full screen');
@@ -91,6 +92,7 @@ describe('three linked planes', () => {
     await open();
     expect(sliders('Axial', 'Coronal', 'Sagittal')).toEqual(['41', '51', '101']);
     const picture = screen.getByRole('img', { name: 'Coronal image 51 of 100, window 50/350' });
+    expect(['Axial', 'Coronal', 'Sagittal'].map((name) => pane(name).tabIndex)).toEqual([0, 0, 0]);
     expect(picture.style).toMatchObject({ width: '400px', height: '200px', top: '100px' }); // 160 × 80 mm
     expect([...pane('Coronal').querySelectorAll('span[aria-hidden]')].map((s) => s.textContent)).toEqual(['R', 'L', 'H', 'F']);
     expect([...picture.nextSibling.querySelectorAll('path')].map((p) => p.getAttribute('stroke'))).toEqual(['black', '#f472b6', 'black', '#fbbf24']);

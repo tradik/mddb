@@ -81,7 +81,7 @@ func (f *flood) settle(ctx context.Context, slice int) error {
 			return err
 		}
 	}
-	open, own, words := f.set.planes[slice], f.mask.planes[slice], f.mask.words
+	open, own := f.set.planes[slice], f.mask.planes[slice]
 	for !f.isStopped() {
 		i, ok := f.waiting[slice].pop()
 		if !ok {
@@ -99,18 +99,24 @@ func (f *flood) settle(ctx context.Context, slice int) error {
 		found := fillWord(own[i], open[i])
 		f.voxels += int64(bits.OnesCount64(found &^ own[i]))
 		own[i] = found
-		if column := i % words; column > 0 {
-			f.gain(slice, i-1, found<<(wordBits-1))
-		}
-		if column := i % words; column < words-1 {
-			f.gain(slice, i+1, found>>(wordBits-1))
-		}
-		f.gain(slice, i-words, found)
-		f.gain(slice, i+words, found)
-		f.gain(slice-1, i, found)
-		f.gain(slice+1, i, found)
+		f.pass(slice, i, found)
 	}
 	return nil
+}
+
+// pass hands the voxels found in a word on to the 6 words next to it.
+func (f *flood) pass(slice, i int, found uint64) {
+	words := f.mask.words
+	if i%words > 0 {
+		f.gain(slice, i-1, found<<(wordBits-1))
+	}
+	if i%words < words-1 {
+		f.gain(slice, i+1, found>>(wordBits-1))
+	}
+	f.gain(slice, i-words, found)
+	f.gain(slice, i+words, found)
+	f.gain(slice-1, i, found)
+	f.gain(slice+1, i, found)
 }
 
 // gain adds those of the voxels touched in a word that are in the set and not

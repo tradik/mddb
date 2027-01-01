@@ -88,15 +88,20 @@ type dicomFactValue struct {
 	Year   *int     `json:"year,omitempty"`
 }
 
+// dicomUnknownFact refuses a name that is no fact.
+func dicomUnknownFact() error {
+	names := make([]string, len(dicomFactKinds))
+	for i := range dicomFactKinds {
+		names[i] = dicomFactKinds[i].Fact
+	}
+	return dicomInvalid("fact must be one of %s", strings.Join(names, ", "))
+}
+
 // check refuses what the kind does not allow, and rounds the value.
 func (v *dicomFactValue) check() error {
 	kind := dicomFactKindOf(v.Fact)
 	if kind == nil {
-		names := make([]string, len(dicomFactKinds))
-		for i := range dicomFactKinds {
-			names[i] = dicomFactKinds[i].Fact
-		}
-		return dicomInvalid("fact must be one of %s", strings.Join(names, ", "))
+		return dicomUnknownFact()
 	}
 	today := time.Now().UTC().AddDate(0, 0, 1)
 	day, _, precision := dicomEventPeriod(v.Date)

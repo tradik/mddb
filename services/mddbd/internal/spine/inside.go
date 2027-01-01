@@ -32,11 +32,27 @@ type content struct {
 	box                    segment.Box
 }
 
+// discTally adds up the samples of a disc space.
+type discTally struct {
+	sum, n, gas, calcium float64
+	bounds               *bounds
+}
+
+// add counts a sample that is margin away from the nearer endplate.
+func (t *discTally) add(value, margin, bone float64) {
+	t.sum, t.n = t.sum+value, t.n+1
+	if value <= gasHu && margin >= gasMargin {
+		t.gas++
+	}
+	if value >= bone && margin >= calciumMargin {
+		t.calcium++
+	}
+}
+
 func (f *field) discContent(d *disc, bone float64, dims segment.Dims) content {
 	top, bottom := d.surfaces()
 	var out content
-	var sum, n, gas, calcium float64
-	bounds := newBounds()
+	t := discTally{bounds: newBounds()}
 	reach := math.Ceil(max(d.width, d.depth) / 2)
 	for u := -reach; u <= reach; u++ {
 		for v := -reach; v <= reach; v++ {
@@ -46,24 +62,16 @@ func (f *field) discContent(d *disc, bone float64, dims segment.Dims) content {
 			low, high := bottom.at(u, v), top.at(u, v)
 			for h := low + discStep/2; h < high; h += discStep {
 				p := d.frame.place(u, v, h)
-				value := f.at(p)
-				sum, n = sum+value, n+1
-				bounds.add(f.voxel(p))
-				margin := min(h-low, high-h)
-				if value <= gasHu && margin >= gasMargin {
-					gas++
-				}
-				if value >= bone && margin >= calciumMargin {
-					calcium++
-				}
+				t.bounds.add(f.voxel(p))
+				t.add(f.at(p), min(h-low, high-h), bone)
 			}
 		}
 	}
-	if n > 0 {
-		out.mean = sum / n
+	if t.n > 0 {
+		out.mean = t.sum / t.n
 	}
-	out.gasMl, out.calciumMl = gas*discStep/1000, calcium*discStep/1000
-	out.box = bounds.box(dims)
+	out.gasMl, out.calciumMl = t.gas*discStep/1000, t.calcium*discStep/1000
+	out.box = t.bounds.box(dims)
 	return out
 }
 

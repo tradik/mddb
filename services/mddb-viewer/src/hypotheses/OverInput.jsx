@@ -43,7 +43,7 @@ export default function OverInput({ result }) {
   const { factor, points } = shown.find((item) => item.factor === chosen) ?? shown[0];
   return (
     <div className="space-y-2 text-sm">
-      {shown.length > 1 && <div role="group" aria-label="Input" className="flex flex-wrap gap-2">{shown.map((item) => <button key={item.factor} type="button" aria-pressed={item.factor === factor} className={button} onClick={() => setChosen(item.factor)}>{nameOf(item.factor)}</button>)}</div>}
+      {shown.length > 1 && <fieldset aria-label="Input" className="flex min-w-0 flex-wrap gap-2">{shown.map((item) => <button key={item.factor} type="button" aria-pressed={item.factor === factor} className={button} onClick={() => setChosen(item.factor)}>{nameOf(item.factor)}</button>)}</fieldset>}
       <p>{nameOf(factor)}, in per cent, from left to right. Shaded: the range.</p>
       <Chart name={nameOf(factor)} points={points} hypotheses={result.hypotheses} />
       <ul className="flex flex-wrap gap-x-5 gap-y-1 text-xs">

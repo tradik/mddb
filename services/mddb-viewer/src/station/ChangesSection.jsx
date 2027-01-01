@@ -36,7 +36,7 @@ export default function ChangesSection({ station, onTab }) {
       <section aria-labelledby={`${id}-title`}>
         <h3 id={`${id}-title`} className="font-semibold">Changes to review</h3>
         <p className="mt-0.5 text-xs text-ink-soft">Measured differences between the dates, for a clinician to judge. The organs were outlined separately on each date, so a difference can come from the outlines alone.</p>
-        <label className="mt-2 flex items-center gap-2 text-ink-soft">Mark a volume change from
+        <label className="mt-2 flex items-center gap-2 text-ink-soft">Mark a volume change from{' '}
           <input type="number" min={1} max={500} value={threshold} onChange={(e) => setThreshold(e.target.value)} className={`${field} min-h-7! w-16! font-mono`} /> %
         </label>
         {histories.length === 0 && <p className="mt-3 text-ink-soft">No organ is extracted on two dates yet. Extract the same one on another date to see how it changed.</p>}

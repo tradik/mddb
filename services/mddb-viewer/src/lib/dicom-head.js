@@ -15,7 +15,7 @@ function elementAt(view, at) {
 
 /** Whether the bytes start a DICOM file. Old exports have no marker and begin with their first two elements. */
 export function isDicomHead(head) {
-  if ([...MARKER].every((char, i) => head[MARKER_AT + i] === char.charCodeAt(0))) return true;
+  if ([...MARKER].every((char, i) => head[MARKER_AT + i] === char.codePointAt(0))) return true;
   const view = new DataView(head.buffer, head.byteOffset, head.byteLength);
   const first = elementAt(view, 0);
   const second = first && elementAt(view, first.next);

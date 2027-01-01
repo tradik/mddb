@@ -17,10 +17,8 @@ func countsFromHistogram(m *volume.Manifest, ranges []imgcompare.Interval) []int
 		return nil
 	}
 	first := m.Slices[0]
-	for _, slice := range m.Slices[1:] {
-		if slice.RescaleSlope != first.RescaleSlope || slice.RescaleIntercept != first.RescaleIntercept {
-			return nil // the bins are laid over rounded values
-		}
+	if !sameRescale(m.Slices) {
+		return nil // the bins are laid over rounded values
 	}
 	h := comparedHistogram{Statistics: m.Statistics, whole: isWhole(first.RescaleSlope) && isWhole(first.RescaleIntercept)}
 	for _, n := range h.Histogram.Counts {
@@ -43,6 +41,16 @@ func countsFromHistogram(m *volume.Manifest, ranges []imgcompare.Interval) []int
 		counts[i] = upTo - below
 	}
 	return counts
+}
+
+// sameRescale reports whether all slices turn stored values into HU the same way.
+func sameRescale(slices []volume.Slice) bool {
+	for _, slice := range slices[1:] {
+		if slice.RescaleSlope != slices[0].RescaleSlope || slice.RescaleIntercept != slices[0].RescaleIntercept {
+			return false
+		}
+	}
+	return true
 }
 
 func isWhole(v float64) bool { return v == math.Trunc(v) }

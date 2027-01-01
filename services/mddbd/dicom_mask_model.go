@@ -128,6 +128,6 @@ func (i *dicomMaskInfo) decided() bool {
 
 // touchesEnd reports whether a mask has voxels in the first or the last slice.
 func touchesEnd(mask *segment.Mask) bool {
-	b, any := mask.Bounds()
-	return any && (b.Slices.Start == 0 || b.Slices.End == mask.Dims().Slices)
+	b, hasVoxels := mask.Bounds()
+	return hasVoxels && (b.Slices.Start == 0 || b.Slices.End == mask.Dims().Slices)
 }

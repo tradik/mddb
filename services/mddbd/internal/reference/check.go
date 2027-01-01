@@ -63,7 +63,7 @@ func (e *Entry) check() error {
 		return errors.New("definitionDifference must name the difference, unless the definitions are the same")
 	case !slices.Contains([]string{ContrastWithout, ContrastWith, ContrastAny}, e.Contrast):
 		return errors.New("contrast must be without, with or any")
-	case e.KVp != nil && !(*e.KVp > 0):
+	case e.KVp != nil && !isPositive(*e.KVp):
 		return errors.New("kvp must be above 0")
 	case e.Unit == "HU" && e.KVp == nil && e.KVpNote == "":
 		return errors.New("a density needs the kvp it holds for, or a kvpNote that says why there is none")

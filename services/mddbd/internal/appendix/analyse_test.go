@@ -311,7 +311,7 @@ func TestRefusesAndFails(t *testing.T) {
 	}
 	memory.FailAt = -1
 	for n := 0; n < 400; n += 1 + n/6 {
-		ctx := &bodyphantom.Countdown{Context: context.Background()}
+		ctx := &bodyphantom.Countdown{}
 		ctx.Left.Store(int64(n))
 		if _, err := Analyse(ctx, in, Options{}); err == nil {
 			if n < 10 {

@@ -18,7 +18,8 @@ const WAYS = [['to the patient’s left', 'to the patient’s right'], ['to the 
 /** "12 mm towards the head", from the middle of the organ. */
 export function offsetText(axis, mm) {
   const rounded = Math.round(mm);
-  return rounded === 0 ? '0 mm' : `${Math.abs(rounded)} mm ${WAYS[axis][rounded > 0 ? 0 : 1]}`;
+  if (rounded === 0) return '0 mm';
+  return `${Math.abs(rounded)} mm ${WAYS[axis][rounded > 0 ? 0 : 1]}`;
 }
 
 /** The sides of a cut: its pixels and millimetres, and where its top left corner lies. */

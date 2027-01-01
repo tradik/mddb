@@ -38,11 +38,13 @@ func (o CompareOptions) resolve() (CompareOptions, error) {
 		if *f.value == 0 {
 			*f.value = f.fallback
 		}
-		if !(*f.value > 0) || math.IsInf(*f.value, 0) {
+		above := *f.value > 0 && !math.IsInf(*f.value, 0) // NaN is not above 0
+		if !above {
 			return o, fmt.Errorf("%w: %s must be above 0", ErrOptions, f.name)
 		}
 	}
-	if !(o.IntervalDays >= 0) || math.IsInf(o.IntervalDays, 0) {
+	known := o.IntervalDays >= 0 && !math.IsInf(o.IntervalDays, 0) // nor is NaN an interval
+	if !known {
 		return o, fmt.Errorf("%w: intervalDays must not be negative", ErrOptions)
 	}
 	return o, nil

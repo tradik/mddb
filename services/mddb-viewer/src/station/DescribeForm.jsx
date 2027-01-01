@@ -34,7 +34,7 @@ export default function DescribeForm({ place, onCreated }) {
         <legend className={label}>Images to send</legend>
         {choice(false, 'Spread over the series')}
         {!form.onlyThis && (
-          <label className="ml-6 flex items-center gap-2">Number
+          <label className="ml-6 flex items-center gap-2">Number{' '}
             <input type="number" min="1" max={Math.min(MAX_DESCRIBED, series.sliceCount)} required value={form.count} onChange={(e) => set({ count: e.target.value })} className={`${field} w-20!`} />
           </label>
         )}

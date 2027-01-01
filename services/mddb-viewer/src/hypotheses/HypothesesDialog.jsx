@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react';
+import { useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Calculator, LoaderCircle, Save, X } from 'lucide-react';
 import { organText } from '../lib/events';
@@ -7,6 +7,7 @@ import { useHypotheses } from '../lib/use-hypotheses';
 import ErrorNote from '../ui/ErrorNote';
 import IconButton from '../ui/IconButton';
 import { button, icon, primary } from '../ui/styles';
+import { useModal } from '../ui/use-modal';
 import Factors from './Factors';
 import { Evidence, Sources } from './Grounds';
 import Influences from './Influences';
@@ -48,7 +49,7 @@ function Calculation({ hypotheses, readOnly }) {
           <div className="flex flex-wrap items-center gap-2">
             <button type="submit" disabled={busy || hasProblem || priors !== null} className={primary}>{busy ? <LoaderCircle {...icon} className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : <Calculator {...icon} />} Calculate</button>
             {!readOnly && <button type="button" disabled={busy || isChanged || isStored} className={button} onClick={() => void calculate({ store: true })}><Save {...icon} /> Store the calculation</button>}
-            <span role="status" className="text-sm text-ink-soft">{isChanged && 'The inputs changed. The result is of those before.'}{!isChanged && isStored && 'Stored'}</span>
+            <output className="text-sm text-ink-soft">{isChanged && 'The inputs changed. The result is of those before.'}{!isChanged && isStored && 'Stored'}</output>
           </div>
         </div>
       </form>
@@ -79,16 +80,7 @@ export default function HypothesesDialog({ collection, subjectId, readOnly, focu
   const ref = useRef(null);
   const hypotheses = useHypotheses({ collection, subjectId, focus, storedKey });
   const { answer, stored, isLoaded, busy, error, storedError, open } = hypotheses;
-  useEffect(() => {
-    const dialog = ref.current;
-    dialog.showModal();
-    return () => dialog.close();
-  }, []);
-  const onCancel = (event) => {
-    event.preventDefault();
-    event.stopPropagation(); // React passes it on to the sheet below, which stays open
-    onClose();
-  };
+  const onCancel = useModal(ref, onClose);
   const isGone = storedKey && isLoaded && !answer;
   return createPortal(
     <dialog ref={ref} aria-labelledby={id} onCancel={onCancel} className="m-auto max-h-[94vh] w-[min(84rem,96vw)] overflow-y-auto rounded border border-edge bg-panel p-5 text-ink backdrop:bg-black/70">
@@ -99,7 +91,7 @@ export default function HypothesesDialog({ collection, subjectId, readOnly, focu
         </div>
         {answer && <p className="mt-2 border-l-2 border-warn pl-3 text-sm">{answer.result.name}. {answer.result.statement}</p>}
       </div>
-      {!answer && busy && <p role="status" className="flex items-center gap-2 text-sm"><LoaderCircle {...icon} className="h-4 w-4 animate-spin text-mark motion-reduce:animate-none" /> Following the finding through the scans. This can take a minute.</p>}
+      {!answer && busy && <output className="flex items-center gap-2 text-sm"><LoaderCircle {...icon} className="h-4 w-4 animate-spin text-mark motion-reduce:animate-none" /> Following the finding through the scans. This can take a minute.</output>}
       {!answer && <ErrorNote error={error} />}
       {isGone && <p className="text-sm">This calculation is not stored any more.</p>}
       {answer && <Calculation hypotheses={hypotheses} readOnly={readOnly} />}

@@ -31,7 +31,7 @@ export default function ExportServer({ id, name, title, identity, warning, text:
           <button type="button" className={button} onClick={() => save(text, 'text/plain;charset=utf-8', `${name}.txt`)}><Download {...icon} /> Download as text</button>
         </>
       )}
-      {busy && <span role="status" className="text-sm text-ink-soft">Preparing the text…</span>}
+      {busy && <output className="text-sm text-ink-soft">Preparing the text…</output>}
       <button type="button" className={button} disabled={busy || isSaving} onClick={() => void saveJson()}><Download {...icon} /> {isSaving ? 'Preparing the file…' : 'Download as JSON'}</button>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={isIdentified} onChange={(e) => setIdentified(e.target.checked)} /> {identity}</label>
       {isIdentified && <p className="w-full text-xs text-warn">{warning}</p>}

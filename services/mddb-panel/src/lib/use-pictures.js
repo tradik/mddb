@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { byCharacterCode } from './dicom-format';
 import { patientAxes } from './reading-layout';
 import { createSliceLoader, sliceId } from './slice-loader';
 import { fetchPicture } from './slice-picture';
@@ -54,7 +55,7 @@ export function useIsPaused(loader) {
 /** The distinct warnings the server sent with the pictures on screen. */
 export function useWarnings(loader) {
   const text = useSyncExternalStore(loader.subscribe, () => (
-    JSON.stringify([...new Set(loader.allShown().map(({ info }) => info?.warning).filter(Boolean))].sort())));
+    JSON.stringify([...new Set(loader.allShown().map(({ info }) => info?.warning).filter(Boolean))].sort(byCharacterCode))));
   return JSON.parse(text);
 }
 

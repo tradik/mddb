@@ -2,7 +2,7 @@
 // Explanations compared for a dense focus: the inputs, the result, what is stored, and the fold in the results.
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
-import { apiFailure, key, openStation, press, settle, stubStation, type, withFeatures } from '../../test/station-env';
+import { apiFailure, expectFocusBack, key, openStation, press, settle, stubStation, type, withFeatures } from '../../test/station-env';
 import { PRIORS, calculated, needsInput, notApplicable, storedCalculation } from '../../test/history-env';
 import { reportOf } from '../../test/report-env';
 import { denseFocus, reviewOf } from '../../test/review-env';
@@ -121,6 +121,12 @@ describe('the result', () => {
     expect(dialog().queryByRole('button', { name: 'Calculate' })).toBeNull();
     await press('Close the comparison', dialog());
     expect(screen.queryByRole('dialog', { name: /^Explanations compared/ })).toBeNull();
+  });
+
+  test('Escape gives the focus back to the button that opened it', async () => {
+    await open();
+    await press('Close the comparison', dialog());
+    await expectFocusBack('Compare explanations', /^Explanations compared/);
   });
 
   test('a server that refuses the first question', async () => {

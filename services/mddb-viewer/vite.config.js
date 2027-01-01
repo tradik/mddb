@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import path from 'path'
+import path from 'node:path'
 import { CONFIG_PATH, viewerConfig } from './viewer-config.js'
 
 // The imaging logic without a look of its own has one source, the panel's: `@panel/…` is a file of

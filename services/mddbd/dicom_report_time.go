@@ -77,37 +77,47 @@ func (a *dicomReviewAnswer) reportOverTime() dicomReportTime {
 		if d.StudyDate > a.StudyDate {
 			continue
 		}
-		var l dicomMeasures
-		l.add("volumeMl", d.VolumeMl, d.Uncertainty["volumeMl"])
-		l.add("meanHu", &d.MeanHu, d.Uncertainty["meanHu"])
-		if a.LiverDensity != nil {
-			for _, seen := range a.LiverDensity.Dates {
-				if seen.SeriesKey == d.SeriesKey {
-					l.addLiver(&seen.dicomLiverValues)
-				}
-			}
-		}
 		date := newReportDate(d.StudyDate, a.StudyDate)
-		date.Measures = l
+		date.Measures = a.measuresAt(&d)
 		t.Dates = append(t.Dates, date)
 	}
 	for _, c := range a.Changes {
 		if c.ToDate > a.StudyDate {
 			continue
 		}
-		change := newReportChange(c.FromDate, c.ToDate, a.StudyDate)
-		change.Flagged, change.Limits = append(change.Flagged, c.Flagged...), append(change.Limits, c.Limits...)
-		if c.VolumeDifferenceMl != nil {
-			change.add("volumeMl", *c.VolumeDifferenceMl, c.Uncertainty["volumeDifferenceMl"], &dicomReportValue{*c.VolumePercent, c.Uncertainty["volumePercent"]})
-		}
-		change.add("meanHu", c.MeanDifferenceHu, c.Uncertainty["meanDifferenceHu"], nil)
-		if a.LiverDensity != nil {
-			change.addLiver(a.LiverDensity.Changes, &c)
-		}
-		t.Changes = append(t.Changes, change)
+		t.Changes = append(t.Changes, a.reportChange(&c))
 	}
 	t.fitTrends("volumeMl", "meanHu", "liverMinusSpleenHu")
 	return t
+}
+
+// measuresAt are the size and density of the organ at one date.
+func (a *dicomReviewAnswer) measuresAt(d *dicomReviewDateAnswer) []dicomReportMeasure {
+	var l dicomMeasures
+	l.add("volumeMl", d.VolumeMl, d.Uncertainty["volumeMl"])
+	l.add("meanHu", &d.MeanHu, d.Uncertainty["meanHu"])
+	if a.LiverDensity != nil {
+		for _, seen := range a.LiverDensity.Dates {
+			if seen.SeriesKey == d.SeriesKey {
+				l.addLiver(&seen.dicomLiverValues)
+			}
+		}
+	}
+	return l
+}
+
+// reportChange is a change between two dates as the report gives it.
+func (a *dicomReviewAnswer) reportChange(c *dicomReviewChange) dicomReportChange {
+	change := newReportChange(c.FromDate, c.ToDate, a.StudyDate)
+	change.Flagged, change.Limits = append(change.Flagged, c.Flagged...), append(change.Limits, c.Limits...)
+	if c.VolumeDifferenceMl != nil {
+		change.add("volumeMl", *c.VolumeDifferenceMl, c.Uncertainty["volumeDifferenceMl"], &dicomReportValue{*c.VolumePercent, c.Uncertainty["volumePercent"]})
+	}
+	change.add("meanHu", c.MeanDifferenceHu, c.Uncertainty["meanDifferenceHu"], nil)
+	if a.LiverDensity != nil {
+		change.addLiver(a.LiverDensity.Changes, c)
+	}
+	return change
 }
 
 func (c *dicomReportChange) addLiver(changes []dicomLiverChange, same *dicomReviewChange) {

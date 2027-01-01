@@ -25,7 +25,7 @@ function Spine({ data, plane, index, placeOf }) {
   return (
     <g data-system="spine">
       {centreline.length > 0 && <Path d={lineOf(centreline.map(placeOf))} color={color} width={1} />}
-      {plates.map(({ id, from, to }) => <Path key={id} d={lineOf([from, to].map(placeOf))} color={color} />)}
+      {plates.map(({ id, from, to }) => <Path key={id} d={lineOf([from, to].map((voxel) => placeOf(voxel)))} color={color} />)}
       {labels.map(({ level, label, at, isMarked }) => {
         const { x, y } = placeOf(at);
         return <text key={level} x={x + 6} y={y + 4} fontSize="12" paintOrder="stroke" stroke="black" strokeWidth="3" fill={isMarked ? 'var(--color-warn)' : color} className="font-mono">{label}{isMarked && ' !'}</text>;

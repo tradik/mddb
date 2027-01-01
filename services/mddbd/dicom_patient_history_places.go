@@ -18,6 +18,9 @@ const (
 	dicomPlaceNotListed = "notListed"
 )
 
+// dicomFindingsPart stands between the key of a series and the name of a decision.
+const dicomFindingsPart = "/findings/"
+
 type dicomHistoryPlaces struct {
 	decisions *dicomDecisions
 	at        map[*dicomDecision]dicomHistoryPlace
@@ -31,7 +34,9 @@ func newHistoryPlaces(findings []storage.Doc) *dicomHistoryPlaces {
 	}
 }
 
-func placeKeys(analysis, seriesKey string) string { return seriesKey + "/findings/" + analysis + "-" }
+func placeKeys(analysis, seriesKey string) string {
+	return seriesKey + dicomFindingsPart + analysis + "-"
+}
 
 // find looks up which places of a kept result were decided about.
 func (p *dicomHistoryPlaces) find(analysis, seriesKey string, result any) {
@@ -49,7 +54,7 @@ func (p *dicomHistoryPlaces) about(made *dicomDecision) dicomHistoryPlace {
 	if place, listed := p.at[made]; listed {
 		return place
 	}
-	seriesKey, name, _ := strings.Cut(made.key, "/findings/")
+	seriesKey, name, _ := strings.Cut(made.key, dicomFindingsPart)
 	analysis, _, _ := strings.Cut(name, "-")
 	state := dicomStateNotAnalysed
 	if p.measured[placeKeys(analysis, seriesKey)] {
@@ -62,7 +67,7 @@ func (p *dicomHistoryPlaces) about(made *dicomDecision) dicomHistoryPlace {
 // findings.
 func (b *dicomHistoryBuilder) addPlaces() {
 	for i, made := range b.places.decisions.list {
-		seriesKey, _, _ := strings.Cut(made.key, "/findings/")
+		seriesKey, _, _ := strings.Cut(made.key, dicomFindingsPart)
 		b.add(dicomHistoryEntry{
 			Type: dicomEntryDecision, Ref: fmt.Sprintf("decision%d", len(b.decisions.list)+i+1),
 			Decision: &dicomHistoryDecision{Key: made.key, Status: made.status(), StudyRef: b.refOf(seriesKey), Place: new(b.places.about(made)), DecidedBy: made.by},

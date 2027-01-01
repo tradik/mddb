@@ -4,6 +4,17 @@ import ValueChart from './ValueChart';
 
 const cell = 'min-w-28 py-1.5 pr-4 text-left align-top';
 
+/** The values with a `key` each; a value that was entered twice has a number behind it. */
+function withKeys(values) {
+  const counts = new Map();
+  return values.map((value) => {
+    const content = JSON.stringify(value);
+    const count = (counts.get(content) ?? 0) + 1;
+    counts.set(content, count);
+    return { ...value, key: `${content} ${count}` };
+  });
+}
+
 /** The values of one type of examination on every date, each with the range and the mark of the laboratory. */
 function Values({ title, table: { dates, rows } }) {
   return (
@@ -17,8 +28,8 @@ function Values({ title, table: { dates, rows } }) {
               <th scope="row" className={`${cell} font-medium`}>{name}</th>
               {dates.map(({ ref }) => (
                 <td key={ref} className={cell}>
-                  {of(ref).map(({ text, range, flag }, at) => (
-                    <p key={at}><span className="font-mono">{text}</span>{range && <span className="block text-ink-soft">stated range {range}</span>}{flag && <span className="block font-medium">{flag}</span>}</p>
+                  {withKeys(of(ref)).map(({ key, text, range, flag }) => (
+                    <p key={key}><span className="font-mono">{text}</span>{range && <span className="block text-ink-soft">stated range {range}</span>}{flag && <span className="block font-medium">{flag}</span>}</p>
                   ))}
                   {of(ref).length === 0 && <span className="text-ink-soft">–</span>}
                 </td>

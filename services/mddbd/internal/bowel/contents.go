@@ -45,51 +45,9 @@ func (c *scene) fatLike(i int) bool {
 // markGas finds the gas inside the layer, and stool by the bubbles in it.
 func (c *scene) markGas() {
 	free := c.set(func(hu int16) bool { return hu < bubbleHu })
-	bubbles := trunk.Open(&c.grid, free, bubbleMm)
-	for i, wide := range bubbles {
-		bubbles[i] = free[i] && !wide
-	}
-	near := c.grid.Near(bubbles, stoolMm)
-	closed := c.grid.Close(free, stoolMm)
-	for i := range closed {
-		closed[i] = closed[i] && near[i] && c.what[i] == other && !c.fatLike(i)
-	}
-	content, cores := make([]bool, len(closed)), make([]bool, len(closed))
-	for _, part := range c.grid.Components(closed, int(leastStoolMl*1000/c.grid.CellVolume())) {
-		between := 0
-		for _, i := range part {
-			if !free[i] {
-				between++
-			}
-			cores[i] = c.hu[i] < gasHu
-		}
-		bubbles := 0
-		for _, i := range part { // this empties cores again
-			if cores[i] && len(c.grid.Component(cores, int(i))) > 1 {
-				bubbles++
-			}
-		}
-		if bubbles >= leastBubbles && float64(between) >= leastBetween*float64(len(part)) {
-			for _, i := range part {
-				content[i] = true
-			}
-		}
-	}
+	content := c.bubbly(free)
 	c.fillLumps(content)
-	solid := trunk.Open(&c.grid, content, solidMm)
-	for _, part := range c.grid.Components(slices.Clone(content), 1) {
-		n := 0
-		for _, i := range part {
-			if solid[i] {
-				n++
-			}
-		}
-		if float64(n) < solidPart*float64(len(part)) {
-			for _, i := range part {
-				content[i] = false
-			}
-		}
-	}
+	c.keepSolid(content)
 	for i, in := range content {
 		if in && c.what[i] == other {
 			c.what[i] = stool
@@ -102,6 +60,68 @@ func (c *scene) markGas() {
 	}
 }
 
+// bubbly are the cells of the regions that hold enough separate bubbles. free are
+// the cells with some gas.
+func (c *scene) bubbly(free []bool) []bool {
+	bubbles := trunk.Open(&c.grid, free, bubbleMm)
+	for i, wide := range bubbles {
+		bubbles[i] = free[i] && !wide
+	}
+	near := c.grid.Near(bubbles, stoolMm)
+	closed := c.grid.Close(free, stoolMm)
+	for i := range closed {
+		closed[i] = closed[i] && near[i] && c.what[i] == other && !c.fatLike(i)
+	}
+	content, cores := make([]bool, len(closed)), make([]bool, len(closed))
+	for _, part := range c.grid.Components(closed, int(leastStoolMl*1000/c.grid.CellVolume())) {
+		if !c.holdsBubbles(part, free, cores) {
+			continue
+		}
+		for _, i := range part {
+			content[i] = true
+		}
+	}
+	return content
+}
+
+// holdsBubbles reports whether a part has enough separate bubbles, and enough
+// between them. cores is a set to work on, empty before and after.
+func (c *scene) holdsBubbles(part []int32, free, cores []bool) bool {
+	between := 0
+	for _, i := range part {
+		if !free[i] {
+			between++
+		}
+		cores[i] = c.hu[i] < gasHu
+	}
+	bubbles := 0
+	for _, i := range part { // this empties cores again
+		if cores[i] && len(c.grid.Component(cores, int(i))) > 1 {
+			bubbles++
+		}
+	}
+	return bubbles >= leastBubbles && float64(between) >= leastBetween*float64(len(part))
+}
+
+// keepSolid takes the parts out of a set into which hardly any ball fits.
+func (c *scene) keepSolid(content []bool) {
+	solid := trunk.Open(&c.grid, content, solidMm)
+	for _, part := range c.grid.Components(slices.Clone(content), 1) {
+		n := 0
+		for _, i := range part {
+			if solid[i] {
+				n++
+			}
+		}
+		if float64(n) >= solidPart*float64(len(part)) {
+			continue
+		}
+		for _, i := range part {
+			content[i] = false
+		}
+	}
+}
+
 // fillLumps adds the lumps without bubbles that stool encloses in some plane.
 func (c *scene) fillLumps(set []bool) {
 	g := &c.grid
@@ -109,32 +129,37 @@ func (c *scene) fillLumps(set []bool) {
 	for axis := range n {
 		u, v := (axis+1)%3, (axis+2)%3
 		plane := cells.Grid{NX: n[u], NY: n[v], NZ: 1, Size: [3]float64{g.Size[u], g.Size[v], 1}}
-		most := int(lumpCm2 * 100 / (g.Size[u] * g.Size[v]))
 		open := make([]bool, plane.Count())
 		for k := range n[axis] {
-			cell := func(i int32) int { return k*stride[axis] + int(i)%n[u]*stride[u] + int(i)/n[u]*stride[v] }
-			any := false
-			for i := range open {
-				open[i] = !set[cell(int32(i))] // #nosec G115 -- a cell of a plane
-				any = any || !open[i]
+			c.fillPlane(set, &plane, open, func(i int32) int { return k*stride[axis] + int(i)%n[u]*stride[u] + int(i)/n[u]*stride[v] })
+		}
+	}
+}
+
+// fillPlane adds the lumps of one plane. cell is the cell of the scene at a place of
+// the plane, and open a set to work on.
+func (c *scene) fillPlane(set []bool, plane *cells.Grid, open []bool, cell func(i int32) int) {
+	most := int(lumpCm2 * 100 / (plane.Size[0] * plane.Size[1]))
+	filled := false
+	for i := range open {
+		open[i] = !set[cell(int32(i))] // #nosec G115 -- a cell of a plane
+		filled = filled || !open[i]
+	}
+	if !filled {
+		return
+	}
+	for _, part := range plane.Components(open, 1) {
+		if len(part) > most {
+			continue
+		}
+		fat := 0
+		for _, i := range part {
+			if c.fatLike(cell(i)) {
+				fat++
 			}
-			if !any {
-				continue
-			}
-			for _, part := range plane.Components(open, 1) {
-				if len(part) > most {
-					continue
-				}
-				fat := 0
-				for _, i := range part {
-					if c.fatLike(cell(i)) {
-						fat++
-					}
-				}
-				for _, i := range part {
-					set[cell(i)] = float64(fat) <= lumpFat*float64(len(part))
-				}
-			}
+		}
+		for _, i := range part {
+			set[cell(i)] = float64(fat) <= lumpFat*float64(len(part))
 		}
 	}
 }

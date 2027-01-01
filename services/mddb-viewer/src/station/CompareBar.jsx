@@ -49,7 +49,7 @@ function AlignNote({ station }) {
     <p className="flex flex-wrap items-center gap-2 text-xs text-warn">
       The alignment is approximate: {by}. The studies are not registered to each other.
       {fusion.organs.length > 0 && viewer.rule === 'relative' && (
-        <label className="flex items-center gap-1.5 text-ink-soft">Align by
+        <label className="flex items-center gap-1.5 text-ink-soft">Align by{' '}
           <select value={fusion.alignedOn ?? ''} disabled={fusion.isAligning} onChange={(e) => fusion.alignOn(e.target.value)} className={`${field} min-h-7! w-auto!`}>
             {!fusion.alignedOn && <option value="">the middle</option>}
             {fusion.organs.map((label) => <option key={label}>{label}</option>)}
@@ -65,9 +65,9 @@ function FusionControls({ station }) {
   const { mode, change } = fusion;
   return (
     <>
-      <div role="group" aria-label="How the dates are laid over each other" className="flex gap-1">
+      <fieldset aria-label="How the dates are laid over each other" className="flex gap-1">
         {MODES.map(({ id, label, icon: Icon }) => <button key={id} type="button" aria-pressed={mode === id} className={button} onClick={() => change({ mode: id })}><Icon {...icon} /> {label}</button>)}
-      </div>
+      </fieldset>
       {mode === 'blend' && <Slider text="Opacity" value={fusion.opacity} onChange={(opacity) => change({ opacity })} />}
       {mode === 'curtain' && <Slider text="Curtain" value={fusion.curtain} onChange={(curtain) => change({ curtain })} />}
       {mode === 'difference' && <Slider text="Show from" unit="HU" min={5} max={400} step={5} value={fusion.threshold} onChange={(threshold) => change({ threshold })} />}
@@ -77,7 +77,7 @@ function FusionControls({ station }) {
           <span className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-3 bg-[#29b6f6]" /> less dense on {station.second.series.studyDate}</span>
         </p>
       ) : (
-        <label className="flex items-center gap-1.5 text-sm text-ink-soft">Colour
+        <label className="flex items-center gap-1.5 text-sm text-ink-soft">Colour{' '}
           <select value={fusion.tint} onChange={(e) => change({ tint: e.target.value })} className={`${field} min-h-7! w-auto!`}>
             {TINTS.map(([name, value]) => <option key={name} value={value}>{name}</option>)}
           </select>
@@ -110,7 +110,7 @@ export default function CompareBar({ station }) {
       {mode === 'fusion' ? <FusionControls station={station} /> : (
         <>
           <button type="button" aria-pressed={locked} onClick={() => viewer.setLocked(!locked)} className={button}>{locked ? <Link {...icon} /> : <Unlink {...icon} />} Scroll together</button>
-          <p role="status" className="max-w-xl text-xs text-ink-soft">{locked ? SYNC_RULES[rule] : 'Each series moves on its own.'}</p>
+          <output className="max-w-xl text-xs text-ink-soft">{locked ? SYNC_RULES[rule] : 'Each series moves on its own.'}</output>
         </>
       )}
       <IconButton icon={X} label="Close the second date" place="end" className="ml-auto" onClick={station.endCompare} />

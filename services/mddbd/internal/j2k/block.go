@@ -38,25 +38,36 @@ func (d *blockDecoder) decode(b *codeBlock, orientation, style int) error {
 		}
 		for range s.passes {
 			d.bit = 1 << plane
-			switch pass % 3 {
-			case 0:
-				d.cleanupPass()
-				if style&styleSymbols != 0 && !d.checkSymbol() {
-					return malformed("a code-block is damaged")
-				}
-				plane--
-			case 1:
-				d.significancePass(isRaw(style, pass))
-			default:
-				d.refinementPass(isRaw(style, pass))
+			if !d.codingPass(pass, style) {
+				return malformed("a code-block is damaged")
 			}
-			if style&styleReset != 0 {
-				d.contexts = contextStart
+			if pass%3 == 0 {
+				plane--
 			}
 			pass++
 		}
 	}
 	return nil
+}
+
+// codingPass decodes one pass of a bit-plane. ok is false when the segmentation
+// symbol after it is wrong.
+func (d *blockDecoder) codingPass(pass, style int) (ok bool) {
+	switch pass % 3 {
+	case 0:
+		d.cleanupPass()
+		if style&styleSymbols != 0 && !d.checkSymbol() {
+			return false
+		}
+	case 1:
+		d.significancePass(isRaw(style, pass))
+	default:
+		d.refinementPass(isRaw(style, pass))
+	}
+	if style&styleReset != 0 {
+		d.contexts = contextStart
+	}
+	return true
 }
 
 func (d *blockDecoder) reset(width, height int) {

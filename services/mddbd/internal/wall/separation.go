@@ -127,9 +127,12 @@ const leastSegmentMm = overMm / 2
 
 // run is the rows around z whose distance is above a limit.
 func (p *separation) run(z int, limit float64) (from, to int) {
-	for from = z; from >= 0 && p.smooth[from] > limit; from-- {
+	from, to = z, z
+	for from >= 0 && p.smooth[from] > limit {
+		from--
 	}
-	for to = z; to < len(p.smooth) && p.smooth[to] > limit; to++ {
+	for to < len(p.smooth) && p.smooth[to] > limit {
+		to++
 	}
 	return from + 1, max(from+1, to)
 }
@@ -141,7 +144,8 @@ func (p *separation) segments(reference float64) (out []MidlineSegment, rows []i
 	s, step := p.sheet, p.sheet.grid.Size[2]
 	unknown := func(z int) bool { return z < 0 || z >= len(p.smooth) || math.IsNaN(p.smooth[z]) }
 	for z := len(p.smooth) - 1; z >= 0; z-- {
-		if !(p.smooth[z] > reference) {
+		above := p.smooth[z] > reference // an unknown distance is not above
+		if !above {
 			continue
 		}
 		from, to := p.run(z, reference)

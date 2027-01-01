@@ -6,26 +6,33 @@ import (
 	"mddb/internal/bodycomp/measured"
 )
 
+// thickestRun finds the run of sections with the largest median thickness of the
+// wall, of at least some mm. at is the middle of the run, -1 without any.
+func (t *traced) thickestRun(least float64) (at int, mm float64, kept []float64) {
+	at, mm = -1, least
+	for from := range t.wall {
+		var all []float64
+		for k := from; k < min(len(t.wall), from+wallRun); k++ {
+			if t.wall[k] != nil {
+				all = append(all, *t.wall[k])
+			}
+		}
+		if len(all) < wallRun {
+			continue
+		}
+		if usual := median(append([]float64(nil), all...)); usual >= mm {
+			at, mm, kept = from+wallRun/2, usual, all
+		}
+	}
+	return at, mm, kept
+}
+
 func (a *analysis) reviewWall() {
 	for i, t := range a.traced {
 		if !compared(t.class) {
 			continue
 		}
-		best, most := -1, a.opts.WallThicknessMm
-		var kept []float64
-		for from := range t.wall {
-			var all []float64
-			for k := from; k < min(len(t.wall), from+wallRun); k++ {
-				if t.wall[k] != nil {
-					all = append(all, *t.wall[k])
-				}
-			}
-			if len(all) == wallRun {
-				if mm := median(append([]float64(nil), all...)); mm >= most {
-					best, most, kept = from+wallRun/2, mm, all
-				}
-			}
-		}
+		best, most, kept := t.thickestRun(a.opts.WallThicknessMm)
 		if best < 0 {
 			continue
 		}

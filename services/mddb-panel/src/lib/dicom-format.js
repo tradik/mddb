@@ -119,8 +119,11 @@ export function pictureAlt(planeLabel, { index, center, width, outline }, count)
   return `${planeLabel} image ${index + 1} of ${count}, window ${center}/${width}${mask}`;
 }
 
+/** The order of two different texts by character code, the same in every language of the browser. */
+export const byCharacterCode = (a, b) => (a < b ? -1 : 1);
+
 /** The distinct subjects, body parts and modalities of study documents. */
 export function studyChoices(documents) {
-  const distinct = (name) => [...new Set(documents.map(({ meta }) => firstMeta(meta, name)).filter(Boolean))].sort();
+  const distinct = (name) => [...new Set(documents.map(({ meta }) => firstMeta(meta, name)).filter(Boolean))].sort(byCharacterCode);
   return { subjects: distinct('subjectId'), bodyParts: distinct('bodyPart'), modalities: distinct('modality') };
 }

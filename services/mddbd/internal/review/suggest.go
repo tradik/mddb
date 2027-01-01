@@ -97,16 +97,12 @@ func (s *Structure) suggest(f *DenseFocus) Suggestion {
 	default:
 		say(0.7, "it is elongated and as dense as calcium")
 	}
-	switch g.Kind {
-	case SuggestStone, SuggestBladderStone:
-		if !compact {
-			g.Kind = SuggestUndetermined
-		}
-	case SuggestVessel:
-		if compact && f.CoreHU >= lowDensityHU {
-			g.Kind = SuggestUndetermined
-			say(0.8, "its density and shape fit a stone as well as a calcified vessel wall")
-		}
+	switch {
+	case !compact && (g.Kind == SuggestStone || g.Kind == SuggestBladderStone):
+		g.Kind = SuggestUndetermined
+	case compact && g.Kind == SuggestVessel && f.CoreHU >= lowDensityHU:
+		g.Kind = SuggestUndetermined
+		say(0.8, "its density and shape fit a stone as well as a calcified vessel wall")
 	}
 	slice, _, _ := s.frame.Spacing()
 	if f.Bounds.Slices.End-f.Bounds.Slices.Start == 1 {
@@ -115,7 +111,7 @@ func (s *Structure) suggest(f *DenseFocus) Suggestion {
 	if f.Voxels < enoughVoxels {
 		say(0.4+0.6*float64(f.Voxels)/enoughVoxels, fmt.Sprintf("it consists of only %d voxels", f.Voxels))
 	}
-	clear := min(1, 0.4+0.6*(f.MaxHU-s.Density.Median)/(confidentAboveMiddle+stoneHU))
-	g.Confidence = stats.Rounded(MaxConfidence*certain*max(0, clear), 2)
+	clarity := min(1, 0.4+0.6*(f.MaxHU-s.Density.Median)/(confidentAboveMiddle+stoneHU))
+	g.Confidence = stats.Rounded(MaxConfidence*certain*max(0, clarity), 2)
 	return g
 }

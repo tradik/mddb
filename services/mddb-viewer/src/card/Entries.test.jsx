@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { apiFailure, mask, openList, openStation, patient, press, settle, stubStation, type, withFeatures } from '../../test/station-env';
 import { ALL_EVENTS, NOTE, anonymousHistory, cardHistory, cardOf } from '../../test/card-env';
 import { FACTS, KINDS } from '../../test/facts-env';
+import OtherResults from './OtherResults';
 import ValueChart from './ValueChart';
 import { denseFocus, reviewOf } from '../../test/review-env';
 
@@ -122,6 +123,15 @@ describe('the card', () => {
   });
 });
 
+test('a value that was entered twice on one date is shown twice', () => {
+  const warn = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const item = { name: 'crp', value: 4, unit: 'mg/L' };
+  const event = { key: 'e', kind: 'result', examination: 'blood', items: [item, item, { ...item, flag: 'high' }] };
+  render(<OtherResults results={[{ examination: 'blood', entries: [{ ref: 'r', date: '2025-01-15', event }], series: [] }]} />);
+  expect(within(screen.getByRole('table')).getAllByText('4 mg/L')).toHaveLength(3);
+  expect(warn).not.toHaveBeenCalled();
+});
+
 describe('adding to it', () => {
   test('a note belongs to the study or the treatment it is added to', async () => {
     const { client } = await open();
@@ -170,6 +180,25 @@ describe('adding to it', () => {
     expect(client.addDicomEvent.mock.calls[0][0].fields).toEqual({
       date: '2025-07-20', kind: 'result', examination: 'blood', conclusion: 'As worded.', items: [{ name: 'potassium', value: 3.1, unit: 'mmol/L', low: 3.5, high: 5.1, flag: 'low' }, { name: 'Colour', text: 'clear', flag: 'normal' }],
     });
+  });
+
+  test('removing a row keeps the others, and the focus goes to the row that takes its place', async () => {
+    await open();
+    await press('Add a result', card());
+    const form = within(card().getByRole('form', { name: 'New result' }));
+    for (const [at, name] of ['First', 'Second', 'Third'].entries()) {
+      await press('Add a row', form);
+      await type(`Name, row ${at + 1}`, name, form);
+    }
+    const names = () => form.getAllByLabelText(/^Name, row/).map(({ value }) => value);
+    const third = form.getByLabelText('Name, row 3');
+    await press('Remove row 2', form);
+    expect(names()).toEqual(['First', 'Third']);
+    expect(form.getByLabelText('Name, row 2')).toBe(third);
+    expect(document.activeElement).toBe(form.getByRole('button', { name: 'Remove row 2' }));
+    await press('Remove row 2', form);
+    await press('Add a row', form);
+    expect(names()).toEqual(['First', '']);
   });
 
   test('one that is stored is changed with its values as they are', async () => {

@@ -14,14 +14,15 @@ export function intervalText(date, studyDate) {
   const months = Math.round((Date.parse(studyDate) - Date.parse(date)) / MS_PER_DAY / DAYS_PER_MONTH);
   if (Number.isNaN(months)) return 'another study';
   const count = Math.abs(months);
-  const size = count === 0 ? 'less than a month' : `about ${count} month${count === 1 ? '' : 's'}`;
+  const unit = count === 1 ? 'month' : 'months';
+  const size = count === 0 ? 'less than a month' : `about ${count} ${unit}`;
   return `${size} ${date < studyDate ? 'before' : 'after'} this study`;
 }
 
 /** A year of birth tells more than the server lets out, and the age with it. */
-const TELLING = ['patientBirthYear', 'ageYears'];
+const TELLING = new Set(['patientBirthYear', 'ageYears']);
 
-const IDENTIFYING = ['Patient ID', 'Study date', 'Series'];
+const IDENTIFYING = new Set(['Patient ID', 'Study date', 'Series']);
 
 /** The history of a possible stone names its dates; they become times before the study as well. */
 function withoutDates(area, studyDate) {
@@ -33,17 +34,17 @@ function withoutDates(area, studyDate) {
 
 export function withoutIdentity(results, studyDate) {
   const rowsOf = (rows) => rows.map((row) => ({ ...row, date: intervalText(row.date, studyDate) }));
-  const madeUp = results.organs.map(({ label }) => label.toLowerCase()).filter((label) => !isServerLabel(label));
+  const madeUp = new Set(results.organs.map(({ label }) => label.toLowerCase()).filter((label) => !isServerLabel(label)));
   /** The name of an outline, unless somebody made it up. */
-  const labelOf = (label) => (madeUp.includes(label?.toLowerCase()) ? 'Other structure' : label);
+  const labelOf = (label) => (madeUp.has(label?.toLowerCase()) ? 'Other structure' : label);
   const withoutNote = (finding) => ({ ...finding, organ: labelOf(finding.organ), note: '', outline: undefined, area: withoutDates(finding.area, studyDate) });
   return {
     ...results,
-    header: results.header.filter(([name]) => !IDENTIFYING.includes(name)),
+    header: results.header.filter(([name]) => !IDENTIFYING.has(name)),
     findings: results.findings.map(withoutNote),
     refused: results.refused.map(withoutNote),
     organs: results.organs.map((organ) => ({ ...organ, label: labelOf(organ.label) })),
-    patient: results.patient && { facts: results.patient.facts.filter(({ fact }) => !TELLING.includes(fact)), derived: results.patient.derived.filter(({ name }) => !TELLING.includes(name)).map((item) => ({ ...item, at: labelOf(item.at) })) },
+    patient: results.patient && { facts: results.patient.facts.filter(({ fact }) => !TELLING.has(fact)), derived: results.patient.derived.filter(({ name }) => !TELLING.has(name)).map((item) => ({ ...item, at: labelOf(item.at) })) },
     missing: results.missing?.filter(({ fact }) => fact !== 'patientBirthYear'),
     overTime: results.overTime.map((history) => ({ ...history, title: labelOf(history.title), outline: undefined, rows: rowsOf(history.rows) })),
     densityOverTime: results.densityOverTime.map((item) => ({ ...item, rows: rowsOf(item.rows) })),

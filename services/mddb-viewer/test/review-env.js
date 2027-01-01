@@ -30,7 +30,7 @@ export const unusualRegion = (patch = {}) => ({ ...place, volumeMl: 1.54, score:
 /** The comparison by vectors of an organ around `place`, with an even score of 5. */
 export const noveltyOf = (regions, patch = {}) => ({
   descriptorVersion: 1, cubeMm: 16, stepMm: 8, minZ: 5, cubes: 27, sets: [], regions, regionsTotal: regions.length,
-  grid: { originMm: [4, -26, -46], stepMm: 8, dimensions: [3, 3, 3], scoreSteps: 20, scores: { self: btoa(String.fromCharCode(101).repeat(27)) } }, ...patch,
+  grid: { originMm: [4, -26, -46], stepMm: 8, dimensions: [3, 3, 3], scoreSteps: 20, scores: { self: btoa(String.fromCodePoint(101).repeat(27)) } }, ...patch,
 });
 
 const liverValues = (meanHu, spleenHu, patch) => ({

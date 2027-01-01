@@ -57,7 +57,7 @@ export default function ImagingViewer({ workspace, subjectId, start, onClose }) 
           </div>
           <div className="space-y-1 px-1">
             {viewer.sides.map((side) => side.volume && <ImagingPosition key={side.slot} collection={collection} side={side} />)}
-            <p role="status" className="text-xs text-warning-strong">{isPaused && 'The server is busy. The images follow in a moment.'}</p>
+            <output className="block text-xs text-warning-strong">{isPaused && 'The server is busy. The images follow in a moment.'}</output>
           </div>
         </div>
         <div className="shrink-0 bg-surface p-3 xl:w-[27rem] xl:overflow-y-auto xl:border-l xl:border-line">

@@ -20,33 +20,7 @@ func (h *dicomPatientHistory) deidentify(studies []storage.Doc) {
 		}
 	}
 	for i := range h.Entries {
-		e := &h.Entries[i]
-		e.Date = ""
-		if v := e.Study; v != nil {
-			v.Key = ""
-			drop(&v.Modality)
-			drop(&v.BodyPart)
-			for j := range v.Series {
-				v.Series[j].Key = ""
-				drop(&v.Series[j].Modality)
-				drop(&v.Series[j].BodyPart)
-			}
-		}
-		if v := e.Event; v != nil {
-			v.Key, v.Finding = "", ""
-		}
-		if v := e.Decision; v != nil {
-			v.Key = ""
-		}
-		if v := e.Conclusion; v != nil {
-			v.Key = ""
-		}
-		if v := e.Explanation; v != nil {
-			v.Key = ""
-		}
-		if v := e.Calculation; v != nil {
-			v.Key = ""
-		}
+		h.Entries[i].deidentify(drop)
 	}
 	h.withoutPeople()
 	h.Patient.deidentify()
@@ -60,6 +34,37 @@ func (h *dicomPatientHistory) deidentify(studies []storage.Doc) {
 		for j := range h.Findings[i].Dates {
 			h.Findings[i].Dates[j].StudyDate, h.Findings[i].Dates[j].SeriesKey = "", ""
 		}
+	}
+}
+
+// deidentify takes the date and the keys out of an entry. drop clears a text from the
+// files that names the patient.
+func (e *dicomHistoryEntry) deidentify(drop func(text *string)) {
+	e.Date = ""
+	if v := e.Study; v != nil {
+		v.Key = ""
+		drop(&v.Modality)
+		drop(&v.BodyPart)
+		for j := range v.Series {
+			v.Series[j].Key = ""
+			drop(&v.Series[j].Modality)
+			drop(&v.Series[j].BodyPart)
+		}
+	}
+	if v := e.Event; v != nil {
+		v.Key, v.Finding = "", ""
+	}
+	if v := e.Decision; v != nil {
+		v.Key = ""
+	}
+	if v := e.Conclusion; v != nil {
+		v.Key = ""
+	}
+	if v := e.Explanation; v != nil {
+		v.Key = ""
+	}
+	if v := e.Calculation; v != nil {
+		v.Key = ""
 	}
 }
 

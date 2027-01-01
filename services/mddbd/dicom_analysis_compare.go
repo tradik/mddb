@@ -18,7 +18,10 @@ type dicomAnalysisPair struct {
 
 func (q *dicomAnalysisPair) collectionName() string { return q.Collection }
 
-func (*dicomAnalysisPair) takesPlaceItself() {}
+// takesPlaceItself: see dicomAnalysisTarget.
+func (*dicomAnalysisPair) takesPlaceItself() {
+	// A marker: having the method is what dicomSlot asks for.
+}
 
 func (q *dicomAnalysisPair) validate() error {
 	if err := checkDicomSeries(q.Collection, q.BeforeKey); err != nil {

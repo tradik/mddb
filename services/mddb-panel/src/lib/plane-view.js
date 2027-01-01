@@ -21,11 +21,12 @@ export function pictureBox(area, { widthMm, heightMm }, view) {
 }
 
 /** Zooms by `factor` and keeps `point` of the pane where it is; without one, the middle. */
-export function zoomed(view, factor, area, point = { x: area.width / 2, y: area.height / 2 }) {
+export function zoomed(view, factor, area, point) {
+  const { x, y } = point ?? { x: area.width / 2, y: area.height / 2 };
   const zoom = Math.max(1, Math.min(MAX_ZOOM, view.zoom * factor));
   const kept = zoom / view.zoom;
   const shift = (offset, at, side) => (at / side - 0.5) * (1 - kept) + offset * kept;
-  return { zoom, x: shift(view.x, point.x, area.width), y: shift(view.y, point.y, area.height) };
+  return { zoom, x: shift(view.x, x, area.width), y: shift(view.y, y, area.height) };
 }
 
 /** Moves the picture by pixels of the pane; its middle stays in the pane's reach. */

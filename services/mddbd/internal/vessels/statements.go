@@ -34,42 +34,50 @@ func limits(smallest float64) []string {
 
 // warn adds what limits this scan.
 func (w *work) warn(v *Vessels) {
-	add := func(format string, args ...any) { v.Warnings = append(v.Warnings, fmt.Sprintf(format, args...)) }
 	if v.Contrast.State != StateNone && len(w.organSets()) < 4 {
-		add("Not all of the kidneys, the liver and the spleen have a mask, so fewer branches get a name.")
+		v.say("Not all of the kidneys, the liver and the spleen have a mask, so fewer branches get a name.")
 	}
 	if v.Contrast.UrinaryContrast {
-		add("The urinary tract holds contrast agent. Where a ureter touches a vessel, the vessel can be lost.")
+		v.say("The urinary tract holds contrast agent. Where a ureter touches a vessel, the vessel can be lost.")
 	}
 	if w.cava == nil {
-		add("The vena cava does not show clearly enough to be measured.")
+		v.say("The vena cava does not show clearly enough to be measured.")
 	}
 	if w.metal() != nil {
-		add("There is metal in the scan. Values near it may be wrong, and nothing within %d mm of it is marked.", metalMm)
+		v.say("There is metal in the scan. Values near it may be wrong, and nothing within %d mm of it is marked.", metalMm)
 	}
 	if w.noise > noisy {
-		add("The images are noisy, which makes edges less precise and hides thin vessels.")
+		v.say("The images are noisy, which makes edges less precise and hides thin vessels.")
 	}
 	if w.aorta.Bifurcation == nil && v.TreeAvailable {
-		add("The place where the aorta divides does not show, so the vessels of the legs have no names.")
+		v.say("The place where the aorta divides does not show, so the vessels of the legs have no names.")
 	}
 	for i := range v.Systems {
 		s := &v.Systems[i]
 		if s.Coverage.Truncated {
-			add("The %s system has more branches than are followed. The shortest are missing.", s.System)
+			v.say("The %s system has more branches than are followed. The shortest are missing.", s.System)
 		}
-		heart := 0
-		for k := range s.Segments {
-			for _, x := range s.Segments[k].Stations {
-				if x.Disturbed == DisturbedHeart {
-					heart++
-				}
-			}
-		}
-		if heart > 0 {
-			add("Vessels near the heart move with it. %d stations there are measured and not compared or marked.", heart)
+		if heart := s.nearHeart(); heart > 0 {
+			v.say("Vessels near the heart move with it. %d stations there are measured and not compared or marked.", heart)
 		}
 	}
+}
+
+// say adds a warning.
+func (v *Vessels) say(format string, args ...any) {
+	v.Warnings = append(v.Warnings, fmt.Sprintf(format, args...))
+}
+
+// nearHeart is the number of stations that the heart moves.
+func (s *System) nearHeart() (n int) {
+	for k := range s.Segments {
+		for _, x := range s.Segments[k].Stations {
+			if x.Disturbed == DisturbedHeart {
+				n++
+			}
+		}
+	}
+	return n
 }
 
 // noisy is the noise in HU from which on it is worth a warning.

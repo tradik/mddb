@@ -44,31 +44,15 @@ func (s *survey) column() (line []vec, share []float64) {
 	came := make([][]int32, s.n[2])
 	sums := make([]float32, (nx+1)*(ny+1))
 	for z := range s.n[2] {
-		plane := s.plane(z)
-		for y := range ny {
-			var row float32
-			for x := range nx {
-				if s.bony(plane, x, y) {
-					row++
-				}
-				sums[(y+1)*(nx+1)+x+1] = sums[y*(nx+1)+x+1] + row
-			}
-		}
+		s.sumBone(z, sums)
 		bones[z], came[z] = make([]float32, mx*my), make([]int32, mx*my)
 		for state := range next {
 			i, j := state%mx, state/mx
 			x, y := i*columnStride, j*columnStride
 			x0, x1, y0, y1 := max(0, x-rx), min(nx, x+rx+1), max(0, y-ry), min(ny, y+ry+1)
 			bone := sums[y1*(nx+1)+x1] - sums[y0*(nx+1)+x1] - sums[y1*(nx+1)+x0] + sums[y0*(nx+1)+x0]
-			best := float32(math.Inf(-1))
-			for b := max(0, j-1); b <= min(my-1, j+1); b++ {
-				for a := max(0, i-1); a <= min(mx-1, i+1); a++ {
-					move := columnMove * float32((a-i)*(a-i)+(b-j)*(b-j))
-					if v := total[b*mx+a] - move; v > best {
-						best, came[z][state] = v, int32(b*mx+a) // #nosec G115 -- a few thousand states
-					}
-				}
-			}
+			best, from := stateBefore(total, i, j, mx, my)
+			came[z][state] = from
 			bones[z][state] = bone
 			next[state] = best + bone
 		}
@@ -87,4 +71,34 @@ func (s *survey) column() (line []vec, share []float64) {
 		last = int(came[z][last])
 	}
 	return line, share
+}
+
+// sumBone fills sums with the number of bony cells of a height above and to the
+// left of every corner, so that a box takes four of them.
+func (s *survey) sumBone(z int, sums []float32) {
+	nx, plane := s.n[0], s.plane(z)
+	for y := range s.n[1] {
+		var row float32
+		for x := range nx {
+			if s.bony(plane, x, y) {
+				row++
+			}
+			sums[(y+1)*(nx+1)+x+1] = sums[y*(nx+1)+x+1] + row
+		}
+	}
+}
+
+// stateBefore is the best of the places around i and j of the height before, less
+// what the move costs, and its number.
+func stateBefore(total []float32, i, j, mx, my int) (best float32, from int32) {
+	best = float32(math.Inf(-1))
+	for b := max(0, j-1); b <= min(my-1, j+1); b++ {
+		for a := max(0, i-1); a <= min(mx-1, i+1); a++ {
+			move := columnMove * float32((a-i)*(a-i)+(b-j)*(b-j))
+			if v := total[b*mx+a] - move; v > best {
+				best, from = v, int32(b*mx+a) // #nosec G115 -- a few thousand states
+			}
+		}
+	}
+	return best, from
 }

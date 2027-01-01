@@ -6,7 +6,7 @@
 import { formatPercent, formatValue } from '@panel/lib/dicom-format';
 import { bodyChanges } from './body';
 import { amountText, measureTexts } from './measured-value';
-import { WITHIN } from './measurement-error';
+import { withinText } from './measurement-error';
 import { clarityTexts, coveredTexts, unsaidWarnings } from './places';
 
 const SITES = {
@@ -21,7 +21,10 @@ export const FOCUS_KINDS = {
 const kindText = (kind) => FOCUS_KINDS[kind]?.name ?? kind;
 const capitalised = (text) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 /** "right iliac crest"; what lies in the middle has no side. */
-export const siteText = ({ site, side }) => `${side === 'middle' ? '' : `${side} `}${SITES[site] ?? site}`;
+export function siteText({ site, side }) {
+  const name = SITES[site] ?? site;
+  return side === 'middle' ? name : `${side} ${name}`;
+}
 
 /** A place to look at, for the list and for the decision about it. */
 export const enthesisReview = (place) => ({
@@ -44,7 +47,10 @@ export const siteRows = ({ sites }) => sites.map(({ name, side, assessed, reason
 }));
 
 export const MUSCLE_HEADS = ['Iliopsoas muscle', 'Right', 'Left', 'Left less right'];
-const differenceText = (difference, unit) => (difference ? `${amountText(difference, unit, true)} (${formatPercent(difference.percent)})${difference.beyondMeasurementError ? '' : `, ${WITHIN}`}` : '–');
+function differenceText(difference, unit) {
+  if (!difference) return '–';
+  return `${amountText(difference, unit, true)} (${formatPercent(difference.percent)})${withinText(!difference.beyondMeasurementError)}`;
+}
 export const muscleRows = ({ iliopsoas: { right, left, areaDifferenceCm2, densityDifferenceHu } }) => [
   { id: 'area', isMuted: !areaDifferenceCm2?.beyondMeasurementError, cells: ['Cross-section', amountText(right.areaCm2, 'cm²'), amountText(left.areaCm2, 'cm²'), differenceText(areaDifferenceCm2, 'cm²')] },
   { id: 'density', isMuted: !densityDifferenceHu?.beyondMeasurementError, cells: ['Mean density', amountText(right.meanHu, 'HU'), amountText(left.meanHu, 'HU'), differenceText(densityDifferenceHu, 'HU')] },

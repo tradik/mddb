@@ -111,26 +111,13 @@ func (g *grid) findSpine(l *landmarks) bool {
 	xs, ys := make([]float64, g.NZ), make([]float64, g.NZ)
 	found := 0
 	for z := range g.NZ {
-		xs[z], ys[z] = math.NaN(), math.NaN()
-		left, right := g.NX, -1
-		for i, in := range g.Layer(l.body, z) {
-			if in {
-				left, right = min(left, i%g.NX), max(right, i%g.NX)
-			}
+		x, y, ok := g.spineAt(l, z)
+		if !ok {
+			xs[z], ys[z] = math.NaN(), math.NaN()
+			continue
 		}
-		middle, side := float64(left+right)/2, spineSideMm/g.Size[0]
-		var sumX, sumY, n float64
-		for y := range g.NY {
-			for x := max(0, int(middle-side)); x <= min(g.NX-1, int(middle+side)); x++ {
-				if i := g.Index(x, y, z); l.body[i] && g.values[i] >= spineBone {
-					sumX, sumY, n = sumX+float64(x), sumY+float64(y), n+1
-				}
-			}
-		}
-		if n*g.Size[0]*g.Size[1] >= spineMinMm2 {
-			xs[z], ys[z] = sumX/n, sumY/n
-			found++
-		}
+		xs[z], ys[z] = x, y
+		found++
 	}
 	if float64(found)*g.Size[2] < abdomenMinMm {
 		return false
@@ -138,6 +125,27 @@ func (g *grid) findSpine(l *landmarks) bool {
 	reach := cellsOf(spineSmoothMm, g.Size[2])
 	l.spineX, l.spineY = smoothLine(xs, reach), smoothLine(ys, reach)
 	return true
+}
+
+// spineAt is the mean place of the bone near the middle of the body in a
+// cross-section, ok false when there is too little.
+func (g *grid) spineAt(l *landmarks, z int) (atX, atY float64, ok bool) {
+	left, right := g.NX, -1
+	for i, in := range g.Layer(l.body, z) {
+		if in {
+			left, right = min(left, i%g.NX), max(right, i%g.NX)
+		}
+	}
+	middle, side := float64(left+right)/2, spineSideMm/g.Size[0]
+	var sumX, sumY, n float64
+	for y := range g.NY {
+		for x := max(0, int(middle-side)); x <= min(g.NX-1, int(middle+side)); x++ {
+			if i := g.Index(x, y, z); l.body[i] && g.values[i] >= spineBone {
+				sumX, sumY, n = sumX+float64(x), sumY+float64(y), n+1
+			}
+		}
+	}
+	return sumX / n, sumY / n, n*g.Size[0]*g.Size[1] >= spineMinMm2
 }
 
 const (

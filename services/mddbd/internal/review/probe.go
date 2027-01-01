@@ -192,6 +192,51 @@ func (s *Structure) search(place register.Vec, radius float64, means []float64) 
 	return best
 }
 
+// nearDense marks the cells in and around the dense foci of the whole part.
+func (s *Structure) nearDense(denseHU float64) []bool {
+	dense := make([]bool, s.grid.Count())
+	for i, v := range s.part.Values {
+		if float64(v) >= denseHU {
+			dense[s.cell(i)] = true
+		}
+	}
+	return s.grid.Near(dense, controlEveryMm)
+}
+
+// control is what a sphere is compared with.
+type control struct {
+	// whole is the organ outside the sphere, ring the part of it next to the sphere.
+	whole, ring stats.Histogram
+	// others are the densest cells of spheres at other places of the organ.
+	others []float64
+}
+
+// control gathers the cells of the organ outside a sphere, but for those to leave out.
+func (s *Structure) control(place register.Vec, radius float64, means []float64, leaveOut []bool) (c control) {
+	every := [3]int{}
+	for a := range every {
+		every[a] = max(1, int(controlEveryMm/s.grid.Size[a]))
+	}
+	for cell, in := range s.inside {
+		if !in || leaveOut[cell] {
+			continue
+		}
+		at := s.cellPlace(cell)
+		mm := register.Distance(place, at)
+		hu := int16(math.Round(means[cell])) // #nosec G115 -- a mean of int16 values
+		if mm > radius {
+			c.whole.Add(hu)
+			if mm <= radius+ringToMm {
+				c.ring.Add(hu)
+			}
+		}
+		if x, y, z := s.grid.Place(cell); mm > 2*radius && x%every[0] == 0 && y%every[1] == 0 && z%every[2] == 0 {
+			c.others = append(c.others, s.search(at, radius, means).hu)
+		}
+	}
+	return c
+}
+
 // compare sets the densest cell against the tissue next to the sphere, against
 // the whole organ, and against the densest cells of other places of the organ,
 // for the densest of many is always somewhat dense.
@@ -199,41 +244,12 @@ func (p *Probe) compare(s *Structure, place register.Vec, means []float64, best 
 	p.PeakHU = stats.Rounded(best.hu, 1)
 	first := s.voxels([]int32{int32(best.cell)})[0] // #nosec G115 -- a cell of the part
 	p.peakVoxel = s.part.Voxel(int(first))
-	dense := make([]bool, s.grid.Count())
-	for i, v := range s.part.Values {
-		if float64(v) >= rules.DenseHU {
-			dense[s.cell(i)] = true
-		}
+	c := s.control(place, p.RadiusMm, means, s.nearDense(rules.DenseHU))
+	if c.ring.Count() == 0 {
+		c.ring = c.whole
 	}
-	near := s.grid.Near(dense, controlEveryMm)
-	var whole, ring stats.Histogram
-	var others []float64
-	every := [3]int{}
-	for a := range every {
-		every[a] = max(1, int(controlEveryMm/s.grid.Size[a]))
-	}
-	for cell, in := range s.inside {
-		if !in || near[cell] {
-			continue
-		}
-		at := s.cellPlace(cell)
-		mm := register.Distance(place, at)
-		hu := int16(math.Round(means[cell])) // #nosec G115 -- a mean of int16 values
-		if mm > p.RadiusMm {
-			whole.Add(hu)
-			if mm <= p.RadiusMm+ringToMm {
-				ring.Add(hu)
-			}
-		}
-		if x, y, z := s.grid.Place(cell); mm > 2*p.RadiusMm && x%every[0] == 0 && y%every[1] == 0 && z%every[2] == 0 {
-			others = append(others, s.search(at, p.RadiusMm, means).hu)
-		}
-	}
-	if ring.Count() == 0 {
-		ring = whole
-	}
-	usual := whole.Density()
-	p.Tissue = ring.Density()
+	usual := c.whole.Density()
+	p.Tissue = c.ring.Density()
 	floor := func(d stats.Density) *stats.Density {
 		d.RobustSD, d.SD = max(leastSD, d.RobustSD), max(leastSD, d.SD)
 		return &d
@@ -249,8 +265,8 @@ func (p *Probe) compare(s *Structure, place register.Vec, means []float64, best 
 		p.PeakError.Interval.High = stats.Rounded(p.Tissue.Median+(p.DifferenceHU+p.PeakError.PlusMinus)/thin, 1)
 		p.PeakError.Bias = stats.BiasLow
 	}
-	if len(others) > 0 {
-		p.FalseMarks = new(stats.RateOf(len(slices.DeleteFunc(others, func(hu float64) bool { return hu < best.hu })), len(others)))
+	if len(c.others) > 0 {
+		p.FalseMarks = new(stats.RateOf(len(slices.DeleteFunc(c.others, func(hu float64) bool { return hu < best.hu })), len(c.others)))
 	}
 	p.judge(rules)
 }

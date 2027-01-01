@@ -43,75 +43,100 @@ func (l *levels) flare() outline {
 	return out
 }
 
-// rim looks for bone that is connected with the edge of an endplate and lies
-// outside the expected outline. side is 1 for the upper endplate, -1 for the
-// lower one.
-func (f *field) rim(b *body, side float64, flare *outline, bone float64) (volumeMl, extentMm float64, tip Vec) {
-	const (
-		wide, far = 2*rimRays + 1, rimReach + 1
-		high      = rimBody + rimDisc + 1
-	)
-	plate := b.top
-	if side < 0 {
-		plate = b.bottom
-	}
-	place := func(i int) (at Vec, r, h float64) {
-		ray, off, up := front-rimRays+i/(far*high), i/high%far, i%high
-		u, v := direction(ray)
-		r = b.waist[ray] + flare[ray] + rimBeyond + float64(off)
-		edge := b.waist[ray] + flare[ray]
-		h = plate.flat.at(u*edge, v*edge) + side*float64(up-rimBody)
-		return b.frame.place(u*r, v*r, h), r, h
-	}
-	var dense [wide * far * high]bool
-	for i := range dense {
-		at, _, _ := place(i)
-		dense[i] = f.at(at) >= bone
-	}
-	// A vessel with contrast agent runs along the whole body.
-	for ray := range wide {
-		for off := range far {
+// The size of a belt: the directions, the steps outwards and the heights.
+const (
+	rimWide, rimFar = 2*rimRays + 1, rimReach + 1
+	rimHigh         = rimBody + rimDisc + 1
+)
+
+// belt is the space outside the expected outline of an endplate, in front and
+// beside the body. Its samples run by height, then outwards, then by direction.
+type belt struct {
+	*body
+	flare *outline
+	plate *surface
+	// side is 1 for the upper endplate, -1 for the lower one.
+	side float64
+	// dense are the samples of bone.
+	dense [rimWide * rimFar * rimHigh]bool
+}
+
+// place is where a sample lies, and its distance from the axis of the body.
+func (t *belt) place(i int) (at Vec, r float64) {
+	ray, off, up := front-rimRays+i/(rimFar*rimHigh), i/rimHigh%rimFar, i%rimHigh
+	u, v := direction(ray)
+	r = t.waist[ray] + t.flare[ray] + rimBeyond + float64(off)
+	edge := t.waist[ray] + t.flare[ray]
+	h := t.plate.flat.at(u*edge, v*edge) + t.side*float64(up-rimBody)
+	return t.frame.place(u*r, v*r, h), r
+}
+
+// clearVessels takes out what is as dense beside the middle of the body: a vessel
+// with contrast agent runs along the whole body.
+func (t *belt) clearVessels(f *field, bone float64) {
+	for ray := range rimWide {
+		for off := range rimFar {
 			u, v := direction(front - rimRays + ray)
-			r := b.waist[front-rimRays+ray] + flare[front-rimRays+ray] + rimBeyond + float64(off)
+			r := t.waist[front-rimRays+ray] + t.flare[front-rimRays+ray] + rimBeyond + float64(off)
 			for h := -float64(rimWaist); h <= rimWaist; h += rimWaist {
-				if f.at(b.frame.place(u*r, v*r, h)) >= bone {
-					clear(dense[(ray*far+off)*high : (ray*far+off+1)*high])
+				if f.at(t.frame.place(u*r, v*r, h)) >= bone {
+					clear(t.dense[(ray*rimFar+off)*rimHigh : (ray*rimFar+off+1)*rimHigh])
 				}
 			}
 		}
 	}
-	// It has to start at the edge, on the side of the body.
+}
+
+// fromEdge takes the samples out of dense that hang together with the edge of the
+// endplate, on the side of the body, and lists them.
+func (t *belt) fromEdge() []int {
 	var queue []int
-	for ray := range wide {
+	take := func(i int) {
+		if t.dense[i] {
+			t.dense[i] = false
+			queue = append(queue, i)
+		}
+	}
+	for ray := range rimWide {
 		for up := range rimBody + 1 {
-			if i := ray*far*high + up; dense[i] {
-				dense[i] = false
-				queue = append(queue, i)
-			}
+			take(ray*rimFar*rimHigh + up)
 		}
 	}
 	for next := 0; next < len(queue); next++ {
 		i := queue[next]
-		ray, off, up := i/(far*high), i/high%far, i%high
+		ray, off, up := i/(rimFar*rimHigh), i/rimHigh%rimFar, i%rimHigh
 		for _, n := range [6][3]int{{ray - 1, off, up}, {ray + 1, off, up}, {ray, off - 1, up}, {ray, off + 1, up}, {ray, off, up - 1}, {ray, off, up + 1}} {
-			if n[0] < 0 || n[0] >= wide || n[1] < 0 || n[1] >= far || n[2] < 0 || n[2] >= high {
-				continue
-			}
-			if j := (n[0]*far+n[1])*high + n[2]; dense[j] {
-				dense[j] = false
-				queue = append(queue, j)
+			if n[0] >= 0 && n[0] < rimWide && n[1] >= 0 && n[1] < rimFar && n[2] >= 0 && n[2] < rimHigh {
+				take((n[0]*rimFar+n[1])*rimHigh + n[2])
 			}
 		}
 	}
+	return queue
+}
+
+// rim looks for bone that is connected with the edge of an endplate and lies
+// outside the expected outline. side is 1 for the upper endplate, -1 for the
+// lower one.
+func (f *field) rim(b *body, side float64, flare *outline, bone float64) (volumeMl, extentMm float64, tip Vec) {
+	t := &belt{body: b, flare: flare, plate: b.top, side: side}
+	if side < 0 {
+		t.plate = b.bottom
+	}
+	for i := range t.dense {
+		at, _ := t.place(i)
+		t.dense[i] = f.at(at) >= bone
+	}
+	t.clearVessels(f, bone)
+	queue := t.fromEdge()
 	if len(queue) <= rimFew {
 		return 0, 0, Vec{}
 	}
 	for _, i := range queue {
-		_, r, _ := place(i)
+		_, r := t.place(i)
 		volumeMl += r * 2 * math.Pi / rays / 1000
 	}
-	slices.SortFunc(queue, func(a, b int) int { return b/high%far - a/high%far })
+	slices.SortFunc(queue, func(a, b int) int { return b/rimHigh%rimFar - a/rimHigh%rimFar })
 	at := queue[rimFew]
-	tip, _, _ = place(at)
-	return volumeMl, rimBeyond + float64(at/high%far), tip
+	tip, _ = t.place(at)
+	return volumeMl, rimBeyond + float64(at/rimHigh%rimFar), tip
 }

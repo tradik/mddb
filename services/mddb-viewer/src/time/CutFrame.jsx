@@ -7,6 +7,7 @@ import { CUTS, cutGeometry, offsetText, placeIn, pointAt, reachOf } from '../lib
 import { lengthText, scaleBar } from '../lib/scale-bar';
 import { OVER_TIME } from '../lib/use-station';
 import { TOOLS } from '../lib/tools';
+import PaneFrame from '../ui/PaneFrame';
 
 const EDGES = { left: 'left-1.5 top-1/2 -translate-y-1/2', right: 'right-1.5 top-1/2 -translate-y-1/2', top: 'left-1/2 top-1 -translate-x-1/2', bottom: 'bottom-1 left-1/2 -translate-x-1/2' };
 const OPTIONS = {
@@ -82,8 +83,7 @@ export default function CutFrame({ station, dateKey, label, color, title, isFirs
   const { cursor } = TOOLS.find(({ id }) => id === (overTime.isPicking ? 'crosshair' : tool)) ?? { cursor: '' };
   return (
     <section aria-label={label} className="relative min-h-0 min-w-0 overflow-hidden bg-black outline-1 -outline-offset-1 outline-line">
-      <div ref={ref} role="application" tabIndex={0} aria-label={`${label}, ${cut.label.toLowerCase()} cut, ${offsetText(cut.through, point[cut.through])}`}
-        className={`absolute inset-0 touch-none select-none overflow-hidden focus-visible:outline-2 focus-visible:-outline-offset-3 focus-visible:outline-mark ${cursor}`}>
+      <PaneFrame frameRef={ref} cursor={cursor} role="application" tabIndex={0} aria-label={`${label}, ${cut.label.toLowerCase()} cut, ${offsetText(cut.through, point[cut.through])}`}>
         {box && children(box, geometry)}
         {box && (
           <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full" fill="none">
@@ -96,7 +96,7 @@ export default function CutFrame({ station, dateKey, label, color, title, isFirs
           {Object.entries(cut.letters).map(([edge, letter]) => <span key={edge} className={`absolute text-base font-semibold ${EDGES[edge]}`}>{letter}</span>)}
           {bar && <p className="absolute bottom-1.5 right-2 flex flex-col items-end">{lengthText(bar.mm)}<span aria-hidden="true" className="h-1.5 border-x border-b border-ink" style={{ width: bar.pixels }} /></p>}
         </div>
-      </div>
+      </PaneFrame>
       {note}
     </section>
   );

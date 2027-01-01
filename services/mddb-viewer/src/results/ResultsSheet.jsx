@@ -17,6 +17,7 @@ import { RangeStatement } from '../ranges/RangeTable';
 import IconButton from '../ui/IconButton';
 import NoteForm from '../ui/NoteForm';
 import { button, icon } from '../ui/styles';
+import { useModal } from '../ui/use-modal';
 import AddEntry from '../history/AddEntry';
 import LinkedEntries from '../history/LinkedEntries';
 import { entriesAbout, entriesOfStudy } from '../lib/entries';
@@ -56,7 +57,7 @@ function Conclusion({ station, study, results: { main, conclusion, conclusions }
 export default function ResultsSheet({ station, onClose, onReview, onPatient }) {
   const id = useId();
   const ref = useRef(null);
-  const [hasEstimates, setEstimates] = useState(false);
+  const [hasEstimates, setHasEstimates] = useState(false);
   const { review, studies, seriesList, subjectId, main, canReview, canReport, collection, reference, systems, systemDates, isMeasurable, facts, entries, ranges } = station;
   const study = studyOfSeries(studies, main.series.key);
   const jobs = canReview ? openJobs(seriesOfResults(study, seriesList), review.results) : [];
@@ -64,11 +65,7 @@ export default function ResultsSheet({ station, onClose, onReview, onPatient }) 
   /** Until every organ is analysed nothing leaves the page. */
   const isIncomplete = isWaiting || jobs.length > 0;
   const { analyse } = review;
-  useEffect(() => {
-    const dialog = ref.current;
-    dialog.showModal();
-    return () => dialog.close();
-  }, []);
+  const onCancel = useModal(ref, onClose);
   useEffect(() => {
     if (reference.isReady && !isWaiting && jobs.length > 0) void analyse(jobs);
     // Again only when an analysis ended and left some of them out.
@@ -103,7 +100,7 @@ export default function ResultsSheet({ station, onClose, onReview, onPatient }) 
   const failed = review.results.filter(({ series, error }) => error && studyOfSeries(studies, series.key) === study);
 
   return createPortal(
-    <dialog ref={ref} aria-labelledby={id} onCancel={(event) => { event.preventDefault(); onClose(); }} className="results-sheet m-0 h-dvh max-h-none w-screen max-w-none overflow-y-auto bg-page p-0 text-ink">
+    <dialog ref={ref} aria-labelledby={id} onCancel={onCancel} className="results-sheet m-0 h-dvh max-h-none w-screen max-w-none overflow-y-auto bg-page p-0 text-ink">
       <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-line bg-panel px-4 py-2 print:hidden">
         <button type="button" className={button} disabled={isIncomplete} onClick={() => window.print()}><Printer {...icon} /> Print or save as PDF</button>
         {isReported && <ExportReport key={facts.version} request={request} />}
@@ -116,7 +113,7 @@ export default function ResultsSheet({ station, onClose, onReview, onPatient }) 
         <h2 id={id} className="text-2xl font-semibold">Results</h2>
         <dl className="mt-3 grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1 text-sm">{studyRows(header).map(([name, value]) => <div key={name} className="contents"><dt className="text-ink-soft">{name}</dt><dd className="font-medium">{value}</dd></div>)}</dl>
         <p className="mt-4 border-l-2 border-warn pl-3 text-sm">{SUGGESTIONS} {DECISION_SUPPORT}</p>
-        {isWaiting && <p role="status" className="mt-4 flex items-center gap-2 text-sm"><LoaderCircle {...icon} className="h-4 w-4 animate-spin text-mark motion-reduce:animate-none" /> Analysing {review.at.label}: {review.at.place} of {review.at.total}. The findings are not complete yet.</p>}
+        {isWaiting && <output className="mt-4 flex items-center gap-2 text-sm"><LoaderCircle {...icon} className="h-4 w-4 animate-spin text-mark motion-reduce:animate-none" /> Analysing {review.at.label}: {review.at.place} of {review.at.total}. The findings are not complete yet.</output>}
         {!canReview && <p className="mt-4 text-sm text-warn">This server does not look for findings inside an organ. Only what is stored is shown.</p>}
         {failed.map(({ mask, error }) => <p key={mask.key} className="mt-2 text-sm text-warn">{mask.label} could not be analysed: {error.message}</p>)}
 
@@ -128,7 +125,7 @@ export default function ResultsSheet({ station, onClose, onReview, onPatient }) 
         <Section title="Spine, aorta and body" isOnNewPage={measured.length > 0} isPrinted={measured.length > 0} isShown={isMeasurable && systems.systems.length > 0}><SystemResults station={station} measured={measured} /></Section>
         <Section title="Findings" isOnNewPage>
           {findings.length === 0 && jobs.length === 0 && <p className="text-sm">None is listed.</p>}
-          {hasStones && <label className="flex items-center gap-2 text-sm print:hidden"><input type="checkbox" checked={hasEstimates} onChange={(event) => setEstimates(event.target.checked)} /> Include published estimates in print and in the text of this page</label>}
+          {hasStones && <label className="flex items-center gap-2 text-sm print:hidden"><input type="checkbox" checked={hasEstimates} onChange={(event) => setHasEstimates(event.target.checked)} /> Include published estimates in print and in the text of this page</label>}
           <Findings findings={findings} {...shared} />
           {isSized && <p className="mt-2 text-xs text-ink-soft">{PRECISION}</p>}
           {otherAreas > 0 && <p className="mt-2 text-xs text-ink-soft">Areas of another density without a decision are listed under Review only: {otherAreas}.</p>}

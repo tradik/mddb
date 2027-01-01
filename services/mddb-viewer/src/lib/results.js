@@ -23,7 +23,7 @@ import { isOversized } from './organs';
 
 const huText = (value, uncertainty) => measured(value === undefined ? undefined : Math.round(value), 'HU', uncertainty);
 const mm3Text = (value, uncertainty) => measured(value, 'mm³', uncertainty);
-const REFUSED = ['rejected', 'notRelevant'];
+const REFUSED = new Set(['rejected', 'notRelevant']);
 
 /** Where the conclusion about a whole study is stored: with its main series. */
 export const conclusionKey = (seriesKey) => `${seriesKey}/findings/conclusion`;
@@ -44,8 +44,8 @@ export function seriesOfResults(study, seriesList) {
 
 /** The organs of these series that have not been analysed: jobs for useReview. */
 export function openJobs(series, results) {
-  const known = results.map(({ mask }) => mask.key);
-  return series.flatMap((item) => liveMasks(item).filter((mask) => !isFocusMask(mask) && !known.includes(mask.key)).map((mask) => ({ series: item, mask })));
+  const known = new Set(results.map(({ mask }) => mask.key));
+  return series.flatMap((item) => liveMasks(item).filter((mask) => !isFocusMask(mask) && !known.has(mask.key)).map((mask) => ({ series: item, mask })));
 }
 
 /** A change as "+0.4 ± 0.9 mm (+12.5 %), within the measurement error", or a dash. */
@@ -60,9 +60,10 @@ const noteOf = ({ text }) => text.split('\n\n').slice(1).join('\n\n');
 function sizesOf(area, series) {
   if (!isFocus(area)) return unusualOrDensity(area);
   const { uncertainty = {} } = area;
+  const densest = uncertainty.coreHu ? `, densest part ${huText(area.coreHu, uncertainty.coreHu)}` : '';
   return [
     `Largest diameter ${measured(area.maxDiameterMm, 'mm', uncertainty.maxDiameterMm)}: ${diametersText(area.sizeMm, series)}`,
-    `Volume ${mm3Text(area.volumeMm3, uncertainty.volumeMm3)}, highest ${huText(area.maxHu)}, mean ${huText(area.meanHu)}${uncertainty.coreHu ? `, densest part ${huText(area.coreHu, uncertainty.coreHu)}` : ''}`,
+    `Volume ${mm3Text(area.volumeMm3, uncertainty.volumeMm3)}, highest ${huText(area.maxHu)}, mean ${huText(area.meanHu)}${densest}`,
     ...deviationFacts(area.deviation),
   ];
 }
@@ -86,7 +87,7 @@ function decided(area, series) {
   const stored = series.findings.find(({ key }) => key === area.findingKey);
   return {
     status: stored ? decisionText(area, stored.reviewStatus) : 'Suggested', decisionKey: stored?.key, note: stored && noteOf(stored),
-    isRefused: REFUSED.includes(stored?.reviewStatus),
+    isRefused: REFUSED.has(stored?.reviewStatus),
   };
 }
 
@@ -96,20 +97,27 @@ const densityFindings = ({ suggestions, series }) => suggestions.map((suggestion
   id: suggestion.id, area: suggestion, series, name: LOW_DENSITY, organ: suggestion.label, place: '', facts: [...suggestion.reasons, DENSITY_CAVEAT], ...decided(suggestion, series),
 }));
 
+/** The medians of an uneven liver in one sentence. */
+function unevenText(density) {
+  const parts = partRows(density).map(({ name, median, difference }) => `${name} ${median} (${difference})`).join(', ');
+  return `Uneven. Median of the parts by the sides of the patient, and the difference from the whole liver: ${parts}.`;
+}
+
 /** What is said about the density of a liver below the organs, as sentences. */
 const densityFacts = (density) => [
   ...densityRows(density).map(({ name, mean, median }) => `${name}: mean ${mean}, median ${median}.`),
   besideSpleen(density),
   ...(density.limit === null ? [] : [limitText(density.limit)]),
-  ...(density.parts.length > 0 ? [`Uneven. Median of the parts by the sides of the patient, and the difference from the whole liver: ${partRows(density).map(({ name, median, difference }) => `${name} ${median} (${difference})`).join(', ')}.`] : []),
+  ...(density.parts.length > 0 ? [unevenText(density)] : []),
 ];
 
 /** A stored outline of a dense focus that the analysis does not list, such as one a person clicked. */
 function maskFinding(mask, series) {
   const { focus, sizeMm, volumeMm3, meanHu, uncertainty = {} } = mask;
+  const highest = focus ? `highest ${huText(focus.maxHu)}, ` : '';
   return {
     id: mask.key, series, voxel: clickedAt(mask), name: focus ? focusName(focus) : 'Dense focus', organ: organOfFocus(mask), outline: mask.label, place: placeText(focus?.position), status: 'Outlined',
-    facts: [sizeMm && `Diameters ${diametersText(sizeMm, series)}`, `Volume ${mm3Text(volumeMm3, uncertainty.volumeMm3)}, ${focus ? `highest ${huText(focus.maxHu)}, ` : ''}mean ${huText(meanHu, uncertainty.meanHu)}`].filter(Boolean),
+    facts: [sizeMm && `Diameters ${diametersText(sizeMm, series)}`, `Volume ${mm3Text(volumeMm3, uncertainty.volumeMm3)}, ${highest}mean ${huText(meanHu, uncertainty.meanHu)}`].filter(Boolean),
     isRefused: false, about: { keys: [mask.key], link: mask.key },
   };
 }
@@ -158,12 +166,12 @@ export function resultsOf({ subjectId, study, studies, seriesList, review: { are
   const findings = [...listed, ...places, ...densities.flatMap(densityFindings), ...outlines];
 
   const conclusions = organs.flatMap(({ label, conclusion }) => (conclusion ? [{ label, text: conclusion }] : []));
-  const shownKeys = [...findings.map(({ decisionKey }) => decisionKey), ...used.flatMap((series) => [conclusionKey(series.key), ...series.masks.map(({ label }) => noteKey(series.key, label))])];
-  const notes = used.flatMap((series) => series.findings.filter(({ key }) => !shownKeys.includes(key)));
+  const shownKeys = new Set([...findings.map(({ decisionKey }) => decisionKey), ...used.flatMap((series) => [conclusionKey(series.key), ...series.masks.map(({ label }) => noteKey(series.key, label))])]);
+  const notes = used.flatMap((series) => series.findings.filter(({ key }) => !shownKeys.has(key)));
 
-  const labels = organs.map(({ label }) => label);
+  const labels = new Set(organs.map(({ label }) => label));
   const overTime = [
-    ...organHistories(seriesList).filter(({ label }) => labels.includes(label)).map((history) => ({ id: history.label, title: history.label, sizeHead: 'Volume', densityHead: 'Mean', rows: organRows(history) })),
+    ...organHistories(seriesList).filter(({ label }) => labels.has(label)).map((history) => ({ id: history.label, title: history.label, sizeHead: 'Volume', densityHead: 'Mean', rows: organRows(history) })),
     ...listed.filter(({ area, isRefused }) => !isRefused && area.dates?.length > 1).map(({ id, name, organ, outline, area }) => ({ id, title: `${name}, ${organ.toLowerCase()}`, outline, sizeHead: 'Largest diameter', densityHead: 'Highest', rows: focusRows(area), isFocus: true })),
     ...bodyHistory(studies),
   ];

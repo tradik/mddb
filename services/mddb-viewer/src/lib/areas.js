@@ -50,7 +50,11 @@ export function areasOf(series, { mask, candidates, denseFoci = [], focusHistory
   return [...denseFoci.map(placed('focus')), ...candidates.map(placed('area')), ...(novelty?.regions ?? []).map(placed('unusual'))];
 }
 
-const rankOf = (area) => (isPossibleStone(area) ? 0 : (isFocus(area) ? 1 : (isUnusual(area) ? 3 : 2)));
+function rankOf(area) {
+  if (isPossibleStone(area)) return 0;
+  if (isFocus(area)) return 1;
+  return isUnusual(area) ? 3 : 2;
+}
 
 /** The order inside one of these ranks. */
 const byWeight = (a, b) => {

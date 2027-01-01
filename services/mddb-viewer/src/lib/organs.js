@@ -35,7 +35,8 @@ export function organOf(label) {
 export function organColor(label, labels) {
   const named = organOf(label).color;
   if (named) return named;
-  const others = [...new Set(labels)].filter((other) => !organOf(other).color).sort();
+  // By code unit, not by language, so that a label has the same colour in every browser. None is there twice.
+  const others = [...new Set(labels)].filter((other) => !organOf(other).color).sort((a, b) => (a < b ? -1 : 1));
   return OTHER_COLORS[Math.max(0, others.indexOf(label)) % OTHER_COLORS.length];
 }
 

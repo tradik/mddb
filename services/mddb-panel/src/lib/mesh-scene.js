@@ -76,35 +76,50 @@ export function createTriangleSorter({ positions, indices }) {
   const sorted = new Uint32Array(indices.length);
   const next = new Uint32Array(DEPTH_STEPS + 1);
 
-  // Plain loops and comparisons: this runs for every triangle of every frame of a drag.
-  return function sortTriangles(parts, offsets, forward) {
+  // Plain loops and comparisons: these run for every triangle of every frame of a drag.
+
+  /** Fills in the depths of one part's vertices and triangles. */
+  const measurePart = ({ slot, vertexStart, vertexEnd, indexStart, indexEnd }, offsets, forward) => {
     const [fx, fy, fz] = forward;
+    const shift = dot(offsets[slot], forward);
+    for (let v = vertexStart, p = 3 * vertexStart; v < vertexEnd; v++, p += 3) {
+      vertexDepths[v] = fx * positions[p] + fy * positions[p + 1] + fz * positions[p + 2] + shift;
+    }
+    for (let t = indexStart / 3, i = indexStart; i < indexEnd; t++, i += 3) {
+      triangleDepths[t] = vertexDepths[indices[i]] + vertexDepths[indices[i + 1]] + vertexDepths[indices[i + 2]];
+    }
+  };
+
+  /** The depths of the nearest and the farthest triangle. */
+  const depthRange = (parts) => {
     let nearest = Infinity;
     let farthest = -Infinity;
-    for (const { slot, vertexStart, vertexEnd, indexStart, indexEnd } of parts) {
-      const shift = dot(offsets[slot], forward);
-      for (let v = vertexStart, p = 3 * vertexStart; v < vertexEnd; v++, p += 3) {
-        vertexDepths[v] = fx * positions[p] + fy * positions[p + 1] + fz * positions[p + 2] + shift;
-      }
-      for (let t = indexStart / 3, i = indexStart; i < indexEnd; t++, i += 3) {
-        const depth = vertexDepths[indices[i]] + vertexDepths[indices[i + 1]] + vertexDepths[indices[i + 2]];
-        triangleDepths[t] = depth;
+    for (const { indexStart, indexEnd } of parts) {
+      for (let t = indexStart / 3; t < indexEnd / 3; t++) {
+        const depth = triangleDepths[t];
         if (depth < nearest) nearest = depth;
         if (depth > farthest) farthest = depth;
       }
     }
+    return { nearest, farthest };
+  };
 
+  /** Gives every triangle its depth step, and `next` the place where each step begins. */
+  const countSteps = (parts, { nearest, farthest }) => {
     const scale = farthest > nearest ? (DEPTH_STEPS - 1) / (farthest - nearest) : 0;
     next.fill(0);
-    let count = 0;
     for (const { indexStart, indexEnd } of parts) {
       for (let t = indexStart / 3; t < indexEnd / 3; t++) {
         steps[t] = (farthest - triangleDepths[t]) * scale;
         next[steps[t] + 1]++;
       }
-      count += indexEnd - indexStart;
     }
     for (let step = 1; step <= DEPTH_STEPS; step++) next[step] += next[step - 1];
+  };
+
+  /** Writes the triangles in the order of their steps and returns how many indices that are. */
+  const placeTriangles = (parts) => {
+    let count = 0;
     for (const { indexStart, indexEnd } of parts) {
       for (let t = indexStart / 3, i = indexStart; i < indexEnd; t++, i += 3) {
         const at = 3 * next[steps[t]]++;
@@ -112,7 +127,14 @@ export function createTriangleSorter({ positions, indices }) {
         sorted[at + 1] = indices[i + 1];
         sorted[at + 2] = indices[i + 2];
       }
+      count += indexEnd - indexStart;
     }
-    return sorted.subarray(0, count);
+    return count;
+  };
+
+  return function sortTriangles(parts, offsets, forward) {
+    for (const part of parts) measurePart(part, offsets, forward);
+    countSteps(parts, depthRange(parts));
+    return sorted.subarray(0, placeTriangles(parts));
   };
 }

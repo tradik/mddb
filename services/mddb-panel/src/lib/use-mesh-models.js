@@ -34,9 +34,9 @@ export function useMeshModels(wanted, fetchModel, onError) {
 
   useEffect(() => {
     const running = loads.current;
-    const urls = wanted.map(({ url }) => url);
+    const urls = new Set(wanted.map(({ url }) => url));
     for (const [url, controller] of running) {
-      if (urls.includes(url)) continue;
+      if (urls.has(url)) continue;
       controller.abort();
       running.delete(url);
     }
@@ -56,7 +56,7 @@ export function useMeshModels(wanted, fetchModel, onError) {
       if (results[model.url] || running.has(model.url)) continue;
       const controller = new AbortController();
       running.set(model.url, controller);
-      load(model, controller);
+      void load(model, controller);
     }
   }, [wanted, results]);
 

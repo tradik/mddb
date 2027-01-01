@@ -953,7 +953,9 @@ connection can be used.
 | `MDDB_DICOM_MCP_SEGMENTER` | `false` | Let MCP clients send series to the model and ask for its outlines |
 
 To try the connection, start the example on the same machine and set the URL to
-`http://127.0.0.1:8900`. It marks every voxel from 300 HU on and says nothing about a patient:
+`http://127.0.0.1:8900`. It marks every voxel from 300 HU on and says nothing about a patient.
+On an address other than loopback the example starts only with a certificate, in
+`SEGMENTER_CERT_FILE` and `SEGMENTER_KEY_FILE`, and then speaks TLS:
 
 ```bash
 cd examples/dicom-segmenter

@@ -20,7 +20,7 @@ export default function TimeHelp({ overTime: { referenceDate, grid, isDense, dat
         <p>In axial and coronal images the patient’s left (L) is on the right. In sagittal images the front (A) is on the left.</p>
         <p>The coloured lines are the outlines stored for each date. Each date has a sign of its own for suspicious areas and dense foci. The signs have one size, whatever the size of the area. An arrow points at a possible stone. In 3D a dense focus is also a ball with the volume of the focus.</p>
       </div>
-      <button type="button" autoFocus className={`${primary} mt-5`} onClick={onClose}>Close</button>
+      <button type="button" className={`${primary} mt-5`} onClick={onClose}>Close</button>
     </Dialog>
   );
 }

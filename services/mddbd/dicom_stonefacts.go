@@ -68,19 +68,29 @@ func (r *dicomReviewed) stone(i int) dicomStone {
 	return dicomStone{}
 }
 
+// dicomKidneyFoci are the dense foci of a kidney at one date. own: it is the date that
+// is reviewed.
+type dicomKidneyFoci struct {
+	mask      *dicomMask
+	structure *review.Structure
+	list      []review.DenseFocus
+	own       bool
+}
+
 // measureStones measures the foci of a kidney. Of a date other than the reviewed one
 // only the sizes and densities are used, so it gets no estimates.
-func (s *Server) measureStones(ctx context.Context, d *dicomSeries, q *dicomReviewRequest, mask *dicomMask, structure *review.Structure, foci []review.DenseFocus, own bool, memory *dicomMemory) ([]dicomStone, error) {
+func (s *Server) measureStones(ctx context.Context, d *dicomSeries, q *dicomReviewRequest, kidney *dicomKidneyFoci, memory *dicomMemory) ([]dicomStone, error) {
+	foci := kidney.list
 	if len(foci) == 0 {
 		return nil, nil
 	}
 	out, held := make([]dicomStone, len(foci)), memory.held
-	in, reason, err := s.stoneInput(ctx, d, q, mask, len(foci), own)
+	in, reason, err := s.stoneInput(ctx, d, q, kidney.mask, len(foci), kidney.own)
 	if err != nil {
 		return nil, err
 	}
 	options := s.stoneOptions(q.StoneFacts)
-	if !own {
+	if !kidney.own {
 		options.Models = []string{}
 	}
 	for i := range foci {
@@ -90,7 +100,7 @@ func (s *Server) measureStones(ctx context.Context, d *dicomSeries, q *dicomRevi
 		case i >= dicomStoneMaxFoci:
 			out[i].reason = stonesLeftOut(len(foci))
 		default:
-			if out[i], err = measureStone(ctx, in, structure, &foci[i], options, memory, held); err != nil {
+			if out[i], err = measureStone(ctx, in, kidney.structure, &foci[i], options, memory, held); err != nil {
 				return nil, err
 			}
 		}

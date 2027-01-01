@@ -7,6 +7,7 @@ import { registrationText } from './registration';
 import { organHistories, sortedHistories } from './changes';
 import { focusFacts, focusRows, followedFocus } from './dense-foci';
 import { batchesOf } from './dicom-files';
+import { languageName } from './explanations';
 import { paintDifference } from './difference';
 import { boxAround } from './grow-organ';
 import { mergedAnswer, summaryOf } from './import-summary';
@@ -130,4 +131,10 @@ describe('a busy server', () => {
     controller.abort(new Error('stop'));
     await waiting;
   });
+});
+
+test('a language the browser has no name for keeps its code', () => {
+  expect(languageName('de')).toBe('Deutsch');
+  vi.spyOn(Intl.DisplayNames.prototype, 'of').mockReturnValue(undefined);
+  expect(languageName('de')).toBe('de');
 });

@@ -8,7 +8,7 @@ export function parseHexColor(text) {
   const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(text.trim())?.[1];
   if (!hex) return null;
   const size = hex.length / 3;
-  return [0, 1, 2].map((i) => parseInt(hex.slice(i * size, (i + 1) * size).repeat(3 - size), 16) / 255);
+  return [0, 1, 2].map((i) => Number.parseInt(hex.slice(i * size, (i + 1) * size).repeat(3 - size), 16) / 255);
 }
 
 /** The current value of `--color-<name>`, in the mode (light or dark) on screen. */

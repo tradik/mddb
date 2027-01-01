@@ -1,5 +1,5 @@
 /** Statuses that ask to come back later. */
-const BUSY = [429, 503];
+const BUSY = new Set([429, 503]);
 const TRIES = 6;
 const DEFAULT_WAIT_S = 2;
 const MAX_WAIT_S = 20;
@@ -22,7 +22,7 @@ export async function whenFree(ask, signal) {
       return await ask();
     } catch (error) {
       const { status, retryAfter = DEFAULT_WAIT_S } = error.cause ?? error;
-      if (left === 0 || !BUSY.includes(status)) throw error;
+      if (left === 0 || !BUSY.has(status)) throw error;
       await pause(Math.min(MAX_WAIT_S, retryAfter), signal);
     }
   }

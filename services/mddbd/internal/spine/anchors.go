@@ -14,52 +14,80 @@ const (
 	lungMax  = -600 // HU
 )
 
-// ribReach is how far from the middle of the column the bone goes that begins
-// beside a vertebra, on the side x > 0 (sign 1) or x < 0.
-func (s *survey) ribReach(c *column, b *body, sign float64) float64 {
-	line := make([]float64, s.n[2]) // the x of the column by height
+// ribSearch follows the bone that begins beside a vertebra, on the side x > 0
+// (sign 1) or x < 0.
+type ribSearch struct {
+	*survey
+	line  []float64 // the x of the column by height
+	sign  float64
+	seen  map[int]bool
+	queue [][3]int
+}
+
+func (s *survey) newRibSearch(c *column, sign float64) *ribSearch {
+	r := &ribSearch{survey: s, line: make([]float64, s.n[2]), sign: sign, seen: map[int]bool{}}
 	points := make([]Vec, len(c.frames))
 	for i, f := range c.frames {
 		points[i] = f.origin
 	}
-	for z := range line {
-		line[z] = along(points, s.origin[2]+float64(z)*s.cell[2])[0]
+	for z := range r.line {
+		r.line[z] = along(points, s.origin[2]+float64(z)*s.cell[2])[0]
 	}
-	side := func(x, z int) float64 { return sign * (s.origin[0] + float64(x)*s.cell[0] - line[z]) }
-	seen := map[int]bool{}
-	var queue [][3]int
-	visit := func(x, y, z int) {
-		if x < 0 || y < 0 || z < 0 || x >= s.n[0] || y >= s.n[1] || z >= s.n[2] || side(x, z) < ribZone {
-			return
-		}
-		if i := s.index(x, y, z); !seen[i] && float64(s.values[i]) >= s.soft+ribSoft {
-			seen[i] = true
-			queue = append(queue, [3]int{x, y, z})
-		}
+	return r
+}
+
+// side is how far a cell lies beside the middle of the column.
+func (r *ribSearch) side(x, z int) float64 {
+	return r.sign * (r.origin[0] + float64(x)*r.cell[0] - r.line[z])
+}
+
+// visit adds a cell of bone beside the column to the queue.
+func (r *ribSearch) visit(x, y, z int) {
+	if x < 0 || y < 0 || z < 0 || x >= r.n[0] || y >= r.n[1] || z >= r.n[2] || r.side(x, z) < ribZone {
+		return
 	}
+	if i := r.index(x, y, z); !r.seen[i] && float64(r.values[i]) >= r.soft+ribSoft {
+		r.seen[i] = true
+		r.queue = append(r.queue, [3]int{x, y, z})
+	}
+}
+
+// begin visits the cells beside a vertebra where a rib may start.
+func (r *ribSearch) begin(b *body) {
 	at := b.frame.origin
 	half := (b.top.flat.a - b.bottom.flat.a) / 2
-	for z := range s.n[2] {
-		if h := s.origin[2] + float64(z)*s.cell[2] - at[2]; h < -half/2 || h > half+3 {
+	for z := range r.n[2] {
+		if h := r.origin[2] + float64(z)*r.cell[2] - at[2]; h < -half/2 || h > half+3 {
 			continue
 		}
-		for y := range s.n[1] {
-			if d := s.origin[1] + float64(y)*s.cell[1] - at[1]; d < -ribFront || d > ribBack {
-				continue
-			}
-			for x := range s.n[0] {
-				if side(x, z) <= ribStart {
-					visit(x, y, z)
-				}
+		for y := range r.n[1] {
+			if d := r.origin[1] + float64(y)*r.cell[1] - at[1]; d >= -ribFront && d <= ribBack {
+				r.beginRow(y, z)
 			}
 		}
 	}
+}
+
+// beginRow visits the cells of a row that lie close beside the column.
+func (r *ribSearch) beginRow(y, z int) {
+	for x := range r.n[0] {
+		if r.side(x, z) <= ribStart {
+			r.visit(x, y, z)
+		}
+	}
+}
+
+// ribReach is how far from the middle of the column the bone goes that begins
+// beside a vertebra, on the side x > 0 (sign 1) or x < 0.
+func (s *survey) ribReach(c *column, b *body, sign float64) float64 {
+	r := s.newRibSearch(c, sign)
+	r.begin(b)
 	reach := 0.0
-	for next := 0; next < len(queue) && reach < ribLong; next++ {
-		x, y, z := queue[next][0], queue[next][1], queue[next][2]
-		reach = max(reach, side(x, z))
+	for next := 0; next < len(r.queue) && reach < ribLong; next++ {
+		x, y, z := r.queue[next][0], r.queue[next][1], r.queue[next][2]
+		reach = max(reach, r.side(x, z))
 		for d := range 27 {
-			visit(x+d%3-1, y+d/3%3-1, z+d/9-1)
+			r.visit(x+d%3-1, y+d/3%3-1, z+d/9-1)
 		}
 	}
 	return reach
@@ -121,23 +149,24 @@ const (
 // sacrum: bone goes on to both sides of it where muscle lies beside a lumbar
 // vertebra.
 func (f *field) sacrumBelow(d *disc, soft float64) bool {
-	for _, sign := range [2]float64{1, -1} {
-		var bone, n float64
-		for u := float64(alaFrom); u <= alaTo; u += 2 {
-			for v := -float64(alaBack); v <= alaFore; v += 2 {
-				for h := 4.0; h <= alaDown; h += 2 {
-					n++
-					if f.at(d.frame.place(sign*u, v, d.below.flat.a-h)) >= soft+alaSoft {
-						bone++
-					}
+	return f.alaBeside(d, soft, 1) && f.alaBeside(d, soft, -1)
+}
+
+// alaBeside reports whether there is bone beside the vertebra below a disc, on one
+// side.
+func (f *field) alaBeside(d *disc, soft, sign float64) bool {
+	var bone, n float64
+	for u := float64(alaFrom); u <= alaTo; u += 2 {
+		for v := -float64(alaBack); v <= alaFore; v += 2 {
+			for h := 4.0; h <= alaDown; h += 2 {
+				n++
+				if f.at(d.frame.place(sign*u, v, d.below.flat.a-h)) >= soft+alaSoft {
+					bone++
 				}
 			}
 		}
-		if bone < alaPart*n {
-			return false
-		}
 	}
-	return true
+	return bone >= alaPart*n
 }
 
 // name gives the vertebrae their labels. Discs below the first sacral vertebra

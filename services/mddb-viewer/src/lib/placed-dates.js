@@ -18,7 +18,10 @@ const PLACE_MM = [90, 90, 90];
 const BODY_MM = [360, 260, 400];
 
 /** Why a date is not registered on the organ. */
-const reasonOf = (date) => (date.mask ? (hasOutline(date) ? undefined : 'outline') : 'missing');
+function reasonOf(date) {
+  if (!date.mask) return 'missing';
+  return hasOutline(date) ? undefined : 'outline';
+}
 
 /** Registered dates, and the others around the middle of the organ. Null when the server does not register. */
 async function placeByOutline(request, withOutline, signal) {

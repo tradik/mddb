@@ -31,6 +31,6 @@ export default function App() {
         </Message>
       );
     default:
-      return <Message title={TITLE}><p role="status" className="flex items-center gap-2"><LoaderCircle {...icon} className="h-4 w-4 animate-spin motion-reduce:animate-none" /> Connecting to the server…</p></Message>;
+      return <Message title={TITLE}><output className="flex items-center gap-2"><LoaderCircle {...icon} className="h-4 w-4 animate-spin motion-reduce:animate-none" /> Connecting to the server…</output></Message>;
   }
 }

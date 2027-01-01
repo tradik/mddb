@@ -95,7 +95,20 @@ func (s *Scenario) checkMeasure(f *Factor) error {
 }
 
 func (s *Scenario) checkHypotheses() error {
-	used, ids := map[string]bool{}, map[string]bool{}
+	used := map[string]bool{}
+	if err := s.checkIdentities(used); err != nil {
+		return err
+	}
+	if err := s.checkLikelihoods(used); err != nil {
+		return err
+	}
+	return s.checkAllUsed(used)
+}
+
+// checkIdentities checks the names and the priors of the hypotheses and adds the
+// priors to used.
+func (s *Scenario) checkIdentities(used map[string]bool) error {
+	ids := map[string]bool{}
 	for i, h := range s.Hypotheses {
 		if h.ID == "" || h.Name == "" || ids[h.ID] || len(h.Likelihood) == 0 {
 			return fmt.Errorf("hypothesis %d needs a name, a likelihood and an id of its own", i+1)
@@ -106,6 +119,11 @@ func (s *Scenario) checkHypotheses() error {
 		}
 		used[h.Prior] = true
 	}
+	return nil
+}
+
+// checkLikelihoods checks the factors of the likelihoods and adds them to used.
+func (s *Scenario) checkLikelihoods(used map[string]bool) error {
 	for _, h := range s.Hypotheses {
 		once := map[string]bool{h.Prior: true}
 		for _, id := range h.Likelihood {
@@ -115,6 +133,11 @@ func (s *Scenario) checkHypotheses() error {
 			once[id], used[id] = true, true
 		}
 	}
+	return nil
+}
+
+// checkAllUsed refuses a factor that neither a hypothesis nor another factor uses.
+func (s *Scenario) checkAllUsed(used map[string]bool) error {
 	for _, f := range s.Factors {
 		for _, id := range f.Uses {
 			used[id] = true

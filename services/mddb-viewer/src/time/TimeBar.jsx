@@ -35,11 +35,11 @@ export default function TimeBar({ station }) {
           </label>
         ))}
       </fieldset>
-      <div role="group" aria-label="Images" className="ml-auto flex flex-wrap gap-1">
+      <fieldset aria-label="Images" className="ml-auto flex flex-wrap gap-1">
         {MODES.map(({ id: name, label: text, icon: Icon }) => (
           <button key={name} type="button" aria-pressed={mode === name} disabled={name !== 'dates' && placed.length < 2} className={button} onClick={() => change({ mode: name })}><Icon {...icon} /> {text}</button>
         ))}
-      </div>
+      </fieldset>
       <div className="flex">
         <IconButton icon={CircleQuestionMark} label="How to read this view" place="end" onClick={() => setHelpOpen(true)} />
         <IconButton icon={X} label="Back to the images" place="end" onClick={overTime.close} />

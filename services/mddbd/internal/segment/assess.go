@@ -73,24 +73,30 @@ func Assess(ctx context.Context, mask *Mask, reader SliceReader, spacing Spacing
 		if err := readSlice(ctx, reader, slice, a.values); err != nil {
 			return nil, err
 		}
-		if here != nil {
-			a.inside(slice, here)
-			for i, word := range here {
-				a.shell[i] = word &^ mask.interior(below, here, above, i)
-			}
-			a.out.SurfaceVoxels += a.shell.count()
-			a.surface(true)
-		}
-		if edge != nil {
-			mask.dilateInto(a.shell, below, here, above)
-			for i := range here {
-				a.shell[i] &^= here[i]
-			}
-			a.surface(false)
-		}
+		a.slice(slice, below, here, above)
 	}
 	a.finish(spacing.Slice * spacing.Row * spacing.Column)
 	return &a.out, nil
+}
+
+// slice takes up the values of one slice; here is its part of the mask, below and above
+// are those of the slices next to it.
+func (a *assessor) slice(slice int, below, here, above plane) {
+	if here != nil {
+		a.inside(slice, here)
+		for i, word := range here {
+			a.shell[i] = word &^ a.mask.interior(below, here, above, i)
+		}
+		a.out.SurfaceVoxels += a.shell.count()
+		a.surface(true)
+	}
+	if a.edge != nil {
+		a.mask.dilateInto(a.shell, below, here, above)
+		for i := range here {
+			a.shell[i] &^= here[i]
+		}
+		a.surface(false)
+	}
 }
 
 type blockSum struct {

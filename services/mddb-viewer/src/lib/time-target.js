@@ -9,7 +9,10 @@ const MS_PER_DAY = 86400000;
 const DAYS_PER_MONTH = 30.4375;
 const MONTHS = 12;
 
-const count = (n, unit) => (n === 0 ? '' : `${n} ${unit}${n === 1 ? '' : 's'}`);
+function count(n, unit) {
+  if (n === 0) return '';
+  return `${n} ${unit}${n === 1 ? '' : 's'}`;
+}
 
 /** "3 years 9 months earlier" than the newest date, or "the newest". */
 export function beforeNewest(date, newest) {

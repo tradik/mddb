@@ -66,15 +66,15 @@ func Analyse(ctx context.Context, in Input, opts Options) (*Body, error) {
 
 // positionOf reads the position from the picture: its lower edge is the table.
 func positionOf(down trunk.Vec) string {
-	const clear = 0.7
+	const mostly = 0.7
 	switch {
-	case down[1] > clear:
+	case down[1] > mostly:
 		return PositionSupine
-	case down[1] < -clear:
+	case down[1] < -mostly:
 		return PositionProne
-	case down[0] > clear:
+	case down[0] > mostly:
 		return PositionLeftSide
-	case down[0] < -clear:
+	case down[0] < -mostly:
 		return PositionRightSide
 	}
 	return PositionUnknown
@@ -137,37 +137,60 @@ func (b *Body) warn(places []column) {
 	}
 }
 
+// crossing says how the voxels of a series lie against a plane of the patient.
+type crossing struct {
+	*trunk.Planes
+	z float64
+	// half is half a slice along the patient, whichever way the slices run.
+	half  float64
+	class []uint8
+}
+
+// misses reports whether a row stays away from the plane. Most slices of a stack
+// along the body do.
+func (c *crossing) misses(slice, row int) bool {
+	off := func(column float64) float64 { return c.Place(float64(slice), float64(row), column)[2] - c.z }
+	first, end := off(0), off(float64(c.Dims.Columns-1))
+	return min(first, end) >= c.half || max(first, end) < -c.half
+}
+
+// classAt is the class of a voxel in the plane, outside for one that is not in it.
+func (c *crossing) classAt(slice, row, column int) uint8 {
+	at := c.Place(float64(slice), float64(row), float64(column))
+	near := at[2]-c.z >= -c.half && at[2]-c.z < c.half
+	at[2] = c.First[2]
+	if cell, ok := c.At(at); near && ok {
+		return c.class[cell]
+	}
+	return outside
+}
+
 // masks turns the classes of a plane into voxels of the slice at a height.
 func masks(ctx context.Context, p *trunk.Planes, class []uint8, z float64) (map[string]*segment.Mask, error) {
 	out := map[string]*segment.Mask{}
 	for _, name := range classNames {
 		out[name], _ = segment.NewMask(p.Dims) // the dimensions were checked before
 	}
-	// Half a slice along the patient, whichever way the slices run.
 	half := (math.Abs(p.Steps[0][2]) + math.Abs(p.Steps[1][2]) + math.Abs(p.Steps[2][2])) / 2
-	off := func(slice, row int, column float64) float64 {
-		return p.Place(float64(slice), float64(row), column)[2] - z
-	}
-	last := float64(p.Dims.Columns - 1)
+	c := &crossing{Planes: p, z: z, half: half, class: class}
 	for slice := range p.Dims.Slices {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
 		for row := range p.Dims.Rows {
-			// Most slices of a stack along the body are far from the height.
-			first, end := off(slice, row, 0), off(slice, row, last)
-			if min(first, end) >= half || max(first, end) < -half {
-				continue
-			}
-			for column := range p.Dims.Columns {
-				at := p.Place(float64(slice), float64(row), float64(column))
-				near := at[2]-z >= -half && at[2]-z < half
-				at[2] = p.First[2]
-				if cell, ok := p.At(at); near && ok && class[cell] != outside {
-					out[classNames[class[cell]]].Add(slice, segment.Run{Row: row, Start: column, End: column + 1})
-				}
+			if !c.misses(slice, row) {
+				c.draw(out, slice, row)
 			}
 		}
 	}
 	return out, nil
+}
+
+// draw adds the voxels of a row to the masks of their classes.
+func (c *crossing) draw(out map[string]*segment.Mask, slice, row int) {
+	for column := range c.Dims.Columns {
+		if is := c.classAt(slice, row, column); is != outside {
+			out[classNames[is]].Add(slice, segment.Run{Row: row, Start: column, End: column + 1})
+		}
+	}
 }

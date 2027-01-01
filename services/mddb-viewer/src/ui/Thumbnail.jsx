@@ -32,7 +32,7 @@ export default function Thumbnail({ loader, collection, series, className = 'h-1
   return (
     <span className={`grid shrink-0 place-items-center overflow-hidden rounded-sm border border-line bg-black ${className}`}>
       {bitmap
-        ? <canvas ref={canvasRef} aria-hidden="true" className="max-h-full max-w-full object-contain" />
+        ? <span aria-hidden="true" className="contents"><canvas ref={canvasRef} className="max-h-full max-w-full object-contain" /></span>
         : <ImageOff aria-hidden="true" className={`h-5 w-5 text-ink-faint ${hasPicture && !answer ? 'animate-pulse motion-reduce:animate-none' : ''}`} />}
     </span>
   );

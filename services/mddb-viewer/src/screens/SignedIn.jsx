@@ -30,7 +30,7 @@ export default function SignedIn({ title, onEnd }) {
     screen = (
       <>
         <TopBar {...account}><h1 className="font-semibold">{title}</h1></TopBar>
-        <p role="status" className="p-6 text-sm text-ink-soft">Medical imaging is switched off on this server. An administrator can switch it on.</p>
+        <output className="block p-6 text-sm text-ink-soft">Medical imaging is switched off on this server. An administrator can switch it on.</output>
       </>
     );
   } else if (isListed) {

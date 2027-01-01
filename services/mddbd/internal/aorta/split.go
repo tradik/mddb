@@ -41,29 +41,28 @@ func (a *analysis) findSplit(ctx context.Context) (*split, error) {
 	if err != nil {
 		return nil, err
 	}
-	at, best := v.narrowing(), (*fork)(nil)
-	for i, f := range forks {
-		if f != nil && (best == nil || f.misfit < best.misfit) {
-			best, at = f, n-i
-		}
+	at, best := v.narrowing(), bestFork(forks)
+	if best >= 0 {
+		at = n - best
 	}
-	if best == nil && at == n {
+	if best < 0 && at == n {
 		return nil, nil
 	}
 	v.sections = v.sections[:at]
-	if best == nil {
+	if best < 0 {
 		return &split{origin: v.sections[at-1].origin, within: narrowWithin}, nil
 	}
-	v.straighten(a.field, best.lines[0][0].at.plus(best.lines[1][0].at).times(0.5))
+	lines := forks[best].lines
+	v.straighten(a.field, lines[0][0].at.plus(lines[1][0].at).times(0.5))
 	out := &split{origin: v.sections[at-1].origin, certain: true}
 	// Places at which the two arteries fit about as well may be the one, too.
 	out.within = sectionMm
 	for i, f := range forks {
-		if f != nil && f.misfit < best.misfit+fitsAlike {
+		if f != nil && f.misfit < forks[best].misfit+fitsAlike {
 			out.within = max(out.within, math.Abs(float64(n-i-at))*sectionMm)
 		}
 	}
-	for i, line := range best.lines {
+	for i, line := range lines {
 		iliac, err := a.field.refine(ctx, resampled(smoothLine(line, lineSigma)), a.survey.soft)
 		if err != nil {
 			return nil, err
@@ -74,6 +73,17 @@ func (a *analysis) findSplit(ctx context.Context) (*split, error) {
 		}
 	}
 	return out, nil
+}
+
+// bestFork is the number of the fork that fits best, -1 when there is none.
+func bestFork(forks []*fork) int {
+	best := -1
+	for i, f := range forks {
+		if f != nil && (best < 0 || f.misfit < forks[best].misfit) {
+			best = i
+		}
+	}
+	return best
 }
 
 // straighten leads the last part of the line to the place between the two
@@ -104,17 +114,17 @@ func (v *vessel) straighten(f *field, end vec) {
 // distance below a place, of the clear ones if there are any, -1 without a
 // complete one.
 func (v *vessel) between(top vec, from, to float64) int {
-	var part, clear []int
+	var part, seen []int
 	for i := range v.sections {
 		if below := top[2] - v.sections[i].origin[2]; v.sections[i].whole && below >= from && below <= to {
 			part = append(part, i)
 			if v.sections[i].seen() {
-				clear = append(clear, i)
+				seen = append(seen, i)
 			}
 		}
 	}
-	if len(clear) > 0 {
-		part = clear
+	if len(seen) > 0 {
+		part = seen
 	}
 	if len(part) == 0 {
 		return -1

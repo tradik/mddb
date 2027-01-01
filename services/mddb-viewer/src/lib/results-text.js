@@ -14,12 +14,23 @@ const indented = (text) => `  ${text}`;
 export const findingTitle = ({ name, organ, place }) => [name, organ, place].filter(Boolean).join(', ');
 
 /** The heading of a history: what it is about, and the name somebody gave it in quotes. */
-export const historyTitle = ({ title, outline }) => `${title}${outline ? ` (mask “${outline}”)` : ''}`;
+export function historyTitle({ title, outline }) {
+  const mask = outline ? ` (mask “${outline}”)` : '';
+  return `${title}${mask}`;
+}
 
 /** `timeOf(key)` says when a decision was stored, or nothing. */
 export function statusText({ status, decisionKey }, timeOf) {
-  const at = decisionKey && timeOf(decisionKey);
-  return decisionKey ? `${status} by a clinician${at ? `, ${at}` : ''}` : status;
+  if (!decisionKey) return status;
+  const at = timeOf(decisionKey);
+  const when = at ? `, ${at}` : '';
+  return `${status} by a clinician${when}`;
+}
+
+/** One date of a history of a size and a density. */
+function historyLine({ sizeHead, densityHead }, { date, state, size, density, change }) {
+  const seen = state ? `${state}, ` : '';
+  return indented(`${date}: ${seen}${sizeHead.toLowerCase()} ${size}, ${densityHead.toLowerCase()} ${density}, change ${change}`);
 }
 
 export function resultsText({ header, organs, findings, refused, otherAreas, overTime, conclusion, conclusions, notes, densityFacts, densityOverTime, systems, isSized, hasErrors, patient, missing = [], hasRanges, hasEstimates }, timeOf) {
@@ -42,7 +53,7 @@ export function resultsText({ header, organs, findings, refused, otherAreas, ove
       ...(otherAreas > 0 ? [`Areas of another density without a decision, not listed here: ${otherAreas}`] : []),
     ]),
     ...section('REJECTED BY A CLINICIAN', refused.flatMap(lineOf)),
-    ...section('OVER TIME', [...overTime.flatMap((history) => [historyTitle(history), ...history.rows.map(({ date, state, size, density, change }) => indented(`${date}: ${state ? `${state}, ` : ''}${history.sizeHead.toLowerCase()} ${size}, ${history.densityHead.toLowerCase()} ${density}, change ${change}`))]), ...(overTime.some(({ isFocus }) => isFocus) ? [CHANGE_PRECISION] : [])]),
+    ...section('OVER TIME', [...overTime.flatMap((history) => [historyTitle(history), ...history.rows.map((row) => historyLine(history, row))]), ...(overTime.some(({ isFocus }) => isFocus) ? [CHANGE_PRECISION] : [])]),
     ...section('LIVER DENSITY OVER TIME', densityOverTime.flatMap(({ rows }) => rows.flatMap(({ date, liver, change, spleen, difference, differenceChange, voltage, note }) => [`${date}: liver ${liver}, change ${change}, spleen ${spleen}, liver minus spleen ${difference}, change ${differenceChange}, tube voltage ${voltage}`, ...(note ? [indented(note)] : [])]))),
     ...section('CONCLUSION', [...(conclusion ? [conclusion] : []), ...conclusions.map(({ label, text }) => `${label}: ${text}`)]),
     ...section('OTHER STORED NOTES', notes.map(({ text, reviewStatus }) => `- ${text} (${reviewStatus})`)),

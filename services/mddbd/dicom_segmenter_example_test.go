@@ -2,6 +2,8 @@ package main
 
 import (
 	"bufio"
+	"net"
+	neturl "net/url"
 	"os"
 	"os/exec"
 	"strings"
@@ -51,7 +53,10 @@ func TestSegmenterExample(t *testing.T) {
 	if !lines.Scan() {
 		t.Fatal("the service did not start")
 	}
-	_, url, _ := strings.Cut(lines.Text(), "listening on ")
+	// The service writes "listening on <host>, port <port>".
+	_, where, _ := strings.Cut(lines.Text(), "listening on ")
+	host, port, _ := strings.Cut(where, ", port ")
+	url := (&neturl.URL{Scheme: "http", Host: net.JoinHostPort(host, port)}).String()
 	go func() {
 		for lines.Scan() { // so that the service can go on writing
 		}

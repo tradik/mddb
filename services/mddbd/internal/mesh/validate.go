@@ -40,7 +40,7 @@ func (o Options) normalise(g *Geometry) (Options, error) {
 		return o, fmt.Errorf("%w: MaxInPlane %d is not in %d..%d", ErrOptions, o.MaxInPlane, MinMaxInPlane, MaxMaxInPlane)
 	case o.MaxTriangles < MinMaxTriangles || o.MaxTriangles > MaxMaxTriangles:
 		return o, fmt.Errorf("%w: MaxTriangles %d is not in %d..%d", ErrOptions, o.MaxTriangles, MinMaxTriangles, MaxMaxTriangles)
-	case !(o.GapTolerance >= 1) || math.IsInf(o.GapTolerance, 0):
+	case math.IsNaN(o.GapTolerance) || o.GapTolerance < 1 || math.IsInf(o.GapTolerance, 0):
 		return o, fmt.Errorf("%w: GapTolerance %g is below 1 or not finite", ErrOptions, o.GapTolerance)
 	}
 	for _, axis := range []struct {
@@ -83,15 +83,18 @@ func (g *Geometry) validate() error {
 
 func validSpacing(mm float64) bool { return mm >= minSpacing && mm <= maxSpacing }
 
+// isNear reports whether a number is at most slack from another. It is false for NaN.
+func isNear(a, b, slack float64) bool { return math.Abs(a-b) <= slack }
+
 func (g *Geometry) validateDirections() error {
 	row, col, normal := g.RowDirection, g.ColDirection, g.Normal
 	for _, unit := range []float64{dot(row, row), dot(col, col), dot(normal, normal)} {
-		if !(math.Abs(unit-1) <= directionSlack) {
+		if !isNear(unit, 1, directionSlack) {
 			return fmt.Errorf("%w: a direction is not a unit vector", ErrGeometry)
 		}
 	}
 	for _, zero := range []float64{dot(row, col), dot(row, normal), dot(col, normal)} {
-		if !(math.Abs(zero) <= directionSlack) {
+		if !isNear(zero, 0, directionSlack) {
 			return fmt.Errorf("%w: the directions are not perpendicular", ErrGeometry)
 		}
 	}
@@ -101,7 +104,7 @@ func (g *Geometry) validateDirections() error {
 func (g *Geometry) validatePositions() error {
 	direction := g.stackDirection()
 	for i := 1; i < len(g.Positions); i++ {
-		if step := direction * (g.Positions[i] - g.Positions[i-1]); !(step >= minSpacing) {
+		if step := direction * (g.Positions[i] - g.Positions[i-1]); math.IsNaN(step) || step < minSpacing {
 			return fmt.Errorf("%w: slices %d and %d are out of order or closer than %g mm", ErrGeometry, i-1, i, minSpacing)
 		}
 	}
@@ -117,7 +120,7 @@ func (g *Geometry) validateExtent() error {
 	for corner := range cubeCorners {
 		point := g.world(x*float64(corner&1), y*float64(corner>>1&1), z*float64(corner>>2))
 		for _, coordinate := range point {
-			if !(math.Abs(coordinate) <= maxCoordinate) {
+			if !isNear(coordinate, 0, maxCoordinate) {
 				return fmt.Errorf("%w: the volume reaches beyond %g mm from the frame origin", ErrGeometry, maxCoordinate)
 			}
 		}

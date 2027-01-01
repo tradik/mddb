@@ -27,33 +27,12 @@ func (m *model) explore(out *Result, open bool) {
 func (m *model) rank(out *Result) {
 	sum, assumed := 0.0, 0.0
 	for _, i := range m.order {
-		in := &m.inputs[i]
-		atPoint := make([]pick, len(m.inputs))
-		values := make([]float64, len(m.inputs))
-		m.values(atPoint, values)
-		s := in.span
-		if in.depends != nil {
-			s = in.depends(values[in.on])
-		}
-		if s.low == s.high {
+		one, ok := m.influence(i)
+		if !ok {
 			continue
 		}
-		atPoint[i] = pick{part: true}
-		low, okLow := m.at(atPoint)
-		atPoint[i].along = 1
-		high, okHigh := m.at(atPoint)
-		if !okLow || !okHigh {
-			// An end that rules out every explanation has no result.
-			continue
-		}
-		one := Influence{Factor: in.factor.ID, Name: in.factor.Name, Class: in.class, Low: rounded(s.low), High: rounded(s.high)}
-		for h := range low {
-			one.AtLow, one.AtHigh = append(one.AtLow, rounded(low[h])), append(one.AtHigh, rounded(high[h]))
-			one.Swing = max(one.Swing, math.Abs(high[h]-low[h]))
-		}
-		one.Share = one.Swing * one.Swing
 		sum += one.Share
-		if in.class == ClassAssumed {
+		if one.Class == ClassAssumed {
 			assumed += one.Share
 		}
 		out.Sensitivity = append(out.Sensitivity, one)
@@ -69,6 +48,38 @@ func (m *model) rank(out *Result) {
 	if sum > 0 {
 		out.AssumedShare = new(rounded(assumed / sum))
 	}
+}
+
+// influence compares the results at the ends of the range of one input. Share is the
+// square of Swing. ok is false for an input without a range or without a result at an
+// end.
+func (m *model) influence(i int) (one Influence, ok bool) {
+	in := &m.inputs[i]
+	atPoint := make([]pick, len(m.inputs))
+	values := make([]float64, len(m.inputs))
+	m.values(atPoint, values)
+	s := in.span
+	if in.depends != nil {
+		s = in.depends(values[in.on])
+	}
+	if s.low == s.high {
+		return one, false
+	}
+	atPoint[i] = pick{part: true}
+	low, okLow := m.at(atPoint)
+	atPoint[i].along = 1
+	high, okHigh := m.at(atPoint)
+	if !okLow || !okHigh {
+		// An end that rules out every explanation has no result.
+		return one, false
+	}
+	one = Influence{Factor: in.factor.ID, Name: in.factor.Name, Class: in.class, Low: rounded(s.low), High: rounded(s.high)}
+	for h := range low {
+		one.AtLow, one.AtHigh = append(one.AtLow, rounded(low[h])), append(one.AtHigh, rounded(high[h]))
+		one.Swing = max(one.Swing, math.Abs(high[h]-low[h]))
+	}
+	one.Share = one.Swing * one.Swing
+	return one, true
 }
 
 // function runs one input through its range. others: another input has no value

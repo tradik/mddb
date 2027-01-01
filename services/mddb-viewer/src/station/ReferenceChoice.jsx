@@ -5,7 +5,7 @@ export default function ReferenceChoice({ reference: { name, choose, choices, is
   return (
     <div className="mt-2 space-y-1 text-xs text-ink-soft">
       {choices.length > 0 && (
-        <label className="flex items-center gap-2 whitespace-nowrap">Compare with reference collection
+        <label className="flex items-center gap-2 whitespace-nowrap">Compare with reference collection{' '}
           <select value={name} onChange={(e) => choose(e.target.value)} className={`${field} min-h-8! min-w-0`}>
             <option value="">none</option>
             {choices.map((choice) => <option key={choice}>{choice}</option>)}

@@ -103,36 +103,49 @@ func (s *slab) holds(p vec) bool {
 }
 
 func (v *vessel) fillSection(f *field, i int, t *tube, spots map[int][]spot) {
-	s, between := &v.sections[i], v.slab(i)
-	b := newBounds()
+	between := v.slab(i)
+	box := v.boxOfSection(f, i, t.mask.Dims())
+	for slice := box.Slices.Start; slice < box.Slices.End; slice++ {
+		for row := box.Rows.Start; row < box.Rows.End; row++ {
+			for column := box.Columns.Start; column < box.Columns.End; column++ {
+				if p := f.place(float64(slice), float64(row), float64(column)); between.holds(p) {
+					v.fillVoxel(f, t, p, slice, spot{row: row, column: column, section: i}, spots)
+				}
+			}
+		}
+	}
+}
+
+// boxOfSection encloses the voxels that can belong to a cross-section and its
+// wall.
+func (v *vessel) boxOfSection(f *field, i int, dims segment.Dims) segment.Box {
+	s, b := &v.sections[i], newBounds()
 	for ray, d := range rayDirections {
 		r := s.radii[ray] + calciumOut
 		b.add(f.voxel(s.place(r*d[0], r*d[1], -sectionMm)))
 		b.add(f.voxel(s.place(r*d[0], r*d[1], sectionMm)))
 	}
-	box := b.box(t.mask.Dims())
-	box = segment.Box{Slices: within(box.Slices, f.box.Slices), Rows: within(box.Rows, f.box.Rows), Columns: within(box.Columns, f.box.Columns)}
-	for slice := box.Slices.Start; slice < box.Slices.End; slice++ {
-		for row := box.Rows.Start; row < box.Rows.End; row++ {
-			for column := box.Columns.Start; column < box.Columns.End; column++ {
-				p := f.place(float64(slice), float64(row), float64(column))
-				if !between.holds(p) {
-					continue
-				}
-				x, y, _ := s.within(p)
-				beyond := math.Hypot(x, y) - s.radiusAt(x, y)
-				if beyond > calciumOut {
-					continue
-				}
-				if beyond <= 0 {
-					t.mask.Add(slice, segment.Run{Row: row, Start: column, End: column + 1})
-				}
-				ray := (int(math.Round(math.Atan2(y, x)/(2*math.Pi)*rays)) + rays) % rays
-				if value := f.voxelAt(slice, row, column); value >= t.threshold-t.step && value < metalValue && beyond >= -calciumIn && !s.hidden[ray] {
-					spots[slice] = append(spots[slice], spot{row, column, i, ray, value})
-				}
-			}
-		}
+	box := b.box(dims)
+	return segment.Box{Slices: within(box.Slices, f.box.Slices), Rows: within(box.Rows, f.box.Rows), Columns: within(box.Columns, f.box.Columns)}
+}
+
+// fillVoxel adds the voxel of a slice at p to the mask when it lies in the vessel,
+// and to the spots when it may be calcium in the wall. at is its row, column and
+// cross-section.
+func (v *vessel) fillVoxel(f *field, t *tube, p vec, slice int, at spot, spots map[int][]spot) {
+	s := &v.sections[at.section]
+	x, y, _ := s.within(p)
+	beyond := math.Hypot(x, y) - s.radiusAt(x, y)
+	if beyond > calciumOut {
+		return
+	}
+	if beyond <= 0 {
+		t.mask.Add(slice, segment.Run{Row: at.row, Start: at.column, End: at.column + 1})
+	}
+	at.ray = (int(math.Round(math.Atan2(y, x)/(2*math.Pi)*rays)) + rays) % rays
+	at.value = f.voxelAt(slice, at.row, at.column)
+	if at.value >= t.threshold-t.step && at.value < metalValue && beyond >= -calciumIn && !s.hidden[at.ray] {
+		spots[slice] = append(spots[slice], at)
 	}
 }
 

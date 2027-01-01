@@ -21,14 +21,7 @@ const (
 // density describes the values. volume is the size with its error.
 func (n *neighbourhood) density(s *Size, o *Options) Density {
 	all := n.values(n.voxels)
-	var core, rim []float64
-	for i, v := range n.voxels {
-		if n.enclosed(v) {
-			core = append(core, all[i])
-		} else {
-			rim = append(rim, all[i])
-		}
-	}
+	core, rim := n.coreAndRim(all)
 	m, sd := mean(all), spread(all)
 	sorted := slices.Sorted(slices.Values(all))
 	top := sorted[len(sorted)-1]
@@ -70,20 +63,40 @@ func (n *neighbourhood) density(s *Size, o *Options) Density {
 	d.MaxHu = measured.New(top, 0, one, accuracy, measured.Source{Basis: basisPartial, Plus: max(0, material-top)})
 	d.SdHu = measured.New(sd, 0, measured.Even(basisNoise, 2*sd/math.Sqrt(2*max(1, float64(len(all))/effective)))).NotBelow(0)
 
-	atTop := 0
+	d.SaturatedVoxels = saturated(all, top, o.ScaleMaxHu)
+	d.Saturated = d.SaturatedVoxels > 0
+	return d
+}
+
+// coreAndRim parts the values of the focus: those of the voxels with all neighbours in
+// it, and the others.
+func (n *neighbourhood) coreAndRim(all []float64) (core, rim []float64) {
+	for i, v := range n.voxels {
+		if n.enclosed(v) {
+			core = append(core, all[i])
+		} else {
+			rim = append(rim, all[i])
+		}
+	}
+	return core, rim
+}
+
+// saturated counts the values at the end of the scale: from scaleMax on, or else those
+// equal to the largest one, top, when they show that the scale ends there.
+func saturated(all []float64, top, scaleMax float64) int {
+	atEnd, atTop := 0, 0
 	for _, v := range all {
-		if v >= o.ScaleMaxHu {
-			d.SaturatedVoxels++
+		if v >= scaleMax {
+			atEnd++
 		}
 		if v == top {
 			atTop++
 		}
 	}
-	if d.SaturatedVoxels == 0 && top >= clippedHu && atTop >= clipped {
-		d.SaturatedVoxels = atTop
+	if atEnd == 0 && top >= clippedHu && atTop >= clipped {
+		return atTop
 	}
-	d.Saturated = d.SaturatedVoxels > 0
-	return d
+	return atEnd
 }
 
 // material is the largest density the material can have for what the scan shows:

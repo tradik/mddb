@@ -5,6 +5,10 @@ import http.client
 import io
 import json
 import os
+import shutil
+import ssl
+import subprocess
+import tempfile
 import struct
 import threading
 import time
@@ -190,6 +194,30 @@ class ServiceTest(unittest.TestCase):
     def test_the_start(self):
         with self.assertRaises(SystemExit):
             service.Service(("127.0.0.1", 0), "")
+        with self.assertRaises(SystemExit):  # patient images do not cross a network in clear text
+            service.Service(("0.0.0.0", 0), "word")
+        self.assertEqual([service.is_loopback(h) for h in ("localhost", "::1", "example.org")], [True, True, False])
+
+    def test_tls(self):
+        openssl = shutil.which("openssl")
+        if not openssl:
+            self.skipTest("no openssl to make a certificate")
+        with tempfile.TemporaryDirectory() as folder:
+            certificate, key = os.path.join(folder, "cert.pem"), os.path.join(folder, "key.pem")
+            subprocess.run(
+                [openssl, "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=localhost",
+                 "-addext", "subjectAltName=IP:127.0.0.1", "-keyout", key, "-out", certificate],
+                check=True, capture_output=True,
+            )
+            secure = service.Service(("127.0.0.1", 0), "word", certificate, key)
+            threading.Thread(target=secure.serve_forever, daemon=True).start()
+            self.addCleanup(secure.server_close)
+            self.addCleanup(secure.shutdown)
+            context = ssl.create_default_context(cafile=certificate)
+            connection = http.client.HTTPSConnection(*secure.server_address, timeout=10, context=context)
+            self.addCleanup(connection.close)
+            connection.request("GET", "/v1/info", headers={"Authorization": "Bearer word"})
+            self.assertEqual(connection.getresponse().status, 200)
         with (
             mock.patch.dict(os.environ, {"SEGMENTER_TOKEN": "word", "SEGMENTER_PORT": "0"}),
             mock.patch.object(service.Service, "serve_forever", side_effect=KeyboardInterrupt),

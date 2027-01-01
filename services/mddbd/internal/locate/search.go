@@ -41,12 +41,7 @@ func (w *window) search(ctx context.Context) ([]*candidate, error) {
 	open := slices.Clone(w.start)
 	var found []*candidate
 	for left := maxPlaces; left > 0; left-- {
-		seed, deepest := -1, float32(w.spec.cores[0]*w.spec.cores[0])
-		for i, in := range open {
-			if in && depth[i] > deepest {
-				seed, deepest = i, depth[i]
-			}
-		}
+		seed := w.deepest(open, depth)
 		if seed < 0 {
 			break
 		}
@@ -70,6 +65,18 @@ func (w *window) search(ctx context.Context) ([]*candidate, error) {
 	return found, nil
 }
 
+// deepest is the open cell farthest inside, -1 when none is deeper than the smallest
+// radius.
+func (w *window) deepest(open []bool, depth []float32) int {
+	seed, most := -1, float32(w.spec.cores[0]*w.spec.cores[0])
+	for i, in := range open {
+		if in && depth[i] > most {
+			seed, most = i, depth[i]
+		}
+	}
+	return seed
+}
+
 // bestAt grows regions from a place with every tolerance and radius and returns
 // the one most like the organ, or the smallest when none is like it, nil when
 // there is no region at all.
@@ -83,24 +90,39 @@ func (w *window) bestAt(ctx context.Context, seed int) (*candidate, error) {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		band := w.band(middle, tolerance)
-		inner := w.Distances(band, true)
-		for _, core := range w.spec.cores {
-			if !band[seed] || float64(inner[seed]) <= core*core {
-				break // nor does a larger radius fit
-			}
-			c := w.cutOff(band, inner, seed, core)
-			c.middle, c.tolerance = middle, tolerance
-			if !w.tooLarge(c) {
-				w.judge(c)
-			}
-			if best == nil || c.confidence > best.confidence ||
-				best.confidence == 0 && c.confidence == 0 && len(c.cells) < len(best.cells) {
+		for _, c := range w.regionsOf(seed, middle, tolerance) {
+			if c.better(best) {
 				best = c
 			}
 		}
 	}
 	return best, nil
+}
+
+// regionsOf grows a region from a place with every radius that fits.
+func (w *window) regionsOf(seed int, middle, tolerance float64) []*candidate {
+	var out []*candidate
+	band := w.band(middle, tolerance)
+	inner := w.Distances(band, true)
+	for _, core := range w.spec.cores {
+		if !band[seed] || float64(inner[seed]) <= core*core {
+			break // nor does a larger radius fit
+		}
+		c := w.cutOff(band, inner, seed, core)
+		c.middle, c.tolerance = middle, tolerance
+		if !w.tooLarge(c) {
+			w.judge(c)
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+// better reports whether a candidate is more like the organ than the best one so
+// far, or smaller when neither is like it.
+func (c *candidate) better(best *candidate) bool {
+	return best == nil || c.confidence > best.confidence ||
+		best.confidence == 0 && c.confidence == 0 && len(c.cells) < len(best.cells)
 }
 
 func (w *window) tooLarge(c *candidate) bool {

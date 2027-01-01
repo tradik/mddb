@@ -50,22 +50,9 @@ func startOut(ray int) float64 {
 // deep in the abdomen, so the first course is that of the skin, moved inwards by
 // the usual thickness of the fat.
 func fitted(radii, skin *circle) circle {
-	var weight circle
-	var fat []float64
-	for ray, r := range radii {
-		if r > 0 {
-			fat = append(fat, skin[ray]-r)
-		}
-	}
-	if len(fat) == 0 {
+	weight, seen := firstWeights(radii, skin)
+	if !seen {
 		return *skin
-	}
-	slices.Sort(fat)
-	usual := fat[len(fat)/2]
-	for ray, r := range radii {
-		if off := r - skin[ray] + usual; r > 0 && off > -hollow(ray) && off < startOut(ray) {
-			weight[ray] = 1
-		}
 	}
 	var table [rays][unknowns]float64
 	for ray := range rays {
@@ -78,24 +65,54 @@ func fitted(radii, skin *circle) circle {
 			n = roundUnknowns
 		}
 		course := solve(&table, radii, &weight, n)
-		var away []float64
-		for ray, r := range radii {
+		for ray := range out {
 			out[ray] = valueOf(&course, table[ray])
-			if r > 0 {
-				away = append(away, math.Abs(r-out[ray]))
-			}
 		}
-		slices.Sort(away)
-		scale := max(leastScale, min(mostScale, 1.5*away[len(away)/2]))
-		for ray, r := range radii {
-			u := (r - out[ray]) / (4 * scale)
-			weight[ray] = 0
-			if r > 0 && math.Abs(u) < 1 {
-				weight[ray] = (1 - u*u) * (1 - u*u)
-			}
-		}
+		weight = weightsAround(radii, &out)
 	}
 	return out
+}
+
+// firstWeights takes the radii close to the skin moved inwards by the usual
+// thickness of the fat. It is false when no radius was seen.
+func firstWeights(radii, skin *circle) (weight circle, seen bool) {
+	var fat []float64
+	for ray, r := range radii {
+		if r > 0 {
+			fat = append(fat, skin[ray]-r)
+		}
+	}
+	if len(fat) == 0 {
+		return weight, false
+	}
+	slices.Sort(fat)
+	usual := fat[len(fat)/2]
+	for ray, r := range radii {
+		if off := r - skin[ray] + usual; r > 0 && off > -hollow(ray) && off < startOut(ray) {
+			weight[ray] = 1
+		}
+	}
+	return weight, true
+}
+
+// weightsAround are less the farther a radius is from the course, for a scale
+// taken from the usual distance.
+func weightsAround(radii, course *circle) (weight circle) {
+	var away []float64
+	for ray, r := range radii {
+		if r > 0 {
+			away = append(away, math.Abs(r-course[ray]))
+		}
+	}
+	slices.Sort(away)
+	scale := max(leastScale, min(mostScale, 1.5*away[len(away)/2]))
+	for ray, r := range radii {
+		u := (r - course[ray]) / (4 * scale)
+		if r > 0 && math.Abs(u) < 1 {
+			weight[ray] = (1 - u*u) * (1 - u*u)
+		}
+	}
+	return weight
 }
 
 func terms(ray int) (t [unknowns]float64) {
@@ -113,20 +130,16 @@ func valueOf(waves *[unknowns]float64, terms [unknowns]float64) (v float64) {
 	return v
 }
 
+// equations are those of a least squares fit, with the right side in the last
+// column.
+type equations [unknowns][unknowns + 1]float64
+
 // solve is the weighted least squares fit of the first n terms, by elimination.
 func solve(table *[rays][unknowns]float64, radii, weight *circle, n int) (out [unknowns]float64) {
-	var m [unknowns][unknowns + 1]float64
+	var m equations
 	for ray := range rays {
-		if weight[ray] == 0 {
-			continue
-		}
-		t, w, r := table[ray], weight[ray], radii[ray]
-		for i := range n {
-			part := w * t[i]
-			for j := i; j < n; j++ {
-				m[i][j] += part * t[j]
-			}
-			m[i][unknowns] += part * r
+		if weight[ray] != 0 {
+			m.add(&table[ray], weight[ray], radii[ray], n)
 		}
 	}
 	for i := range n { // the matrix is symmetric
@@ -134,6 +147,31 @@ func solve(table *[rays][unknowns]float64, radii, weight *circle, n int) (out [u
 			m[i][j] = m[j][i]
 		}
 	}
+	m.eliminate(n)
+	for i := n - 1; i >= 0; i-- {
+		v := m[i][unknowns]
+		for k := i + 1; k < n; k++ {
+			v -= m[i][k] * out[k]
+		}
+		out[i] = v / m[i][i]
+	}
+	return out
+}
+
+// add takes a ray with the terms t, the weight w and the radius r into the upper
+// half of the matrix.
+func (m *equations) add(t *[unknowns]float64, w, r float64, n int) {
+	for i := range n {
+		part := w * t[i]
+		for j := i; j < n; j++ {
+			m[i][j] += part * t[j]
+		}
+		m[i][unknowns] += part * r
+	}
+}
+
+// eliminate brings the equations into the form of a triangle.
+func (m *equations) eliminate(n int) {
 	for i := range n {
 		m[i][i] += 1e-3 // keeps a wave that few rays show close to nothing
 		for j := i + 1; j < n; j++ {
@@ -143,12 +181,4 @@ func solve(table *[rays][unknowns]float64, radii, weight *circle, n int) (out [u
 			}
 		}
 	}
-	for i := n - 1; i >= 0; i-- {
-		v := m[i][unknowns]
-		for k := i + 1; k < n; k++ {
-			v -= m[i][k] * out[k]
-		}
-		out[i] = v / m[i][i]
-	}
-	return out
 }

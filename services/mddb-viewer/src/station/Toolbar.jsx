@@ -12,7 +12,13 @@ const PRESET_ICONS = { 'Soft tissue': Person, Lung: Wind, Bone, Brain, 'As store
 const NO_OTHER = 'There is no second series with images to compare with.';
 
 function Group({ label, children }) {
-  return <div role="group" aria-label={label} className="flex items-center gap-0.5 border-r border-line pr-2 last:border-0">{children}</div>;
+  return <fieldset aria-label={label} className="flex items-center gap-0.5 border-r border-line pr-2 last:border-0">{children}</fieldset>;
+}
+
+/** The values of a preset, where it has some, and its key. */
+function presetTitle({ width, center }, key) {
+  const values = width ? `Centre ${center}, width ${width}. ` : '';
+  return `${values}Key ${key}`;
 }
 
 /** The planes to choose from while not all of them are on screen. */
@@ -46,7 +52,7 @@ export default function Toolbar({ station, presets, onHelp, onResults, onCard })
         {presets.map((preset, i) => {
           const Icon = PRESET_ICONS[preset.name] ?? Contrast;
           return (
-            <button key={preset.name} type="button" aria-pressed={isActive(preset)} aria-keyshortcuts={String(i + 1)} title={`${preset.width ? `Centre ${preset.center}, width ${preset.width}. ` : ''}Key ${i + 1}`}
+            <button key={preset.name} type="button" aria-pressed={isActive(preset)} aria-keyshortcuts={String(i + 1)} title={presetTitle(preset, i + 1)}
               onClick={() => viewer.setWindow(windowOf(preset))}
               className="flex min-h-8 items-center gap-1.5 rounded-sm px-2 text-sm text-ink-soft hover:bg-lifted hover:text-ink focus-visible:outline-2 focus-visible:outline-mark aria-pressed:bg-mark aria-pressed:text-black">
               <Icon {...icon} />{preset.name}

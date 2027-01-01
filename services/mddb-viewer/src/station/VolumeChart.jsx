@@ -17,8 +17,9 @@ export default function VolumeChart({ points, color }) {
   }));
   const last = places.at(-1).x;
   const labelled = places.reduce((all, { x }) => (x === last || (x - (all.at(-1) ?? -LABEL) >= LABEL && last - x >= LABEL) ? [...all, x] : all), []);
+  const volumes = known.map(({ date, ml }) => `${date} ${Math.round(ml)} ml`).join(', ');
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} className="w-full" role="img" aria-label={`Volume by date: ${known.map(({ date, ml }) => `${date} ${Math.round(ml)} ml`).join(', ')}`}>
+    <svg viewBox={`0 0 ${width} ${height}`} className="w-full" role="img" aria-label={`Volume by date: ${volumes}`}>
       <path d={`M${side - 20} ${height - bottom}H${width - side + 20}`} className="stroke-line" />
       <polyline points={places.map(({ x, y }) => `${x},${y}`).join(' ')} fill="none" stroke={color} strokeWidth="2" />
       {places.map(({ date, ml, x, y, reach }) => (

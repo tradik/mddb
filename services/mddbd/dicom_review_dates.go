@@ -102,12 +102,9 @@ func (s *Server) masksOfDates(collection string, own *dicomMaskInfo) ([]*dicomMa
 	return masks[start:min(len(masks), start+dicomReviewMaxDates)], nil
 }
 
-// change compares a date with the one before it.
-func (q *dicomReviewRequest) change(before, after *dicomReviewDate) dicomReviewChange {
-	c := dicomReviewChange{
-		FromDate: before.mask.StudyDate, ToDate: after.mask.StudyDate, FromMaskKey: before.mask.Key, ToMaskKey: after.mask.Key,
-		MeanDifferenceHu: roundTo(after.mask.MeanHu-before.mask.MeanHu, 1), Within: []string{}, Flagged: []string{}, Limits: []string{},
-	}
+// scanLimits says why the scans of two dates compare badly.
+func scanLimits(before, after *dicomReviewDate) []string {
+	out := []string{}
 	bothFound := before.mask.Organ != "" && after.mask.Organ != ""
 	for _, check := range imgcompare.Comparable(before.series, after.series) {
 		// An organ the server found is the same one whatever else was scanned.
@@ -115,10 +112,19 @@ func (q *dicomReviewRequest) change(before, after *dicomReviewDate) dicomReviewC
 			continue
 		}
 		if check.Outcome == imgcompare.OutcomeSuppresses || check.Outcome == imgcompare.OutcomeBlocks {
-			c.Limits = append(c.Limits, check.Statement)
+			out = append(out, check.Statement)
 		}
 	}
-	comparable := len(c.Limits) == 0
+	return out
+}
+
+// change compares a date with the one before it.
+func (q *dicomReviewRequest) change(before, after *dicomReviewDate) dicomReviewChange {
+	c := dicomReviewChange{
+		FromDate: before.mask.StudyDate, ToDate: after.mask.StudyDate, FromMaskKey: before.mask.Key, ToMaskKey: after.mask.Key,
+		MeanDifferenceHu: roundTo(after.mask.MeanHu-before.mask.MeanHu, 1), Within: []string{}, Flagged: []string{}, Limits: scanLimits(before, after),
+	}
+	alike := len(c.Limits) == 0
 	if a, b := before.mask.VolumeMm3, after.mask.VolumeMm3; a != nil && b != nil && *a > 0 {
 		c.VolumeDifferenceMl, c.VolumePercent = new(roundTo((*b-*a)/1000, 2)), new(roundTo(100*(*b / *a - 1), 1))
 	}
@@ -126,11 +132,11 @@ func (q *dicomReviewRequest) change(before, after *dicomReviewDate) dicomReviewC
 	if c.VolumePercent != nil {
 		if before.mask.Incomplete || after.mask.Incomplete {
 			c.Limits = append(c.Limits, dicomLimitCutOff)
-		} else if comparable && math.Abs(*c.VolumePercent) >= *q.MinVolumeChangePercent && c.Beyond["volumePercent"] {
+		} else if alike && math.Abs(*c.VolumePercent) >= *q.MinVolumeChangePercent && c.Beyond["volumePercent"] {
 			c.Flagged = append(c.Flagged, "volume")
 		}
 	}
-	if comparable && math.Abs(c.MeanDifferenceHu) >= *q.MinMeanChangeHu && c.Beyond["meanDifferenceHu"] {
+	if alike && math.Abs(c.MeanDifferenceHu) >= *q.MinMeanChangeHu && c.Beyond["meanDifferenceHu"] {
 		c.Flagged = append(c.Flagged, "meanHu")
 	}
 	return c

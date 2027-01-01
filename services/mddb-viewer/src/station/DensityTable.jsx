@@ -22,7 +22,7 @@ export default function DensityTable({ station: { collection, main: { series }, 
     <section aria-labelledby="density-title">
       <h3 id="density-title" className="font-semibold">Density, {series.studyDate}</h3>
       <ErrorNote error={error} />
-      {!data && !error && <p role="status" className="text-ink-soft">Measuring the organs…</p>}
+      {!data && !error && <output className="block text-ink-soft">Measuring the organs…</output>}
       {data && (
         <table className="mt-1 w-full text-xs">
           <thead className="text-ink-soft"><tr><th scope="col" className="text-left font-normal">In HU</th>{HEADS.map((head) => <th key={head} scope="col" className="text-right font-normal">{head}</th>)}</tr></thead>

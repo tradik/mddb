@@ -30,11 +30,11 @@ function Swatch({ slot }) {
 /** Turning and zooming without dragging. */
 export function ViewButtons({ view }) {
   return (
-    <div role="group" aria-label="3D view" className="flex flex-wrap gap-1">
+    <fieldset aria-label="3D view" className="flex min-w-0 flex-wrap gap-1">
       {VIEW_ACTIONS.map(([label, act]) => (
         <button key={label} type="button" className={PLAIN_BUTTON} onClick={() => act(view)}>{label}</button>
       ))}
-    </div>
+    </fieldset>
   );
 }
 
@@ -43,7 +43,7 @@ export function DatePicker({ models, slots, overlay, onSelect, onToggle }) {
   if (!overlay) {
     return (
       <label className="flex min-w-0 items-center gap-2 text-xs text-fg-subtle">
-        Date
+        Date{' '}
         <select
           value={slots.find(Boolean)}
           onChange={(e) => onSelect(e.target.value)}
@@ -57,7 +57,7 @@ export function DatePicker({ models, slots, overlay, onSelect, onToggle }) {
   const full = !slots.includes(null);
   return (
     <div className="space-y-1">
-      <div role="group" aria-label="Dates shown" className="flex flex-wrap gap-1">
+      <fieldset aria-label="Dates shown" className="flex min-w-0 flex-wrap gap-1">
         {models.map(({ id, label }) => {
           const slot = slots.indexOf(id);
           const shown = slot >= 0;
@@ -75,7 +75,7 @@ export function DatePicker({ models, slots, overlay, onSelect, onToggle }) {
             </button>
           );
         })}
-      </div>
+      </fieldset>
       {models.length > slots.length && (
         <p className="text-xs text-fg-subtle">Up to {slots.length} dates at once.</p>
       )}

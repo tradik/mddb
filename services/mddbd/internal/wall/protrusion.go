@@ -62,11 +62,24 @@ func (p *protrusion) follow(fat []bool, open []int32) {
 	if len(open) == 0 {
 		return
 	}
+	found := p.flood(fat, open)
+	if len(found) == 0 {
+		return
+	}
+	p.bounded = p.hasBorder(found)
+	p.leaked = !p.bounded
+	if p.bounded {
+		p.growBack(fat, found)
+	}
+}
+
+// flood are the cells reached from the open places through the fat, without
+// passing gaps narrower than twice leakMm.
+func (p *protrusion) flood(fat []bool, open []int32) (found []int32) {
 	inner := make([]bool, len(fat))
 	for i, d := range p.grid.Distances(fat, true) {
 		inner[i] = fat[i] && d > leakMm*leakMm
 	}
-	var found []int32
 	for _, at := range open {
 		x, z := int(at)%across, int(at)/across
 		edge := int(p.edge[at])
@@ -76,34 +89,42 @@ func (p *protrusion) follow(fat []bool, open []int32) {
 			}
 		}
 	}
-	if len(found) == 0 {
-		return
-	}
+	return found
+}
+
+// hasBorder reports whether a flood stays within the window and is not as flat
+// as a layer.
+func (p *protrusion) hasBorder(found []int32) bool {
 	low, high, deep := across, 0, 0.0
 	for _, i := range found {
 		if p.atSide(int(i)) {
-			p.leaked = true
-			return
+			return false
 		}
 		x, depth, z := p.locate(int(i))
 		low, high, deep = min(low, x), max(high, x), max(deep, depth-p.edge[p.at(x, z)])
 	}
-	if deep < flatShare*float64(high-low)*p.grid.Size[0] {
-		p.leaked = true
-		return
-	}
-	p.bounded = true
-	// Grow back to the border. What lies close on its other side is not connected.
+	flat := deep < flatShare*float64(high-low)*p.grid.Size[0]
+	return !flat
+}
+
+// growBack grows a flood back to the border and adds it to the region. What lies
+// close on its other side is not connected.
+func (p *protrusion) growBack(fat []bool, found []int32) {
 	near := p.grid.Near(p.grid.SetOf(found), leakMm+0.5)
 	for i := range near {
 		near[i] = near[i] && fat[i]
 	}
 	for _, start := range found {
 		if near[start] {
-			for _, i := range p.grid.Component(near, int(start)) {
-				p.region[i] = true
-			}
+			p.take(near, int(start))
 		}
+	}
+}
+
+// take moves the connected cells of a set around a start into the region.
+func (p *protrusion) take(set []bool, start int) {
+	for _, i := range p.grid.Component(set, start) {
+		p.region[i] = true
 	}
 }
 
@@ -116,21 +137,18 @@ func (p *protrusion) gather(solid []bool, places []int32) {
 		edge := int(p.edge[at])
 		for depth := edge + 1; depth <= edge+2*strandBesideMm; depth++ {
 			if i := p.index(x, depth, z); i >= 0 && opened[i] {
-				for _, c := range p.grid.Component(opened, i) {
-					p.region[c] = true
-				}
+				p.take(opened, i)
 			}
 		}
 	}
+	if !p.bounded {
+		return
+	}
 	// What lies in the fat of a protrusion belongs to it, too.
-	if p.bounded {
-		near := p.grid.Near(p.region, leakMm)
-		for i := range opened {
-			if opened[i] && near[i] {
-				for _, c := range p.grid.Component(opened, i) {
-					p.region[c] = true
-				}
-			}
+	near := p.grid.Near(p.region, leakMm)
+	for i := range opened {
+		if opened[i] && near[i] {
+			p.take(opened, i)
 		}
 	}
 }

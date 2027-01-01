@@ -99,7 +99,6 @@ func (t *tree) vessel(ci int, parts []int, narrow, wide []compared) Vessel {
 	}
 	v.CalciumMm3 = sum.value()
 	var near, all []*station
-	least, most := -1, -1
 	for i := first; i <= last; i++ {
 		s := &c.stations[i]
 		d := s.dist - c.stations[first].dist
@@ -113,14 +112,9 @@ func (t *tree) vessel(ci int, parts []int, narrow, wide []compared) Vessel {
 		if d >= 3 && d <= 12 {
 			near = append(near, s)
 		}
-		if narrow[i].valid && s.equivalent >= t.work.smallest && (least < 0 || narrow[i].share < narrow[least].share) {
-			least = i
-		}
-		if wide[i].valid && (most < 0 || wide[i].share > wide[most].share) {
-			most = i
-		}
 	}
 	v.OriginMm, v.TypicalMm = t.usual(near), t.usual(all)
+	least, most := c.extremes(run{first: first, last: last}, narrow, wide, t.work.smallest)
 	if least >= 0 {
 		v.Narrowest = t.narrowing(ci, narrow, run{least, least, least})
 	}
@@ -128,6 +122,25 @@ func (t *tree) vessel(ci int, parts []int, narrow, wide []compared) Vessel {
 		v.Widest = t.widening(ci, wide, run{most, most, most})
 	}
 	return v
+}
+
+// extremes are the stations of a part that are narrowest and widest for their
+// reference, -1 for none. Those thinner than smallest are not the narrowest.
+func (c *course) extremes(part run, narrow, wide []compared, smallest float64) (least, most int) {
+	least, most = -1, -1
+	for i := part.first; i <= part.last; i++ {
+		s := &c.stations[i]
+		if !s.counts() {
+			continue
+		}
+		if narrow[i].valid && s.equivalent >= smallest && (least < 0 || narrow[i].share < narrow[least].share) {
+			least = i
+		}
+		if wide[i].valid && (most < 0 || wide[i].share > wide[most].share) {
+			most = i
+		}
+	}
+	return least, most
 }
 
 // usual is the middle one of the diameters of stations, nil without any.

@@ -86,7 +86,7 @@ func (s *Subject) covariate(name string) (interval, []string) {
 	}
 	var missing []string
 	need := func(v *float64, fact string) float64 {
-		if v == nil || !(*v > 0) {
+		if v == nil || !isPositive(*v) {
 			missing = append(missing, fact)
 			return 0
 		}

@@ -63,13 +63,23 @@ func (t *tree) separate(ctx context.Context, others []bool) error {
 			t.set[cell], t.blocked[cell] = false, isDense
 		}
 	}
-	for _, cell := range order {
-		if belongs[cell] && !t.touching {
-			t.work.lattice.Neighbours(int(cell), func(j int) {
-				in, reached := belongs[int32(j)] // #nosec G115 -- far fewer cells than 2^31
-				t.touching = t.touching || reached && !in
-			})
-		}
-	}
+	t.findContact(order, belongs)
 	return nil
+}
+
+// findContact sets touching when a cell that belongs to the system lies beside one
+// that was reached and does not.
+func (t *tree) findContact(order []int32, belongs map[int32]bool) {
+	for _, cell := range order {
+		if t.touching {
+			return
+		}
+		if !belongs[cell] {
+			continue
+		}
+		t.work.lattice.Neighbours(int(cell), func(j int) {
+			in, reached := belongs[int32(j)] // #nosec G115 -- far fewer cells than 2^31
+			t.touching = t.touching || reached && !in
+		})
+	}
 }

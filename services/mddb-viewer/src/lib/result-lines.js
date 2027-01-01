@@ -47,7 +47,7 @@ const isRange = (word) => BETWEEN.test(word);
 
 /** One line as a row, or null where no value can be told from the name. */
 export function rowOfLine(line) {
-  const bracket = /[[(]([^[\]()]*\d[^[\]()]*)[\])]/.exec(line);
+  const bracket = /[[(]([^[\]()\d]*\d[^[\]()]*)[\])]/.exec(line);
   const text = (bracket ? line.replace(bracket[0], ' ') : line).replaceAll(/(\d)\s*[–—-]\s+(\d)/g, '$1–$2').replaceAll(/([<>≤≥]=?)\s+/g, '$1').trim();
   const { flag, rest } = takeFlag(text.split(/\s+/));
   const limitAt = rest.findIndex((word, i) => i > 0 && LIMIT.test(word));

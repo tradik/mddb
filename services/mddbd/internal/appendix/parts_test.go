@@ -261,3 +261,30 @@ func TestCompare(t *testing.T) {
 		t.Error("dates")
 	}
 }
+
+// Fronts that lie too far apart, on average or at one place, are those of no tube.
+func TestJumpsBetweenFronts(t *testing.T) {
+	along := func(step, last float64) *candidate {
+		c := &candidate{line: []Vec{{}}}
+		for z := step; len(c.line) < 9; z += step {
+			c.line = append(c.line, Vec{0, 0, z})
+		}
+		c.line = append(c.line, trunk.Along(c.line[8], Vec{0, 0, 1}, last))
+		c.fronts, c.length = make([]*front, len(c.line)), length(c.line)
+		return c
+	}
+	for _, k := range []struct {
+		name       string
+		step, last float64
+		jumps      bool
+	}{
+		{"even fronts", layerMm, layerMm, false},
+		{"all fronts far apart", 2 * layerMm, 2 * layerMm, true},
+		{"one front far away", layerMm, 2 * longestStep * layerMm, true},
+		{"one front just too far away", layerMm, 1.1 * longestStep * layerMm, true},
+	} {
+		if got := along(k.step, k.last).jumps(); got != k.jumps {
+			t.Errorf("%s: %v", k.name, got)
+		}
+	}
+}

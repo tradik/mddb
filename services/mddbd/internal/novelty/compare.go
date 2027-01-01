@@ -135,29 +135,36 @@ func nearest(q *Set, i int, references []Reference, self bool, count int) []Matc
 		if !q.SameSpace(ref.Set) {
 			continue
 		}
+		skip := func(p int) bool {
+			if self && q.overlap(&q.Patches[i], &ref.Set.Patches[p]) { // q may be a sample of the reference
+				return true
+			}
+			return ref.ToQuery != nil && register.Distance(centre, ref.ToQuery.Apply(ref.Set.Centre(p))) > placeSteps*q.StepMm()
+		}
 		mirrored := ref.Mirrored && q.Space == nil // of a model's numbers nobody knows which is the side
 		for p := range ref.Set.Patches {
-			if self && q.overlap(&q.Patches[i], &ref.Set.Patches[p]) { // q may be a sample of the reference
-				continue
+			if !skip(p) {
+				out = keepNearest(out, Match{r, p, Distance(q.Patches[i].Vector, ref.Set.Patches[p].Vector, mirrored)}, count)
 			}
-			if ref.ToQuery != nil && register.Distance(centre, ref.ToQuery.Apply(ref.Set.Centre(p))) > placeSteps*q.StepMm() {
-				continue
-			}
-			d := Distance(q.Patches[i].Vector, ref.Set.Patches[p].Vector, mirrored)
-			if len(out) == count && d >= out[count-1].Distance {
-				continue
-			}
-			at, _ := slices.BinarySearchFunc(out, d, func(m Match, d float64) int {
-				if m.Distance <= d {
-					return -1
-				}
-				return 1
-			})
-			out = slices.Insert(out, at, Match{r, p, d})
-			out = out[:min(len(out), count)]
 		}
 	}
 	return out
+}
+
+// keepNearest puts a cube in its place among the count most similar ones, after those
+// of the same distance.
+func keepNearest(list []Match, m Match, count int) []Match {
+	if len(list) == count && m.Distance >= list[count-1].Distance {
+		return list
+	}
+	at, _ := slices.BinarySearchFunc(list, m.Distance, func(m Match, d float64) int {
+		if m.Distance <= d {
+			return -1
+		}
+		return 1
+	})
+	list = slices.Insert(list, at, m)
+	return list[:min(len(list), count)]
 }
 
 // leastSpread keeps very even structures from having unusual parts: a tenth of

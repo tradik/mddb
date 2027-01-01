@@ -45,7 +45,7 @@ export default function StudyTable({ timeline, loader, onOpen }) {
   const { dicomEvents, dicomFacts, dicomCard, dicomReview, dicomHypotheses, dicomAttachments } = useFeatures();
   const [isCardOpen, setCardOpen] = useState(false);
   const facts = useFacts({ collection, subjectId, isOn: dicomFacts && isCardOpen });
-  if (studies.length === 0) return <p role="status" className="py-10 text-center text-ink-soft">No studies are stored for this patient ID in this collection.</p>;
+  if (studies.length === 0) return <output className="block py-10 text-center text-ink-soft">No studies are stored for this patient ID in this collection.</output>;
   const dates = datesOf(studies, studies.flatMap(({ series }) => series), WHOLE);
   return (
     <section aria-labelledby="studies-title">

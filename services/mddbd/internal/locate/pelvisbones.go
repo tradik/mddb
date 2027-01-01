@@ -150,17 +150,27 @@ func (p *pelvicBones) marker(at, middle [3]float64) uint8 {
 		return ownerSacrum
 	}
 	for side := range p.hips {
-		head := &p.hips[side]
-		d := distance(at, head.at)
-		if d <= head.radius {
-			return ownerHead + uint8(side) // #nosec G115 -- 0 or 1
+		if owner := p.markerByHead(at, side); owner > 0 {
+			return owner
 		}
-		if out := p.outward(at, side); out/d > trochanterSide && at[2] < head.at[2] && d < head.radius+trochanterMm {
-			return ownerHead + uint8(side) // #nosec G115 -- 0 or 1
-		}
-		if d >= head.radius+socketGapMm && d <= head.radius+socketMm && p.outward(at, side)/d < neckSide && (head.at[2]-at[2])/d < neckDown {
-			return ownerHip + uint8(side) // #nosec G115 -- 0 or 1
-		}
+	}
+	return 0
+}
+
+// markerByHead is the marker of a place by where it lies to the head of a side, 0
+// for none.
+func (p *pelvicBones) markerByHead(at [3]float64, side int) uint8 {
+	head := &p.hips[side]
+	d := distance(at, head.at)
+	if d <= head.radius {
+		return ownerHead + uint8(side) // #nosec G115 -- 0 or 1
+	}
+	out := p.outward(at, side)
+	if out/d > trochanterSide && at[2] < head.at[2] && d < head.radius+trochanterMm {
+		return ownerHead + uint8(side) // #nosec G115 -- 0 or 1
+	}
+	if d >= head.radius+socketGapMm && d <= head.radius+socketMm && out/d < neckSide && (head.at[2]-at[2])/d < neckDown {
+		return ownerHip + uint8(side) // #nosec G115 -- 0 or 1
 	}
 	return 0
 }

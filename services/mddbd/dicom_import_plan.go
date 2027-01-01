@@ -216,7 +216,7 @@ func checkDicomSeriesSize(header *volume.Manifest, slices int, maxBytes int64) e
 	if slices > volume.MaxSlices {
 		return errDicomTooManySlices
 	}
-	if perSlice := 2 * int64(header.Rows) * int64(header.Cols); perSlice > maxBytes/int64(slices) {
+	if 2*int64(header.Rows)*int64(header.Cols) > maxBytes/int64(slices) {
 		return dicomErrorf(http.StatusRequestEntityTooLarge,
 			"the series is too large: more than %d bytes of pixels (%s)", maxBytes, dicomMaxSeriesBytesEnv)
 	}

@@ -56,6 +56,9 @@ async function probe({ points, ...where }, signal) {
 /** Whether other settings may help: the server refused the region, not the request. */
 const canRetry = ({ status, body }) => status === 400 || (status === 409 && Boolean(body?.report));
 
+/** An answer that states no volume is not too small. */
+const isTooSmall = ({ volumeMm3 }) => volumeMm3 < MIN_VOLUME_MM3;
+
 /**
  * Grows the region and resolves to the stored mask. `organ` is an entry of
  * ORGANS or `{ label, reachMm, lengthMm }`; `points` are voxels. A mask of the series
@@ -81,7 +84,7 @@ export async function growOrgan({ collection, series, volume, organ, points }, {
       }
     }
   };
-  await tryAll(ATTEMPTS, ({ volumeMm3 }) => !(volumeMm3 < MIN_VOLUME_MM3));
+  await tryAll(ATTEMPTS, (region) => !isTooSmall(region));
   if (mask && isOversized(mask)) await tryAll(NARROWER, (narrower) => !isOversized(narrower));
   if (mask) return mask;
   throw refusal;

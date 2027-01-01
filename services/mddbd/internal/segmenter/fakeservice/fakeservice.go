@@ -19,6 +19,9 @@ import (
 	"mddb/internal/segmenter"
 )
 
+// infoCall is the kind of call that asks what the service is.
+const infoCall = "GET info"
+
 // Received is a request to segment a volume.
 type Received struct {
 	// Line is its first line, Header the HTTP header.
@@ -92,7 +95,7 @@ func (s *Service) serve(w http.ResponseWriter, r *http.Request) {
 	kind := r.Method + " job"
 	switch {
 	case r.URL.Path == "/v1/info":
-		kind = "GET info"
+		kind = infoCall
 	case isResult:
 		kind = "GET result"
 	}
@@ -104,7 +107,7 @@ func (s *Service) serve(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case s.Token != "" && r.Header.Get("Authorization") != "Bearer "+s.Token:
 		status = http.StatusUnauthorized
-	case status == 0 && r.Method != http.MethodPost && kind != "GET info" && !known:
+	case status == 0 && r.Method != http.MethodPost && kind != infoCall && !known:
 		status = http.StatusNotFound
 	}
 	if status != 0 {
@@ -112,7 +115,7 @@ func (s *Service) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch kind {
-	case "GET info":
+	case infoCall:
 		s.info(w)
 	case "POST job":
 		s.take(w, r)

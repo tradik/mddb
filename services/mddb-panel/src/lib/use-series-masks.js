@@ -24,8 +24,8 @@ export function useSeriesMasks(studies) {
     }));
     return {
       add(seriesKey, added) {
-        const keys = added.map(({ key }) => key);
-        change(seriesKey, (all) => [...all.filter(({ key }) => !keys.includes(key)), ...added]);
+        const keys = new Set(added.map(({ key }) => key));
+        change(seriesKey, (all) => [...all.filter(({ key }) => !keys.has(key)), ...added]);
       },
       remove(seriesKey, key) {
         change(seriesKey, (all) => all.filter((item) => item.key !== key));

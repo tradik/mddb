@@ -16,9 +16,9 @@ export default function ViewportGrid({ station, subjectId }) {
         if (side.error) return <div key={key} className="grid place-items-center p-4"><ErrorNote error={side.error} /></div>;
         if (!side.volume) {
           return (
-            <p key={key} role="status" className="flex items-center justify-center gap-2 text-sm text-ink-soft">
+            <output key={key} className="flex items-center justify-center gap-2 text-sm text-ink-soft">
               <LoaderCircle className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> Reading the series…
-            </p>
+            </output>
           );
         }
         return <ImagePane key={key} station={station} pane={pane} side={side} subjectId={subjectId} />;

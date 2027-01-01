@@ -91,37 +91,47 @@ func (t *tree) courseOf(p *path) course {
 	}
 	for pass := range passes {
 		line = resampled(smoothed(line, lineSigma), stationMm)
-		c.stations = make([]station, len(line))
-		for i := range line {
-			radius := grid(line[i])
-			if pass > 0 { // what was measured before is closer
-				radius = max(0.8*radius, min(1.8*radius, radius+0.5))
-			}
-			c.stations[i] = station{section: t.work.measure(line[i], direction(line, i), radius, &t.scale, t.set, t.blocked)}
-		}
-		if pass == passes-1 {
-			break
-		}
-		for i := range line {
-			s := &c.stations[i].section
-			if s.clear < tubeClear {
-				continue
-			}
-			if move := trunk.Minus(s.middle, s.at); trunk.Length(move) < s.grid+1 {
-				line[i] = s.middle
-			}
+		c.stations = t.stationsOn(line, grid, pass > 0)
+		if pass < passes-1 {
+			c.centre(line)
 		}
 	}
-	for i := range c.stations {
-		if i > 0 {
-			c.stations[i].dist = c.stations[i-1].dist + distance(c.stations[i].at, c.stations[i-1].at)
-		}
+	for i := 1; i < len(c.stations); i++ {
+		c.stations[i].dist = c.stations[i-1].dist + distance(c.stations[i].at, c.stations[i-1].at)
 	}
 	c.trim(t.work.lattice.Size[0])
 	if t.system == Arterial && !c.dead {
 		c.leave(&t.scale, foreignWide*t.work.smallest)
 	}
 	return c
+}
+
+// stationsOn measures a cross-section at every place of a line. grid gives the
+// radius to expect there.
+func (t *tree) stationsOn(line []Vec, grid func(Vec) float64, measuredBefore bool) []station {
+	out := make([]station, len(line))
+	for i := range line {
+		radius := grid(line[i])
+		if measuredBefore { // what was measured before is closer
+			radius = max(0.8*radius, min(1.8*radius, radius+0.5))
+		}
+		out[i] = station{section: t.work.measure(line[i], direction(line, i), radius, &t.scale, t.set, t.blocked)}
+	}
+	return out
+}
+
+// centre moves the places of a line to the middles of their cross-sections, where
+// these show well and lie close.
+func (c *course) centre(line []Vec) {
+	for i := range line {
+		s := &c.stations[i].section
+		if s.clear < tubeClear {
+			continue
+		}
+		if move := trunk.Minus(s.middle, s.at); trunk.Length(move) < s.grid+1 {
+			line[i] = s.middle
+		}
+	}
 }
 
 // trim cuts a course off where its cross-sections are no longer those of a tube:

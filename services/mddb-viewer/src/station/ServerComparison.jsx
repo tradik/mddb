@@ -55,7 +55,7 @@ export default function ServerComparison({ collection, history: { label, points 
     void run((signal) => mddbClient.compareDicom({ collection, series: keys.split('\n'), label, minChangePercent: threshold }, { signal }));
   }, [run, collection, keys, label, threshold]);
   return (
-    <div className="space-y-3 border-l-2 border-line pl-3 text-xs" role="status">
+    <div className="space-y-3 border-l-2 border-line pl-3 text-xs" aria-live="polite" aria-atomic="true">
       {busy && !data && <p className="text-ink-soft">Comparing the dates…</p>}
       <ErrorNote error={error} />
       {data && (

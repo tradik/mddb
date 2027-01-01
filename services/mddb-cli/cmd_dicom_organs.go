@@ -68,36 +68,40 @@ health.
 
 func printDicomOrgans(a map[string]any) {
 	for _, item := range asList(a["organs"]) {
-		o := asMap(item)
-		line := []string{asString(o["organ"]), asString(o["status"])}
-		if key := asString(o["maskKey"]); key != "" {
-			volume := "volume unknown"
-			if ml, ok := o["volumeMl"].(float64); ok {
-				volume = dicomVolume(1000 * ml)
-			}
-			line = append(line, volume, key)
-		}
-		if confidence, ok := o["confidence"].(float64); ok {
-			line = append(line, "confidence "+dicomNumber(confidence))
-		}
-		if o["incomplete"] == true {
-			line = append(line, "the scan ends inside it")
-		}
-		if o["kept"] == true {
-			line = append(line, "stored before")
-		}
-		if why := asString(o["message"]); why != "" {
-			line = append(line, why)
-		}
-		for i := range line {
-			line[i] = printable(line[i])
-		}
-		fmt.Println(strings.Join(line, "\t"))
+		fmt.Println(dicomOrganLine(asMap(item)))
 	}
 	for _, item := range asList(a["notLocated"]) {
 		s := asMap(item)
 		fmt.Printf("not looked for: %s\t%s\n", printable(asString(s["structure"])), printable(asString(s["reason"])))
 	}
+}
+
+// dicomOrganLine describes what was found of an organ, in columns.
+func dicomOrganLine(o map[string]any) string {
+	line := []string{asString(o["organ"]), asString(o["status"])}
+	if key := asString(o["maskKey"]); key != "" {
+		volume := "volume unknown"
+		if ml, ok := o["volumeMl"].(float64); ok {
+			volume = dicomVolume(1000 * ml)
+		}
+		line = append(line, volume, key)
+	}
+	if confidence, ok := o["confidence"].(float64); ok {
+		line = append(line, "confidence "+dicomNumber(confidence))
+	}
+	if o["incomplete"] == true {
+		line = append(line, "the scan ends inside it")
+	}
+	if o["kept"] == true {
+		line = append(line, "stored before")
+	}
+	if why := asString(o["message"]); why != "" {
+		line = append(line, why)
+	}
+	for i := range line {
+		line[i] = printable(line[i])
+	}
+	return strings.Join(line, "\t")
 }
 
 // printDicomPancreas shows what a review measured in a mask of the pancreas, nothing

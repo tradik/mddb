@@ -24,8 +24,8 @@ export function useTimeMode({ studies, seriesList, overTime, review, canReview }
   const stone = review.areas.find(isPossibleStone);
   /** The jobs of the review that were not done yet. */
   const analyse = (jobs) => {
-    const done = review.results.map(({ mask }) => mask.key);
-    const open = jobs.filter(({ mask }) => !done.includes(mask.key));
+    const done = new Set(review.results.map(({ mask }) => mask.key));
+    const open = jobs.filter(({ mask }) => !done.has(mask.key));
     if (open.length > 0) void review.analyse(open);
   };
   const { isOpen, isSeeking } = overTime;

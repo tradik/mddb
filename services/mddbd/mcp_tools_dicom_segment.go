@@ -12,6 +12,9 @@ import (
 // The tool dicom_segment, the one imaging tool that writes. It takes the
 // arguments of POST /v1/dicom/segment and gives the same answer.
 
+// mcpAsInDicomReview describes an argument that dicom_review has too.
+const mcpAsInDicomReview = "As in dicom_review"
+
 func mcpDicomSegmentTool() MCPTool {
 	index := func(size int) map[string]interface{} {
 		return map[string]interface{}{"type": "integer", "minimum": 0, "maximum": size - 1}
@@ -39,9 +42,9 @@ func mcpDicomSegmentTool() MCPTool {
 					"centre": mcpObjectSchema(map[string]interface{}{
 						"slice": index(volume.MaxSlices), "row": index(volume.MaxDimension), "column": index(volume.MaxDimension),
 					}, "slice", "row", "column"),
-					"organ":          mcpProp("string", "As in dicom_review"),
-					"denseMinHu":     mcpProp("number", "As in dicom_review"),
-					"denseMinVoxels": mcpProp("integer", "As in dicom_review"),
+					"organ":          mcpProp("string", mcpAsInDicomReview),
+					"denseMinHu":     mcpProp("number", mcpAsInDicomReview),
+					"denseMinVoxels": mcpProp("integer", mcpAsInDicomReview),
 				}, "required": []string{"mask", "centre"}},
 			"label": map[string]interface{}{"type": "string", "minLength": 1,
 				"description": "What the structure is, in your words, up to 64 bytes. Use the same label on every date. Default with organ: its name; with focus: that of the organ with a number, the same number at every date"},

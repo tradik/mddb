@@ -44,10 +44,10 @@ func (s *scene) fatAround(away []float32, reference *Value) Fat {
 	for i, hu := range s.Hu {
 		set[i] = hu >= clearLow && hu <= clearHigh
 	}
-	collect := func(clear []bool) []float64 {
+	collect := func(free []bool) []float64 {
 		var out []float64
 		for i, d := range away {
-			if clear[i] && d >= fatFromMm*fatFromMm && d <= fatToMm*fatToMm && s.off[i] > 4*wallMm*wallMm {
+			if free[i] && d >= fatFromMm*fatFromMm && d <= fatToMm*fatToMm && s.off[i] > 4*wallMm*wallMm {
 				out = append(out, float64(s.Hu[i]))
 			}
 		}

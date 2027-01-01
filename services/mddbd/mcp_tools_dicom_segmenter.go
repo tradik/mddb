@@ -20,8 +20,12 @@ func (q *dicomSegmenterRunTool) request() *dicomSegmenterRunRequest {
 
 func (q *dicomSegmenterRunTool) collectionName() string { return q.Collection }
 func (*dicomSegmenterRunTool) action() string           { return (*dicomSegmenterRunRequest)(nil).action() }
-func (*dicomSegmenterRunTool) takesPlaceItself()        {}
 func (q *dicomSegmenterRunTool) validate() error        { return q.request().validate() }
+
+// takesPlaceItself: the job runs after the answer.
+func (*dicomSegmenterRunTool) takesPlaceItself() {
+	// A marker: having the method is what dicomSlot asks for.
+}
 
 func mcpDicomSegmenterTools() []MCPTool {
 	collection := mcpProp("string", "Collection that holds the imported studies")

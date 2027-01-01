@@ -38,18 +38,7 @@ func (a *analysis) stripOf(z int, x, front float64) strip {
 			continue
 		}
 		rows++
-		left, right := nx, -1
-		for i := range nx {
-			at, _ := a.Cell(i)
-			if !lung[row*nx+i] || math.Abs(at-x) > besideColumn {
-				continue
-			}
-			if at < x {
-				right = max(right, i)
-			} else {
-				left = min(left, i)
-			}
-		}
+		right, left := a.lungEdges(lung[row*nx:(row+1)*nx], x)
 		if left == nx || right < 0 {
 			continue
 		}
@@ -60,6 +49,24 @@ func (a *analysis) stripOf(z int, x, front float64) strip {
 	}
 	out.both = rows > 0 && float64(good) >= bothSides*float64(rows)
 	return out
+}
+
+// lungEdges are the cells of both lungs in a row that are closest to x, -1 and the
+// length of the row where a lung does not show beside the column.
+func (a *analysis) lungEdges(lung []bool, x float64) (right, left int) {
+	right, left = -1, len(lung)
+	for i, in := range lung {
+		at, _ := a.Cell(i)
+		if !in || math.Abs(at-x) > besideColumn {
+			continue
+		}
+		if at < x {
+			right = max(right, i)
+		} else {
+			left = min(left, i)
+		}
+	}
+	return right, left
 }
 
 // content is what of the abdomen may lie in a strip.

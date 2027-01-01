@@ -20,10 +20,10 @@ export default function ImagingDescriptions({ collection, series, slice, window,
   const [deleting, setDeleting] = useState(null);
   const removal = useAction();
 
-  const remove = async () => {
+  const remove = async (description) => {
     await removal.run(async () => {
-      await mddbClient.deleteDocument({ collection, key: deleting.key, lang: DICOM_LANG });
-      actions.remove(series.key, deleting.key);
+      await mddbClient.deleteDocument({ collection, key: description.key, lang: DICOM_LANG });
+      actions.remove(series.key, description.key);
       titleRef.current.focus(); // the button that opened the dialog goes with the description
     });
     setDeleting(null);
@@ -44,7 +44,7 @@ export default function ImagingDescriptions({ collection, series, slice, window,
         ))}
       </ul>
       {deleting && (
-        <ConfirmDialog title="Delete description" busy={removal.busy} onCancel={() => setDeleting(null)} onConfirm={remove}
+        <ConfirmDialog title="Delete description" busy={removal.busy} onCancel={() => setDeleting(null)} onConfirm={() => remove(deleting)}
           message={`A machine-written description of the series of ${series.studyDate} is deleted. The series and its images stay.`} />
       )}
     </div>

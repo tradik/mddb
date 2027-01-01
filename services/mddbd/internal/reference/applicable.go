@@ -90,23 +90,11 @@ func (f *fit) groups(e *Entry) []*Group {
 	for i := range e.Groups {
 		g := &e.Groups[i]
 		sexes[g.Sex] = true
-		meets := g.Sex == "" || g.Sex == f.subject.Sex
-		if !meets && f.subject.Sex != "" {
-			continue
-		}
-		if !meets {
-			f.lack(FactSex)
-			open = true
-		}
-		for j := range g.Strata {
-			v, missing := f.subject.covariate(g.Strata[j].Covariate)
-			f.lack(missing...)
-			open = open || missing != nil
-			meets = meets && missing == nil && g.Strata[j].meet(v)
-		}
+		meets, unknown := f.belongs(g)
 		if meets {
 			fitting = append(fitting, g)
 		}
+		open = open || unknown
 	}
 	switch {
 	case f.subject.Sex != "" && !sexes[""] && !sexes[f.subject.Sex]:
@@ -117,6 +105,26 @@ func (f *fit) groups(e *Entry) []*Group {
 		f.refuse("the study has values for only a part of the age band %s", f.subject.Age)
 	}
 	return fitting
+}
+
+// belongs reports whether the patient belongs to a group. unknown: a fact that would
+// settle it is missing.
+func (f *fit) belongs(g *Group) (meets, unknown bool) {
+	meets = g.Sex == "" || g.Sex == f.subject.Sex
+	if !meets && f.subject.Sex != "" {
+		return false, false
+	}
+	if !meets {
+		f.lack(FactSex)
+		unknown = true
+	}
+	for j := range g.Strata {
+		v, missing := f.subject.covariate(g.Strata[j].Covariate)
+		f.lack(missing...)
+		unknown = unknown || missing != nil
+		meets = meets && missing == nil && g.Strata[j].meet(v)
+	}
+	return meets, unknown
 }
 
 // wholeAge reports whether the groups together hold every age the patient can

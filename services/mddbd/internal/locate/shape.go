@@ -22,48 +22,71 @@ type shape struct {
 	leak, cut, liver float64
 }
 
+// moments are the sums over the places of some cells, and after central the means
+// and the central moments.
+type moments struct {
+	mean, m2   [3]float64
+	xy, xz, yz float64
+}
+
+func (m *moments) add(p [3]float64) {
+	for a := range 3 {
+		m.mean[a] += p[a]
+		m.m2[a] += p[a] * p[a]
+	}
+	m.xy, m.xz, m.yz = m.xy+p[0]*p[1], m.xz+p[0]*p[2], m.yz+p[1]*p[2]
+}
+
+// central turns the sums over n places into means and central moments.
+func (m *moments) central(n float64) {
+	for a := range 3 {
+		m.mean[a] /= n
+		m.m2[a] = m.m2[a]/n - m.mean[a]*m.mean[a]
+	}
+	m.xy, m.xz, m.yz = m.xy/n-m.mean[0]*m.mean[1], m.xz/n-m.mean[0]*m.mean[2], m.yz/n-m.mean[1]*m.mean[2]
+}
+
+// borders counts the sides of the cells at the surface of a region, and those of
+// them for shape.leak, cut and liver.
+type borders struct{ surface, leak, cut, liver float64 }
+
+// addBorders counts the sides of a cell of a candidate that lead out of it.
+func (w *window) addBorders(b *borders, c *candidate, in []bool, i int) {
+	w.Neighbours(i, func(j int) {
+		if in[j] {
+			return
+		}
+		b.surface++
+		if w.liver != nil && w.liver[j] <= besideLiverMm*besideLiverMm {
+			b.liver++
+		}
+		if w.soft[j] && math.Abs(float64(w.values[j])-c.middle) <= c.tolerance {
+			b.leak++
+		}
+	})
+}
+
 // measure describes the region of a candidate.
 func (w *window) measure(c *candidate) shape {
 	var s shape
-	var mean, m2 [3]float64
-	var xy, xz, yz float64
+	var m moments
+	var b borders
 	n := float64(len(c.cells))
 	in := w.SetOf(c.cells)
-	var surface, leak, cut, liver float64
 	for _, cell := range c.cells {
 		i := int(cell)
 		x, y, z := w.Place(i)
-		p := [3]float64{float64(x) * w.Size[0], float64(y) * w.Size[1], float64(z) * w.Size[2]}
-		for a := range 3 {
-			mean[a] += p[a]
-			m2[a] += p[a] * p[a]
-		}
-		xy, xz, yz = xy+p[0]*p[1], xz+p[0]*p[2], yz+p[1]*p[2]
-		w.Neighbours(i, func(j int) {
-			if in[j] {
-				return
-			}
-			surface++
-			if w.liver != nil && w.liver[j] <= besideLiverMm*besideLiverMm {
-				liver++
-			}
-			if w.soft[j] && math.Abs(float64(w.values[j])-c.middle) <= c.tolerance {
-				leak++
-			}
-		})
+		m.add([3]float64{float64(x) * w.Size[0], float64(y) * w.Size[1], float64(z) * w.Size[2]})
+		w.addBorders(&b, c, in, i)
 		if z+w.z0 == 0 || z+w.z0 == len(w.frame.x)-1 {
-			surface++
-			cut++
+			b.surface++
+			b.cut++
 		}
 	}
-	for a := range 3 {
-		mean[a] /= n
-		m2[a] = m2[a]/n - mean[a]*mean[a]
-	}
-	xy, xz, yz = xy/n-mean[0]*mean[1], xz/n-mean[0]*mean[2], yz/n-mean[1]*mean[2]
+	m.central(n)
 	s.volumeMl = n * w.CellVolume() / 1000
-	s.side, s.front, s.height = w.position(mean[0]/w.Size[0], mean[1]/w.Size[1], mean[2]/w.Size[2])
-	s.axes = eigenvalues([3][3]float64{{m2[0], xy, xz}, {xy, m2[1], yz}, {xz, yz, m2[2]}})
+	s.side, s.front, s.height = w.position(m.mean[0]/w.Size[0], m.mean[1]/w.Size[1], m.mean[2]/w.Size[2])
+	s.axes = eigenvalues([3][3]float64{{m.m2[0], m.xy, m.xz}, {m.xy, m.m2[1], m.yz}, {m.xz, m.yz, m.m2[2]}})
 	product := 1.0
 	for a, v := range s.axes {
 		s.axes[a] = 2 * math.Sqrt(5*max(v, 0))
@@ -72,8 +95,8 @@ func (w *window) measure(c *candidate) shape {
 	if product > 0 {
 		s.fill = n * w.CellVolume() / (product * math.Pi / 6)
 	}
-	surface = max(surface, 1)
-	s.leak, s.cut, s.liver = leak/surface, cut/surface, liver/surface
+	surface := max(b.surface, 1)
+	s.leak, s.cut, s.liver = b.leak/surface, b.cut/surface, b.liver/surface
 	return s
 }
 

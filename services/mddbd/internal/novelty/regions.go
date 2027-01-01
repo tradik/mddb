@@ -56,7 +56,7 @@ func newRegion(q *Set, scores []Score, minZ float64, part []int32, patchAt []int
 		i := patchAt[c]
 		best := 0.0
 		for n, s := range scores {
-			if !(s.Z[i] >= minZ) {
+			if math.IsNaN(s.Z[i]) || s.Z[i] < minZ {
 				continue
 			}
 			best = max(best, s.Z[i])

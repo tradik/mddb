@@ -44,7 +44,7 @@ export default function AdminToolViews({ viewMode, currentDocument }) {
   return (
     <>
       <div className="flex-1 border-l border-line">
-        <Suspense fallback={<p role="status" className="p-6 text-sm text-fg-subtle">Loading the page…</p>}>
+        <Suspense fallback={<output className="block p-6 text-sm text-fg-subtle">Loading the page…</output>}>
           <Page />
         </Suspense>
       </div>

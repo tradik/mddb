@@ -25,7 +25,7 @@ function cornersOf({ plane, grid, point }) {
 function Axes({ camera }) {
   const { right, up } = cameraAxes(camera);
   return (
-    <svg viewBox="-60 -60 120 120" className="absolute bottom-1 right-1 h-28 w-28">
+    <svg viewBox="-60 -60 120 120" aria-hidden="true" className="absolute bottom-1 right-1 h-28 w-28">
       {PATIENT_AXES.map(([name, axis]) => {
         const [x, y] = [dot(axis, right), -dot(axis, up)];
         if (Math.hypot(x, y) < 0.15) return null; // it points at the viewer

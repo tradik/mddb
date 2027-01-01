@@ -54,21 +54,11 @@ func (s *survey) circleAt(plane []int16, x, y, least, most float64) (c circle, o
 	var ends [circleRays]float64
 	c = circle{x: x, y: y}
 	for try := range circleTries {
-		c.hu = 0
-		for _, d := range [5][2]float64{{0, 0}, {2, 0}, {-2, 0}, {0, 2}, {0, -2}} {
-			c.hu += s.at(plane, c.x+d[0], c.y+d[1]) / 5
-		}
+		c.hu = s.bloodAt(plane, c.x, c.y)
 		if c.hu < bloodLow || c.hu > bloodHigh {
 			return c, false
 		}
-		low, high := s.edges(c.hu)
-		found := 0
-		for i, d := range directions {
-			if ends[i] = s.ray(plane, c.x, c.y, d, c.hu, low, high, most*1.4); !math.IsNaN(ends[i]) {
-				found++
-			}
-		}
-		if found < circleRays/3 {
+		if s.endsAround(plane, &c, most*1.4, &ends) < circleRays/3 {
 			return c, false
 		}
 		before := c
@@ -83,6 +73,27 @@ func (s *survey) circleAt(plane []int16, x, y, least, most float64) (c circle, o
 	return c, c.round >= circleEnough
 }
 
+// bloodAt is the mean value of a place and four places 2 mm beside it.
+func (s *survey) bloodAt(plane []int16, x, y float64) (hu float64) {
+	for _, d := range [5][2]float64{{0, 0}, {2, 0}, {-2, 0}, {0, 2}, {0, -2}} {
+		hu += s.at(plane, x+d[0], y+d[1]) / 5
+	}
+	return hu
+}
+
+// endsAround looks from the middle of c in all directions for the edge, and gives
+// the number of those in which it shows.
+func (s *survey) endsAround(plane []int16, c *circle, reach float64, ends *[circleRays]float64) (found int) {
+	var blood band
+	blood.low, blood.high = s.edges(c.hu)
+	for i, d := range directions {
+		if ends[i] = s.ray(plane, c.x, c.y, d, c.hu, blood, reach); !math.IsNaN(ends[i]) {
+			found++
+		}
+	}
+	return found
+}
+
 // circleEnough is the least part of the edge that lies on the circle.
 const circleEnough = 0.45
 
@@ -90,14 +101,7 @@ const circleEnough = 0.45
 // from it: there the vessel touches something.
 func (s *survey) fit(c *circle, ends *[circleRays]float64, first bool) {
 	if first {
-		found := make([]float64, 0, circleRays)
-		for _, r := range ends {
-			if !math.IsNaN(r) {
-				found = append(found, r)
-			}
-		}
-		sort.Float64s(found)
-		c.r = found[len(found)/2]
+		c.r = usualEnd(ends)
 	}
 	cx, cy, wide := 0.0, 0.0, 3.0
 	for range 3 {
@@ -121,6 +125,18 @@ func (s *survey) fit(c *circle, ends *[circleRays]float64, first bool) {
 	}
 	c.round = float64(on) / circleRays
 	c.x, c.y = c.x+cx, c.y+cy
+}
+
+// usualEnd is the median length of the rays that found an edge.
+func usualEnd(ends *[circleRays]float64) float64 {
+	found := make([]float64, 0, circleRays)
+	for _, r := range ends {
+		if !math.IsNaN(r) {
+			found = append(found, r)
+		}
+	}
+	sort.Float64s(found)
+	return found[len(found)/2]
 }
 
 // circleThrough is the circle with the least squares of x²+y²-2ax-2by-c.

@@ -128,6 +128,24 @@ func (s *scene) grow(part []int32, shell float64) []int32 {
 	return out
 }
 
+// nearestBone is the cell of bone closest to a place, which is about mm away.
+func (s *scene) nearestBone(a Vec, mm float64) (b Vec, best float64) {
+	b, best = a, math.Inf(1)
+	n := int(mm/s.mm) + 1
+	for dz := -n; dz <= n; dz++ {
+		for dy := -n; dy <= n; dy++ {
+			for dx := -n; dx <= n; dx++ {
+				q := Vec{a[0] + float64(dx)*s.mm, a[1] + float64(dy)*s.mm, a[2] + float64(dz)*s.mm}
+				i, ok := s.Cell(q)
+				if d := trunk.Length(trunk.Minus(q, a)); ok && s.bone[i] && d < best {
+					b, best = q, d
+				}
+			}
+		}
+	}
+	return b, best
+}
+
 // gap measures how clearly a focus is separate from bone: by how far it is, and by
 // how far the values fall in between.
 func (s *scene) gap(f *Focus, shell float64) {
@@ -141,21 +159,8 @@ func (s *scene) gap(f *Focus, shell float64) {
 			from, least = i, s.awayBone[i]
 		}
 	}
-	mm := math.Sqrt(float64(least))
 	a := s.Place(int(from))
-	b, best := a, math.Inf(1)
-	n := int(mm/s.mm) + 1
-	for dz := -n; dz <= n; dz++ {
-		for dy := -n; dy <= n; dy++ {
-			for dx := -n; dx <= n; dx++ {
-				q := Vec{a[0] + float64(dx)*s.mm, a[1] + float64(dy)*s.mm, a[2] + float64(dz)*s.mm}
-				i, ok := s.Cell(q)
-				if d := trunk.Length(trunk.Minus(q, a)); ok && s.bone[i] && d < best {
-					b, best = q, d
-				}
-			}
-		}
-	}
+	b, best := s.nearestBone(a, math.Sqrt(float64(least)))
 	way := trunk.Minus(b, a)
 	resolution := s.Resolution(trunk.Along(Vec{}, way, 1/best))
 	f.DistanceToBoneMm = measured.New(best-s.mm, 1, measured.Even(basisGap, resolution)).NotBelow(0)

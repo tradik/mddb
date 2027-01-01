@@ -103,13 +103,7 @@ func (p *plumb) levelsOf(floor []*ground) (out []surface) {
 		if n < least {
 			return out
 		}
-		set := make([]bool, p.over.Count())
-		for _, g := range floor {
-			if g.wet && math.Abs(g.depth-height) <= flatMm {
-				set[g.column] = true
-			}
-		}
-		columns := p.over.Largest(set)
+		columns := p.flatPartAt(floor, height)
 		if s, ok := p.level(columns, height, floor); ok {
 			out = append(out, s)
 		}
@@ -123,6 +117,17 @@ func (p *plumb) levelsOf(floor []*ground) (out []surface) {
 		}
 		floor = rest
 	}
+}
+
+// flatPartAt is the largest part of a floor above fluid that lies at a depth.
+func (p *plumb) flatPartAt(floor []*ground, height float64) []int32 {
+	set := make([]bool, p.over.Count())
+	for _, g := range floor {
+		if g.wet && math.Abs(g.depth-height) <= flatMm {
+			set[g.column] = true
+		}
+	}
+	return p.over.Largest(set)
 }
 
 // usualDepth is the depth at which most of a floor above fluid lies, and how many

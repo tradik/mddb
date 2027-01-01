@@ -24,16 +24,22 @@ const quadrantText = (id) => QUADRANTS[id] ?? id;
 
 const share = (value) => `${formatValue(Math.round(value * PERCENT))} %`;
 
+/** What a measurement was compared with: ", compared with 3 cm (the rest of the part)". */
+function comparisonText({ value, unit: given, basis }) {
+  const unit = given && ` ${given}`;
+  return `, compared with ${formatValue(value)}${unit} (${basis})`;
+}
+
 /** A place to look at, for the list and for the decision about it. */
 export function bowelReview(place) {
   const { kind, class: type = '', quadrant, location, measurements, comparedWith, reasons } = place;
-  const isCompared = (name) => name === comparedWith.measurement;
+  const comparisonOf = (name) => (name === comparedWith.measurement ? comparisonText(comparedWith) : '');
   return {
     name: KINDS[kind] ?? kind, isWithinError: false, slug: `${kind} ${comparedWith.measurement} ${quadrant} ${type}`.trim(),
     label: [quadrantText(quadrant), LOCATIONS[location] ?? location, type && classText(type)].filter(Boolean).join(', '),
     facts: [
       ...reasons,
-      ...Object.entries(measurements).map(([name, value]) => `${measurementText(name)} ${amountText(value, unitOf(name))}${isCompared(name) ? `, compared with ${formatValue(comparedWith.value)}${comparedWith.unit && ` ${comparedWith.unit}`} (${comparedWith.basis})` : ''}`),
+      ...Object.entries(measurements).map(([name, value]) => `${measurementText(name)} ${amountText(value, unitOf(name))}${comparisonOf(name)}`),
       ...clarityTexts(place),
     ],
   };
@@ -61,7 +67,8 @@ export const calibreChart = ({ class: type, centreline }) => [{
   name: 'Calibre', color: bowelClass(type).color, points: centreline.map(({ alongMm, calibreMm: { value, uncertainty: { low, high } }, wholeLumen }, index) => ({ index, x: alongMm, y: value, low, high, isClear: wholeLumen })),
 }];
 export function stationText({ alongMm, calibreMm, wholeLumen, wallMm }) {
-  return `${Math.round(alongMm)} mm along the part: ${amountText(calibreMm, 'mm')}${wholeLumen ? '' : ', not the whole lumen'}${wallMm === null ? '' : `, wall ${formatValue(wallMm)} mm`}`;
+  const wall = wallMm === null ? '' : `, wall ${formatValue(wallMm)} mm`;
+  return `${Math.round(alongMm)} mm along the part: ${amountText(calibreMm, 'mm')}${wholeLumen ? '' : ', not the whole lumen'}${wall}`;
 }
 /** The cross-section of a part that lies nearest to the crosshair. */
 export function nearestSection({ centreline }, voxel, { slice, row, column }) {

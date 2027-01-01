@@ -34,15 +34,15 @@ export function withError(text, unit, uncertainty, scale = 1, format = formatVal
 }
 
 /** Densities and angles have values below 0. */
-const SIGNED_UNITS = ['HU', '°', 'degrees'];
+const SIGNED_UNITS = new Set(['HU', '°', 'degrees']);
 /** The spread of densities is never below 0. */
 const SPREAD_NAME = /^sd|^iqr|Sd|Spread/;
 /** Differences, changes, offsets and scores around a mean can be below 0 whatever their unit is. */
 const SIGNED_NAME = /difference|asymmetry|excess|change|offset|angle|skewness|cnr|noveltyScore|^cv$|^liverToSpleenRatio$|^vesselNarrowestPercent$/i;
-const SCORE_NAME = /^z[A-Z]|Z[A-Z]/;
+const SCORE_NAME = /(?:^z|Z)[A-Z]/;
 
 /** Whether a measure can be below 0. The report of the server says so with `signed`; other answers and older servers do not, so its name and unit tell. */
-export const isSignedMeasure = ({ name = '', unit, signed = false }) => signed || SIGNED_NAME.test(name) || SCORE_NAME.test(name) || (SIGNED_UNITS.includes(unit) && !SPREAD_NAME.test(name));
+export const isSignedMeasure = ({ name = '', unit, signed = false }) => signed || SIGNED_NAME.test(name) || SCORE_NAME.test(name) || (SIGNED_UNITS.has(unit) && !SPREAD_NAME.test(name));
 
 /** The upper end of the error of a quantity that cannot be below 0, when the error reaches below it, else null. */
 function mostOf(value, { plusMinus, interval }) {
@@ -70,10 +70,14 @@ export const isWithin = (difference, uncertainty) => uncertainty !== undefined &
 /** A change or a difference with its sign, on the ends of its range as well: "+68 HU (-1,013 to +223)". */
 export const differenceWithError = (difference, unit, uncertainty) => withError(formatDifference(difference), unit, uncertainty, 1, formatDifference);
 
+/** What stands behind a change that lies within the measurement error, or nothing. */
+export const withinText = (isInside) => (isInside ? `, ${WITHIN}` : '');
+
 /** A change with its error and its share: "+1.2 ± 1.5 mm (+30 %), within the measurement error". */
 export function changeText(difference, unit, { uncertainty, percent } = {}) {
   if (difference === undefined) return '–';
-  return `${differenceWithError(rounded(difference), unit, uncertainty)}${percent === undefined || percent === null ? '' : ` (${formatPercent(percent)})`}${isWithin(difference, uncertainty) ? `, ${WITHIN}` : ''}`;
+  const share = percent === undefined || percent === null ? '' : ` (${formatPercent(percent)})`;
+  return `${differenceWithError(rounded(difference), unit, uncertainty)}${share}${withinText(isWithin(difference, uncertainty))}`;
 }
 
 /** What an error comes from: "voxel size 5.2, limit of the outline 2.8". */

@@ -11,7 +11,10 @@ import { wallFacts, wallNotes } from './wall';
 
 /** The units keep their capitals. */
 const uncapitalised = (text) => `${text.charAt(0).toLowerCase()}${text.slice(1)}`;
-const rowText = (heads) => ({ cells: [name, ...values] }) => `${name}: ${values.map((value, at) => `${uncapitalised(heads[at + 1])} ${value}`).join(', ')}.`;
+const rowText = (heads) => ({ cells: [name, ...values] }) => {
+  const named = values.map((value, at) => `${uncapitalised(heads[at + 1])} ${value}`).join(', ');
+  return `${name}: ${named}.`;
+};
 
 /** What stands below the tables on the page. */
 const NOTES = {

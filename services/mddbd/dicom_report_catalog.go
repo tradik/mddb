@@ -20,6 +20,9 @@ const (
 	notNegative = false
 )
 
+// dicomUnitAreaIndex is the unit of an area over the square of the height.
+const dicomUnitAreaIndex = "cm2/m2"
+
 // dicomReportCatalog has every name a dicomReportMeasure can have.
 var dicomReportCatalog = map[string]dicomMeasureKind{
 	"sliceCount":              {"", "Number of slices of the series.", notNegative},
@@ -205,10 +208,10 @@ var dicomReportCatalog = map[string]dicomMeasureKind{
 	"organVolumeIndex":      {"ml/m2", "Volume of an organ over the body surface area.", notNegative},
 	"aortaSurfaceIndex":     {"mm/m2", "Largest diameter of the aorta over the body surface area.", notNegative},
 	"aortaHeightIndex":      {"mm/m", "Largest diameter of the aorta over the height.", notNegative},
-	"muscleIndex":           {"cm2/m2", "Area of the muscles in the slice over the square of the height.", notNegative},
-	"subcutaneousFatIndex":  {"cm2/m2", "Area of the subcutaneous fat over the square of the height.", notNegative},
-	"visceralFatIndex":      {"cm2/m2", "Area of the visceral fat over the square of the height.", notNegative},
-	"intermuscularFatIndex": {"cm2/m2", "Area of the fat between and in the muscles over the square of the height.", notNegative},
+	"muscleIndex":           {dicomUnitAreaIndex, "Area of the muscles in the slice over the square of the height.", notNegative},
+	"subcutaneousFatIndex":  {dicomUnitAreaIndex, "Area of the subcutaneous fat over the square of the height.", notNegative},
+	"visceralFatIndex":      {dicomUnitAreaIndex, "Area of the visceral fat over the square of the height.", notNegative},
+	"intermuscularFatIndex": {dicomUnitAreaIndex, "Area of the fat between and in the muscles over the square of the height.", notNegative},
 }
 
 // dicomReportTerms are explained in every report.

@@ -17,7 +17,7 @@ func (a *analysis) summaryOf(v *vessel, arch int, stations []Station) Summary {
 		s.StraightUncertainty = uncertain(1, voxel, Term{Source: SourceEnds, PlusMinus: sectionMm})
 		s.TortuosityUncertainty = uncertain(2, Term{Source: SourceCentreline, PlusMinus: smoothing / straight}, Term{Source: SourceVoxel, PlusMinus: a.series.Spacing.Slice / straight})
 	}
-	var clear []*Station
+	var seen []*Station
 	for i := range stations {
 		st := &stations[i]
 		if !st.BoundaryClear {
@@ -31,10 +31,10 @@ func (a *analysis) summaryOf(v *vessel, arch int, stations []Station) Summary {
 			s.MaxWideningRatio, s.MaxWideningStation, s.MaxWideningUncertainty = r, &st.Index, st.WideningUncertainty
 		}
 		s.zone(st)
-		clear = append(clear, st)
+		seen = append(seen, st)
 	}
 	s.ClearMm = min(s.ClearMm, s.LengthMm)
-	s.taper(clear, a.pixel())
+	s.taper(seen, a.pixel())
 	return s
 }
 
@@ -56,9 +56,9 @@ func (v *vessel) smoothing() float64 {
 
 // taper lays a straight line through the diameters of the clear stations. pixel is
 // the size of a voxel across the patient.
-func (s *Summary) taper(clear []*Station, pixel float64) {
+func (s *Summary) taper(seen []*Station, pixel float64) {
 	var n, x, y, xx, xy float64
-	for _, st := range clear {
+	for _, st := range seen {
 		n, x, y = n+1, x+st.DistanceMm, y+st.EquivalentMm
 		xx, xy = xx+st.DistanceMm*st.DistanceMm, xy+st.DistanceMm*st.EquivalentMm
 	}
@@ -68,14 +68,14 @@ func (s *Summary) taper(clear []*Station, pixel float64) {
 	}
 	slope := (n*xy - x*y) / det
 	var off float64
-	for _, st := range clear {
+	for _, st := range seen {
 		d := st.EquivalentMm - y/n - slope*(st.DistanceMm-x/n)
 		off += d * d
 	}
 	s.TaperMmPer100Mm = rounded(-100*slope, 1)
 	// Twice the standard error of the slope: a widening on the way counts as one.
 	// An outline a voxel off at one end tilts the line, too.
-	span := clear[len(clear)-1].DistanceMm - clear[0].DistanceMm
+	span := seen[len(seen)-1].DistanceMm - seen[0].DistanceMm
 	s.TaperUncertainty = uncertain(1, Term{Source: SourceSpread, PlusMinus: 200 * math.Sqrt(off/(n-2)*n/det)}, Term{Source: SourceVoxel, PlusMinus: 100 * pixel / span})
 }
 

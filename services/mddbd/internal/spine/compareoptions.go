@@ -49,7 +49,7 @@ func (o CompareOptions) resolve() (CompareOptions, error) {
 		if *f.value == 0 {
 			*f.value = f.fallback
 		}
-		if !(*f.value > 0) || math.IsInf(*f.value, 0) {
+		if *f.value <= 0 || math.IsNaN(*f.value) || math.IsInf(*f.value, 0) {
 			return o, fmt.Errorf("%w: %s must be above 0", ErrOptions, f.name)
 		}
 	}

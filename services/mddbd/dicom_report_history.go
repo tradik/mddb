@@ -121,12 +121,27 @@ func historyOf(kind string, studies []dicomAnalysedStudy, date string, missed di
 	return t
 }
 
+// dicomPlaceValues are the values of a measure at one place, and when they were
+// measured.
+type dicomPlaceValues struct {
+	name, at      string
+	years, values []float64
+}
+
+// addPlaceValue adds a measure to the values of its place.
+func addPlaceValue(places []dicomPlaceValues, m *dicomReportMeasure, year float64) []dicomPlaceValues {
+	i := slices.IndexFunc(places, func(p dicomPlaceValues) bool { return p.name == m.Name && p.at == m.At })
+	if i < 0 {
+		i, places = len(places), append(places, dicomPlaceValues{name: m.Name, at: m.At})
+	}
+	places[i].years, places[i].values = append(places[i].years, year), append(places[i].values, m.Value)
+	return places
+}
+
 // fitPlaces fits a line to each of the measures at each place that has enough
 // dates.
 func (t *dicomReportTime) fitPlaces(names []string) {
-	type where struct{ name, at string }
-	years, values := map[where][]float64{}, map[where][]float64{}
-	var order []where
+	var places []dicomPlaceValues
 	dates := 0
 	for _, d := range t.Dates {
 		if d.DaysBefore == nil || len(d.Measures) == 0 {
@@ -134,19 +149,14 @@ func (t *dicomReportTime) fitPlaces(names []string) {
 		}
 		dates++
 		for i := range d.Measures {
-			m := where{d.Measures[i].Name, d.Measures[i].At}
-			if !slices.Contains(names, m.name) {
-				continue
+			if slices.Contains(names, d.Measures[i].Name) {
+				places = addPlaceValue(places, &d.Measures[i], -float64(*d.DaysBefore)/dicomDaysPerYear)
 			}
-			if years[m] == nil {
-				order = append(order, m)
-			}
-			years[m], values[m] = append(years[m], -float64(*d.DaysBefore)/dicomDaysPerYear), append(values[m], d.Measures[i].Value)
 		}
 	}
-	for _, m := range order {
-		if trend := stats.TrendOf(years[m], values[m]); trend != nil {
-			t.Trends = append(t.Trends, dicomReportTrend{Name: m.name, At: m.at, Unit: dicomReportCatalog[m.name].unit + "/year", Trend: *trend})
+	for _, p := range places {
+		if trend := stats.TrendOf(p.years, p.values); trend != nil {
+			t.Trends = append(t.Trends, dicomReportTrend{Name: p.name, At: p.at, Unit: dicomReportCatalog[p.name].unit + "/year", Trend: *trend})
 		}
 	}
 	if len(t.Trends) == 0 {

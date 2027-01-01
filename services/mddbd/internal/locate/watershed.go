@@ -11,44 +11,56 @@ const (
 	gapMost              = 200
 )
 
+// wave is what spread knows of the cells while it runs.
+type wave struct {
+	*grid
+	set, marked []bool
+	owner       []uint8
+	cost        []int32
+	// waiting are the cells by cost, in a ring that is longer than any step.
+	waiting [gapMost + 2][]int32
+	allowed func(cell int, owner uint8) bool
+}
+
 // spread gives every cell of set the marker that is reached the easiest way.
 // owner has the number of a marker, from 1 on, in the cells of the markers, and 0
 // elsewhere; late says how many steps after the others an owner sets out, at most
 // gapMost. A cell for which allowed is false is not given that owner.
 func (g *grid) spread(set []bool, owner []uint8, late map[uint8]int32, allowed func(cell int, owner uint8) bool) {
 	const never = 1 << 30
-	cost, marked := make([]int32, len(set)), make([]bool, len(set))
-	// waiting are the cells by cost, in a ring that is longer than any step.
-	var waiting [gapMost + 2][]int32
+	w := &wave{grid: g, set: set, marked: make([]bool, len(set)), owner: owner, cost: make([]int32, len(set)), allowed: allowed}
 	for i, o := range owner {
-		if cost[i] = never; o > 0 {
-			cost[i], marked[i] = late[o], true
-			waiting[late[o]] = append(waiting[late[o]], int32(i)) // #nosec G115 -- a grid of a body has far fewer cells than 2^31
+		if w.cost[i] = never; o > 0 {
+			w.cost[i], w.marked[i] = late[o], true
+			w.waiting[late[o]] = append(w.waiting[late[o]], int32(i)) // #nosec G115 -- a grid of a body has far fewer cells than 2^31
 		}
 	}
-	for at, empty := int32(0), 0; empty < len(waiting); at++ {
-		now := &waiting[int(at)%len(waiting)]
+	for at, empty := int32(0), 0; empty < len(w.waiting); at++ {
+		now := &w.waiting[int(at)%len(w.waiting)]
 		if empty++; len(*now) > 0 {
 			empty = 0
 		}
 		for n := 0; n < len(*now); n++ {
-			from := (*now)[n]
-			if cost[from] != at {
-				continue
+			if from := (*now)[n]; w.cost[from] == at {
+				w.leave(int(from), at)
 			}
-			g.Neighbours(int(from), func(j int) {
-				if !set[j] || marked[j] || cost[j] <= at+1 || !allowed(j, owner[from]) {
-					return
-				}
-				if c := at + 1 + g.gap(j); c < cost[j] {
-					cost[j], owner[j] = c, owner[from]
-					slot := &waiting[int(c)%len(waiting)]
-					*slot = append(*slot, int32(j)) // #nosec G115 -- as above
-				}
-			})
 		}
 		*now = (*now)[:0]
 	}
+}
+
+// leave offers the owner of a cell that was reached at a cost to its neighbours.
+func (w *wave) leave(from int, at int32) {
+	w.Neighbours(from, func(j int) {
+		if !w.set[j] || w.marked[j] || w.cost[j] <= at+1 || !w.allowed(j, w.owner[from]) {
+			return
+		}
+		if c := at + 1 + w.gap(j); c < w.cost[j] {
+			w.cost[j], w.owner[j] = c, w.owner[from]
+			slot := &w.waiting[int(c)%len(w.waiting)]
+			*slot = append(*slot, int32(j)) // #nosec G115 -- as above
+		}
+	})
 }
 
 // gapLines are half of the directions to the cells around one.

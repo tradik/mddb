@@ -54,16 +54,7 @@ func (r *dicomReport) addOrgan(a *dicomReviewAnswer, mask *dicomMaskInfo, series
 		Confidence: mask.Confidence, Incomplete: mask.Incomplete, OverTime: a.reportOverTime(), Notes: []string{},
 		References: a.References,
 	}
-	made := dicomCaveatImported
-	switch {
-	case mask.Made != nil:
-		made = dicomCaveatSegmenter
-	case organ.Located:
-		made = dicomCaveatLocated
-	case mask.Method == dicomMaskGrown:
-		made = dicomCaveatGrown
-	}
-	organ.Notes = append(organ.Notes, made)
+	organ.Notes = append(organ.Notes, outlineCaveat(mask))
 	if mask.Incomplete {
 		organ.Notes = append(organ.Notes, dicomCaveatIncomplete)
 	}
@@ -94,11 +85,29 @@ func (r *dicomReport) addOrgan(a *dicomReviewAnswer, mask *dicomMaskInfo, series
 	organ.Measures = l
 	r.Organs = append(r.Organs, organ)
 	if a.Novelty != nil {
-		for _, set := range a.Novelty.Sets {
-			r.References = append(r.References, dicomReportReference{
-				organ.Organ, set.Name, set.ReferenceSize, set.InsufficientReference, set.Reason, set.Demographics, set.ExpectedFalseMarkRate,
-			})
-		}
+		r.addReferences(organ.Organ, a.Novelty.Sets)
+	}
+}
+
+// outlineCaveat says how the outline of an organ was made.
+func outlineCaveat(mask *dicomMaskInfo) string {
+	switch {
+	case mask.Made != nil:
+		return dicomCaveatSegmenter
+	case mask.located() != "":
+		return dicomCaveatLocated
+	case mask.Method == dicomMaskGrown:
+		return dicomCaveatGrown
+	}
+	return dicomCaveatImported
+}
+
+// addReferences lists the sets an organ was compared with by vectors.
+func (r *dicomReport) addReferences(organ string, sets []dicomNoveltySet) {
+	for _, set := range sets {
+		r.References = append(r.References, dicomReportReference{
+			organ, set.Name, set.ReferenceSize, set.InsufficientReference, set.Reason, set.Demographics, set.ExpectedFalseMarkRate,
+		})
 	}
 }
 

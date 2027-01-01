@@ -46,7 +46,7 @@ export default function LoginForm({
           <p className="text-fg-subtle">{subtitle}</p>
         </div>
 
-        {notice && <p role="status" className="mb-4 rounded-md border border-info-line bg-info-soft px-4 py-3 text-sm text-info-strong">{notice}</p>}
+        {notice && <output className="block mb-4 rounded-md border border-info-line bg-info-soft px-4 py-3 text-sm text-info-strong">{notice}</output>}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>

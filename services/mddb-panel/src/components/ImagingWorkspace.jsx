@@ -24,7 +24,7 @@ export default function ImagingWorkspace({ timeline }) {
   const [start, setStart] = useState(null);
 
   if (studies.length === 0) {
-    return <p role="status" className={`${cardClass} text-sm text-fg`}>No studies match this subject and these filters.</p>;
+    return <output className={`block ${cardClass} text-sm text-fg`}>No studies match this subject and these filters.</output>;
   }
   const show = ({ key }, index) => setStart({ key, index });
   return (

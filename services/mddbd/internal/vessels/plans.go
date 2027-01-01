@@ -26,23 +26,10 @@ func (w *work) plans(v *Vessels) []plan {
 		portal = c.PortalHu.Value
 	}
 	out := []plan{{system: Arterial, blood: artery, trunk: w.trunkSet}, {system: Venous, blood: veins}, {system: Portal, blood: portal, trunk: w.liver}}
-	thickest := max(w.in.Series.Spacing.Slice, w.in.Series.SliceThicknessMm)
 	for i := range out {
 		p := &out[i]
 		p.level = w.soft + levelPart*(p.blood-w.soft)
-		enhanced := p.blood - w.soft
-		switch {
-		case c.State == StateNone:
-			p.reason, p.why = ReasonNoContrast, "The blood holds no contrast agent, so it has the density of the tissue around it. Only the wall of large vessels beside fat and calcium show, and no branches are followed."
-		case thickest > w.opts.MaxSliceMm+0.01:
-			p.reason, p.why = ReasonThickSlices, fmt.Sprintf("Slices of %.1f mm are too thick to follow branches. The limit is %.1f mm.", thickest, w.opts.MaxSliceMm)
-		case math.IsNaN(p.blood):
-			p.reason, p.why = ReasonNotFound, "The vessel the system is followed from does not show."
-		case enhanced < enhancedHu:
-			p.reason, p.why = ReasonOtherPhase, "These vessels were not filled with contrast agent at the time of the scan."
-		case enhanced < w.opts.MinEnhancementHu:
-			p.reason, p.why = ReasonWeakContrast, fmt.Sprintf("The blood is %.0f HU denser than soft tissue. Branches are followed from %.0f HU on.", enhanced, w.opts.MinEnhancementHu)
-		}
+		p.reason, p.why = w.notFollowed(c.State, p.blood)
 	}
 	w.apart(out, veins, portal)
 	if p := &out[1]; p.reason == "" {
@@ -51,15 +38,41 @@ func (w *work) plans(v *Vessels) []plan {
 	if p := &out[2]; p.reason == "" && w.liver == nil {
 		p.reason, p.why = ReasonNoAnchor, "Without a mask of the liver the portal system cannot be told from other veins."
 	} else if p.reason == "" {
-		p.others = append([]bool(nil), w.trunkSet...)
-		if w.cava != nil {
-			for i, in := range w.cavaSet() {
-				p.others[i] = p.others[i] || in
-			}
-		}
+		p.others = w.bothTrunks()
 	}
 	for i := range out[1:] {
 		out[i+1].level = max(out[i+1].level, w.organLevel(out[i+1].blood))
+	}
+	return out
+}
+
+// notFollowed is why a system with blood of this density cannot be followed,
+// empty when it can.
+func (w *work) notFollowed(state string, blood float64) (reason, why string) {
+	thickest := max(w.in.Series.Spacing.Slice, w.in.Series.SliceThicknessMm)
+	enhanced := blood - w.soft
+	switch {
+	case state == StateNone:
+		return ReasonNoContrast, "The blood holds no contrast agent, so it has the density of the tissue around it. Only the wall of large vessels beside fat and calcium show, and no branches are followed."
+	case thickest > w.opts.MaxSliceMm+0.01:
+		return ReasonThickSlices, fmt.Sprintf("Slices of %.1f mm are too thick to follow branches. The limit is %.1f mm.", thickest, w.opts.MaxSliceMm)
+	case math.IsNaN(blood):
+		return ReasonNotFound, "The vessel the system is followed from does not show."
+	case enhanced < enhancedHu:
+		return ReasonOtherPhase, "These vessels were not filled with contrast agent at the time of the scan."
+	case enhanced < w.opts.MinEnhancementHu:
+		return ReasonWeakContrast, fmt.Sprintf("The blood is %.0f HU denser than soft tissue. Branches are followed from %.0f HU on.", enhanced, w.opts.MinEnhancementHu)
+	}
+	return "", ""
+}
+
+// bothTrunks are the cells of the aorta and, when it was found, the vena cava.
+func (w *work) bothTrunks() []bool {
+	out := append([]bool(nil), w.trunkSet...)
+	if w.cava != nil {
+		for i, in := range w.cavaSet() {
+			out[i] = out[i] || in
+		}
 	}
 	return out
 }

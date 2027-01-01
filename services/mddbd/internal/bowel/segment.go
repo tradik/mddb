@@ -33,14 +33,19 @@ type traced struct {
 // lumen reports whether a kind of cell is inside bowel.
 func lumen(what uint8) bool { return what >= gas }
 
-// trace follows the lumen where it is wide enough.
-func (c *scene) trace(ctx context.Context) ([]*traced, error) {
+// lumens are the cells inside bowel.
+func (c *scene) lumens() []bool {
 	set := make([]bool, len(c.what))
 	for i, what := range c.what {
 		set[i] = lumen(what)
 	}
+	return set
+}
+
+// trace follows the lumen where it is wide enough.
+func (c *scene) trace(ctx context.Context) ([]*traced, error) {
 	var out []*traced
-	for number, part := range c.grid.Components(set, int(leastTraceMl*1000/c.grid.CellVolume())) {
+	for number, part := range c.grid.Components(c.lumens(), int(leastTraceMl*1000/c.grid.CellVolume())) {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
@@ -53,21 +58,10 @@ func (c *scene) trace(ctx context.Context) ([]*traced, error) {
 		if wide < leastRadiusMm {
 			continue
 		}
-		radius := func(at Vec) float64 {
-			i, ok := c.at(at)
-			if !ok || !lumen(c.what[i]) {
-				return leastRadiusMm
-			}
-			// Beside the patch another region can lie.
-			if j := p.innerOf(i); j >= 0 {
-				return math.Sqrt(float64(p.depth[j]))
-			}
-			return leastRadiusMm
-		}
 		first := len(out)
 		for _, line := range lines {
 			t := &traced{part: number}
-			t.line, t.sections = c.sections(line, radius)
+			t.line, t.sections = c.sections(line, p.radiusAt)
 			at := lengths(t.line)
 			t.lengthMm = at[len(at)-1]
 			out = append(out, t)
@@ -79,6 +73,19 @@ func (c *scene) trace(ctx context.Context) ([]*traced, error) {
 		c.classify(t)
 	}
 	return out, ctx.Err()
+}
+
+// radiusAt is about half the width of the lumen at a place.
+func (p *patch) radiusAt(at Vec) float64 {
+	i, ok := p.at(at)
+	if !ok || !lumen(p.what[i]) {
+		return leastRadiusMm
+	}
+	// Beside the patch another region can lie.
+	if j := p.innerOf(i); j >= 0 {
+		return math.Sqrt(float64(p.depth[j]))
+	}
+	return leastRadiusMm
 }
 
 // innerOf is the number of a cell of the scene in the patch, -1 beyond it.

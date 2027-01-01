@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, X } from 'lucide-react';
 import { approvalText, draftText, isAltered, isApproved, isDraft, languageName } from '../lib/explanations';
@@ -6,6 +6,7 @@ import { NOT_SET_UP } from '../lib/statements';
 import ErrorNote from '../ui/ErrorNote';
 import IconButton from '../ui/IconButton';
 import { button, icon } from '../ui/styles';
+import { useModal } from '../ui/use-modal';
 import DraftEditor from './DraftEditor';
 import ExplainForm from './ExplainForm';
 import PatientPage from './PatientPage';
@@ -39,16 +40,7 @@ export default function ExplainDialog({ station, explanations, undecided, onRevi
   const titleOf = (key) => seriesList.flatMap(({ findings }) => findings).find((finding) => finding.key === key)?.text.split('\n')[0] ?? key;
   const create = async (request, signal) => setOpenKey((await explanations.create(request, signal)).key);
   const approve = async (text) => setOpenKey((await explanations.approve(open, text)).key);
-  useEffect(() => {
-    const dialog = ref.current;
-    dialog.showModal();
-    return () => dialog.close();
-  }, []);
-  const onCancel = (event) => {
-    event.preventDefault();
-    event.stopPropagation(); // React passes it on to the sheet of results, which stays open
-    onClose();
-  };
+  const onCancel = useModal(ref, onClose);
   return createPortal(
     <dialog ref={ref} aria-labelledby={id} onCancel={onCancel} className="explain-dialog m-auto max-h-[92vh] w-[min(52rem,94vw)] overflow-y-auto rounded border border-edge bg-panel p-5 text-ink backdrop:bg-black/70">
       <div className="mb-3 flex items-center gap-2 print:hidden">

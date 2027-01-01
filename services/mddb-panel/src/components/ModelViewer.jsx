@@ -81,7 +81,7 @@ export default function ModelViewer({ models, fetchModel, overlay = false, onErr
         />
       )}
 
-      {STATUS_TEXT[status] && <p role="status" className="text-sm text-fg-muted">{STATUS_TEXT[status]}</p>}
+      {STATUS_TEXT[status] && <output className="block text-sm text-fg-muted">{STATUS_TEXT[status]}</output>}
       {!unavailable && (
         <canvas
           ref={canvasRef}
@@ -106,7 +106,7 @@ export default function ModelViewer({ models, fetchModel, overlay = false, onErr
       )}
       {overlay && !unavailable && (
         <label className="flex items-center gap-2 text-xs text-fg-muted">
-          <input type="checkbox" checked={centred} onChange={(e) => setCentred(e.target.checked)} className="w-4 h-4 accent-primary-600" />
+          <input type="checkbox" checked={centred} onChange={(e) => setCentred(e.target.checked)} className="w-4 h-4 accent-primary-600" />{' '}
           Centre models (display only: moves them to a common centre and measures nothing)
         </label>
       )}

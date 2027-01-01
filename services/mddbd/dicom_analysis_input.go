@@ -29,7 +29,9 @@ func (q *dicomAnalysisTarget) validate() error { return checkDicomSeries(q.Colle
 
 // takesPlaceItself marks the requests that need a place only when no result is
 // kept (dicomSlot).
-func (*dicomAnalysisTarget) takesPlaceItself() {}
+func (*dicomAnalysisTarget) takesPlaceItself() {
+	// A marker: having the method is what dicomSlot asks for.
+}
 
 // dicomAnalysisInput is a series on its way into an analysis.
 type dicomAnalysisInput struct {
@@ -146,7 +148,8 @@ func (d *dicomSeries) analysisVolume() (spine.Series, error) {
 		for a := range off {
 			off[a] = m.Slices[i].ImagePosition[a] - from[a] - float64(i)*step[a]
 		}
-		if !(math.Hypot(math.Hypot(off[0], off[1]), off[2]) < length/2) {
+		near := math.Hypot(math.Hypot(off[0], off[1]), off[2]) < length/2
+		if !near { // also when a position is not a number
 			return spine.Series{}, errDicomNotEven
 		}
 	}

@@ -24,14 +24,7 @@ func Needed(measurements []Measurement, s Subject, o Options) []Need {
 		n := Need{Fact: fact, OfScan: fact == FactContrast || fact == FactKVp, Entries: []string{}, Together: []string{}}
 		for _, m := range measurements {
 			for _, r := range Assess(m, s, o).Results {
-				if !r.final && slices.Contains(r.MissingFacts, fact) {
-					n.Entries = withNew(n.Entries, r.EntryID)
-					for _, other := range r.MissingFacts {
-						if other != fact {
-							n.Together = withNew(n.Together, other)
-						}
-					}
-				}
+				n.add(&r)
 			}
 		}
 		if len(n.Entries) > 0 {
@@ -39,6 +32,19 @@ func Needed(measurements []Measurement, s Subject, o Options) []Need {
 		}
 	}
 	return out
+}
+
+// add takes up a result that waits for the fact.
+func (n *Need) add(r *Result) {
+	if r.final || !slices.Contains(r.MissingFacts, n.Fact) {
+		return
+	}
+	n.Entries = withNew(n.Entries, r.EntryID)
+	for _, other := range r.MissingFacts {
+		if other != n.Fact {
+			n.Together = withNew(n.Together, other)
+		}
+	}
 }
 
 func withNew(list []string, item string) []string {

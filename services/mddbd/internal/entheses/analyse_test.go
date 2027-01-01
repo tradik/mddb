@@ -268,14 +268,14 @@ func TestRefusesAndFails(t *testing.T) {
 	}
 	memory.FailAt = -1
 	const plenty = 1 << 40
-	all := &bodyphantom.Countdown{Context: context.Background()}
+	all := &bodyphantom.Countdown{}
 	all.Left.Store(plenty)
 	if _, err := Analyse(all, in, Options{cellMm: 3}); err != nil {
 		t.Fatal(err)
 	}
 	looks := plenty - all.Left.Load()
 	for n := int64(0); n < looks; n += 1 + min(n/3, max(0, looks-n-8)) { // every place near the end
-		ctx := &bodyphantom.Countdown{Context: context.Background()}
+		ctx := &bodyphantom.Countdown{}
 		ctx.Left.Store(n)
 		if _, err := Analyse(ctx, in, Options{cellMm: 3}); !errors.Is(err, context.Canceled) {
 			t.Errorf("stopped after %d of %d looks: %v", n, looks, err)

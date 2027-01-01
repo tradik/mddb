@@ -51,7 +51,9 @@ func (*dicomOrgansRequest) action() string           { return "organs" }
 
 // takesPlaceItself: the spine may have to be measured first, in a place of its
 // own.
-func (*dicomOrgansRequest) takesPlaceItself() {}
+func (*dicomOrgansRequest) takesPlaceItself() {
+	// A marker: having the method is what dicomSlot asks for.
+}
 
 func (q *dicomOrgansRequest) validate() error {
 	if err := checkDicomSeries(q.Collection, q.Key); err != nil {

@@ -51,7 +51,7 @@ function Report({ report }) {
 export default function Statistics({ report: { data, error, busy, retry } }) {
   return (
     <>
-      {busy && <p role="status" className="flex items-center gap-2 text-sm"><LoaderCircle {...icon} className="h-4 w-4 animate-spin text-mark motion-reduce:animate-none" /> Preparing the statistics. This can take a minute.</p>}
+      {busy && <output className="flex items-center gap-2 text-sm"><LoaderCircle {...icon} className="h-4 w-4 animate-spin text-mark motion-reduce:animate-none" /> Preparing the statistics. This can take a minute.</output>}
       <ErrorNote error={error} onRetry={() => void retry()} />
       {data && <Report report={data} />}
     </>

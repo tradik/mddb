@@ -12,7 +12,7 @@ export const FOCUS_COLOR = '#76ff03';
 /** Everything up to 1600 HU stays apart, as in a window for bone. */
 export const FOCUS_WINDOW = { name: 'Dense foci', center: 600, width: 2000 };
 
-const HOLDERS = ['left kidney', 'right kidney', 'gallbladder', 'urinary bladder', 'pancreas, body and tail'];
+const HOLDERS = new Set(['left kidney', 'right kidney', 'gallbladder', 'urinary bladder', 'pancreas, body and tail']);
 const STONES = { possibleStone: 'Possible stone', possibleBladderStone: 'Possible bladder stone' };
 const REGIONS = { collectingSystem: 'in the collecting system', parenchyma: 'in the tissue of the organ', hilum: 'at the hilum', lumen: 'inside the organ' };
 const THIRDS = { upper: 'upper third', middle: 'middle third', lower: 'lower third' };
@@ -21,7 +21,7 @@ const STATES = { present: 'present', absent: 'not seen', ambiguous: 'ambiguous',
 const SAME_PLACE_MM = 1;
 
 /** Whether the server looks for dense foci in an organ. */
-export const canHoldFoci = (label) => HOLDERS.includes(label.toLowerCase());
+export const canHoldFoci = (label) => HOLDERS.has(label.toLowerCase());
 export const isFocus = ({ kind }) => kind === 'focus';
 export const isPossibleStone = ({ suggestion }) => suggestion in STONES;
 export const focusName = (focus) => STONES[focus.suggestion] ?? 'Dense focus';
@@ -33,7 +33,10 @@ export const isRaised = ({ classification }) => classification === 'raisedDensit
 /** Whether a date shows no focus and the server measured the place where it would lie. */
 export const isSearched = ({ classification, place }) => classification !== 'detected' && place !== undefined;
 const PLACES = { raisedDensity: 'No dense focus, but the density at its place is raised', notRaised: 'No dense focus, and the density at its place is not raised' };
-export const searchedText = ({ classification, reason }) => `${PLACES[classification] ?? 'The place cannot be judged'}${reason ? `: ${reason}` : ''}`;
+export function searchedText({ classification, reason }) {
+  const why = reason ? `: ${reason}` : '';
+  return `${PLACES[classification] ?? 'The place cannot be judged'}${why}`;
+}
 export function stateText({ state, classification }) {
   if (classification === 'raisedDensity') return 'raised density';
   if (classification === 'notRaised') return 'not seen, not raised';
@@ -52,9 +55,10 @@ export function deviationFacts({ zRobust, surroundMeanHu, cnr } = {}) {
 
 /** Where a focus lies, how large and dense it is, and what the server goes by, as short texts. */
 export function focusFacts({ position, maxDiameterMm, maxHu, meanHu, coreHu, volumeMm3, confidence, reasons = [], uncertainty = {}, deviation }) {
+  const sureness = confidence === undefined ? '' : `, algorithm confidence ${confidence.toFixed(2)}`;
   return [
     [placeText(position), measured(maxDiameterMm, 'mm', uncertainty.maxDiameterMm), `highest ${measured(maxHu, 'HU')}`].filter(Boolean).join(', '),
-    `mean ${measured(meanHu, 'HU')}, ${measured(volumeMm3, 'mm³', uncertainty.volumeMm3)}${confidence === undefined ? '' : `, algorithm confidence ${confidence.toFixed(2)}`}`,
+    `mean ${measured(meanHu, 'HU')}, ${measured(volumeMm3, 'mm³', uncertainty.volumeMm3)}${sureness}`,
     ...(uncertainty.coreHu ? [`densest part ${measured(coreHu, 'HU', uncertainty.coreHu)}`] : []),
     ...deviationFacts(deviation),
     ...reasons,
@@ -74,8 +78,8 @@ function historyOf({ centreMm }, histories, seriesKey) {
 }
 
 /** `dates` with what was seen of the focus, and `stoneHistory` with its measurements as a possible stone. */
-export function followedFocus(focus, histories = [], seriesKey) {
-  const { dates = [], history: stoneHistory } = historyOf(focus, histories, seriesKey) ?? {};
+export function followedFocus(focus, histories, seriesKey) {
+  const { dates = [], history: stoneHistory } = historyOf(focus, histories ?? [], seriesKey) ?? {};
   return { dates, stoneHistory };
 }
 
@@ -96,7 +100,10 @@ const besideTissue = (differenceHu) => `${measured(Math.abs(differenceHu), 'HU')
 export const placeInShort = ({ peakHu, differenceHu, uncertainty = {} }) => `${measured(peakHu, 'HU', uncertainty.peakHu)}, ${besideTissue(differenceHu)}`;
 
 /** How the place compares with the tissue around it, also in the spread of that tissue. */
-export const tissueText = ({ differenceHu, deviationFromTissue: { zRobust } = {} }) => `${besideTissue(differenceHu)}${zRobust === undefined ? '' : ` (${formatValue(rounded(zRobust))} times its spread)`}`;
+export function tissueText({ differenceHu, deviationFromTissue: { zRobust } = {} }) {
+  const spread = zRobust === undefined ? '' : ` (${formatValue(rounded(zRobust))} times its spread)`;
+  return `${besideTissue(differenceHu)}${spread}`;
+}
 
 /** What the server measured where a focus lies at another date: "highest 78 HU over 2 mm, 45 HU above the tissue around it". */
 export function placeFacts(place) {

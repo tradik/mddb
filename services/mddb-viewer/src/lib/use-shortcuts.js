@@ -1,12 +1,12 @@
 import { useEffect, useRef } from 'react';
 
-const SCROLL_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'];
+const SCROLL_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End']);
 
 /** Whether an element takes the key itself: a text field any, a slider or the panels the arrows. */
 function isTaken(target, key) {
   if (target.closest('select, textarea, input:not([type=range], [type=checkbox], [type=radio], [type=color])')) return true;
   if (key === 'Enter') return Boolean(target.closest('button, a, input, summary'));
-  return SCROLL_KEYS.includes(key) && Boolean(target.closest('input, [data-own-keys]'));
+  return SCROLL_KEYS.has(key) && Boolean(target.closest('input, [data-own-keys]'));
 }
 
 /**

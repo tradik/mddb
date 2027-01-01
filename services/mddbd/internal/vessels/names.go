@@ -117,22 +117,7 @@ func sideOf(x float64) string {
 func (t *tree) nameKidneyVessels(origins []origin, main, accessory string) (count map[string]int) {
 	count = map[string]int{}
 	for _, side := range []struct{ organ, side string }{{"left kidney", left}, {"right kidney", right}} {
-		var found []origin
-		best, width := -1, 0.0
-		for _, o := range origins {
-			if !t.reaches(o.seg)[side.organ] || t.segments[o.seg].name != "" {
-				continue
-			}
-			c := &t.courses[o.course]
-			var values []float64
-			for k := range c.stations {
-				values = append(values, c.stations[k].equivalent)
-			}
-			if d := quantile(values, 0.5); d > width {
-				best, width = len(found), d
-			}
-			found = append(found, o)
-		}
+		found, best := t.reaching(origins, side.organ)
 		for k, o := range found {
 			name := accessory
 			if k == best {
@@ -143,6 +128,27 @@ func (t *tree) nameKidneyVessels(origins []origin, main, accessory string) (coun
 		count[side.side] = len(found)
 	}
 	return count
+}
+
+// reaching are the origins without a name whose vessels reach an organ, and the
+// number of the widest.
+func (t *tree) reaching(origins []origin, organ string) (found []origin, best int) {
+	best, width := -1, 0.0
+	for _, o := range origins {
+		if !t.reaches(o.seg)[organ] || t.segments[o.seg].name != "" {
+			continue
+		}
+		c := &t.courses[o.course]
+		var values []float64
+		for k := range c.stations {
+			values = append(values, c.stations[k].equivalent)
+		}
+		if d := quantile(values, 0.5); d > width {
+			best, width = len(found), d
+		}
+		found = append(found, o)
+	}
+	return found, best
 }
 
 // bottom is the height of the lower end of the trunk.

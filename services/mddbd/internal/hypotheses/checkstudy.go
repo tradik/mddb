@@ -10,7 +10,7 @@ func (f *Factor) checkStudies() error {
 	if len(f.Studies) == 0 {
 		return errors.New("a published factor needs a study")
 	}
-	if !f.Cumulative && (f.MinYears < 0 || !(f.MaxYears > f.MinYears)) {
+	if !f.Cumulative && (f.MinYears < 0 || !above(f.MaxYears, f.MinYears)) {
 		return errors.New("a rate needs the years after the treatment it holds for")
 	}
 	for i := range f.Studies {
@@ -33,6 +33,11 @@ func (s *Study) check(cumulative bool) error {
 	case len(s.Rates) == 0 || !cumulative && len(s.Rates) > 1:
 		return errors.New("a rate is needed, and more than one only over the years")
 	}
+	return s.checkRates(cumulative)
+}
+
+// checkRates checks the numbers of the rates and their order.
+func (s *Study) checkRates(cumulative bool) error {
 	years, percent := 0.0, 0.0
 	for i, r := range s.Rates {
 		if !within(r.Percent, 0, 100) {
@@ -41,12 +46,15 @@ func (s *Study) check(cumulative bool) error {
 		if (r.LowPercent != nil || r.HighPercent != nil) && !(within(r.LowPercent, 0, *r.Percent) && within(r.HighPercent, *r.Percent, 100)) {
 			return fmt.Errorf("the interval of rate %d does not hold the rate", i+1)
 		}
-		if cumulative && (!(r.Years > years) || *r.Percent < percent) {
+		if cumulative && (!above(r.Years, years) || *r.Percent < percent) {
 			return errors.New("cumulative rates must rise with the years")
 		}
 		years, percent = r.Years, *r.Percent
 	}
 	return nil
 }
+
+// above reports whether a is larger than b. It is false for NaN.
+func above(a, b float64) bool { return a > b }
 
 func within(p *float64, low, high float64) bool { return p != nil && *p >= low && *p <= high }

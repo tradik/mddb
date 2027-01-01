@@ -20,11 +20,11 @@ async function readConfig(signal) {
 export function useReference(collection) {
   const { data, error, run } = useLatest();
   const { names, busy } = useImagingCollections();
-  const [chosen, choose] = useState(null);
+  const [chosen, setChosen] = useState(null);
   useEffect(() => void run(readConfig), [run]);
   const named = data?.referenceCollection ?? '';
   const isRefused = named !== '' && names !== null && !names.includes(named);
   const usual = isRefused ? '' : named;
   const others = (names ?? []).filter((name) => name !== collection);
-  return { name: chosen ?? usual, choose, choices: [...new Set([usual, ...others])].filter(Boolean), isRefused, isReady: Boolean(data ?? error) && !busy };
+  return { name: chosen ?? usual, choose: setChosen, choices: [...new Set([usual, ...others])].filter(Boolean), isRefused, isReady: Boolean(data ?? error) && !busy };
 }

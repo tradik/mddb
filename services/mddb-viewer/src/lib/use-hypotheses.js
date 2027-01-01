@@ -47,6 +47,9 @@ export function useHypotheses({ collection, subjectId, focus, storedKey }) {
     answer, inputs, stored: stored ?? [], isLoaded: stored !== null, error, storedError, busy, open,
     isChanged: signOf(inputs) !== sign,
     change: (id, name, text) => setInputs((all) => ({ ...all, [id]: { ...all[id], [name]: text } })),
-    calculate: ({ store } = {}) => ask(focus ?? namesOf(answer.focus), inputs, store),
+    calculate: ({ store } = {}) => {
+      const about = focus ?? (answer && namesOf(answer.focus));
+      return about ? ask(about, inputs, store) : undefined;
+    },
   };
 }

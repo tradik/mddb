@@ -123,16 +123,24 @@ func (r *ring) smooth(all []circle) []circle {
 			continue
 		}
 		for ray := range rays {
-			near = near[:0]
-			for at := max(0, z-smoothPlanes); at < min(len(all), z+smoothPlanes+1); at++ {
-				for off := -smoothRays; r.valid[at] && off <= smoothRays; off++ {
-					if v := all[at][(ray+off+rays)%rays]; v > 0 {
-						near = append(near, v)
-					}
-				}
-			}
+			near = r.near(near[:0], all, z, ray)
 			if len(near) > 0 {
 				out[z][ray] = median(near)
+			}
+		}
+	}
+	return out
+}
+
+// near adds the values of the rays and planes around a ray to out.
+func (r *ring) near(out []float64, all []circle, z, ray int) []float64 {
+	for at := max(0, z-smoothPlanes); at < min(len(all), z+smoothPlanes+1); at++ {
+		if !r.valid[at] {
+			continue
+		}
+		for off := -smoothRays; off <= smoothRays; off++ {
+			if v := all[at][(ray+off+rays)%rays]; v > 0 {
+				out = append(out, v)
 			}
 		}
 	}

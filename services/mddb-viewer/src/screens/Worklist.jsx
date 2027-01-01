@@ -90,9 +90,9 @@ export default function Worklist({ title, account, subject, query, onQuery, onOp
             {busy ? <LoaderCircle {...icon} className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : <Search {...icon} />} {busy ? 'Loading studies…' : 'Show studies'}
           </button>
           {!isReadOnly && <button type="button" disabled={busy || !collection.trim()} className={`${button} min-h-9!`} onClick={() => setAdding(true)}><FilePlus {...icon} /> Add study</button>}
-          <p role="status" className="basis-full text-sm text-ink-soft">
+          <output className="basis-full text-sm text-ink-soft">
             {!timeline && hint}
-          </p>
+          </output>
           {isReadOnly && <p className="basis-full text-sm text-ink-soft">{NO_WRITE}</p>}
           <ErrorNote error={listError ?? error} className="basis-full" />
         </form>

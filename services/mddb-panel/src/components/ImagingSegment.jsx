@@ -10,7 +10,7 @@ export default function ImagingSegment({ collection, series, voxel, seeds, onCre
   return (
     <section aria-label="Mark a structure" className="space-y-3">
       <p className={hintClass}>Put the crosshair inside the structure in any plane, then set a point there. Enter does the same while an image has the focus.</p>
-      <p role="status" className="text-sm text-fg">Crosshair at {pointLabel(voxel)}. Points set: {seeds.points.length}.</p>
+      <output className="block text-sm text-fg">Crosshair at {pointLabel(voxel)}. Points set: {seeds.points.length}.</output>
       <button type="button" className={secondaryButton} onClick={() => seeds.add(voxel)}>Segment from this point</button>
       <ImagingSegmentForm collection={collection} series={series} slice={voxel.slice} points={seeds.points} onRemovePoint={seeds.remove} onCreated={onCreated} />
     </section>

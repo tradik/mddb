@@ -136,20 +136,7 @@ func (s *sheet) reachesCavity(o opening, thick, layerHu float64) bool {
 		thick = usualThick
 	}
 	w := s.window(o.places, behindMm)
-	free := make([]bool, w.grid.Count())
-	seeds := w.over(o.places)
-	starts := make([]int, 0, len(o.places))
-	for i := range free {
-		x, depth, z := w.locate(i)
-		at := s.at(x, z)
-		if depth > s.edge[at] || float64(s.hu[s.cell(x, int(depth), z)]) >= layerHu {
-			continue
-		}
-		free[i] = true
-		if seeds[at] && depth > s.edge[at]-2 {
-			starts = append(starts, i)
-		}
-	}
+	free, starts := w.freeBehind(o.places, layerHu)
 	ml := 0.0
 	for _, start := range starts {
 		if !free[start] {
@@ -162,6 +149,27 @@ func (s *sheet) reachesCavity(o opening, thick, layerHu float64) bool {
 		}
 	}
 	return ml >= behindMl
+}
+
+// freeBehind are the cells under the edge that are no part of the layer, and
+// those of them right under the places.
+func (w *window) freeBehind(places []int32, layerHu float64) (free []bool, starts []int) {
+	s := w.sheet
+	free = make([]bool, w.grid.Count())
+	seeds := w.over(places)
+	starts = make([]int, 0, len(places))
+	for i := range free {
+		x, depth, z := w.locate(i)
+		at := s.at(x, z)
+		if depth > s.edge[at] || float64(s.hu[s.cell(x, int(depth), z)]) >= layerHu {
+			continue
+		}
+		free[i] = true
+		if seeds[at] && depth > s.edge[at]-2 {
+			starts = append(starts, i)
+		}
+	}
+	return free, starts
 }
 
 // volume is that of a cell in ml.

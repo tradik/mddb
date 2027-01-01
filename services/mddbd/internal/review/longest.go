@@ -51,25 +51,25 @@ func Longest(places []register.Vec, steps [3]register.Vec) (mm, along float64, e
 
 func inner(a, b register.Vec) float64 { return a[0]*b[0] + a[1]*b[1] + a[2]*b[2] }
 
-// farthest finds the two places with the largest distance.
-func farthest(places []register.Vec) (best float64, ends [2]register.Vec) {
+// placed is a place and its distance from the centre of all.
+type placed struct {
+	at   register.Vec
+	from float64
+}
+
+// outermostFirst sorts places by their distance from the centre, the largest first.
+func outermostFirst(places []register.Vec) []placed {
 	var centre register.Vec
 	for _, p := range places {
 		for a := range centre {
 			centre[a] += p[a] / float64(len(places))
 		}
 	}
-	// With the outermost first the search can stop where two places cannot be farther
-	// apart than those found, by their distances from the centre.
-	type place struct {
-		at   register.Vec
-		from float64
-	}
-	sorted := make([]place, len(places))
+	sorted := make([]placed, len(places))
 	for i, p := range places {
-		sorted[i] = place{p, register.Distance(p, centre)}
+		sorted[i] = placed{p, register.Distance(p, centre)}
 	}
-	slices.SortStableFunc(sorted, func(a, b place) int {
+	slices.SortStableFunc(sorted, func(a, b placed) int {
 		switch {
 		case a.from > b.from:
 			return -1
@@ -78,6 +78,14 @@ func farthest(places []register.Vec) (best float64, ends [2]register.Vec) {
 		}
 		return 0
 	})
+	return sorted
+}
+
+// farthest finds the two places with the largest distance.
+func farthest(places []register.Vec) (best float64, ends [2]register.Vec) {
+	// With the outermost first the search can stop where two places cannot be farther
+	// apart than those found, by their distances from the centre.
+	sorted := outermostFirst(places)
 	best, ends = 0, [2]register.Vec{places[0], places[0]}
 	for i, a := range sorted {
 		if 2*a.from < best {

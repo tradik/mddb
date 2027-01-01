@@ -19,12 +19,8 @@ const (
 // match finds the shift from the levels of one series to those of the other.
 func match(before, after *Spine) (shift int, by string, err error) {
 	if before.LabelsCertain && after.LabelsCertain {
-		for i := range before.Vertebrae {
-			for j := range after.Vertebrae {
-				if before.Vertebrae[i].Label == after.Vertebrae[j].Label {
-					return after.Vertebrae[j].Level - before.Vertebrae[i].Level, MatchedByLabels, nil
-				}
-			}
+		if shift, ok := labelShift(before, after); ok {
+			return shift, MatchedByLabels, nil
 		}
 		return 0, "", ErrNoMatch
 	}
@@ -42,6 +38,18 @@ func match(before, after *Spine) (shift int, by string, err error) {
 		return 0, "", ErrNoMatch
 	}
 	return shift, MatchedByShape, nil
+}
+
+// labelShift is the shift between the first vertebrae with the same label.
+func labelShift(before, after *Spine) (shift int, ok bool) {
+	for i := range before.Vertebrae {
+		for j := range after.Vertebrae {
+			if before.Vertebrae[i].Label == after.Vertebrae[j].Label {
+				return after.Vertebrae[j].Level - before.Vertebrae[i].Level, true
+			}
+		}
+	}
+	return 0, false
 }
 
 // shape holds the sizes of a level that do not depend on how the person lies.

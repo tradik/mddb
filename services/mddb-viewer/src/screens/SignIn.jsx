@@ -37,7 +37,7 @@ export default function SignIn({ title, notice, onSignedIn }) {
         <Brand className="mb-5 h-14 w-14" />
         <h1 className="text-2xl font-semibold">{title}</h1>
         <p className="mt-1 text-ink-soft">CT and X-ray studies, in three planes and 3D</p>
-        {notice && <p role="status" className="mt-5 border-l-2 border-info pl-3 text-sm text-info">{notice}</p>}
+        {notice && <output className="mt-5 block border-l-2 border-info pl-3 text-sm text-info">{notice}</output>}
         <form onSubmit={submit} className="mt-6 space-y-4">
           {input('username', 'Username', UserRound, { ref: userRef, autoComplete: 'username', autoCapitalize: 'none', spellCheck: false })}
           {input('password', 'Password', KeyRound, { type: 'password', autoComplete: 'current-password' })}

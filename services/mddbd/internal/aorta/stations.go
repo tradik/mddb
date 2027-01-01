@@ -123,6 +123,12 @@ func (a *analysis) detail(st *Station, k int, sharp float64) {
 	if a.split != nil && k == len(a.vessel.sections)-1 {
 		return // the wall between the two arteries is neither a layer nor a line
 	}
+	a.besideBlood(st, s, sharp)
+}
+
+// besideBlood adds a second channel and a layer on the wall, which only contrast
+// agent shows, when they are larger than those of the station so far.
+func (a *analysis) besideBlood(st *Station, s *section, sharp float64) {
 	if s.second > 0 && (st.SecondChannel == nil || s.second > st.SecondChannel.AreaMm2) {
 		st.SecondChannel = &Channel{
 			AreaMm2: rounded(s.second, 0), AreaUncertainty: areaError(s.second, a.pixel()),
@@ -183,13 +189,7 @@ func compareAdjacent(stations []Station) {
 		}
 		reference, off := math.Inf(1), 0.0
 		for _, sign := range [2]float64{-1, 1} {
-			var values, errors []float64
-			for j := range stations {
-				if away := sign * (stations[j].DistanceMm - s.DistanceMm); stations[j].BoundaryClear && away >= referenceFrom && away <= referenceTo {
-					values = append(values, stations[j].EquivalentMm)
-					errors = append(errors, stations[j].DiameterUncertainty.PlusMinus)
-				}
-			}
+			values, errors := referencesOf(stations, s, sign)
 			if m := median(values); len(values) >= referenceLeast && m < reference {
 				reference, off = m, median(errors)
 			}
@@ -202,4 +202,16 @@ func compareAdjacent(stations []Station) {
 			s.WideningUncertainty = &u
 		}
 	}
+}
+
+// referencesOf are the diameters, with their errors, of the clear stations on one
+// side of a station, above for a sign of -1 and below for 1.
+func referencesOf(stations []Station, s *Station, sign float64) (values, errors []float64) {
+	for j := range stations {
+		if away := sign * (stations[j].DistanceMm - s.DistanceMm); stations[j].BoundaryClear && away >= referenceFrom && away <= referenceTo {
+			values = append(values, stations[j].EquivalentMm)
+			errors = append(errors, stations[j].DiameterUncertainty.PlusMinus)
+		}
+	}
+	return values, errors
 }

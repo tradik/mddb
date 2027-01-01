@@ -12,6 +12,39 @@ import { whenFree } from './when-free';
 const PARTS = ['subcutaneous-fat', 'visceral-fat', 'intermuscular-fat', 'muscle', 'bone-at-the-level', 'other-tissue'];
 const ALPHA = 150;
 
+/** The pixels beside one, fewer than SIDES at the rim of the picture. */
+const SIDES = 4;
+function pixelsBeside(at, width, height) {
+  const [x, y] = [at % width, Math.floor(at / width)];
+  const beside = [];
+  if (x < width - 1) beside.push(at + 1);
+  if (x > 0) beside.push(at - 1);
+  if (y < height - 1) beside.push(at + width);
+  if (y > 0) beside.push(at - width);
+  return beside;
+}
+
+/** The patch without an edge around `start`, whose pixels are then seen, and the tissue most of the edges around it are of; 0 for a patch that reaches the rim. */
+function patchAround(start, { tissue, isSeen, kinds, width, height }) {
+  const patch = [start];
+  const votes = new Array(kinds + 1).fill(0);
+  let isOutside = false;
+  isSeen[start] = 1;
+  // The patch grows while the loop goes through it.
+  for (const at of patch) {
+    const beside = pixelsBeside(at, width, height);
+    if (beside.length < SIDES) isOutside = true;
+    for (const to of beside) {
+      if (tissue[to]) votes[tissue[to]] += 1;
+      else if (!isSeen[to]) {
+        isSeen[to] = 1;
+        patch.push(to);
+      }
+    }
+  }
+  return { patch, kind: isOutside ? 0 : votes.indexOf(Math.max(...votes)) };
+}
+
 /** The tissue of every pixel, 1 for the first of `edges`; 0 is none. Each of `edges` tells by pixel whether it is one. */
 export function fillTissue(edges, width, height) {
   const tissue = new Uint8Array(width * height);
@@ -19,27 +52,8 @@ export function fillTissue(edges, width, height) {
   const isSeen = Uint8Array.from(tissue);
   for (let start = 0; start < tissue.length; start += 1) {
     if (isSeen[start]) continue;
-    const patch = [start];
-    const votes = new Array(edges.length + 1).fill(0);
-    let isOutside = false;
-    isSeen[start] = 1;
-    for (let next = 0; next < patch.length; next += 1) {
-      const at = patch[next];
-      const [x, y] = [at % width, Math.floor(at / width)];
-      if (x === 0 || y === 0 || x === width - 1 || y === height - 1) isOutside = true;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const [u, v] = [x + dx, y + dy];
-        if (u < 0 || v < 0 || u >= width || v >= height) continue;
-        const to = v * width + u;
-        if (tissue[to]) votes[tissue[to]] += 1;
-        else if (!isSeen[to]) {
-          isSeen[to] = 1;
-          patch.push(to);
-        }
-      }
-    }
-    const best = isOutside ? 0 : votes.indexOf(Math.max(...votes));
-    if (best) patch.forEach((at) => { tissue[at] = best; });
+    const { patch, kind } = patchAround(start, { tissue, isSeen, kinds: edges.length, width, height });
+    if (kind) patch.forEach((at) => { tissue[at] = kind; });
   }
   return tissue;
 }

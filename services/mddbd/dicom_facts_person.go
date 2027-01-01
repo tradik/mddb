@@ -47,27 +47,39 @@ func personAt(facts []dicomFactEntry, studyKey, date string) *dicomPerson {
 	for i := range dicomFactKinds {
 		kind := &dicomFactKinds[i]
 		entered, stated := p.nearest(facts, kind, dicomSourceClinician, studyKey), p.nearest(facts, kind, dicomSourceDicom, studyKey)
-		switch {
-		case entered == nil && stated == nil:
-			continue
-		case entered == nil || entered.OutsideWindow && stated != nil && !stated.OutsideWindow:
-			// What the files say near the study is better than an old entry.
-			entered = stated
-		case stated != nil && (entered.Answer != stated.Answer || !reflect.DeepEqual(entered.Value, stated.Value)):
-			entered.StatedInFiles = &dicomStatedValue{stated.Value, stated.Answer}
+		if used := usedFactOf(entered, stated); used != nil {
+			p.facts[kind.Fact] = used
 		}
-		p.facts[kind.Fact] = entered
 	}
 	if age, known := p.age(date); known {
 		p.ageBand = dicomBandOf(age)
 	} else {
-		for i := range facts {
-			if facts[i].Fact == dicomMetaPatientAgeBand && facts[i].StudyKey == studyKey {
-				p.ageBand = facts[i].Answer
-			}
-		}
+		p.ageBand = statedAgeBand(facts, studyKey)
 	}
 	return p
+}
+
+// usedFactOf chooses between what a clinician entered and what the files state, each
+// nil when there is none.
+func usedFactOf(entered, stated *dicomUsedFact) *dicomUsedFact {
+	switch {
+	case entered == nil || entered.OutsideWindow && stated != nil && !stated.OutsideWindow:
+		// What the files say near the study is better than an old entry.
+		return stated
+	case stated != nil && (entered.Answer != stated.Answer || !reflect.DeepEqual(entered.Value, stated.Value)):
+		entered.StatedInFiles = &dicomStatedValue{stated.Value, stated.Answer}
+	}
+	return entered
+}
+
+// statedAgeBand is the age band in the files of a study, empty without one.
+func statedAgeBand(facts []dicomFactEntry, studyKey string) (band string) {
+	for i := range facts {
+		if facts[i].Fact == dicomMetaPatientAgeBand && facts[i].StudyKey == studyKey {
+			band = facts[i].Answer
+		}
+	}
+	return band
 }
 
 // nearest picks the entry of one source taken nearest to the study. One outside the
@@ -81,29 +93,34 @@ func (p *dicomPerson) nearest(facts []dicomFactEntry, kind *dicomFactKind, sourc
 		if f.Fact != kind.Fact || f.Source != source {
 			continue
 		}
-		days := daysBetween(p.date, f.Date)
-		apart := math.MaxInt - 1 // the date of one of them is not known
-		limit := p.maxDays(kind, f.Date)
-		switch {
-		case f.StudyKey == studyKey && studyKey != "" || kind.Dated && days != nil && *days == 0:
-			apart = 0
-		case days != nil:
-			apart = max(*days, -*days)
-		case kind.Dated && limit > 0:
+		days, limit := daysBetween(p.date, f.Date), p.maxDays(kind, f.Date)
+		apart, usable := daysApart(days, f.StudyKey == studyKey && studyKey != "", kind.Dated && limit > 0)
+		if !usable || best != nil && apart >= nearest {
 			continue
 		}
-		if best == nil || apart < nearest {
-			best, nearest = &dicomUsedFact{dicomFactValue: f.dicomFactValue, Unit: kind.Unit, Source: source}, apart
-			if kind.Dated {
-				best.MeasuredDaysFromStudy = days
-				best.warn(kind, apart, limit)
-			}
+		best, nearest = &dicomUsedFact{dicomFactValue: f.dicomFactValue, Unit: kind.Unit, Source: source}, apart
+		if kind.Dated {
+			best.MeasuredDaysFromStudy = days
+			best.warn(kind, apart, limit)
 		}
 	}
 	if best != nil && !kind.Dated {
 		best.Date = "" // that of the study whose files state it
 	}
 	return best
+}
+
+// daysApart is how far an entry lies from the study, given the days between them or
+// nil. ownStudy: it is about that very study. needsDate: an entry that cannot be dated
+// is not usable.
+func daysApart(days *int, ownStudy, needsDate bool) (apart int, usable bool) {
+	switch {
+	case ownStudy:
+		return 0, true
+	case days != nil:
+		return max(*days, -*days), true
+	}
+	return math.MaxInt - 1, !needsDate // the date of one of them is not known
 }
 
 // warn marks a value taken too far from the study to be used unseen.

@@ -197,7 +197,13 @@ describe('any place', () => {
     await openMenu();
     const item = () => screen.getByRole('menuitem', { name: 'Show this place on all dates' });
     await key('a', {}, item());
-    await key('Escape', {}, item());
+    for (const name of ['Escape', 'Tab']) {
+      await key(name, {}, item());
+      expect(screen.queryByRole('menu')).toBeNull();
+      expect(document.activeElement).toBe(pane);
+      await openMenu();
+    }
+    await act(async () => item().blur());
     expect(screen.queryByRole('menu')).toBeNull();
     await openMenu();
     await act(async () => fireEvent.click(item()));

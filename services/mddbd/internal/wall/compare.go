@@ -76,6 +76,16 @@ func Compare(before, after *Wall) (*Comparison, error) {
 	if err := c.align(before, after); err != nil {
 		return nil, err
 	}
+	c.matchPlaces(before, after)
+	c.midline(before, after)
+	if off := math.Abs(before.SliceMm - after.SliceMm); off >= 1 {
+		c.Warnings = append(c.Warnings, fmt.Sprintf("The slices differ by %.1f mm, so small openings may show on one date only.", off))
+	}
+	return c, nil
+}
+
+// matchPlaces lists the places of both results, those seen after alone last.
+func (c *Comparison) matchPlaces(before, after *Wall) {
 	used := make([]bool, len(after.PlacesToReview))
 	for i := range before.PlacesToReview {
 		old := &before.PlacesToReview[i]
@@ -90,13 +100,7 @@ func Compare(before, after *Wall) (*Comparison, error) {
 		now := &after.PlacesToReview[j]
 		p := changed(now, StatusBoth)
 		p.Before, p.After = &i, &j
-		for _, name := range compared {
-			a, okA := old.Measurements[name]
-			b, okB := now.Measurements[name]
-			if okA && okB {
-				p.Changes = append(p.Changes, changeOf(name, a, b))
-			}
-		}
+		p.Changes = append(p.Changes, changesOf(old, now)...)
 		c.Places = append(c.Places, p)
 	}
 	for j := range after.PlacesToReview {
@@ -106,17 +110,31 @@ func Compare(before, after *Wall) (*Comparison, error) {
 			c.Places = append(c.Places, p)
 		}
 	}
-	if a, b := before.Midline.Widest, after.Midline.Widest; a != nil && b != nil {
-		m := changeOf("midlineWidthMm", *a, *b)
-		c.Midline = &m
-		if m.BeyondMeasurementError != nil && *m.BeyondMeasurementError {
-			c.elsewhere(before.Midline.WidestAt, after.Midline.WidestAt)
+}
+
+// changesOf are the changes of the measurements that both places have.
+func changesOf(old, now *PlaceToReview) (out []Change) {
+	for _, name := range compared {
+		a, okA := old.Measurements[name]
+		b, okB := now.Measurements[name]
+		if okA && okB {
+			out = append(out, changeOf(name, a, b))
 		}
 	}
-	if off := math.Abs(before.SliceMm - after.SliceMm); off >= 1 {
-		c.Warnings = append(c.Warnings, fmt.Sprintf("The slices differ by %.1f mm, so small openings may show on one date only.", off))
+	return out
+}
+
+// midline compares the largest distance of the rectus muscles.
+func (c *Comparison) midline(before, after *Wall) {
+	a, b := before.Midline.Widest, after.Midline.Widest
+	if a == nil || b == nil {
+		return
 	}
-	return c, nil
+	m := changeOf("midlineWidthMm", *a, *b)
+	c.Midline = &m
+	if m.BeyondMeasurementError != nil && *m.BeyondMeasurementError {
+		c.elsewhere(before.Midline.WidestAt, after.Midline.WidestAt)
+	}
 }
 
 // compared are the measurements that are compared, in the order of the answer.

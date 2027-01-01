@@ -159,21 +159,21 @@ func (a *analysis) usable() error {
 	if n*sectionMm < leastMm {
 		return refuse(ReasonNotInView, "the scan shows less than %d mm of a tube like the aorta", leastMm)
 	}
-	metal, clear := 0.0, 0.0
+	metal, shown := 0.0, 0.0
 	for i := range a.vessel.sections {
 		s := &a.vessel.sections[i]
 		if s.metal {
 			metal++
 		}
 		if s.seen() {
-			clear++
+			shown++
 		}
 	}
 	if metal > mostMetal*n {
 		return refuse(ReasonMetal, "there is metal in or beside the vessel along %.0f %% of its length", 100*metal/n)
 	}
-	if clear < leastClear*n {
-		return refuse(ReasonUnclear, "the edge of the vessel shows along %.0f %% of its length only", 100*clear/n)
+	if shown < leastClear*n {
+		return refuse(ReasonUnclear, "the edge of the vessel shows along %.0f %% of its length only", 100*shown/n)
 	}
 	return nil
 }

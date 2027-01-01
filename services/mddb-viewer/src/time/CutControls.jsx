@@ -36,11 +36,11 @@ export default function CutControls({ station }) {
         <output className="w-52 text-right font-mono text-sm text-mark">{offsetText(cut.through, mm)}</output>
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <div role="group" aria-label="Plane of the cut" className="flex gap-1">
+        <fieldset aria-label="Plane of the cut" className="flex gap-1">
           {Object.entries(CUTS).map(([id, { label: name, color }]) => (
             <button key={id} type="button" aria-pressed={plane === id} className={button} onClick={() => change({ plane: id })}><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: color }} />{name}</button>
           ))}
-        </div>
+        </fieldset>
         <button type="button" className={button} onClick={() => overTime.setPoint(home)}><LocateFixed {...icon} /> {HOMES[target.kind] ?? 'Middle of the organ'}</button>
         {areas.length > 0 && (
           <span className="flex items-center gap-1">
@@ -54,7 +54,7 @@ export default function CutControls({ station }) {
           <IconButton icon={Crosshair} label={hasCross ? 'Hide the crosshair' : 'Show the crosshair'} aria-pressed={hasCross} onClick={() => change({ hasCross: !hasCross })} />
           <IconButton icon={Spline} label={hasOutlines ? 'Hide the outlines' : 'Show the outlines'} aria-pressed={hasOutlines} onClick={() => change({ hasOutlines: !hasOutlines })} />
         </span>
-        <label className="flex items-center gap-1.5 text-sm text-ink-soft">Window
+        <label className="flex items-center gap-1.5 text-sm text-ink-soft">Window{' '}
           <select value={windows.find(({ center, width }) => center === window.center && width === window.width)?.name ?? ''} onChange={(e) => {
             const { center, width } = windows.find(({ name }) => name === e.target.value);
             change({ window: { center, width }, isDense: center === FOCUS_WINDOW.center });

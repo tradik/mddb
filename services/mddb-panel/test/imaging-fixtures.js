@@ -64,6 +64,6 @@ export const maskOf = (n, label, patch = {}) => ({
 });
 
 /** A failed call as the client throws it. */
-export function apiFailure(status, error, body = { error }) {
-  return Object.assign(new Error(`API Error (${status}): ${error}`), { status, body });
+export function apiFailure(status, error, body) {
+  return Object.assign(new Error(`API Error (${status}): ${error}`), { status, body: body === undefined ? { error } : body });
 }

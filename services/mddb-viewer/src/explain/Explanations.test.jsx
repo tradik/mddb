@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
-import { apiFailure, openStation, patient, press, settle, stubStation, type, withFeatures } from '../../test/station-env';
+import { apiFailure, expectFocusBack, openStation, patient, press, settle, stubStation, type, withFeatures } from '../../test/station-env';
 import { denseFocus, reviewOf } from '../../test/review-env';
 import { languageCodes } from '../lib/explanations';
 
@@ -114,6 +114,13 @@ describe('an explanation for the patient', () => {
     expect(dialog().getByText('It is not stored with this draft.')).toBeTruthy();
     await act(async () => fireEvent(screen.getByRole('dialog', { name: 'Explanation for the patient' }), new Event('cancel', { cancelable: true })));
     expect(screen.queryByRole('dialog', { name: 'Explanation for the patient' })).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Results' })).toBeTruthy();
+  });
+
+  test('Escape gives the focus back to the button that opened it, in the results below', async () => {
+    await open();
+    await press('Close the explanation');
+    await expectFocusBack('Explanation for the patient', 'Explanation for the patient');
     expect(screen.getByRole('dialog', { name: 'Results' })).toBeTruthy();
   });
 

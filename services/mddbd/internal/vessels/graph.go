@@ -30,35 +30,38 @@ func (t *tree) divide() {
 			c.end = t.finish(c)
 		}
 	}
-	var walk func(i, parent, generation, node int)
-	walk = func(i, parent, generation, node int) {
-		c := &t.courses[i]
-		mine := slices.Clone(children[i])
-		slices.SortStableFunc(mine, func(a, b int) int { return cmp.Compare(t.courses[a].joint, t.courses[b].joint) })
-		first := 0
-		for first < len(c.stations) {
-			last, kind := len(c.stations)-1, NodeEnd
-			if len(mine) > 0 {
-				// A branch at the very origin belongs to a segment of its own length.
-				last, kind = max(first+1, t.courses[mine[0]].joint), NodeBranch
-				last = min(last, len(c.stations)-1)
-			}
-			end := t.addNode(kind, c.stations[last].at)
-			own := len(t.segments)
-			t.segments = append(t.segments, seg{course: i, first: first, last: last, parent: parent, generation: generation, from: node, to: end})
-			for len(mine) > 0 && t.courses[mine[0]].joint <= last {
-				walk(mine[0], own+t.offset, generation+1, end)
-				mine = mine[1:]
-			}
-			if last == len(c.stations)-1 {
-				break
-			}
-			parent, node, generation, first = own+t.offset, end, generation+1, last
-		}
-	}
 	for _, i := range children[-1] {
 		// With a trunk that is segment 0, without one there is none before it.
-		walk(i, t.offset-1, 1, t.addNode(NodeOrigin, t.courses[i].stations[0].at))
+		t.divideCourse(children, i, seg{parent: t.offset - 1, generation: 1, from: t.addNode(NodeOrigin, t.courses[i].stations[0].at)})
+	}
+}
+
+// divideCourse adds the segments of a course and of all that leaves it. children
+// are the courses by the one they leave, and before holds the parent, the
+// generation and the first node of the first segment.
+func (t *tree) divideCourse(children map[int][]int, i int, before seg) {
+	c := &t.courses[i]
+	mine := slices.Clone(children[i])
+	slices.SortStableFunc(mine, func(a, b int) int { return cmp.Compare(t.courses[a].joint, t.courses[b].joint) })
+	parent, generation, node, first := before.parent, before.generation, before.from, 0
+	for first < len(c.stations) {
+		last, kind := len(c.stations)-1, NodeEnd
+		if len(mine) > 0 {
+			// A branch at the very origin belongs to a segment of its own length.
+			last, kind = max(first+1, t.courses[mine[0]].joint), NodeBranch
+			last = min(last, len(c.stations)-1)
+		}
+		end := t.addNode(kind, c.stations[last].at)
+		own := len(t.segments)
+		t.segments = append(t.segments, seg{course: i, first: first, last: last, parent: parent, generation: generation, from: node, to: end})
+		for len(mine) > 0 && t.courses[mine[0]].joint <= last {
+			t.divideCourse(children, mine[0], seg{parent: own + t.offset, generation: generation + 1, from: end})
+			mine = mine[1:]
+		}
+		if last == len(c.stations)-1 {
+			break
+		}
+		parent, node, generation, first = own+t.offset, end, generation+1, last
 	}
 }
 

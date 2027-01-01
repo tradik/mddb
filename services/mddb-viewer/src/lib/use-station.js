@@ -36,6 +36,25 @@ import { counterpartOf } from './worklist';
 /** The name the images of the view over time register under. */
 export const OVER_TIME = 'over time';
 
+/** How the open dates are shown: the planes of one, two laid over each other or side by side. */
+function modeOf(second, isFused) {
+  if (!second) return 'planes';
+  return isFused ? 'fusion' : 'beside';
+}
+
+/** Which of the panes fills the station, if one does, those that show, and the one that is worked in. */
+function shownPanes({ panes, series, maximised, activeId }) {
+  const alone = maximised === SURFACE.id && isSolid(series) ? SURFACE : panes.find(({ id }) => id === maximised);
+  const visible = alone ? [alone] : panes;
+  return { alone, visible, active: visible.some(({ id }) => id === activeId) ? activeId : visible[0].id };
+}
+
+/** The names of the organs extracted on both open dates, the largest first. */
+const sharedLabelsOf = (main, second) => (second ? sharedOrgans(main.series, second.series).map(({ label }) => label) : []);
+
+/** The place of a close-up on the plane `on` of a series, or null where there is none or it was left. */
+const placeUpClose = (closeUp, key, on) => (closeUp && closeUp.seriesKey === key && !closeUp.left.includes(on) ? closeUp.voxel : null);
+
 /**
  * Everything the station shares between its parts: the open series and where
  * the crosshair is (`viewer`, the state the panel's viewer uses as well), the
@@ -49,15 +68,15 @@ export function useStation({ timeline, startKey }) {
   const seriesList = useMemo(() => listed.map(withSystemMasks), [listed]);
   const viewer = useViewer(collection, seriesList, { key: startKey });
   const [main, second] = viewer.sides;
-  const [layout, setLayoutName] = useState('grid');
+  const [layout, setLayout] = useState('grid');
   const [plane, setPlane] = useState('axial');
   const [maximised, setMaximised] = useState(null);
-  const [activeId, setActive] = useState('0 axial');
+  const [activeId, setActiveId] = useState('0 axial');
   const [isInverted, setInverted] = useState(false);
   const [isFused, setFused] = useState(false);
   const [focused, setFocused] = useState(null);
   const [isCardOpen, setCardOpen] = useState(false);
-  const [hasRays, setRays] = useState(false);
+  const [hasRays, setHasRays] = useState(false);
   const [closeUp, setCloseUp] = useState(null);
   const distances = useDistances();
   const facts = useFacts({ collection, subjectId, isOn: dicomFacts });
@@ -87,7 +106,7 @@ export function useStation({ timeline, startKey }) {
   });
   const overTime = useOverTime({ collection, studies, seriesList, spineOf: (series) => systems.dataOf('spine', series) });
   const reference = useReference(collection);
-  const [hasCalipers, setCalipers] = useState(false);
+  const [hasCalipers, setHasCalipers] = useState(false);
   const saveFinding = useSaveFinding(collection, findings);
   const organs = useOrgans({ collection, masks, onRemoved: readSpares, onStored: (mask) => {
     looks.change(mask.label, { isShown: true });
@@ -107,11 +126,9 @@ export function useStation({ timeline, startKey }) {
   const systemDates = datesOf(studies, seriesList, WHOLE, isMeasurable ? main.series.key : undefined).map(({ series }) => series);
 
   const isFlat = main.series.sliceCount === 1 || second?.series.sliceCount === 1;
-  const mode = !second ? 'planes' : (isFused ? 'fusion' : 'beside');
+  const mode = modeOf(second, isFused);
   const panes = panesOf({ layout, plane, isFlat, beside: mode === 'beside' });
-  const alone = maximised === SURFACE.id && isSolid(main.series) ? SURFACE : panes.find(({ id }) => id === maximised);
-  const visible = alone ? [alone] : panes;
-  const active = visible.some(({ id }) => id === activeId) ? activeId : visible[0].id;
+  const { alone, visible, active } = shownPanes({ panes, series: main.series, maximised, activeId });
 
   const paneRefs = useRef({});
   const register = useCallback((id, pane) => {
@@ -164,7 +181,7 @@ export function useStation({ timeline, startKey }) {
   /** Lays the two latest dates of an organ over each other, with the crosshair inside it. */
   const overlayOrgan = async ({ label, points }) => {
     const base = points.find(({ series }) => series.key === main.series.key) ?? points.at(-1);
-    const other = points.filter((point) => point !== base).at(-1);
+    const other = points.findLast((point) => point !== base);
     if (base.series.key !== main.series.key) viewer.open(base.series.key);
     if (second?.series.key !== other.series.key) viewer.toggleBeside(other.series.key);
     setFused(true);
@@ -188,7 +205,7 @@ export function useStation({ timeline, startKey }) {
   return {
     extractAll,
     collection, subjectId, studies, seriesList, version, readOnly, masks, descriptions, saveFinding, viewer, main, second, mode, looks, review, overTime, timeMode,
-    canLocate: dicomLocate, canFindAll: dicomOrgans, finder, canReview: dicomReview, canFindSimilar: dicomNovelty, canReport: dicomReport, canExplain: dicomExplain, canWeigh: dicomHypotheses, card: { events: dicomEvents, card: dicomCard, review: dicomReview, weigh: dicomHypotheses, attach: dicomAttachments }, reference, hasCalipers, setCalipers,
+    canLocate: dicomLocate, canFindAll: dicomOrgans, finder, canReview: dicomReview, canFindSimilar: dicomNovelty, canReport: dicomReport, canExplain: dicomExplain, canWeigh: dicomHypotheses, card: { events: dicomEvents, card: dicomCard, review: dicomReview, weigh: dicomHypotheses, attach: dicomAttachments }, reference, hasCalipers, setCalipers: setHasCalipers,
     fusion, organs, distances, segmenter,
     /** Whose vectors the organs are compared by: empty for those of the server. */
     vectors, setVectors,
@@ -202,7 +219,7 @@ export function useStation({ timeline, startKey }) {
       setPreviews((all) => all.filter((key) => key !== mask.key));
     },
     systems, isMeasurable, systemDates, facts, entries,
-    isCardOpen, setCardOpen, hasStoneFacts: dicomStoneFacts, hasRays, setRays,
+    isCardOpen, setCardOpen, hasStoneFacts: dicomStoneFacts, hasRays, setRays: setHasRays,
     /** Published values beside the measurements; `onEnter` opens the form for the facts of the patient they wait for. */
     ranges: {
       ...ranges, onEnter: dicomFacts && !readOnly ? () => setCardOpen(true) : undefined,
@@ -219,7 +236,7 @@ export function useStation({ timeline, startKey }) {
       if (systems.dataOf(id, main.series)) systems.setShown(id);
       else systems.measure(id, [main.series]);
     },
-    panes: visible, isAlone: Boolean(alone), layout, plane, setPlane, active, setActive, register, activePane: () => paneRefs.current[overTime.isOpen ? OVER_TIME : active]?.current,
+    panes: visible, isAlone: Boolean(alone), layout, plane, setPlane, active, setActive: setActiveId, register, activePane: () => paneRefs.current[overTime.isOpen ? OVER_TIME : active]?.current,
     isFlat, isInverted, setInverted, focused, endCompare, compareWith, toggleCompare, toggleMaximised: (id) => setMaximised((now) => (now === id ? null : id)),
     counterpart: counterpartOf(studies, main.series),
     tool: organs.armed ? SEGMENT_TOOL.id : viewer.tool,
@@ -230,7 +247,7 @@ export function useStation({ timeline, startKey }) {
     setLayout: (name) => {
       overTime.close();
       if (mode === 'beside') endCompare();
-      setLayoutName(name);
+      setLayout(name);
       setMaximised(null);
     },
     /** Opens a series; the window goes back when its values are of another kind. */
@@ -242,14 +259,14 @@ export function useStation({ timeline, startKey }) {
       viewer.open(key);
     },
     /** The place a plane of a series shows from close up, until it is zoomed or moved by hand. */
-    closeUpOf: (key, on) => (closeUp?.seriesKey === key && !closeUp.left.includes(on) ? closeUp.voxel : null),
+    closeUpOf: (key, on) => placeUpClose(closeUp, key, on),
     setView: (on, view) => {
       setCloseUp((now) => now && { ...now, left: [...now.left, on] });
       viewer.setView(on, view);
     },
     setFocused,
     /** The organs extracted on both open dates, the largest first. */
-    sharedLabels: second ? sharedOrgans(main.series, second.series).map(({ label }) => label) : [],
+    sharedLabels: sharedLabelsOf(main, second),
     /** Shows an organ alone in the 3D view, which fills the station. */
     focusOrgan: (label) => {
       setFocused(label);

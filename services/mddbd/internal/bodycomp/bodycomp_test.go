@@ -243,7 +243,7 @@ func TestReadErrorAndCancel(t *testing.T) {
 		t.Error(err)
 	}
 	for left := int64(0); ; left++ {
-		counted := &bodyphantom.Countdown{Context: t.Context()}
+		counted := &bodyphantom.Countdown{}
 		counted.Left.Store(left)
 		_, err := Analyse(counted, in, Options{})
 		if err == nil {

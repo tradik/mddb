@@ -33,46 +33,57 @@ type front struct {
 	touch float64
 }
 
-// waves runs from the caecum through all thin parts that touch it.
-func (s *scene) waves() []*front {
-	g := &s.Grid
+// layered lists the cells the wave from the caecum reaches, by layer. last is the
+// farthest layer.
+func (s *scene) layered() (layers map[int][]int32, last int) {
 	var from []int32
 	for i, d := range s.off {
 		if s.thin[i] && d <= (wallMm+touchMm)*(wallMm+touchMm) {
 			from = append(from, int32(i)) // #nosec G115 -- a cell of the grid
 		}
 	}
-	way := closeup.Ways(g, s.thin, from)
-	last := 0
-	layers := map[int][]int32{}
-	for i, mm := range way {
+	layers = map[int][]int32{}
+	for i, mm := range closeup.Ways(&s.Grid, s.thin, from) {
 		if mm != closeup.Unreached {
 			layer := int(float64(mm) / layerMm)
 			layers[layer] = append(layers[layer], int32(i)) // #nosec G115 -- a cell of the grid
 			last = max(last, layer)
 		}
 	}
+	return layers, last
+}
+
+// grow adds the fronts of a layer to those before it. owner holds the number of the
+// front of each cell, from 1 on.
+func (s *scene) grow(out []*front, parts [][]int32, owner []int32, layer int) []*front {
+	for _, part := range parts {
+		f := s.newFront(part, layer)
+		f.id, f.parent = len(out), s.before(part, owner, out, layer)
+		if layer > 0 && f.parent < 0 || len(part) < leastFrontCells {
+			continue // a splinter
+		}
+		for _, i := range part {
+			owner[i] = int32(len(out) + 1) // #nosec G115 -- far fewer fronts than cells
+		}
+		if f.parent >= 0 {
+			out[f.parent].children = append(out[f.parent].children, len(out))
+		}
+		out = append(out, f)
+	}
+	return out
+}
+
+// waves runs from the caecum through all thin parts that touch it.
+func (s *scene) waves() []*front {
+	layers, last := s.layered()
 	var out []*front
-	owner := make([]int32, g.Count())
-	set := make([]bool, g.Count())
+	owner := make([]int32, s.Grid.Count())
+	set := make([]bool, s.Grid.Count())
 	for layer := range last + 1 {
 		for _, i := range layers[layer] {
 			set[i] = true
 		}
-		for _, part := range s.partsOf(layers[layer], set) {
-			f := s.newFront(part, layer)
-			f.id, f.parent = len(out), s.before(part, owner, out, layer)
-			if layer > 0 && f.parent < 0 || len(part) < leastFrontCells {
-				continue // a splinter
-			}
-			for _, i := range part {
-				owner[i] = int32(len(out) + 1) // #nosec G115 -- far fewer fronts than cells
-			}
-			if f.parent >= 0 {
-				out[f.parent].children = append(out[f.parent].children, len(out))
-			}
-			out = append(out, f)
-		}
+		out = s.grow(out, s.partsOf(layers[layer], set), owner, layer)
 	}
 	for k := len(out) - 1; k >= 0; k-- {
 		if up := out[k].parent; up >= 0 {
@@ -120,7 +131,7 @@ func (s *scene) newFront(part []int32, layer int) *front {
 
 // before is the front of the layer before that a part shares most of its border
 // with.
-func (s *scene) before(part []int32, owner []int32, all []*front, layer int) int {
+func (s *scene) before(part, owner []int32, all []*front, layer int) int {
 	counts := map[int32]int{}
 	for _, i := range part {
 		closeup.Around(&s.Grid, int(i), func(j int, _ float64) {

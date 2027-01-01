@@ -24,21 +24,10 @@ func (r *dicomReport) deidentified(meta map[string][]string) *dicomReport {
 		dropIdentifying(&out.Series[i].Kernel, meta)
 	}
 	for i := range out.Organs {
-		out.Organs[i].MaskKey = ""
-		for j := range out.Organs[i].OtherOutlines {
-			o := &out.Organs[i].OtherOutlines[j]
-			o.MaskKey, o.Label, o.CurrentSince = "", "", "" // the label is what somebody typed
-		}
-		out.Organs[i].OverTime.dropDates()
+		out.Organs[i].deidentify()
 	}
 	for _, section := range out.analyses() {
-		for i := range section.Decisions {
-			d := &section.Decisions[i]
-			d.DecidedAt, d.DecidedBy, d.DecisionKey = "", "", ""
-		}
-		if section.OverTime != nil {
-			section.OverTime.dropDates()
-		}
+		section.deidentify()
 	}
 	out.deidentifyHypotheses()
 	for i := range out.StoneFacts {
@@ -56,6 +45,25 @@ func (r *dicomReport) deidentified(meta map[string][]string) *dicomReport {
 		}
 	}
 	return out
+}
+
+func (o *dicomReportOrgan) deidentify() {
+	o.MaskKey = ""
+	for i := range o.OtherOutlines {
+		other := &o.OtherOutlines[i]
+		other.MaskKey, other.Label, other.CurrentSince = "", "", "" // the label is what somebody typed
+	}
+	o.OverTime.dropDates()
+}
+
+func (s *dicomReportSection) deidentify() {
+	for i := range s.Decisions {
+		d := &s.Decisions[i]
+		d.DecidedAt, d.DecidedBy, d.DecisionKey = "", "", ""
+	}
+	if s.OverTime != nil {
+		s.OverTime.dropDates()
+	}
 }
 
 func dropIdentifying(text *string, meta map[string][]string) {

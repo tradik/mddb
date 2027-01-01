@@ -44,21 +44,11 @@ func referenceLevel(in *Input, p *trunk.Planes, columns []column, s *stack, o *O
 	if !ok {
 		return 0, "", false
 	}
-	if in.Spine != nil && in.Spine.LabelsCertain {
-		for i := range in.Spine.Vertebrae {
-			if v := &in.Spine.Vertebrae[i]; v.Label == o.Level && within(v.Centre.Mm[2], low, high) {
-				return v.Centre.Mm[2], BasisVertebra, true
-			}
-		}
+	if z, found := vertebraLevel(in, o.Level, low, high); found {
+		return z, BasisVertebra, true
 	}
-	if n := float64(len(in.KidneyLowerPolesMm)); n > 0 {
-		sum := 0.0
-		for _, pole := range in.KidneyLowerPolesMm {
-			sum += pole
-		}
-		if within(sum/n, low, high) {
-			return sum / n, BasisKidneyPoles, true
-		}
+	if z, found := polesLevel(in); found && within(z, low, high) {
+		return z, BasisKidneyPoles, true
 	}
 	if top, found := crest(p, columns, o.BoneHu); found && within(top+CrestToLevelMm, low, high) {
 		return top + CrestToLevelMm, BasisIliacCrest, true
@@ -66,30 +56,68 @@ func referenceLevel(in *Input, p *trunk.Planes, columns []column, s *stack, o *O
 	return (low + high) / 2, BasisMiddle, true
 }
 
+// vertebraLevel is the middle of the vertebra with a name, when the names are
+// certain and it lies between two heights.
+func vertebraLevel(in *Input, level string, low, high float64) (z float64, ok bool) {
+	if in.Spine == nil || !in.Spine.LabelsCertain {
+		return 0, false
+	}
+	for i := range in.Spine.Vertebrae {
+		if v := &in.Spine.Vertebrae[i]; v.Label == level && within(v.Centre.Mm[2], low, high) {
+			return v.Centre.Mm[2], true
+		}
+	}
+	return 0, false
+}
+
+// polesLevel is the mean height of the lower ends of the kidneys.
+func polesLevel(in *Input) (z float64, ok bool) {
+	n := float64(len(in.KidneyLowerPolesMm))
+	if n == 0 {
+		return 0, false
+	}
+	sum := 0.0
+	for _, pole := range in.KidneyLowerPolesMm {
+		sum += pole
+	}
+	return sum / n, true
+}
+
 func within(z, low, high float64) bool { return z >= low && z <= high }
+
+// wingCm2At is the area of bone in a plane where the iliac wing of a side lies.
+func wingCm2At(p *trunk.Planes, z int, middle, side, bone float64) float64 {
+	area := p.Grid.Size[0] * p.Grid.Size[1] / 100
+	sum := 0.0
+	body, values := p.Grid.Layer(p.Body, z), p.LayerOf(z)
+	for i, in := range body {
+		x, _ := p.Cell(i)
+		if off := side * (x - middle); in && off > wingFrom && off < wingTo && float64(values[i]) >= bone {
+			sum += area
+		}
+	}
+	return sum
+}
+
+// wingTop is the height of the top of the iliac wing of a side.
+func wingTop(p *trunk.Planes, columns []column, side, bone float64) (float64, bool) {
+	seen := false
+	for z := range p.Grid.NZ {
+		sum := wingCm2At(p, z, columns[z].x, side, bone)
+		if seen && sum < topCm2 {
+			return p.Height(z) - p.Grid.Size[2]/2, true
+		}
+		seen = seen || sum >= wingCm2
+	}
+	return 0, false
+}
 
 // crest is the height of the top of the iliac wings, the higher one.
 func crest(p *trunk.Planes, columns []column, bone float64) (float64, bool) {
-	area := p.Grid.Size[0] * p.Grid.Size[1] / 100
 	top, ok := 0.0, false
 	for side := -1.0; side <= 1; side += 2 {
-		seen := false
-		for z := range p.Grid.NZ {
-			sum := 0.0
-			body, values := p.Grid.Layer(p.Body, z), p.LayerOf(z)
-			for i, in := range body {
-				x, _ := p.Cell(i)
-				if off := side * (x - columns[z].x); in && off > wingFrom && off < wingTo && float64(values[i]) >= bone {
-					sum += area
-				}
-			}
-			if seen && sum < topCm2 {
-				if at := p.Height(z) - p.Grid.Size[2]/2; !ok || at > top {
-					top, ok = at, true
-				}
-				break
-			}
-			seen = seen || sum >= wingCm2
+		if at, found := wingTop(p, columns, side, bone); found && (!ok || at > top) {
+			top, ok = at, true
 		}
 	}
 	return top, ok

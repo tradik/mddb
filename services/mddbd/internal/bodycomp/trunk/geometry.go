@@ -86,7 +86,8 @@ func NewGeometry(s spine.Series) (*Geometry, error) {
 	whole := s.Spacing.Slice * s.Spacing.Row * s.Spacing.Column
 	// A gantry tilt leans the slices by up to 30 degrees. Directions closer to
 	// one plane than that do not describe a volume.
-	if !(whole > 0) || !(math.Abs(volume) > whole/2) || math.IsInf(whole, 0) || segment.MaskBytes(s.Dims) == 0 {
+	unknown := math.IsNaN(whole) || math.IsNaN(volume)
+	if unknown || whole <= 0 || math.Abs(volume) <= whole/2 || math.IsInf(whole, 0) || segment.MaskBytes(s.Dims) == 0 {
 		return nil, Refuse(ReasonGeometry, "the size, the spacing and the directions of the series do not describe a volume")
 	}
 	for i := range g.inverse {

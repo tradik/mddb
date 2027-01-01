@@ -3,7 +3,7 @@ import { OUTCOME_LABELS, STATUS_LABELS, basisText, measureName } from '../lib/di
 import { formatDifference, formatPercent, formatValue } from '../lib/dicom-format';
 
 function Change({ change }) {
-  if (!change) return '—';
+  if (!change) return <>—</>;
   return (
     <>
       <span className="block whitespace-nowrap">{formatDifference(change.difference)} ({formatPercent(change.percent)})</span>
@@ -13,6 +13,11 @@ function Change({ change }) {
 }
 
 const cell = 'px-2 py-2 align-top';
+
+/** Puts a wide table into the tab order, so that the arrow keys can scroll it. */
+const takeFocus = (element) => {
+  if (element) element.tabIndex = 0;
+};
 
 function MeasureRow({ measure }) {
   return (
@@ -45,7 +50,7 @@ export default function ImagingComparePoint({ point, label }) {
         </ul>
       )}
       {measures.length > 0 && (
-        <div role="region" aria-labelledby={id} tabIndex={0} className="mt-2 overflow-x-auto">
+        <section ref={takeFocus} aria-labelledby={id} className="mt-2 overflow-x-auto">
           <table className="w-full text-left text-sm text-fg">
             <thead className="text-xs text-fg-subtle">
               <tr>
@@ -58,7 +63,7 @@ export default function ImagingComparePoint({ point, label }) {
               {measures.map((measure) => <MeasureRow key={measure.measure} measure={measure} />)}
             </tbody>
           </table>
-        </div>
+        </section>
       )}
     </section>
   );

@@ -223,11 +223,11 @@ func TestLayerWithoutBlood(t *testing.T) {
 
 func TestRayAtTheBorder(t *testing.T) {
 	s := &survey{n: [3]int{10, 10, 1}, cell: [3]float64{2, 2, 2}, values: make([]int16, 100)}
-	ray := func(x, y float64, d [2]float64) float64 { return s.ray(s.values, x, y, d, 0, -50, 50, 30) }
+	ray := func(x, y float64, d [2]float64) float64 { return s.ray(s.values, x, y, d, 0, band{-50, 50}, 30) }
 	near(t, "way to the left border", ray(10, 10, [2]float64{1, 0}), 7, 0)
 	near(t, "way to the back border", ray(10, 10, [2]float64{0, -1}), 10, 0)
 	near(t, "way outside", ray(-4, 10, [2]float64{1, 0}), 0, 0)
-	if d := s.ray(s.values, 10, 10, directions[0], 0, -50, 50, 5); !math.IsNaN(d) {
+	if d := s.ray(s.values, 10, 10, directions[0], 0, band{-50, 50}, 5); !math.IsNaN(d) {
 		t.Errorf("an edge at %.1f mm in an even plane", d)
 	}
 }

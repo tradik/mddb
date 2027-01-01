@@ -38,7 +38,10 @@ export const spineOf = (patch = {}) => ({
 });
 
 const ring = ({ mm: [x, y, z] }, half) => Array.from({ length: 24 }, (_, i) => [x + half * Math.cos((i * Math.PI) / 12), y + half * Math.sin((i * Math.PI) / 12), z]);
-const zoneAt = (index) => (index < 3 ? 'thoracic' : (index < 6 ? 'abdominal' : ''));
+function zoneAt(index) {
+  if (index < 3) return 'thoracic';
+  return index < 6 ? 'abdominal' : '';
+}
 /** A vessel in front of the spine that runs down and widens at one place. */
 const station = (index) => {
   const [slice, maxMm] = [70 - index * 6, index === 5 ? 34 : 22];

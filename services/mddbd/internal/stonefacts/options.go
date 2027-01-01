@@ -60,12 +60,15 @@ type Options struct {
 	MaxBytes int64 `json:"-"`
 }
 
+// isPositive reports whether a number is above 0. It is false for NaN.
+func isPositive(v float64) bool { return v > 0 }
+
 func (o Options) resolve() (Options, error) {
 	if len(o.SizeMarksMm) == 0 {
 		o.SizeMarksMm = DefaultSizeMarksMm
 	}
 	o.SizeMarksMm = slices.Clone(o.SizeMarksMm)
-	if len(o.SizeMarksMm) > maxMarks || !slices.IsSorted(o.SizeMarksMm) || !(o.SizeMarksMm[0] > 0) || !(o.SizeMarksMm[len(o.SizeMarksMm)-1] <= 1000) {
+	if len(o.SizeMarksMm) > maxMarks || !slices.IsSorted(o.SizeMarksMm) || !isPositive(o.SizeMarksMm[0]) || o.SizeMarksMm[len(o.SizeMarksMm)-1] > 1000 {
 		return o, fmt.Errorf("%w: sizeMarksMm must be up to %d rising numbers above 0", trunk.ErrOptions, maxMarks)
 	}
 	if o.PositionMark == "" {

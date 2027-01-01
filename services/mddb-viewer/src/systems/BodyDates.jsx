@@ -18,7 +18,7 @@ export default function BodyDates({ station, list }) {
       <h3 className="text-sm font-semibold">Fat and muscle around the level, cm²</h3>
       <DateChart label="Fat and muscle at the level by date, cm²" lines={lines} isFromZero />
       <Legend lines={lines} />
-      <Table caption="Around the level on every measured date" heads={['Date', ...COLUMNS.map(measurementText), 'Stated weight']}
+      <Table caption="Around the level on every measured date" heads={['Date', ...COLUMNS.map((name) => measurementText(name)), 'Stated weight']}
         rows={dates.map(({ series, data, slab }) => ({ id: series.key, cells: [series.studyDate, ...COLUMNS.map((name) => amountText(slab[name], 'cm²')), data.stated?.weightKg ? `${data.stated.weightKg} kg` : '–'], note: data.reference.levelCertain ? '' : 'level estimated' }))} />
     </section>
   );

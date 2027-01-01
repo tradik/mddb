@@ -68,20 +68,25 @@ func (s *surface) spread(known [surfaceSide * surfaceSide]bool) {
 			if before[i] {
 				continue
 			}
-			var sum, n float64
-			for dj := -1; dj <= 1; dj++ {
-				for di := -1; di <= 1; di++ {
-					x, y := i%surfaceSide+di, i/surfaceSide+dj
-					if x >= 0 && x < surfaceSide && y >= 0 && y < surfaceSide && before[y*surfaceSide+x] {
-						sum, n = sum+s.off[y*surfaceSide+x], n+1
-					}
-				}
-			}
-			if n > 0 {
-				s.off[i], known[i] = sum/n, true
+			if mean, ok := s.meanBeside(&before, i); ok {
+				s.off[i], known[i] = mean, true
 			}
 		}
 	}
+}
+
+// meanBeside is the mean of the known cells around one, ok false without any.
+func (s *surface) meanBeside(known *[surfaceSide * surfaceSide]bool, i int) (mean float64, ok bool) {
+	var sum, n float64
+	for dj := -1; dj <= 1; dj++ {
+		for di := -1; di <= 1; di++ {
+			x, y := i%surfaceSide+di, i/surfaceSide+dj
+			if x >= 0 && x < surfaceSide && y >= 0 && y < surfaceSide && known[y*surfaceSide+x] {
+				sum, n = sum+s.off[y*surfaceSide+x], n+1
+			}
+		}
+	}
+	return sum / n, n > 0
 }
 
 func (s *surface) at(u, v float64) float64 {

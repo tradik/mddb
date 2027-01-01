@@ -7,10 +7,10 @@
 const LIST_LIMIT = 100;
 
 /** What a server without a route answers. */
-const ABSENT = [404, 405, 501];
+const ABSENT = new Set([404, 405, 501]);
 
 /** Whether the server has no such route; one with the feature switched off names the feature. */
-const isAbsent = ({ status, body }) => ABSENT.includes(status) && !body?.feature;
+const isAbsent = ({ status, body }) => ABSENT.has(status) && !body?.feature;
 
 /** Whether an error only says that this way of asking is not open to the caller. */
 const isClosed = ({ status }) => status === 403 || status === 404;

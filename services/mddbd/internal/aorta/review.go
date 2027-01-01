@@ -142,20 +142,24 @@ func (a *analysis) along(stations []Station, m mark) []Review {
 		if i-from+1 < m.least {
 			continue
 		}
-		s := &stations[worst]
 		r := a.part(stations, from, i, worst)
-		r.Kind, r.Measurement, r.Unit, r.Reason, r.Threshold, r.Value = m.kind, m.measurement, m.unit, m.reason, m.threshold, m.value(s)
-		r.Uncertainty = m.error(s)
-		r.BeyondMeasurementError = r.Value-r.Uncertainty.PlusMinus >= r.Threshold
-		if m.comparison != nil {
-			r.Comparison = m.comparison(s)
-		}
-		if m.centre != nil {
-			r.Centre = m.centre(s)
-		}
+		m.fill(&r, &stations[worst])
 		list = append(list, r)
 	}
 	return list
+}
+
+// fill adds to a review what the rule says about the worst station.
+func (m *mark) fill(r *Review, s *Station) {
+	r.Kind, r.Measurement, r.Unit, r.Reason, r.Threshold, r.Value = m.kind, m.measurement, m.unit, m.reason, m.threshold, m.value(s)
+	r.Uncertainty = m.error(s)
+	r.BeyondMeasurementError = r.Value-r.Uncertainty.PlusMinus >= r.Threshold
+	if m.comparison != nil {
+		r.Comparison = m.comparison(s)
+	}
+	if m.centre != nil {
+		r.Centre = m.centre(s)
+	}
 }
 
 // part is a review of the stations from the first to the last one.

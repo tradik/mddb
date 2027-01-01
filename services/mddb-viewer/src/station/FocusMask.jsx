@@ -17,12 +17,14 @@ export default function FocusMask({ station, area }) {
     event.preventDefault();
     void station.extractFocus(area, name || undefined);
   };
+  let action = mask ? 'Rename' : 'Extract';
+  if (organs.busy) action = 'Extracting…';
   return (
     <div className="space-y-2">
       {!readOnly && (
         <form onSubmit={extract} className="flex gap-2">
           <input aria-label="Name of the focus" placeholder="Name (optional)" required={Boolean(mask)} maxLength={64} value={label} onChange={(e) => setTyped(e.target.value)} className={field} />
-          <button type="submit" disabled={organs.busy || isTaken || name === mask?.label} className={button}><ScanSearch {...icon} /> {organs.busy ? 'Extracting…' : (mask ? 'Rename' : 'Extract')}</button>
+          <button type="submit" disabled={organs.busy || isTaken || name === mask?.label} className={button}><ScanSearch {...icon} /> {action}</button>
         </form>
       )}
       {isTaken && <p className="text-warn">Another outline already has this name.</p>}

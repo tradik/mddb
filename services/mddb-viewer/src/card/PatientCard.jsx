@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CalendarPlus, FlaskConical, LoaderCircle, Printer, Search, StickyNote, X } from 'lucide-react';
 import { linksOf, organText, today } from '../lib/events';
@@ -10,12 +10,13 @@ import HypothesesDialog from '../hypotheses/HypothesesDialog';
 import ErrorNote from '../ui/ErrorNote';
 import IconButton from '../ui/IconButton';
 import { button, icon } from '../ui/styles';
+import { useModal } from '../ui/use-modal';
 import AboutPatient from './AboutPatient';
 import ExportCard from './ExportCard';
 import ImagingOverTime from './ImagingOverTime';
 import OtherResults from './OtherResults';
 
-const Busy = ({ children }) => <p role="status" className="flex items-center gap-2 text-sm"><LoaderCircle {...icon} className="h-4 w-4 animate-spin text-mark motion-reduce:animate-none" /> {children}</p>;
+const Busy = ({ children }) => <output className="flex items-center gap-2 text-sm"><LoaderCircle {...icon} className="h-4 w-4 animate-spin text-mark motion-reduce:animate-none" /> {children}</output>;
 const ALL = Object.keys(GROUPS);
 /** What can be entered; a server without the card knows events only. */
 const ADD = [
@@ -30,9 +31,9 @@ function Section({ title, className = '', children }) {
 /** Chooses one group of the timeline, or all. */
 function Filter({ group, groups, onChange }) {
   return (
-    <div role="group" aria-label="Show in the timeline" className="mb-3 flex flex-wrap gap-2 print:hidden">
+    <fieldset aria-label="Show in the timeline" className="mb-3 flex min-w-0 flex-wrap gap-2 print:hidden">
       {[[null, 'Everything'], ...groups.map((id) => [id, GROUPS[id]])].map(([id, name]) => <button key={name} type="button" aria-pressed={group === id} className={button} onClick={() => onChange(id)}>{name}</button>)}
-    </div>
+    </fieldset>
   );
 }
 
@@ -51,11 +52,7 @@ export default function PatientCard({ patient, facts, can, seriesKeys, onOpen, o
   const [edited, setEdited] = useState(null);
   const [calculation, setCalculation] = useState(null);
   const [group, setGroup] = useState(null);
-  useEffect(() => {
-    const dialog = ref.current;
-    dialog.showModal();
-    return () => dialog.close();
-  }, []);
+  const onCancel = useModal(ref, onClose);
   const mayOpen = (key) => seriesKeys.includes(key);
   const open = (...place) => {
     onClose();
@@ -75,12 +72,12 @@ export default function PatientCard({ patient, facts, can, seriesKeys, onOpen, o
   };
   const canAdd = !readOnly && can.events;
   const links = history && linksOf(history.entries.filter(({ study }) => study?.key).map(({ study: { key }, date }) => ({ key, date })), events);
-  const form = history && (edited?.start || event) && <EventForm key={JSON.stringify(edited)} event={event} start={edited.start} findings={findingChoices(history)} links={can.card ? links : undefined} onSave={save} onClose={() => setEdited(null)} />;
+  const form = history && (edited?.start || event) && <EventForm key={JSON.stringify(edited)} event={event} start={edited?.start} findings={findingChoices(history)} links={can.card ? links : undefined} onSave={save} onClose={() => setEdited(null)} />;
   const shared = history && { collection, history, events, readOnly, mayOpen, onOpen: open, onOpenCalculation: can.weigh && setCalculation, onNote: canAdd && can.card && ((belongs) => edit({ start: { kind: 'note', date: today(), ...belongs } })), onEdit: ({ key }) => edit({ key }), onRemove: remove, onAttach: can.attach && attach, onDetach: can.attach && detach };
   const sections = [facts.isOn && 'Patient', ...(history ? ['Timeline', 'Imaging over time', can.card && 'Other results', 'Decisions and texts'] : [])].filter(Boolean);
   const goTo = (title) => ref.current.querySelector(`[data-section="${title}"]`).scrollIntoView();
   return createPortal(
-    <dialog ref={ref} aria-labelledby={id} onCancel={(cancel) => { cancel.preventDefault(); onClose(); }} className="results-sheet m-0 h-dvh max-h-none w-screen max-w-none overflow-y-auto bg-page p-0 text-ink">
+    <dialog ref={ref} aria-labelledby={id} onCancel={onCancel} className="results-sheet m-0 h-dvh max-h-none w-screen max-w-none overflow-y-auto bg-page p-0 text-ink">
       <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-line bg-panel px-4 py-2 print:hidden">
         <IconButton icon={X} label="Close the patient card" place="end" onClick={onClose} />
         {canAdd && ADD.filter(({ isNew }) => can.card || !isNew).map(({ label, icon: Icon, start }) => <button key={label} type="button" disabled={!history || Boolean(form)} className={button} onClick={() => edit({ start: start() })}><Icon {...icon} /> {label}</button>)}

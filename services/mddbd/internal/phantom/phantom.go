@@ -98,6 +98,11 @@ func (b *Body) at(x, y, z float64) float64 {
 			return b.Density[organ]
 		}
 	}
+	return b.tissue(x, y, z)
+}
+
+// tissue is the value between the organs and the bones.
+func (b *Body) tissue(x, y, z float64) float64 {
 	switch wall := math.Hypot(x/150, (y+45)/100); {
 	case wall > 1.08:
 		return -100

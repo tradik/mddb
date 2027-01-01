@@ -14,7 +14,7 @@ export default function HelpDialog({ onClose }) {
           <div key={keys} className="contents"><dt className="font-mono text-mark">{keys}</dt><dd>{action}</dd></div>
         ))}
       </dl>
-      <button type="button" autoFocus className={`${primary} mt-5`} onClick={onClose}>Close</button>
+      <button type="button" className={`${primary} mt-5`} onClick={onClose}>Close</button>
     </Dialog>
   );
 }

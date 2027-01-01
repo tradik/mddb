@@ -47,7 +47,7 @@ export function useSegmenter({ collection, isOn, seriesKeys, onStored }) {
     if (isOn) void load();
   }, [isOn, load]);
 
-  const id = isRunning(job) ? job.id : null;
+  const id = job && isRunning(job) ? job.id : null;
   useEffect(() => {
     if (!id) return undefined;
     const controller = new AbortController();

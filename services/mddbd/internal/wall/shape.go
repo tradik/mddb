@@ -38,25 +38,9 @@ func (p *protrusion) measure(t tones, voxel float64) shape {
 		s.ml += ml
 		s.height = max(s.height, depth-p.edge[at]+0.5)
 		s.surfaceMl += p.surface(i) * stairs * voxel / 2 / 1000
-		switch v := p.value(i); {
-		case v < gasHu:
-			s.contents.Gas += ml
-		case v < t.at(layerPart):
-			s.contents.Fat += ml
-		case v >= fluidLow && v <= fluidHigh:
-			s.contents.Fluid += ml
-		default:
-			s.contents.SoftTissue += ml
-		}
+		*contentOf(&s.contents, p.value(i), t) += ml
 		place := p.place(x, depth, z)
-		row, ok := rows[z]
-		if !ok || x < row[0].x {
-			row[0] = extreme{x, place}
-		}
-		if !ok || x > row[1].x {
-			row[1] = extreme{x, place}
-		}
-		rows[z] = row
+		widen(rows, z, extreme{x, place})
 		for axis, v := range place {
 			s.low[axis], s.high[axis] = min(s.low[axis], v), max(s.high[axis], v)
 			s.centre[axis] += v * ml
@@ -78,6 +62,31 @@ func (p *protrusion) measure(t tones, voxel float64) shape {
 		*share = math.Round(100**share/s.ml) / 100
 	}
 	return s
+}
+
+// contentOf is the part of the contents to which a value in HU belongs.
+func contentOf(c *Contents, hu float64, t tones) *float64 {
+	switch {
+	case hu < gasHu:
+		return &c.Gas
+	case hu < t.at(layerPart):
+		return &c.Fat
+	case hu >= fluidLow && hu <= fluidHigh:
+		return &c.Fluid
+	}
+	return &c.SoftTissue
+}
+
+// widen moves the two ends of row z out to a place.
+func widen(rows map[int][2]extreme, z int, to extreme) {
+	row, ok := rows[z]
+	if !ok || to.x < row[0].x {
+		row[0] = to
+	}
+	if !ok || to.x > row[1].x {
+		row[1] = to
+	}
+	rows[z] = row
 }
 
 // surface is the area in mm² of the sides of a cell that border on what does not

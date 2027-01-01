@@ -28,6 +28,13 @@ export default function CutPane({ station, date, isFirst }) {
   const isReading = !region.error && done !== total;
   const finding = target.kind === 'finding' ? review.areas.find(({ id }) => id === target.id) : null;
   const found = historyText(finding, date);
+  /** What lies on the images, once the frame knows their place. */
+  const marks = ({ placeOf, box, geometry }) => (
+    <>
+      {hasOutlines && region.mesh && <CutOutline region={region} overTime={overTime} color={date.color} box={box} geometry={geometry} />}
+      <CutSigns station={station} date={date} placeOf={placeOf} />
+    </>
+  );
   return (
     <CutFrame station={station} dateKey={date.key} label={date.date} color={date.color} isFirst={isFirst}
       title={(
@@ -39,16 +46,11 @@ export default function CutPane({ station, date, isFirst }) {
           {date.mask && isOversized(date.mask) && <p className="text-warn">Check the outline</p>}
           {!isApproximate(placement) && <p className="text-ink-soft">{fitText(placement)}</p>}
           {!isReading && <p>{near}</p>}
-          {isReading && <p role="status" className="text-ink-soft">Reading{total && ` ${Math.round((done / total) * 100)} %`}</p>}
+          {isReading && <output className="block text-ink-soft">Reading{total && ` ${Math.round((done / total) * 100)} %`}</output>}
         </>
       )}
       note={<DateNote station={station} date={date} placement={placement} />}
-      marks={({ placeOf, box, geometry }) => (
-        <>
-          {hasOutlines && region.mesh && <CutOutline region={region} overTime={overTime} color={date.color} box={box} geometry={geometry} />}
-          <CutSigns station={station} date={date} placeOf={placeOf} />
-        </>
-      )}>
+      marks={marks}>
       {(box, geometry) => <LevelsCanvas geometry={geometry} box={box} paint={paint} role="img" aria-label={`Cut through the study of ${date.date}`} style={{ filter: isInverted ? 'invert(1)' : undefined }} />}
     </CutFrame>
   );

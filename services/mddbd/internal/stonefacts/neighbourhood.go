@@ -88,38 +88,18 @@ func moved(v, by segment.Voxel) segment.Voxel {
 // its edge.
 func (n *neighbourhood) surround() {
 	seen := map[segment.Voxel]bool{}
-	layer, box := n.voxels, n.field.Part.Box
+	layer := n.voxels
 	var outer []float64
 	for depth := range growVoxels {
-		var next []segment.Voxel
-		for _, v := range layer {
-			for _, f := range faces {
-				w := moved(v, f)
-				if holds(box, w) && !n.mask.At(w.Slice, w.Row, w.Column) && !seen[w] {
-					seen[w] = true
-					next = append(next, w)
-				}
-			}
-		}
+		layer = n.nextLayer(layer, seen)
 		if depth == 0 {
-			outer = n.values(next)
+			outer = n.values(layer)
 		}
-		n.near = append(n.near, next...)
-		layer = next
-	}
-	var rim, tissue []float64
-	for _, v := range n.voxels {
-		if !n.enclosed(v) {
-			rim = append(rim, n.value(v))
-		}
-	}
-	bounds, _ := n.mask.Bounds()
-	for i, hu := range n.field.Part.Values {
-		if v := n.field.Part.Voxel(i); !seen[v] && !n.mask.At(v.Slice, v.Row, v.Column) && n.beside(bounds, v) {
-			tissue = append(tissue, float64(hu))
-		}
+		n.near = append(n.near, layer...)
 	}
 	all := n.values(n.voxels)
+	_, rim := n.coreAndRim(all)
+	tissue := n.tissue(seen)
 	slices.Sort(all)
 	n.plateau = all[len(all)*9/10]
 	n.edge = mean(rim)
@@ -136,6 +116,34 @@ func (n *neighbourhood) surround() {
 	if !math.IsNaN(n.noise) {
 		n.step = max(n.step, n.noise)
 	}
+}
+
+// nextLayer lists the voxels next to a layer that are neither in the focus nor seen, and
+// adds them to seen.
+func (n *neighbourhood) nextLayer(layer []segment.Voxel, seen map[segment.Voxel]bool) []segment.Voxel {
+	var next []segment.Voxel
+	for _, v := range layer {
+		for _, f := range faces {
+			w := moved(v, f)
+			if holds(n.field.Part.Box, w) && !n.mask.At(w.Slice, w.Row, w.Column) && !seen[w] {
+				seen[w] = true
+				next = append(next, w)
+			}
+		}
+	}
+	return next
+}
+
+// tissue has the values beside the focus, without those at its edge.
+func (n *neighbourhood) tissue(edge map[segment.Voxel]bool) []float64 {
+	var out []float64
+	bounds, _ := n.mask.Bounds()
+	for i, hu := range n.field.Part.Values {
+		if v := n.field.Part.Voxel(i); !edge[v] && !n.mask.At(v.Slice, v.Row, v.Column) && n.beside(bounds, v) {
+			out = append(out, float64(hu))
+		}
+	}
+	return out
 }
 
 // beside reports whether a voxel is close enough to belong to the tissue the

@@ -255,6 +255,9 @@ describe('its vectors', () => {
   test('are no choice where the model gives none', async () => {
     await openStation({ timeline: outlined(), answers: segmenterAnswers({ getDicomSegmenter: async () => statusOf({ embeddingDimension: 0 }) }) });
     expect(screen.queryByLabelText(/Compare by the vectors of/)).toBeNull();
+    cleanup();
+    await openStation({ timeline: outlined(), answers: segmenterAnswers({ getDicomSegmenter: async () => statusOf({ embeddingDimension: undefined }) }) });
+    expect(screen.queryByLabelText(/Compare by the vectors of/)).toBeNull();
   });
 });
 

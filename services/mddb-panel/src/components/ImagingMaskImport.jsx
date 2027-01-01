@@ -56,7 +56,7 @@ export default function ImagingMaskImport({ collection, seriesList, onImported }
           </select>
         </div>
         <ImagingMaskLabels rows={rows} onChange={setRows} />
-        {!distinct && <p role="status" className="text-sm text-warning-strong">Each value can have one label only.</p>}
+        {!distinct && <output className="block text-sm text-warning-strong">Each value can have one label only.</output>}
         <div>
           <label htmlFor={`${id}-file`} className={labelClass}>Mask file</label>
           <input id={`${id}-file`} type="file" required onChange={(e) => setFile(e.target.files[0] ?? null)} aria-describedby={`${id}-file-hint`} className={inputClass} />
@@ -65,7 +65,8 @@ export default function ImagingMaskImport({ collection, seriesList, onImported }
         <button type="submit" disabled={busy || !complete} className={primaryButton}>{busy ? 'Importing…' : 'Import mask'}</button>
       </form>
       <ImagingError error={error} />
-      <div role="status">{result && <Imported masks={result.masks} problems={result.problems} />}</div>
+      {/* Not an <output>: that element cannot hold lists. */}
+      <div aria-live="polite" aria-atomic="true">{result && <Imported masks={result.masks} problems={result.problems} />}</div>
     </section>
   );
 }

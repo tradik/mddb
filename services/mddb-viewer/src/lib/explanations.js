@@ -14,7 +14,7 @@ export const LEVELS = [
 ];
 
 /** The name of a language in the language itself, or its code. */
-export const languageName = (code) => new Intl.DisplayNames([code, 'en'], { type: 'language' }).of(code);
+export const languageName = (code) => new Intl.DisplayNames([code, 'en'], { type: 'language' }).of(code) ?? code;
 
 /** The language of the browser, without its region. */
 export const ownLanguage = () => navigator.language.split('-')[0];

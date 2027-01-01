@@ -91,6 +91,32 @@ func (w *wall) sector(x, y float64) int {
 // sectors beside it is taken.
 func newWall(p *trunk.Planes, in []bool, depth []float32, values []int16, fat Band) *wall {
 	w := &wall{}
+	w.centre(p, in)
+	own := w.measure(p, in, depth, values, fat)
+	usual := float64(usualWall)
+	if all := shown(own[:]); len(all) > 0 {
+		usual = median(all)
+	}
+	for s := range sectors {
+		var beside [2*nearSectors + 1]float64
+		for k := range beside {
+			beside[k] = own[(s+k-nearSectors+sectors)%sectors]
+		}
+		near := shown(beside[:])
+		switch {
+		case own[s] > 0:
+			w.thickness[s] = own[s]
+		case len(near) > 0:
+			w.thickness[s] = median(near)
+		default:
+			w.thickness[s] = usual
+		}
+	}
+	return w
+}
+
+// centre puts the middle of the wall into that of the cells inside.
+func (w *wall) centre(p *trunk.Planes, in []bool) {
 	n := 0.0
 	for i, ok := range in {
 		if ok {
@@ -99,6 +125,11 @@ func newWall(p *trunk.Planes, in []bool, depth []float32, values []int16, fat Ba
 		}
 	}
 	w.x, w.y = w.x/max(1, n), w.y/max(1, n)
+}
+
+// measure is the thickness in the sectors where the wall ends in fat, 0 in the
+// others.
+func (w *wall) measure(p *trunk.Planes, in []bool, depth []float32, values []int16, fat Band) (own [sectors]float64) {
 	step := p.Grid.Size[0]
 	bins := int(thickWall/step) + 2
 	total, fatty := make([][sectors]int, bins), make([][sectors]int, bins)
@@ -114,37 +145,30 @@ func newWall(p *trunk.Planes, in []bool, depth []float32, values []int16, fat Ba
 			}
 		}
 	}
-	mostly := func(bin, s int) bool { return total[bin][s] > 0 && 2*fatty[bin][s] >= total[bin][s] }
-	var own [sectors]float64
-	var all []float64
 	for s := range sectors {
-		for bin := int(math.Ceil(thinWall / step)); bin < bins-1; bin++ {
-			if mostly(bin, s) && mostly(bin+1, s) {
-				own[s] = (float64(bin) - 0.5) * step
-				all = append(all, own[s])
-				break
-			}
+		mostly := func(bin int) bool { return total[bin][s] > 0 && 2*fatty[bin][s] >= total[bin][s] }
+		own[s] = endOf(mostly, step, bins)
+	}
+	return own
+}
+
+// endOf is the depth from which on two steps are mostly fat, 0 without any.
+func endOf(mostly func(bin int) bool, step float64, bins int) float64 {
+	for bin := int(math.Ceil(thinWall / step)); bin < bins-1; bin++ {
+		if mostly(bin) && mostly(bin+1) {
+			return (float64(bin) - 0.5) * step
 		}
 	}
-	usual := float64(usualWall)
-	if len(all) > 0 {
-		usual = median(all)
-	}
-	for s := range sectors {
-		var near []float64
-		for off := -nearSectors; off <= nearSectors; off++ {
-			if t := own[(s+off+sectors)%sectors]; t > 0 {
-				near = append(near, t)
-			}
-		}
-		switch {
-		case own[s] > 0:
-			w.thickness[s] = own[s]
-		case len(near) > 0:
-			w.thickness[s] = median(near)
-		default:
-			w.thickness[s] = usual
+	return 0
+}
+
+// shown are the thicknesses above 0.
+func shown(all []float64) []float64 {
+	var out []float64
+	for _, t := range all {
+		if t > 0 {
+			out = append(out, t)
 		}
 	}
-	return w
+	return out
 }

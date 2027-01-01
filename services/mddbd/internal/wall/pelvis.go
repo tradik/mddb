@@ -45,27 +45,7 @@ func findPelvis(p *trunk.Planes, t tones) (*pelvis, bool) {
 	var best [2]float64
 	out := &pelvis{}
 	for z := range p.Grid.NZ {
-		g := p.Layer()
-		layer := p.Grid.Layer(bone, z)
-		middle := middleOf(p, z)
-		for i, d := range g.Distances(layer, true) {
-			if !layer[i] || d < headInner*headInner || d > 4*headInner*headInner || i%2 > 0 {
-				continue
-			}
-			x, y := p.Cell(i)
-			aside := x - middle
-			if math.Abs(aside) < headFrom || math.Abs(aside) > headTo {
-				continue
-			}
-			side := 0
-			if aside > 0 {
-				side = 1
-			}
-			at := Vec{x, y, p.Height(z)}
-			if share := ball(p, bone, at); share > best[side] {
-				best[side], out.heads[side] = share, at
-			}
-		}
+		out.findHeads(p, bone, z, &best)
 	}
 	const level = 30 // mm one head may lie above the other
 	if min(best[0], best[1]) < leastBall || math.Abs(out.heads[0][2]-out.heads[1][2]) > level {
@@ -73,6 +53,32 @@ func findPelvis(p *trunk.Planes, t tones) (*pelvis, bool) {
 	}
 	out.middle = (out.heads[0][0] + out.heads[1][0]) / 2
 	return out, out.findPubis(p, bone) && out.findSpines(p, bone)
+}
+
+// findHeads keeps the places of one plane that are more like a ball of bone than
+// the best so far of their side.
+func (out *pelvis) findHeads(p *trunk.Planes, bone []bool, z int, best *[2]float64) {
+	g := p.Layer()
+	layer := p.Grid.Layer(bone, z)
+	middle := middleOf(p, z)
+	for i, d := range g.Distances(layer, true) {
+		if !layer[i] || d < headInner*headInner || d > 4*headInner*headInner || i%2 > 0 {
+			continue
+		}
+		x, y := p.Cell(i)
+		aside := x - middle
+		if math.Abs(aside) < headFrom || math.Abs(aside) > headTo {
+			continue
+		}
+		side := 0
+		if aside > 0 {
+			side = 1
+		}
+		at := Vec{x, y, p.Height(z)}
+		if share := ball(p, bone, at); share > best[side] {
+			best[side], out.heads[side] = share, at
+		}
+	}
 }
 
 const (

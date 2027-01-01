@@ -36,14 +36,7 @@ func landmarksOf(s *spine.Spine, w *wall.Wall) []Landmark {
 // other. The vertebrae go first, because the umbilicus moves against them.
 func shiftBetween(before, after []Landmark) (shift Vec, by string, ok bool) {
 	for _, umbilicus := range []bool{false, true} {
-		sum, n := Vec{}, 0.0
-		for _, a := range before {
-			for _, b := range after {
-				if a.Label == b.Label && (a.Label == labelUmbilicus) == umbilicus {
-					sum, n = trunk.Along(sum, trunk.Minus(b.Mm, a.Mm), 1), n+1
-				}
-			}
-		}
+		sum, n := waysBetween(before, after, umbilicus)
 		if n > 0 {
 			by = AlignedByVertebrae
 			if umbilicus {
@@ -53,4 +46,20 @@ func shiftBetween(before, after []Landmark) (shift Vec, by string, ok bool) {
 		}
 	}
 	return shift, "", false
+}
+
+// waysBetween adds up the ways between the landmarks of the same name, of the
+// umbilicus or of the vertebrae, and counts them.
+func waysBetween(before, after []Landmark, umbilicus bool) (sum Vec, n float64) {
+	for _, a := range before {
+		if (a.Label == labelUmbilicus) != umbilicus {
+			continue
+		}
+		for _, b := range after {
+			if a.Label == b.Label {
+				sum, n = trunk.Along(sum, trunk.Minus(b.Mm, a.Mm), 1), n+1
+			}
+		}
+	}
+	return sum, n
 }

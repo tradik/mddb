@@ -14,10 +14,10 @@ export function spineMarks({ vertebrae, centreline, levelsToReview }, plane, ind
   const { axis } = PLANES[plane];
   const shown = vertebrae.filter(({ box }) => holds(box[`${axis}s`], index));
   const ends = ENDS[plane];
-  const marked = levelsToReview.map(({ level }) => level);
+  const marked = new Set(levelsToReview.map(({ level }) => level));
   return {
     centreline: ends && shown.length > 0 ? centreline.map(({ voxel }) => voxel) : [],
     plates: ends ? shown.flatMap(({ level, upperEndplate, lowerEndplate }) => [upperEndplate, lowerEndplate].map((plate, side) => ({ id: `${level} ${side}`, from: plate[ends[0]].voxel, to: plate[ends[1]].voxel }))) : [],
-    labels: shown.map(({ level, label, centre }) => ({ level, label, at: centre.voxel, isMarked: marked.includes(level) })),
+    labels: shown.map(({ level, label, centre }) => ({ level, label, at: centre.voxel, isMarked: marked.has(level) })),
   };
 }

@@ -74,9 +74,9 @@ func (t *tree) calcified(ci int) (out []Review) {
 			sum = sum.plus(c.stations[i].calcium)
 		}
 		// A voxel and a direction more or less at both ends of the calcium.
-		error := math.Min(0.3, 2*t.work.geometry.Largest()/(math.Pi*max(s.equivalent, 1))+1.0/rays)
+		spread := math.Min(0.3, 2*t.work.geometry.Largest()/(math.Pi*max(s.equivalent, 1))+1.0/rays)
 		v := t.review(KindCalcium, ci, r)
-		v.Measurement, v.Value, v.Threshold = "calciumShare", measured.New(shares[r.most], 2, measured.Even("size of a voxel along the circumference", error)), limit
+		v.Measurement, v.Value, v.Threshold = "calciumShare", measured.New(shares[r.most], 2, measured.Even("size of a voxel along the circumference", spread)), limit
 		v.BeyondMeasurementError = v.Value.Uncertainty.Low >= limit
 		v.Reasons = append(v.Reasons, fmt.Sprintf("Calcium covers %.0f %% of the circumference, with %.0f mm³ over %.0f mm.", 100*shares[r.most], sum.volume, c.lengthOf(r)))
 		if c.parent < 0 && c.stations[r.first].dist <= originMm {

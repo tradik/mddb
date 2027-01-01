@@ -173,10 +173,8 @@ func (c *Client) submit(ctx context.Context, v *Volume, id string) error {
 func (c *Client) wait(ctx context.Context, path string, progress func(Progress)) error {
 	lost := 0
 	for pause := c.config.Poll; ; pause = min(maxPoll, pause*3/2) {
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(pause):
+		if err := rest(ctx, pause); err != nil {
+			return err
 		}
 		var p Progress
 		err := c.askShort(ctx, path, &p)
@@ -191,22 +189,40 @@ func (c *Client) wait(ctx context.Context, path string, progress func(Progress))
 			continue
 		}
 		lost = 0
-		if p.Fraction != nil && !(*p.Fraction >= 0 && *p.Fraction <= 1) {
-			p.Fraction = nil
-		}
-		switch p.State {
-		case StateDone:
-			return nil
-		case StateFailed:
-			return ErrFailed
-		case StateQueued, StateRunning:
-			if progress != nil {
-				progress(p)
-			}
-		default:
-			return invalid("the job has an unknown state")
+		if done, err := take(p, progress); done || err != nil {
+			return err
 		}
 	}
+}
+
+// rest waits for a while, or until the context ends.
+func rest(ctx context.Context, pause time.Duration) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(pause):
+		return nil
+	}
+}
+
+// take looks at the state of a job and passes it on while the job is not done.
+// progress may be nil.
+func take(p Progress, progress func(Progress)) (done bool, err error) {
+	if p.Fraction != nil && !(*p.Fraction >= 0 && *p.Fraction <= 1) {
+		p.Fraction = nil
+	}
+	switch p.State {
+	case StateDone:
+		return true, nil
+	case StateFailed:
+		return false, ErrFailed
+	case StateQueued, StateRunning:
+		if progress != nil {
+			progress(p)
+		}
+		return false, nil
+	}
+	return false, invalid("the job has an unknown state")
 }
 
 func (c *Client) askShort(ctx context.Context, path string, out any) error {

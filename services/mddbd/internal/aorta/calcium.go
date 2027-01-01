@@ -46,35 +46,44 @@ func groups(spots []spot, threshold, pixelMm2 float64, visit func(s spot, atEdge
 		if seen[i] || spots[i].value < threshold {
 			continue
 		}
-		seen[i] = true
-		group, neighbours := []int{i}, []int(nil)
-		highest := 0.0
-		for next := 0; next < len(group); next++ {
-			s, beside := spots[group[next]], 0
-			highest = max(highest, s.value)
-			for d := range 9 {
-				j, ok := at[[2]int{s.row + d/3 - 1, s.column + d%3 - 1}]
-				if ok {
-					beside++
-				}
-				if ok && !seen[j] {
-					seen[j] = true
-					group = append(group, j)
-				}
-			}
-			neighbours = append(neighbours, beside)
-		}
+		group, neighbours := groupAround(spots, at, seen, i)
 		area := float64(len(group)) * pixelMm2
 		if area < calciumMm2 || len(group) < 2 {
 			continue
 		}
+		highest := 0.0
 		for k, j := range group {
+			highest = max(highest, spots[j].value)
 			visit(spots[j], neighbours[k] < 9)
 		}
 		// 1 from 130 HU, 2 from 200, 3 from 300 and 4 from 400 HU.
 		score += area * clamped(math.Floor(highest/100), 1, 4)
 	}
 	return score
+}
+
+// groupAround lists the voxels connected with the first one and marks them as
+// seen. neighbours are for each of them the number of voxels in at, the numbers of
+// the voxels by row and column, that touch it, itself included.
+func groupAround(spots []spot, at map[[2]int]int, seen []bool, first int) (group, neighbours []int) {
+	seen[first] = true
+	group = []int{first}
+	for next := 0; next < len(group); next++ {
+		s, beside := spots[group[next]], 0
+		for d := range 9 {
+			j, ok := at[[2]int{s.row + d/3 - 1, s.column + d%3 - 1}]
+			if !ok {
+				continue
+			}
+			beside++
+			if !seen[j] {
+				seen[j] = true
+				group = append(group, j)
+			}
+		}
+		neighbours = append(neighbours, beside)
+	}
+	return group, neighbours
 }
 
 // plus adds up the calcium of cross-sections.

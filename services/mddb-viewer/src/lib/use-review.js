@@ -42,12 +42,12 @@ export function useReview({ collection, seriesList, hasNovelty, space, reference
   const novelty = hasNovelty ? { ...(space && { space }), ...(referenceCollection && { referenceCollection }) } : null;
   const [answers, setAnswers] = useState({});
   const [at, setAt] = useState(null);
-  const [selectedId, setSelected] = useState(null);
-  const [hasMarks, setMarks] = useState(true);
+  const [selectedId, setSelectedId] = useState(null);
+  const [hasMarks, setHasMarks] = useState(true);
   const [scoreSet, setScoreSet] = useState('');
   const { run, cancel } = useLatest();
   const { run: search, data: found, busy, error: searchError } = useLatest();
-  const [similarId, setSimilar] = useState(null);
+  const [similarId, setSimilarId] = useState(null);
 
   const results = useMemo(() => seriesList.flatMap((series) => liveMasks(series)
     .filter((mask) => answers[idOf(mask)]).map((mask) => ({ series, mask, ...answers[idOf(mask)] }))), [seriesList, answers]);
@@ -68,14 +68,14 @@ export function useReview({ collection, seriesList, hasNovelty, space, reference
     setAt(null);
   });
   const findSimilar = (area) => {
-    setSimilar(area.id);
+    setSimilarId(area.id);
     void search(async (signal) => {
       const { novelty: found } = await whenFree(() => mddbClient.reviewDicom({ collection, key: area.seriesKey, mask: area.organKey, novelty: { ...novelty, similarTo: area.centre } }, { signal }), signal);
       return { id: area.id, places: othersThan(area, area.organKey, found.similar ?? [], found.cubeMm) };
     });
   };
   const select = (area) => {
-    setSelected(area.id);
+    setSelectedId(area.id);
     onSelect(area);
   };
   return {
@@ -85,7 +85,7 @@ export function useReview({ collection, seriesList, hasNovelty, space, reference
       const jobs = results.filter(({ isWithoutReferences }) => isWithoutReferences);
       if (jobs.length > 0) void analyse(jobs, true);
     },
-    hasMarks, setMarks, select, scoreSet, setScoreSet, findSimilar,
+    hasMarks, setMarks: setHasMarks, select, scoreSet, setScoreSet, findSimilar,
     similar: { id: similarId, busy, error: searchError, places: found?.id === similarId ? found.places : undefined },
     sets: [...new Set(results.flatMap(({ scoreMap }) => (scoreMap ? Object.keys(scoreMap.scores) : [])))].filter((name) => name !== ALL_SETS),
     selected: areas.find(({ id }) => id === selectedId),

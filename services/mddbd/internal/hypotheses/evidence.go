@@ -3,6 +3,7 @@ package hypotheses
 import (
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"time"
 
@@ -101,7 +102,7 @@ func (e *Evidence) course() (*course, error) {
 	if c.match == 0 {
 		c.match = review.MatchMm
 	}
-	if !(c.match > 0) || c.displacement != nil && !(c.displacement.Value >= 0) {
+	if !above(c.match, 0) || c.displacement != nil && !within(&c.displacement.Value, 0, math.Inf(1)) {
 		return nil, fmt.Errorf("%w: distances must not be below 0", ErrEvidence)
 	}
 	seen, err := e.assessable()

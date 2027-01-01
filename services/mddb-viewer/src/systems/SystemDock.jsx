@@ -25,7 +25,7 @@ function ThisDate({ station, system: { id, measure } }) {
   const [data, error] = [systems.dataOf(id, series), systems.errorOf(id, series)];
   const View = VIEWS[id];
   if (data) return <><ErrorNote error={error} className="mb-3" /><ReducedNote reduced={data.reducedResolution} /><View key={series.key} station={station} series={series} data={data} /><div className="mt-3 max-w-3xl"><ReferenceRanges ranges={station.ranges} references={data.references} /></div></>;
-  if (systems.at) return <p role="status" className="flex items-center gap-2 text-sm"><LoaderCircle className="h-4 w-4 animate-spin text-mark motion-reduce:animate-none" aria-hidden="true" /> Measuring: {systems.at.label}, {systems.at.date}. This can take a minute.</p>;
+  if (systems.at) return <output className="flex items-center gap-2 text-sm"><LoaderCircle className="h-4 w-4 animate-spin text-mark motion-reduce:animate-none" aria-hidden="true" /> Measuring: {systems.at.label}, {systems.at.date}. This can take a minute.</output>;
   if (error) return <ErrorNote error={error} onRetry={() => systems.measure(id, [series])} />;
   return <p className="flex flex-wrap items-center gap-3 text-sm">This study is not measured yet. <button type="button" className={button} onClick={() => systems.measure(id, [series])}>{measure}</button></p>;
 }
@@ -52,12 +52,12 @@ export default function SystemDock({ station }) {
     <section data-own-keys aria-label={`${system.label}, measurements`} className="flex max-h-[48%] min-h-48 shrink-0 flex-col border-t border-edge bg-panel">
       <div className="flex items-start gap-2 border-b border-line px-3 py-1.5">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-        <div role="group" aria-label="What is shown" className="flex flex-wrap gap-1">{systems.systems.map(({ id, label }) => <button key={id} type="button" aria-pressed={id === system.id} className={button} onClick={() => station.showSystem(id)}>{label}</button>)}</div>
+        <fieldset aria-label="What is shown" className="flex flex-wrap gap-1">{systems.systems.map(({ id, label }) => <button key={id} type="button" aria-pressed={id === system.id} className={button} onClick={() => station.showSystem(id)}>{label}</button>)}</fieldset>
         {hasDates && (
-          <div role="group" aria-label="Dates" className="ml-2 flex gap-1">
+          <fieldset aria-label="Dates" className="ml-2 flex gap-1">
             <button type="button" aria-pressed={!isChange} className={button} onClick={() => setOverTime(false)}>{series.studyDate}</button>
             <button type="button" aria-pressed={isChange} className={button} onClick={() => setOverTime(true)}>Changes over time</button>
-          </div>
+          </fieldset>
         )}
         <span className="ml-auto"><RangesSwitch ranges={station.ranges} /></span>
         </div>

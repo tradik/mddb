@@ -23,7 +23,8 @@ export default function ImagingSegmentOutcome({ mask, error }) {
   return (
     <>
       <ImagingError error={error} />
-      <div role="status">
+      {/* Not an <output>: that element cannot hold lists. */}
+      <div aria-live="polite" aria-atomic="true">
         {mask && (
           <div className="mt-3 rounded border border-line p-3">
             <p className="mb-2 text-sm text-fg">Mask stored as a candidate for review. Check its outline on every slice.</p>

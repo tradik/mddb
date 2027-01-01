@@ -32,14 +32,7 @@ func (w *window) fillGas() {
 		for _, cell := range part {
 			w.around(int(cell), gasRimMm, func(i int) { near[i] = true })
 		}
-		var beside []int16
-		for i := range near {
-			w.around(i, contentMm-gasRimMm, func(j int) {
-				if w.soft[j] && !near[j] {
-					beside = append(beside, w.values[j])
-				}
-			})
-		}
+		beside := w.contentBeside(near)
 		if len(beside) == 0 {
 			continue
 		}
@@ -50,6 +43,20 @@ func (w *window) fillGas() {
 			}
 		}
 	}
+}
+
+// contentBeside are the values of the soft cells around some gas and its rim, in no
+// order.
+func (w *window) contentBeside(near map[int]bool) []int16 {
+	var beside []int16
+	for i := range near {
+		w.around(i, contentMm-gasRimMm, func(j int) {
+			if w.soft[j] && !near[j] {
+				beside = append(beside, w.values[j])
+			}
+		})
+	}
+	return beside
 }
 
 // unite makes one candidate of those that are like the organ and touch or overlap each other.

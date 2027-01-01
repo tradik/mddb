@@ -65,7 +65,10 @@ export function besideSpleen({ spleen, difference, ratio, uncertainty }) {
 }
 
 /** The sentence for a scan in which nothing is suggested because contrast medium was used or may have been. */
-export const limitText = (limit) => `Nothing is suggested about the density of the liver in this scan${limit && `: ${limit}`}.`;
+export function limitText(limit) {
+  const why = limit && `: ${limit}`;
+  return `Nothing is suggested about the density of the liver in this scan${why}.`;
+}
 
 /** The parts of an uneven liver: `{ name, median, difference }`, the difference from the whole liver. */
 export const partRows = ({ parts, liver }) => parts.map(({ name, medianHu }) => ({ name: partText(name), median: huText(medianHu), difference: signedText(medianHu - liver.medianHu) }));

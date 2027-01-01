@@ -56,7 +56,9 @@ func (*dicomHypothesesAsk) action() string           { return "hypotheses" }
 func (*dicomHypothesesRequest) action() string       { return "hypotheses" } // a nil request too
 
 // takesPlaceItself: only a review that is not kept needs a place.
-func (*dicomHypothesesAsk) takesPlaceItself() {}
+func (*dicomHypothesesAsk) takesPlaceItself() {
+	// A marker: having the method is what dicomSlot asks for.
+}
 
 func (q *dicomHypothesesAsk) validate() error {
 	if err := checkDicomSubjectOf(q.Collection, q.SubjectID); err != nil {

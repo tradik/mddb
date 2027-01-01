@@ -40,7 +40,7 @@ export const sideOfOrgan = (organ) => SIDE_OF[organ];
 
 /** An empty form, or one with the fields of an event. */
 export const formOf = ({ date = '', kind = '', side = '', organ = '', finding = '', study = '', event = '', clearedConfirmedByImaging = '', test = '', value = '', unit = '', examination = '', items = [], conclusion = '', note = '' } = {}) => (
-  { date, kind, side, organ, finding, study, event, clearedConfirmedByImaging, test, value: String(value), unit, examination, items: items.map(rowOf), conclusion, note });
+  { date, kind, side, organ, finding, study, event, clearedConfirmedByImaging, test, value: String(value), unit, examination, items: items.map((item) => rowOf(item)), conclusion, note });
 
 const isFilled = ({ name, value }) => name.trim() !== '' || value.trim() !== '';
 /** What the server gets of a form: only what is filled in and belongs to the kind. */
@@ -58,10 +58,15 @@ export function fieldsOf({ value, unit, test, clearedConfirmedByImaging, examina
 export const organText = (organ) => EVENT_ORGANS[organ] ?? labelOfOrgan(organ) ?? organ;
 export const kindText = (kind) => KINDS[kind] ?? TEXTS[kind] ?? kind;
 
+/** "left side" or "both sides", or null where no side is stated or the organ says it. */
+function sideText(side, organ) {
+  if (!side || sideOfOrgan(organ)) return null;
+  return `${SIDES[side].toLowerCase()} ${side === 'both' ? 'sides' : 'side'}`;
+}
+
 /** What an event was, in one line: "Shock wave treatment, left kidney" or "Result, composition of a stone". */
 export function eventTitle({ kind, organ, side, examination }) {
-  const which = side && !sideOfOrgan(organ) ? `${SIDES[side].toLowerCase()} side${side === 'both' ? 's' : ''}` : null;
-  return [kindText(kind), examination && inSentence(examinationText(examination)), organ && organText(organ).toLowerCase(), which].filter(Boolean).join(', ');
+  return [kindText(kind), examination && inSentence(examinationText(examination)), organ && organText(organ).toLowerCase(), sideText(side, organ)].filter(Boolean).join(', ');
 }
 /** "MRI" stays, "Blood" becomes "blood". */
 const inSentence = (text) => (/^[A-Z][a-z]/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text);

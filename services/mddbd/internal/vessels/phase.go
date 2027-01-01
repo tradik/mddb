@@ -69,6 +69,7 @@ func stateOf(artery, veins, portal float64, c *Contrast) (state, statement strin
 	say += fmt.Sprintf(", and soft tissue %.0f HU. ", c.SoftTissueHu)
 	unknown := math.IsNaN(veins)
 	q := veins / artery
+	portalFilled := portal >= 0.5*artery // not for NaN
 	switch {
 	case artery < enhancedHu && !(veins >= enhancedHu || portal >= enhancedHu):
 		if c.UrinaryContrast {
@@ -81,7 +82,7 @@ func stateOf(artery, veins, portal float64, c *Contrast) (state, statement strin
 		return StateArterial, say + "The vena cava does not show. The aorta is as dense as it is only while the arteries fill."
 	case unknown:
 		return StateMixed, say + "The vena cava does not show, so the phase is not certain."
-	case q < veinsEmpty && !(portal >= 0.5*artery):
+	case q < veinsEmpty && !portalFilled:
 		return StateArterial, say + "The arteries are filled and the veins are not."
 	case q < veinsEmpty:
 		return StateMixed, say + "The arteries and the portal system are filled, the vena cava is not yet."
@@ -105,28 +106,16 @@ func (w *work) kidneys() []KidneyPhase {
 		if k.set == nil {
 			continue
 		}
-		depth := w.lattice.Distances(k.set, true)
-		var cortex, medulla, all []float64
-		for i, d2 := range depth {
-			if !k.set[i] {
-				continue
-			}
-			hu := float64(w.lattice.values[i])
-			switch d := math.Sqrt(float64(d2)); {
-			case d > w.lattice.Size[0] && d <= cortexMm:
-				cortex = append(cortex, hu)
-			case d >= medullaFrom && d <= medullaTo:
-				medulla = append(medulla, hu)
-			}
+		cortex, medulla := w.kidneyLayers(k.set)
+		if len(cortex) == 0 || len(medulla) == 0 {
+			continue
 		}
+		var all []float64
 		// A mask grown by density leaves the collecting system out.
 		for i, in := range w.lattice.Close(k.set, medullaFrom) {
 			if in {
 				all = append(all, float64(w.lattice.values[i]))
 			}
-		}
-		if len(cortex) == 0 || len(medulla) == 0 {
-			continue
 		}
 		out = append(out, KidneyPhase{
 			Side: k.side, CortexHu: huValue(quantile(cortex, 0.5), 0, w.noise), MedullaHu: huValue(quantile(medulla, 0.5), 0, w.noise),
@@ -134,4 +123,21 @@ func (w *work) kidneys() []KidneyPhase {
 		})
 	}
 	return out
+}
+
+// kidneyLayers are the densities of a kidney by their depth below its surface.
+func (w *work) kidneyLayers(set []bool) (cortex, medulla []float64) {
+	for i, d2 := range w.lattice.Distances(set, true) {
+		if !set[i] {
+			continue
+		}
+		hu := float64(w.lattice.values[i])
+		switch d := math.Sqrt(float64(d2)); {
+		case d > w.lattice.Size[0] && d <= cortexMm:
+			cortex = append(cortex, hu)
+		case d >= medullaFrom && d <= medullaTo:
+			medulla = append(medulla, hu)
+		}
+	}
+	return cortex, medulla
 }

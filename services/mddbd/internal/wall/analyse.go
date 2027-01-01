@@ -90,7 +90,7 @@ func Analyse(ctx context.Context, series Series, opts Options) (*Wall, error) {
 	if a.sliceMm > opts.MaxSliceMm+rounding {
 		return nil, trunk.Refuse(ReasonThickSlices, "slices of %.1f mm are too thick to follow the wall; the limit is %.1f mm", a.sliceMm, opts.MaxSliceMm)
 	}
-	if need := planeBytes(g, series); need > opts.MaxBytes {
+	if planeBytes(g, series) > opts.MaxBytes {
 		return nil, trunk.RefuseSize(Bytes(series), opts.MaxBytes)
 	}
 	for _, step := range g.Steps {
@@ -110,11 +110,7 @@ func Analyse(ctx context.Context, series Series, opts Options) (*Wall, error) {
 
 // prepare finds the landmarks and the layer.
 func (a *analysis) prepare(ctx context.Context, series Series) error {
-	any := false
-	for _, in := range a.Body {
-		any = any || in
-	}
-	if !any {
+	if !slices.Contains(a.Body, true) {
 		return trunk.Refuse(ReasonNoBody, "the scan shows no trunk")
 	}
 	var ok bool

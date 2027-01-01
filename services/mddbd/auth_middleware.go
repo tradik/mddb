@@ -9,6 +9,10 @@ import (
 	"time"
 )
 
+// authInvalidToken is the answer to a session token that does not hold, whatever
+// the reason.
+const authInvalidToken = "invalid token"
+
 // buildPublicEndpoints returns the set of endpoints exempt from authentication.
 //
 // /health, /v1/health and /v1/auth/login are always public (liveness probes
@@ -137,8 +141,8 @@ func (am *AuthManager) sessionClaims(w http.ResponseWriter, r *http.Request, tok
 	}
 	claims, err := ValidateJWT(token, am.config.JWTSecret)
 	if err != nil {
-		am.auditAuth(r, "", "auth.jwt", "fail", "invalid token")
-		writeAPIError(w, http.StatusUnauthorized, "invalid token")
+		am.auditAuth(r, "", "auth.jwt", "fail", authInvalidToken)
+		writeAPIError(w, http.StatusUnauthorized, authInvalidToken)
 		return nil, false
 	}
 	// Check if user still exists and is not disabled.
@@ -147,7 +151,7 @@ func (am *AuthManager) sessionClaims(w http.ResponseWriter, r *http.Request, tok
 	user, err := am.GetUser(claims.Username)
 	if err != nil || user.Disabled {
 		am.auditAuth(r, claims.Username, "auth.jwt", "fail", "user disabled or not found")
-		writeAPIError(w, http.StatusUnauthorized, "invalid token")
+		writeAPIError(w, http.StatusUnauthorized, authInvalidToken)
 		return nil, false
 	}
 	am.refreshClaims(claims)

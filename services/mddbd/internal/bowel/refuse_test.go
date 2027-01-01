@@ -94,7 +94,7 @@ func TestCancelled(t *testing.T) {
 	ph.tubes, ph.noise = ph.tubes[1:4], 0
 	s := ph.scan()
 	run := func(left int64) int64 {
-		ctx := &bodyphantom.Countdown{Context: context.Background()}
+		ctx := &bodyphantom.Countdown{}
 		ctx.Left.Store(left)
 		b, err := Analyse(ctx, Input{Series: s, PatientPosition: "HFS"}, Options{})
 		if used := left - ctx.Left.Load(); err == nil {

@@ -80,30 +80,42 @@ func (j *dicomSegmenterJobs) finish(job *dicomSegmenterJob) {
 	job.cancel()
 	j.change(func() {
 		job.FinishedAt = time.Now().UTC().Format(time.RFC3339)
-		job.State = dicomJobFailed
-		cancelled := false
-		for i := range job.Series {
-			switch series := &job.Series[i]; {
-			case series.State == dicomJobDone:
-				job.State = dicomJobDone
-			case series.State != dicomJobFailed && series.State != dicomSeriesSkipped:
-				series.State, cancelled = dicomJobCancelled, true
-			}
-		}
-		if cancelled {
-			job.State = dicomJobCancelled
-		}
-		finished := 0
-		for i := len(j.list) - 1; i >= 0; i-- {
-			if j.list[i].State == dicomJobRunning {
-				continue
-			}
-			if finished++; finished > dicomKeptJobs {
-				j.list = slices.Delete(j.list, i, i+1)
-			}
-		}
+		job.settle()
+		j.forgetOldest()
 	})
 	j.working.Done()
+}
+
+// settle ends the series that are still open as cancelled and sets the state of the
+// job from those of its series.
+func (job *dicomSegmenterJob) settle() {
+	job.State = dicomJobFailed
+	cancelled := false
+	for i := range job.Series {
+		switch series := &job.Series[i]; {
+		case series.State == dicomJobDone:
+			job.State = dicomJobDone
+		case series.State != dicomJobFailed && series.State != dicomSeriesSkipped:
+			series.State, cancelled = dicomJobCancelled, true
+		}
+	}
+	if cancelled {
+		job.State = dicomJobCancelled
+	}
+}
+
+// forgetOldest keeps the running jobs and the last dicomKeptJobs finished ones. The
+// caller holds the lock.
+func (j *dicomSegmenterJobs) forgetOldest() {
+	finished := 0
+	for i := len(j.list) - 1; i >= 0; i-- {
+		if j.list[i].State == dicomJobRunning {
+			continue
+		}
+		if finished++; finished > dicomKeptJobs {
+			j.list = slices.Delete(j.list, i, i+1)
+		}
+	}
 }
 
 // state is a copy of a job that later changes do not reach.

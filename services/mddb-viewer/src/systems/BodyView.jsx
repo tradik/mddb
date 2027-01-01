@@ -31,7 +31,8 @@ export default function BodyView({ station, series, data }) {
   const zMm = reference.zMm + sign * (main.voxel.slice - reference.slice) * sliceMm;
   const textOf = (index) => {
     const { zMm: at, outlineCut } = profile[index];
-    return `Image ${sliceOf(at) + 1}: ${lines.map(({ name, points }) => `${name.toLowerCase()} ${outlineCut ? 'at least ' : ''}${formatValue(points[index].y)} cm²`).join(', ')}`;
+    const areas = lines.map(({ name, points }) => `${name.toLowerCase()} ${outlineCut ? 'at least ' : ''}${formatValue(points[index].y)} cm²`).join(', ');
+    return `Image ${sliceOf(at) + 1}: ${areas}`;
   };
   const hasColours = masksOfSystem(series, 'body').length > 0;
   const stated = statedFacts(data);

@@ -57,22 +57,26 @@ func (s *cellSets) mask(all []int32) *segment.Mask {
 	box := s.geometry.Box(low, high)
 	for slice := box.Slices.Start; slice < box.Slices.End; slice++ {
 		for row := box.Rows.Start; row < box.Rows.End; row++ {
-			start := -1
-			for column := box.Columns.Start; column <= box.Columns.End; column++ {
-				in := false
-				if column < box.Columns.End {
-					i, ok := c.at(s.geometry.Place(float64(slice), float64(row), float64(column)))
-					in = ok && set[i]
-				}
-				switch {
-				case in && start < 0:
-					start = column
-				case !in && start >= 0:
-					mask.Add(slice, segment.Run{Row: row, Start: start, End: column})
-					start = -1
-				}
-			}
+			drawRow(mask, slice, row, box.Columns, func(column int) bool {
+				i, ok := c.at(s.geometry.Place(float64(slice), float64(row), float64(column)))
+				return ok && set[i]
+			})
 		}
 	}
 	return mask
+}
+
+// drawRow adds the runs of columns of a row that lie inside to a mask.
+func drawRow(mask *segment.Mask, slice, row int, columns segment.Range, inside func(column int) bool) {
+	start := -1
+	for column := columns.Start; column <= columns.End; column++ {
+		in := column < columns.End && inside(column)
+		switch {
+		case in && start < 0:
+			start = column
+		case !in && start >= 0:
+			mask.Add(slice, segment.Run{Row: row, Start: start, End: column})
+			start = -1
+		}
+	}
 }

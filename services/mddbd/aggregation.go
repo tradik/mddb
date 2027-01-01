@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"net/http"
+	"slices"
 	"time"
 
 	json "mddb/internal/jsonx"
@@ -105,11 +106,40 @@ func (s *Server) computeHistogram(bDocs *bolt.Bucket, collection, field, interva
 		interval = "month"
 	}
 
-	type timeDoc struct {
-		ts int64
+	times := histogramTimes(bDocs, collection, field, live)
+	if len(times) == 0 {
+		return nil
 	}
 
-	var docs []timeDoc
+	// Generate time buckets
+	bucketRanges := generateTimeBuckets(slices.Min(times), slices.Max(times), interval)
+
+	// Count docs per bucket
+	counts := make([]int, len(bucketRanges))
+	for _, ts := range times {
+		idx := findBucket(bucketRanges, ts)
+		if idx >= 0 {
+			counts[idx]++
+		}
+	}
+
+	result := make([]HistogramBucket, 0, len(bucketRanges))
+	for i, br := range bucketRanges {
+		if counts[i] > 0 {
+			result = append(result, HistogramBucket{
+				Key:   br.label,
+				From:  br.from,
+				To:    br.to,
+				Count: counts[i],
+			})
+		}
+	}
+	return result
+}
+
+// histogramTimes reads addedAt or updatedAt of the live documents that have it.
+func histogramTimes(bDocs *bolt.Bucket, collection, field string, live map[string]bool) []int64 {
+	var times []int64
 	prefix := []byte("doc|" + collection + "|")
 	c := bDocs.Cursor()
 	for k, v := c.Seek(prefix); k != nil && bytes.HasPrefix(k, prefix); k, v = c.Next() {
@@ -130,49 +160,10 @@ func (s *Server) computeHistogram(bDocs *bolt.Bucket, collection, field, interva
 			ts = d.AddedAt
 		}
 		if ts > 0 {
-			docs = append(docs, timeDoc{ts: ts})
+			times = append(times, ts)
 		}
 	}
-
-	if len(docs) == 0 {
-		return nil
-	}
-
-	// Find min/max timestamps
-	minTS, maxTS := docs[0].ts, docs[0].ts
-	for _, d := range docs[1:] {
-		if d.ts < minTS {
-			minTS = d.ts
-		}
-		if d.ts > maxTS {
-			maxTS = d.ts
-		}
-	}
-
-	// Generate time buckets
-	bucketRanges := generateTimeBuckets(minTS, maxTS, interval)
-
-	// Count docs per bucket
-	counts := make([]int, len(bucketRanges))
-	for _, d := range docs {
-		idx := findBucket(bucketRanges, d.ts)
-		if idx >= 0 {
-			counts[idx]++
-		}
-	}
-
-	result := make([]HistogramBucket, 0, len(bucketRanges))
-	for i, br := range bucketRanges {
-		if counts[i] > 0 {
-			result = append(result, HistogramBucket{
-				Key:   br.label,
-				From:  br.from,
-				To:    br.to,
-				Count: counts[i],
-			})
-		}
-	}
-	return result
+	return times
 }
 
 type timeBucketRange struct {

@@ -21,12 +21,12 @@ export default function Decision({ station, area, stored }) {
     <div className="space-y-2">
       {stored && <p className="whitespace-pre-wrap text-ink-soft">{stored.text}</p>}
       <input value={note} maxLength={1000} aria-label="Note" placeholder="Note (optional)" onChange={(e) => setNote(e.target.value)} className={field} />
-      <div role="group" aria-label="Your decision" className="flex flex-wrap gap-2">
+      <fieldset aria-label="Your decision" className="flex min-w-0 flex-wrap gap-2">
         {decisionsFor(area).map(({ verdict, label }, i) => {
           const Icon = ICONS[i];
           return <button key={verdict} type="button" disabled={busy} aria-pressed={stored?.reviewStatus === verdict} className={button} onClick={() => void decide(verdict)}><Icon {...icon} /> {label}</button>;
         })}
-      </div>
+      </fieldset>
       <ErrorNote error={error} />
     </div>
   );

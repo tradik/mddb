@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
-import { apiFailure, key, mask, openList, openStation, patient, press, seriesOf, settle, studyOf, stubStation, timelineOf, type, withFeatures } from '../../test/station-env';
+import { apiFailure, expectFocusBack, key, mask, openList, openStation, patient, press, seriesOf, settle, studyOf, stubStation, timelineOf, type, withFeatures } from '../../test/station-env';
 import { areaCandidate, denseFocus, noveltyOf, reviewOf, unusualRegion } from '../../test/review-env';
 import { diametersText, longestMm } from '../lib/diameters';
 import { outlinedBy } from '../lib/results';
@@ -86,6 +86,11 @@ describe('the results of a study', () => {
     expect(reviewDicom).toHaveBeenCalledTimes(3); // nothing is analysed twice
     await act(async () => fireEvent(screen.getByRole('dialog', { name: 'Results' }), new Event('cancel', { cancelable: true })));
     expect(screen.queryByRole('dialog', { name: 'Results' })).toBeNull();
+  });
+
+  test('Escape gives the focus back to the button that opened it', async () => {
+    await openStation({ answers: { ...FEATURES, reviewDicom } });
+    await expectFocusBack('Results', 'Results');
   });
 
   test('decisions stand with their time and note, and rejected findings apart', async () => {

@@ -28,7 +28,7 @@ func (s *survey) metal(path []Vec) []Vec {
 }
 
 // metalPart is the part of the cross-sections that have metal.
-func metalPart(metal []Vec, path []Vec) float64 {
+func metalPart(metal, path []Vec) float64 {
 	heights := map[float64]bool{}
 	for _, p := range metal {
 		heights[p[2]] = true

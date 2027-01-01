@@ -8,8 +8,7 @@ import (
 // centres takes the middle of the trunk in every plane, smoothed over the height
 // so that rays of planes above each other meet the same part.
 func (r *ring) centres() {
-	n := r.Grid.NZ
-	sums := make([][3]float64, n)
+	sums := make([][3]float64, r.Grid.NZ)
 	for z := range sums {
 		for i, in := range r.Grid.Layer(r.Body, z) {
 			if in {
@@ -19,20 +18,26 @@ func (r *ring) centres() {
 		}
 		r.valid[z] = !r.Legs[z] && sums[z][2]*r.Grid.Size[0]*r.Grid.Size[1]/100 >= leastTrunkCm2
 	}
-	const reach = 6 // planes
 	for z := range sums {
-		var sum [3]float64
-		for near := max(0, z-reach); near < min(n, z+reach+1); near++ {
-			if r.valid[near] {
-				for i := range sum {
-					sum[i] += sums[near][i]
-				}
-			}
-		}
 		if r.valid[z] {
+			sum := r.sumAround(sums, z)
 			r.centre[z] = [2]float64{sum[0] / sum[2], sum[1] / sum[2]}
 		}
 	}
+}
+
+// sumAround adds up the sums of the planes of the trunk around one.
+func (r *ring) sumAround(sums [][3]float64, z int) (sum [3]float64) {
+	const reach = 6 // planes
+	for near := max(0, z-reach); near < min(len(sums), z+reach+1); near++ {
+		if !r.valid[near] {
+			continue
+		}
+		for i := range sum {
+			sum[i] += sums[near][i]
+		}
+	}
+	return sum
 }
 
 // leastTrunkCm2 is less than the area of the trunk of an adult.

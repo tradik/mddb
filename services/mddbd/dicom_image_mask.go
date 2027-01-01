@@ -61,14 +61,18 @@ func drawPlaneMaskOutline(img *image.Gray, mask *segment.Mask, g dicomPlaneGrid)
 			}
 		}
 	}
-	line := make([]bool, len(inside))
-	at := dicomPixels{inside, g.size}
-	for y := range g.size.Y {
-		for x := range g.size.X {
-			line[y*g.size.X+x] = at.set(x, y) && (!at.set(x-1, y) || !at.set(x+1, y) || !at.set(x, y-1) || !at.set(x, y+1))
+	return paintDicomLine(img, outermostPixels(dicomPixels{inside, g.size}, g.size))
+}
+
+// outermostPixels are the set pixels with a neighbour that is not set.
+func outermostPixels(at dicomPixels, size image.Point) []bool {
+	line := make([]bool, size.X*size.Y)
+	for y := range size.Y {
+		for x := range size.X {
+			line[y*size.X+x] = at.set(x, y) && (!at.set(x-1, y) || !at.set(x+1, y) || !at.set(x, y-1) || !at.set(x, y+1))
 		}
 	}
-	return paintDicomLine(img, line)
+	return line
 }
 
 // dicomCovered returns the voxels first <= i < end whose centres lie under a

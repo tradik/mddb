@@ -6,6 +6,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"sync/atomic"
+	"time"
 
 	"mddb/internal/segment"
 	"mddb/internal/spine"
@@ -60,19 +61,10 @@ func (m *Memory) ReadSlice(ctx context.Context, index int, dst []int16) error {
 	return ctx.Err()
 }
 
-// Scan draws the body.
-func (b *Body) Scan(how Scanner) spine.Series {
-	if how.From == how.To {
-		how.From, how.To = Vec{-240, -130, b.Low}, Vec{240, 170, b.High}
-	}
-	parts := max(1, how.Parts)
-	s := spine.Series{
-		Modality: "CT", Spacing: how.Spacing, SliceThicknessMm: how.Spacing.Slice,
-		RowDirection: how.Lying[0], ColumnDirection: how.Lying[1], SliceDirection: how.Lying[2],
-	}
+// stepsOf are the numbers of columns, rows and slices that fill the scanned part, and
+// the ways from one to the next.
+func (how *Scanner) stepsOf() (n [3]int, steps [3]Vec) {
 	sides := [3]float64{how.Spacing.Column, how.Spacing.Row, how.Spacing.Slice}
-	var n [3]int
-	var steps [3]Vec
 	for axis, d := range how.Lying {
 		length := 0.0
 		for i := range 3 {
@@ -81,42 +73,75 @@ func (b *Body) Scan(how Scanner) spine.Series {
 		}
 		n[axis] = int(length/sides[axis] + 1e-9)
 	}
+	return n, steps
+}
+
+// originOf is the middle of the first voxel.
+func (how *Scanner) originOf(steps *[3]Vec) Vec {
+	origin := how.From
 	for i := range 3 {
-		s.Origin[i] = how.From[i]
 		for axis := range 3 {
 			if how.Lying[axis][i] < -0.5 { // the axis that mainly runs along i
-				s.Origin[i] = how.To[i]
+				origin[i] = how.To[i]
 			}
 		}
-		for axis := range 3 { // the middle of the first voxel
-			s.Origin[i] += steps[axis][i] / 2
+		for axis := range 3 {
+			origin[i] += steps[axis][i] / 2
 		}
 	}
-	s.Dims = segment.Dims{Slices: n[2], Rows: n[1], Columns: n[0]}
+	return origin
+}
+
+// raster places the voxels of a scan.
+type raster struct {
+	origin Vec
+	steps  [3]Vec
+}
+
+// place is that of a voxel, moved by a part of its sides.
+func (r *raster) place(at, off [3]float64) Vec {
+	p := r.origin
+	for axis := range 3 {
+		for j := range 3 {
+			p[j] += (at[axis] + off[axis]) * r.steps[axis][j]
+		}
+	}
+	return p
+}
+
+// sum adds up the values of a body at the parts of a voxel.
+func (r *raster) sum(b *Body, at [3]float64, parts int) float64 {
+	sum := 0.0
+	for part := range parts * parts * parts {
+		off := func(k int) float64 { return (float64(k%parts)+0.5)/float64(parts) - 0.5 }
+		sum += b.value(r.place(at, [3]float64{off(part), off(part / parts), off(part / parts / parts)}))
+	}
+	return sum
+}
+
+// Scan draws the body.
+func (b *Body) Scan(how Scanner) spine.Series {
+	if how.From == how.To {
+		how.From, how.To = Vec{-240, -130, b.Low}, Vec{240, 170, b.High}
+	}
+	parts := max(1, how.Parts)
+	n, steps := how.stepsOf()
+	s := spine.Series{
+		Modality: "CT", Spacing: how.Spacing, SliceThicknessMm: how.Spacing.Slice, Origin: how.originOf(&steps),
+		RowDirection: how.Lying[0], ColumnDirection: how.Lying[1], SliceDirection: how.Lying[2],
+		Dims: segment.Dims{Slices: n[2], Rows: n[1], Columns: n[0]},
+	}
 	m := &Memory{Dims: s.Dims, FailAt: -1, Values: make([]int16, n[0]*n[1]*n[2])}
 	middle := Vec{(how.From[0] + how.To[0]) / 2, (how.From[1] + how.To[1]) / 2}
 	random := rand.New(rand.NewPCG(3, 4)) // #nosec G404 -- noise of a drawn picture that is always the same
+	voxels := &raster{origin: s.Origin, steps: steps}
 	for i := range m.Values {
 		at := [3]float64{float64(i % n[0]), float64(i / n[0] % n[1]), float64(i / (n[0] * n[1]))}
-		place := func(off [3]float64) Vec {
-			p := s.Origin
-			for axis := range 3 {
-				for j := range 3 {
-					p[j] += (at[axis] + off[axis]) * steps[axis][j]
-				}
-			}
-			return p
-		}
-		if p := place([3]float64{}); how.Round > 0 && math.Hypot(p[0]-middle[0], p[1]-middle[1]) > how.Round {
+		if p := voxels.place(at, [3]float64{}); how.Round > 0 && math.Hypot(p[0]-middle[0], p[1]-middle[1]) > how.Round {
 			m.Values[i] = how.Filling
 			continue
 		}
-		sum := 0.0
-		for part := range parts * parts * parts {
-			off := func(k int) float64 { return (float64(k%parts)+0.5)/float64(parts) - 0.5 }
-			sum += b.value(place([3]float64{off(part), off(part / parts), off(part / parts / parts)}))
-		}
-		m.Values[i] = int16(math.Round(sum/float64(parts*parts*parts) + b.Noise*random.NormFloat64()))
+		m.Values[i] = int16(math.Round(voxels.sum(b, at, parts)/float64(parts*parts*parts) + b.Noise*random.NormFloat64()))
 	}
 	s.Reader = m
 	return s
@@ -148,9 +173,17 @@ func MaskOf(s spine.Series, holds func(Vec) bool) *segment.Mask {
 // Countdown is a context that ends after Left looks at it, to stop a function at
 // each place where it can be stopped.
 type Countdown struct {
-	context.Context
 	Left atomic.Int64
 }
+
+// Deadline says that the countdown has none.
+func (*Countdown) Deadline() (time.Time, bool) { return time.Time{}, false }
+
+// Done is nil: the countdown ends through Err alone.
+func (*Countdown) Done() <-chan struct{} { return nil }
+
+// Value finds nothing, as the countdown carries no values.
+func (*Countdown) Value(any) any { return nil }
 
 // Err is context.Canceled once the looks are used up.
 func (c *Countdown) Err() error {

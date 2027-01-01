@@ -11,6 +11,12 @@ const isThoracic = (zone) => zone === 'thoracic' || zone === 'ascendingOrArch';
 /** "thoracic part, at T10", for a cross-section. */
 export const stationPlace = ({ zone, level }) => [zoneName(zone), level && `at ${level}`].filter(Boolean).join(', ') || 'part not known';
 
+/** Where the vessel divides into the iliac arteries, and how that is known. */
+function divisionText(bifurcation) {
+  if (!bifurcation) return 'not in the scan';
+  return `${bifurcation.certain ? 'seen' : 'estimated from the diameter'}, ${formatValue(Math.round(bifurcation.distanceMm))} mm along the vessel`;
+}
+
 /** The vessel as a whole: `[name, value]`. */
 export function aortaSummary({ summary, calcium, stations, bifurcation, contrast }) {
   const widest = stations[summary.maxStation];
@@ -22,7 +28,7 @@ export function aortaSummary({ summary, calcium, stations, bifurcation, contrast
     ['Tortuosity', summary.tortuosity > 0 ? `${ratio(summary.tortuosity, summary.tortuosityUncertainty)} (length by straight distance)` : 'not measured in the arch'],
     ['Calcium in the wall', `${measured(calcium.volumeMm3, 'mm³', calcium.volumeUncertainty)}, from ${formatValue(Math.round(calcium.thresholdHu))} HU`],
     ['Calcium score', calcium.score === null ? `none: ${calcium.noScoreReason}` : measured(calcium.score, '', known(calcium.scoreUncertainty))],
-    ['Division into the iliac arteries', bifurcation ? `${bifurcation.certain ? 'seen' : 'estimated from the diameter'}, ${formatValue(Math.round(bifurcation.distanceMm))} mm along the vessel` : 'not in the scan'],
+    ['Division into the iliac arteries', divisionText(bifurcation)],
     ['Contrast medium', contrast ? 'yes' : 'no, so only the outer wall shows'],
   ];
 }
@@ -53,18 +59,28 @@ export function nearestStation(stations, voxel, spacing) {
   return stations.reduce((best, station) => (between(mm(station.centre.voxel), at) < between(mm(best.centre.voxel), at) ? station : best));
 }
 
+/** How much of the edge shows, and how far the outline may reach where that is known. */
+function edgeText(clearShare, upperLimitMm) {
+  const reach = upperLimitMm === null ? '' : ` and may reach ${measured(upperLimitMm, 'mm')}`;
+  return `The edge shows on ${Math.round(clearShare * 100)} % of the wall only, so the outline is an estimate${reach}`;
+}
+
 /** What is measured in one cross-section, as sentences. */
 export function stationFacts({ maxMm, minMm, equivalentMm, areaMm2, diameterUncertainty, areaUncertainty, boundaryClear, clearShare, upperLimitMm, calciumMm3, calciumUncertainty, calciumHidden, metal }) {
   return [
     `Diameter ${formatValue(rounded(minMm))} to ${measured(maxMm, 'mm', diameterUncertainty)}, as a circle ${measured(equivalentMm, 'mm', diameterUncertainty)}`,
     `Area ${measured(areaMm2, 'mm²', areaUncertainty)}, calcium ${measured(calciumMm3, 'mm³', calciumUncertainty)}`,
-    ...(boundaryClear ? [] : [`The edge shows on ${Math.round(clearShare * 100)} % of the wall only, so the outline is an estimate${upperLimitMm === null ? '' : ` and may reach ${measured(upperLimitMm, 'mm')}`}`]),
+    ...(boundaryClear ? [] : [edgeText(clearShare, upperLimitMm)]),
     ...(calciumHidden > 0.1 ? [`Calcium is not counted on ${Math.round(calciumHidden * 100)} % of the wall, where bone or another vessel touches it`] : []),
     ...(metal ? ['There is metal close by'] : []),
   ];
 }
 
-const rateText = (perYear, unit) => (perYear ? `${changeText(perYear.value, `${unit} a year`, { uncertainty: perYear })}, ${changeRange(perYear)}` : '–');
+function rateText(perYear, unit) {
+  if (!perYear) return '–';
+  const change = changeText(perYear.value, `${unit} a year`, { uncertainty: perYear });
+  return `${change}, ${changeRange(perYear)}`;
+}
 const changeRow = (place) => ({ measurement, unit, before, after, change, uncertainty, changePercent, beyondMeasurementError, perYear, marked }) => ({
   place, isCalcium: measurement === 'calciumMm3', name: measurementText(measurement), before: formatValue(before), after: formatValue(after), isMarked: marked, isWithin: !beyondMeasurementError,
   change: changeText(change, unit, { uncertainty, percent: changePercent }), perYear: rateText(perYear, unit),

@@ -90,37 +90,68 @@ func (t *tree) fill(ctx context.Context) (*segment.Mask, []grain, error) {
 	w := t.work
 	mask, _ := segment.NewMask(w.in.Series.Dims) // the dimensions were checked before
 	box := w.field.Part.Box
-	step := max(20, w.noise)
 	found := make([][]grain, box.Slices.End-box.Slices.Start)
 	err := parallel(ctx, len(found), func(k int) {
-		slice := box.Slices.Start + k
-		for row := box.Rows.Start; row < box.Rows.End; row++ {
-			for column := box.Columns.Start; column < box.Columns.End; column++ {
-				p := w.geometry.Place(float64(slice), float64(row), float64(column))
-				cell := w.lattice.at(p)
-				if cell < 0 || owner[cell] < 0 || t.blocked[cell] != free || t.trunkSet[cell] {
-					continue
-				}
-				s, hu := stations[owner[cell]], float64(w.field.Part.At(slice, row, column))
-				d := trunk.Minus(p, s.at)
-				x, y := trunk.Dot(d, s.u), trunk.Dot(d, s.v)
-				away, angle := math.Hypot(x, y), angleOf(x, y)
-				if s.disturbed != DisturbedDense && hu >= t.scale.calcium-step && hu < metalHu && away <= s.radii[angle]+wallMm && !t.besideBone(cell) {
-					found[k] = append(found[k], grain{segment.Voxel{Slice: slice, Row: row, Column: column}, owner[cell], hu, angle, ""})
-				}
-				inside := away <= s.radii[angle]+0.7 && hu >= (s.lumen+w.soft)/2 && hu < t.scale.calcium
-				if inside || t.inDefect[cell] {
-					mask.Add(slice, segment.Run{Row: row, Start: column, End: column + 1})
-				}
-			}
-		}
+		found[k] = t.fillSlice(box.Slices.Start+k, owner, stations, mask)
 	})
 	if err != nil {
 		return nil, nil, err
 	}
-	all := slices.Concat(found...)
-	voxel := w.geometry.VoxelVolume()
-	var kept []grain
+	return mask, t.weigh(slices.Concat(found...), stations), nil
+}
+
+// calciumStep is by how many HU the threshold of calcium is moved for the error.
+func (t *tree) calciumStep() float64 { return max(20, t.work.noise) }
+
+// fillSlice gives the voxels of the lumen in one slice to the mask, and returns
+// those that may be calcium in the wall.
+func (t *tree) fillSlice(slice int, owner []int32, stations []*station, mask *segment.Mask) (found []grain) {
+	w := t.work
+	box := w.field.Part.Box
+	for row := box.Rows.Start; row < box.Rows.End; row++ {
+		for column := box.Columns.Start; column < box.Columns.End; column++ {
+			p := w.geometry.Place(float64(slice), float64(row), float64(column))
+			cell := w.lattice.at(p)
+			if cell < 0 || owner[cell] < 0 || t.blocked[cell] != free || t.trunkSet[cell] {
+				continue
+			}
+			s, hu := stations[owner[cell]], float64(w.field.Part.At(slice, row, column))
+			away, angle := s.polar(p)
+			if t.inWall(s, hu, away, angle) && !t.besideBone(cell) {
+				found = append(found, grain{segment.Voxel{Slice: slice, Row: row, Column: column}, owner[cell], hu, angle, ""})
+			}
+			if t.inLumen(s, hu, away, angle) || t.inDefect[cell] {
+				mask.Add(slice, segment.Run{Row: row, Start: column, End: column + 1})
+			}
+		}
+	}
+	return found
+}
+
+// polar is the place of p in the cross-section: how far from its middle and in
+// which direction.
+func (s *section) polar(p Vec) (away float64, angle int) {
+	d := trunk.Minus(p, s.at)
+	x, y := trunk.Dot(d, s.u), trunk.Dot(d, s.v)
+	return math.Hypot(x, y), angleOf(x, y)
+}
+
+// inWall reports whether a voxel is dense enough for calcium and lies no farther
+// out than the wall.
+func (t *tree) inWall(s *station, hu, away float64, angle int) bool {
+	return s.disturbed != DisturbedDense && hu >= t.scale.calcium-t.calciumStep() && hu < metalHu && away <= s.radii[angle]+wallMm
+}
+
+// inLumen reports whether a voxel lies inside the edge of the lumen and is as dense
+// as blood.
+func (t *tree) inLumen(s *station, hu, away float64, angle int) bool {
+	return away <= s.radii[angle]+0.7 && hu >= (s.lumen+t.work.soft)/2 && hu < t.scale.calcium
+}
+
+// weigh adds the calcium to the stations and returns the grains of the spots that
+// are no noise.
+func (t *tree) weigh(all []grain, stations []*station) (kept []grain) {
+	voxel := t.work.geometry.VoxelVolume()
 	for _, spot := range spotsOf(all, t.scale.calcium, voxel) {
 		for _, g := range spot {
 			s := stations[g.owner]
@@ -130,12 +161,12 @@ func (t *tree) fill(ctx context.Context) (*segment.Mask, []grain, error) {
 		}
 	}
 	for _, g := range all {
-		if g.value >= t.scale.calcium+step {
+		if g.value >= t.scale.calcium+t.calciumStep() {
 			stations[g.owner].calcium.least += voxel
 		}
 		stations[g.owner].calcium.most += voxel
 	}
-	return mask, kept, nil
+	return kept
 }
 
 // besideBone reports whether bone is within two cells. What is dense there is more
@@ -164,22 +195,29 @@ func spotsOf(grains []grain, from, voxelMm3 float64) [][]grain {
 		if j, ok := at[grains[i].voxel]; !ok || j != i {
 			continue
 		}
-		delete(at, grains[i].voxel)
-		group := []grain{grains[i]}
-		for next := 0; next < len(group); next++ {
-			v := group[next].voxel
-			for d := range 27 {
-				n := segment.Voxel{Slice: v.Slice + d/9 - 1, Row: v.Row + d/3%3 - 1, Column: v.Column + d%3 - 1}
-				if j, ok := at[n]; ok {
-					delete(at, n)
-					group = append(group, grains[j])
-				}
-			}
-		}
+		group := takeSpot(grains, at, i)
 		if len(group) >= 2 && float64(len(group))*voxelMm3 >= spotMm3 {
 			out = append(out, group)
 		}
 	}
 	slices.SortStableFunc(out, func(a, b []grain) int { return cmp.Compare(len(b), len(a)) })
 	return out
+}
+
+// takeSpot takes the grains that are connected with the first one out of at, the
+// numbers of the grains by their voxel.
+func takeSpot(grains []grain, at map[segment.Voxel]int, first int) []grain {
+	delete(at, grains[first].voxel)
+	group := []grain{grains[first]}
+	for next := 0; next < len(group); next++ {
+		v := group[next].voxel
+		for d := range 27 {
+			n := segment.Voxel{Slice: v.Slice + d/9 - 1, Row: v.Row + d/3%3 - 1, Column: v.Column + d%3 - 1}
+			if j, ok := at[n]; ok {
+				delete(at, n)
+				group = append(group, grains[j])
+			}
+		}
+	}
+	return group
 }

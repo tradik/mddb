@@ -196,3 +196,23 @@ func TestChangesOfFacingEnds(t *testing.T) {
 		}
 	}
 }
+
+// Without a segment the fat close to gas belongs to none, and a region beside a patch
+// has no width in it.
+func TestNoSegmentAround(t *testing.T) {
+	a := searched(t)
+	around, elsewhere := a.fatAround(nil, make([]int16, len(a.what)))
+	if len(around) != 0 || len(elsewhere) == 0 {
+		t.Errorf("%d segments and %d cells of fat elsewhere", len(around), len(elsewhere))
+	}
+	var lumen []int32
+	for i, in := range a.lumens() {
+		if in {
+			lumen = append(lumen, int32(i))
+		}
+	}
+	p := a.patchOf(lumen[:1], 1)
+	if got := p.radiusAt(a.place(int(lumen[len(lumen)-1]))); got != leastRadiusMm {
+		t.Errorf("the radius beside the patch is %v", got)
+	}
+}

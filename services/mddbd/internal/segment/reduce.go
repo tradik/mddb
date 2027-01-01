@@ -56,13 +56,7 @@ func (r Reduce) Mask(m *Mask) *Mask {
 	for slice := range dims.Slices {
 		clear(counts)
 		for s := slice * r.Slices; s < (slice+1)*r.Slices; s++ {
-			for _, run := range m.Slice(s) {
-				for column := run.Start; column < run.End; column++ {
-					if row, column := run.Row/r.InPlane, column/r.InPlane; row < dims.Rows && column < dims.Columns {
-						counts[row*dims.Columns+column]++
-					}
-				}
-			}
+			r.countSlice(m.Slice(s), dims, counts)
 		}
 		for i, n := range counts {
 			if 2*n >= half {
@@ -71,6 +65,18 @@ func (r Reduce) Mask(m *Mask) *Mask {
 		}
 	}
 	return out
+}
+
+// countSlice adds the voxels of a slice of a mask to the counts of their blocks. dims
+// are those of the smaller volume.
+func (r Reduce) countSlice(runs []Run, dims Dims, counts []int) {
+	for _, run := range runs {
+		for column := run.Start; column < run.End; column++ {
+			if row, column := run.Row/r.InPlane, column/r.InPlane; row < dims.Rows && column < dims.Columns {
+				counts[row*dims.Columns+column]++
+			}
+		}
+	}
 }
 
 // Reader averages the slices of a reader of the whole volume with the given size.

@@ -109,14 +109,8 @@ func (s *scene) inner(from, d Vec, r ray, content float64) (mm float64, ok bool)
 	return r.at, true
 }
 
-// cut measures the tube around a place, and moves the place into its middle.
-func (s *scene) cut(centre, along Vec, reach float64) Station {
-	e1, e2 := closeup.Across(along)
-	var ways [rays]Vec
-	for k := range ways {
-		sin, cos := math.Sincos(2 * math.Pi * float64(k) / rays)
-		ways[k] = trunk.Along(trunk.Along(Vec{}, e1, cos), e2, sin)
-	}
+// centred moves a place towards the middle between the edges around it.
+func (s *scene) centred(centre Vec, ways *[rays]Vec, reach float64) Vec {
 	var found [rays]ray
 	for range 2 {
 		move := Vec{}
@@ -133,21 +127,29 @@ func (s *scene) cut(centre, along Vec, reach float64) Station {
 		}
 		centre = trunk.Along(centre, move, 0.5)
 	}
-	st := Station{Place: s.Where(centre), ContentHu: s.contentAt(centre, ways[:])}
-	st.Content = kindOf(st.ContentHu, s.denseHu)
-	closed, pairs, sum := 0, 0.0, 0.0
-	least, most := math.Inf(1), 0.0
-	var walls []float64
+	return centre
+}
+
+// edges casts a ray in every direction. closed are those with an edge, and walls the
+// thicknesses of the wall where it differs from the content.
+func (s *scene) edges(centre Vec, ways *[rays]Vec, reach, content float64) (found [rays]ray, closed int, walls []float64) {
 	for k, d := range ways {
 		found[k] = s.cast(centre, d, reach)
 		if !found[k].closed {
 			continue
 		}
 		closed++
-		if mm, ok := s.inner(centre, d, found[k], st.ContentHu); ok {
+		if mm, ok := s.inner(centre, d, found[k], content); ok {
 			walls = append(walls, found[k].outer-mm)
 		}
 	}
+	return found, closed, walls
+}
+
+// widths are the number, the sum and the limits of the distances between edges that
+// face each other.
+func widths(found *[rays]ray) (pairs, sum, least, most float64) {
+	least = math.Inf(1)
 	for k := range rays / 2 {
 		if a, b := found[k], found[k+rays/2]; a.closed && b.closed {
 			across := a.outer + b.outer
@@ -155,6 +157,22 @@ func (s *scene) cut(centre, along Vec, reach float64) Station {
 			least, most = min(least, across), max(most, across)
 		}
 	}
+	return pairs, sum, least, most
+}
+
+// cut measures the tube around a place, and moves the place into its middle.
+func (s *scene) cut(centre, along Vec, reach float64) Station {
+	e1, e2 := closeup.Across(along)
+	var ways [rays]Vec
+	for k := range ways {
+		sin, cos := math.Sincos(2 * math.Pi * float64(k) / rays)
+		ways[k] = trunk.Along(trunk.Along(Vec{}, e1, cos), e2, sin)
+	}
+	centre = s.centred(centre, &ways, reach)
+	st := Station{Place: s.Where(centre), ContentHu: s.contentAt(centre, ways[:])}
+	st.Content = kindOf(st.ContentHu, s.denseHu)
+	found, closed, walls := s.edges(centre, &ways, reach, st.ContentHu)
+	pairs, sum, least, most := widths(&found)
 	st.EdgeShare = round2(float64(closed) / rays)
 	if st.EdgeShare >= leastEdge && pairs >= rays/8 {
 		blur := (s.Resolution(e1) + s.Resolution(e2)) / 2

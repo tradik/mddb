@@ -48,24 +48,31 @@ func (w *window) voxels(dims segment.Dims, set []bool) *segment.Mask {
 			}
 			var at [3]int
 			at[follows[0]], at[follows[1]] = bySlice, byRow
-			start := -1
-			for column, byColumn := range cells[2] {
-				at[follows[2]] = byColumn
-				in := byColumn >= 0 && set[w.Index(at[0], at[1], at[2])]
-				switch {
-				case in && start < 0:
-					start = column
-				case !in && start >= 0:
-					mask.Add(slice, segment.Run{Row: row, Start: start, End: column})
-					start = -1
-				}
-			}
-			if start >= 0 {
-				mask.Add(slice, segment.Run{Row: row, Start: start, End: dims.Columns})
-			}
+			drawRow(mask, slice, row, dims.Columns, func(column int) bool {
+				at[follows[2]] = cells[2][column]
+				return at[follows[2]] >= 0 && set[w.Index(at[0], at[1], at[2])]
+			})
 		}
 	}
 	return mask
+}
+
+// drawRow adds the runs of columns of a row that lie inside to a mask.
+func drawRow(mask *segment.Mask, slice, row, columns int, inside func(column int) bool) {
+	start := -1
+	for column := range columns {
+		in := inside(column)
+		switch {
+		case in && start < 0:
+			start = column
+		case !in && start >= 0:
+			mask.Add(slice, segment.Run{Row: row, Start: start, End: column})
+			start = -1
+		}
+	}
+	if start >= 0 {
+		mask.Add(slice, segment.Run{Row: row, Start: start, End: columns})
+	}
 }
 
 // averager delivers the values of a series averaged over a box of voxels about

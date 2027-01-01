@@ -85,7 +85,7 @@ func Follow(dates []Dated, factor float64) (*History, error) {
 	if factor == 0 {
 		factor = measured.DefaultFactor
 	}
-	if !(factor > 0) {
+	if !isPositive(factor) {
 		return nil, fmt.Errorf("%w: the factor must be above 0", trunk.ErrOptions)
 	}
 	h := &History{Dates: []AtDate{}, Intervals: []Interval{}, Absent: []string{}, Ambiguous: []string{}, NotAssessed: []string{}, Factor: factor}

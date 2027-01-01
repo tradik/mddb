@@ -19,13 +19,20 @@ import ReferenceChoice from './ReferenceChoice';
 import VectorChoice from './VectorChoice';
 import ScoreControls from './ScoreControls';
 
+/** How many unusual regions there are, or why single places were not compared. */
+function regionsText({ regions, regionsTotal, cubes }) {
+  if (cubes === 0) return 'Single places were not compared, because there are no vectors of them.';
+  if (regionsTotal === 0) return 'No unusual region was found.';
+  return `${regions.length} of ${regionsTotal} unusual regions listed.`;
+}
+
 /** What the comparison by vectors found in an organ, and which comparisons could not be made. */
 function Comparison({ novelty, dateOf }) {
-  const { regions, regionsTotal, sets, cubes, space } = novelty;
+  const { sets, space } = novelty;
   return (
     <>
       {space && <p className="text-ink-soft">Compared by {spaceText(space)}.</p>}
-      <p className="text-ink-soft">{cubes === 0 ? 'Single places were not compared, because there are no vectors of them.' : regionsTotal === 0 ? 'No unusual region was found.' : `${regions.length} of ${regionsTotal} unusual regions listed.`}</p>
+      <p className="text-ink-soft">{regionsText(novelty)}</p>
       {notCompared(novelty).map(({ name, reason }) => <p key={name} className="text-ink-soft">Not compared with {setText(name)}: {reason}.</p>)}
       {wholeDistances(novelty, dateOf).map((text) => <p key={text} className="text-ink-soft">{text}</p>)}
       {sets.map(demographicsText).filter(Boolean).map((text) => <p key={text} className="text-ink-soft">{text}</p>)}
@@ -98,11 +105,11 @@ export default function AreasSection({ station }) {
       {station.canFindSimilar && all.length > 0 && <VectorChoice station={station} />}
       {isLeftOut && <p className="mt-2 text-xs text-ink-soft">The stomach, the lungs and the bones are not searched, because they are uneven by nature. That says nothing about what is in them.</p>}
       {at && (
-        <div role="status" className="mt-2 flex items-center gap-2">
+        <output className="mt-2 flex items-center gap-2">
           <LoaderCircle {...icon} className="h-4 w-4 animate-spin text-mark motion-reduce:animate-none" />
           <span className="flex-1">{at.label}, {at.date}: {at.place} of {at.total}</span>
           <IconButton icon={X} label="Stop the analysis" place="left" onClick={review.cancel} />
-        </div>
+        </output>
       )}
       {limits.map(({ date, reason }) => <p key={date} className="mt-2 text-xs text-warn">{date}: contrast in this scan limits the detection of dense foci. {reason}</p>)}
       <AreaList title="Possible stones" areas={areas.filter(isPossibleStone)} station={station} />

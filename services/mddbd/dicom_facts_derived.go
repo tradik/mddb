@@ -137,21 +137,29 @@ func (p *dicomPerson) derive(measured []dicomMeasuredInput) (values []dicomDeriv
 		if len(of) == 0 {
 			continue
 		}
-		complete := true
-		for _, fact := range kind.facts {
-			if p.facts[fact] == nil {
-				complete, missing[fact] = false, append(missing[fact], kind.name)
+		if lacking := p.lacking(kind); len(lacking) > 0 {
+			for _, fact := range lacking {
+				missing[fact] = append(missing[fact], kind.name)
 			}
+			continue
 		}
 		for j := range of {
-			if complete {
-				if v := p.value(kind, &of[j]); v != nil {
-					values = append(values, *v)
-				}
+			if v := p.value(kind, &of[j]); v != nil {
+				values = append(values, *v)
 			}
 		}
 	}
 	return values, missing
+}
+
+// lacking names the facts a value needs that are not known.
+func (p *dicomPerson) lacking(kind *dicomDerivedKind) (out []string) {
+	for _, fact := range kind.facts {
+		if p.facts[fact] == nil {
+			out = append(out, fact)
+		}
+	}
+	return out
 }
 
 func (p *dicomPerson) value(kind *dicomDerivedKind, from *dicomMeasuredInput) *dicomDerived {

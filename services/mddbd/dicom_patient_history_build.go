@@ -169,13 +169,7 @@ func (b *dicomHistoryBuilder) addOrgans() {
 	var organs []string
 	for i := range of {
 		of[i] = map[string]dicomMaskInfo{}
-		var masks []dicomMaskInfo
-		for _, mask := range b.masks {
-			if b.studyOf[mask.SeriesKey] == i {
-				masks = append(masks, mask)
-			}
-		}
-		for _, mask := range reportedMasks(masks, b.decisions) {
+		for _, mask := range reportedMasks(b.masksOf(i), b.decisions) {
 			organ := dicomOrganOf("", &mask)
 			of[i][organ], organs = mask, append(organs, organ)
 		}
@@ -184,24 +178,36 @@ func (b *dicomHistoryBuilder) addOrgans() {
 	for _, organ := range slices.Compact(organs) {
 		o := dicomHistoryOrgan{Organ: organ, Dates: make([]dicomHistorySize, len(of))}
 		for i := range of {
-			d := &o.Dates[i]
-			d.dicomHistoryAt, d.State = b.at(i), dicomStateNotAnalysed
-			mask, found := of[i][organ]
-			if !found {
-				continue
+			o.Dates[i] = dicomHistorySize{dicomHistoryAt: b.at(i), State: dicomStateNotAnalysed}
+			if mask, found := of[i][organ]; found {
+				o.Dates[i].measured(&mask, b.stale[mask.Key])
 			}
-			d.State, d.MaskKey, d.Incomplete = dicomStateMeasured, mask.Key, mask.Incomplete
-			if b.stale[mask.Key] {
-				d.State = dicomStateStale
-			}
-			d.MeanHu, d.Uncertainty = new(roundTo(mask.MeanHu, 1)), dicomErrors{"meanHu": mask.Errors.meanHu}
-			if mask.VolumeMm3 != nil {
-				d.VolumeMl, d.Uncertainty["volumeMl"] = new(roundTo(*mask.VolumeMm3/1000, 2)), mask.Errors.volumeMm3.Times(1e-3, 3)
-			}
-			d.Uncertainty.known()
 		}
 		b.out.Organs = append(b.out.Organs, o)
 	}
+}
+
+// masksOf are the masks of the study at place i of the timeline.
+func (b *dicomHistoryBuilder) masksOf(i int) (out []dicomMaskInfo) {
+	for _, mask := range b.masks {
+		if b.studyOf[mask.SeriesKey] == i {
+			out = append(out, mask)
+		}
+	}
+	return out
+}
+
+// measured fills in what is known from the mask of the organ.
+func (d *dicomHistorySize) measured(mask *dicomMaskInfo, stale bool) {
+	d.State, d.MaskKey, d.Incomplete = dicomStateMeasured, mask.Key, mask.Incomplete
+	if stale {
+		d.State = dicomStateStale
+	}
+	d.MeanHu, d.Uncertainty = new(roundTo(mask.MeanHu, 1)), dicomErrors{"meanHu": mask.Errors.meanHu}
+	if mask.VolumeMm3 != nil {
+		d.VolumeMl, d.Uncertainty["volumeMl"] = new(roundTo(*mask.VolumeMm3/1000, 2)), mask.Errors.volumeMm3.Times(1e-3, 3)
+	}
+	d.Uncertainty.known()
 }
 
 // inOrder sorts the entries and counts the days between them.

@@ -3,6 +3,7 @@ package spine
 import (
 	"context"
 	"math"
+	"slices"
 )
 
 // A disc shows as a plane of low density between two endplates. Every place
@@ -82,39 +83,58 @@ const (
 	discClear      = 100
 )
 
+// levelLengths is the number of distances from disc to disc that are tried.
+const levelLengths = levelMax - levelMin + 1
+
+// gainOf is what a place adds to the sum of a chain of discs.
+func gainOf(c *candidate) float64 {
+	return min(1.5, float64(c.score)/discClear) - discMin/float64(discClear)
+}
+
+// isPeak reports whether no place close to one is more like a disc. Of equal ones
+// the first counts.
+func isPeak(all []candidate, i int) bool {
+	for d := -3; d <= 3; d++ {
+		if j := i + d; j >= 0 && j < len(all) && (all[j].score > all[i].score || all[j].score == all[i].score && d < 0) {
+			return false
+		}
+	}
+	return true
+}
+
+// prolong is the highest sum of a chain that goes on over a vertebra of k+levelMin
+// places to a disc with a gain. sums are those of the chains up to the disc before,
+// by the length of their last vertebra, and least is the sum of a chain that begins
+// there. from is that length, -1 for a chain that begins there.
+func prolong(sums *[levelLengths]float64, k int, gain, least float64) (best float64, from int) {
+	best, from = least, -1
+	for before := range levelLengths {
+		change := math.Log(float64(k+levelMin)/float64(before+levelMin)) / levelChange
+		if v := sums[before] + gain - min(change*change, levelChangeMax); v > best {
+			best, from = v, before
+		}
+	}
+	return best, from
+}
+
 // chooseDiscs picks the discs so that they are clear and the distances between
 // them change little: a narrow disc of high density gets its place from the
 // others. It returns indices along the column.
 func chooseDiscs(all []candidate) []int {
 	n := len(all)
-	gain := func(i int) float64 { return min(1.5, float64(all[i].score)/discClear) - discMin/float64(discClear) }
-	peak := func(i int) bool {
-		for d := -3; d <= 3; d++ {
-			if j := i + d; j >= 0 && j < n && (all[j].score > all[i].score || all[j].score == all[i].score && d < 0) {
-				return false
-			}
-		}
-		return true
-	}
 	// best[i][k] is the highest sum of a chain that ends with a vertebra of
 	// k+levelMin places and a disc at i.
-	const lengths = levelMax - levelMin + 1
-	best, from := make([][lengths]float64, n), make([][lengths]int, n)
+	best, from := make([][levelLengths]float64, n), make([][levelLengths]int, n)
 	end, endLength, top := -1, 0, 0.0
 	for i := range n {
-		for k := range lengths {
+		for k := range levelLengths {
 			best[i][k], from[i][k] = math.Inf(-1), -1
 			j := i - k - levelMin
-			if j < 0 || !peak(i) || !peak(j) {
+			if j < 0 || !isPeak(all, i) || !isPeak(all, j) {
 				continue
 			}
-			best[i][k] = gain(j) + gain(i)
-			for before := range lengths {
-				change := math.Log(float64(k+levelMin)/float64(before+levelMin)) / levelChange
-				if v := best[j][before] + gain(i) - min(change*change, levelChangeMax); v > best[i][k] {
-					best[i][k], from[i][k] = v, before
-				}
-			}
+			gain := gainOf(&all[i])
+			best[i][k], from[i][k] = prolong(&best[j], k, gain, gainOf(&all[j])+gain)
 			if best[i][k] > top {
 				end, endLength, top = i, k, best[i][k]
 			}
@@ -129,8 +149,6 @@ func chooseDiscs(all []candidate) []int {
 		chain = append(chain, j)
 		i, k = j, from[i][k]
 	}
-	for a, b := 0, len(chain)-1; a < b; a, b = a+1, b-1 {
-		chain[a], chain[b] = chain[b], chain[a]
-	}
+	slices.Reverse(chain)
 	return chain
 }

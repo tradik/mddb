@@ -32,7 +32,7 @@ export default function AboutPatient({ facts: { facts, kinds, error, load, isLoa
     <div className="space-y-4 text-sm">
       <p className="text-xs text-ink-soft">These facts are used to calculate values such as the body mass index and to read what a scan shows. What a clinician enters goes before what a study states.</p>
       <ErrorNote error={error} onRetry={() => void load()} />
-      {isLoading && <p role="status">Loading…</p>}
+      {isLoading && <output className="block">Loading…</output>}
       <Known title="Facts" facts={known.filter((item) => !isBackground(item))} />
       <Known title="Operations and conditions" facts={known.filter(isBackground)} />
       {known.length === 0 && !isLoading && <p>Nothing is entered.</p>}

@@ -20,18 +20,7 @@ func LeaveOneOut(ctx context.Context, references []Reference) ([]float64, error)
 	var out []float64
 	for i, reviewed := range references {
 		q := sampled(reviewed.Set, maxUsual/len(references))
-		others, self := []Reference{reviewed}, len(references) == 1
-		if self {
-			others[0].ToQuery, others[0].Mirrored = nil, false
-		} else {
-			others = others[:0]
-			for j, other := range references {
-				if j != i {
-					others = append(others, Reference{Set: other.Set, ToQuery: between(other.ToQuery, reviewed.ToQuery)})
-				}
-			}
-		}
-		score, err := compare(ctx, q, others, self)
+		score, err := compare(ctx, q, comparedWith(references, i), len(references) == 1)
 		if err != nil {
 			return nil, err
 		}
@@ -42,6 +31,22 @@ func LeaveOneOut(ctx context.Context, references []Reference) ([]float64, error)
 		}
 	}
 	return out, nil
+}
+
+// comparedWith are the references one of them is compared with: the others, or itself
+// when it is the only one.
+func comparedWith(references []Reference, i int) []Reference {
+	reviewed := references[i]
+	if len(references) == 1 {
+		return []Reference{{Set: reviewed.Set}}
+	}
+	var others []Reference
+	for j, other := range references {
+		if j != i {
+			others = append(others, Reference{Set: other.Set, ToQuery: between(other.ToQuery, reviewed.ToQuery)})
+		}
+	}
+	return others
 }
 
 // between takes a point of one reference to another through the scan both are

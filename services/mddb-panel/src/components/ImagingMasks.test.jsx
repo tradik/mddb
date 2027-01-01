@@ -100,7 +100,7 @@ describe('measuring in a mask', () => {
     client.measureDicom.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
     await open();
     await press('Measure in mask: left');
-    expect(list().getByRole('status').textContent).toBe('Measuring…');
+    expect(list().getByText('Measuring…').getAttribute('aria-live')).toBe('polite');
     await act(async () => answer(measured));
     expect(client.measureDicom).toHaveBeenCalledWith({ collection: 'scans', key: 'dicom/s2/a', mask: left.key }, { signal: expect.any(AbortSignal) });
     expect(list().getByText('Values inside the mask "left"')).toBeTruthy();

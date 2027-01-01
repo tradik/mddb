@@ -27,9 +27,9 @@ export default function SideTabs({ station, tab, onTab }) {
   const { Panel } = TABS.find(({ id }) => id === tab);
   return (
     <>
-      <div role="tablist" aria-label="Measurements and notes" onKeyDown={onKeyDown} className="grid grid-cols-4 border-b border-line">
+      <div role="tablist" aria-label="Measurements and notes" className="grid grid-cols-4 border-b border-line">
         {TABS.map(({ id, label, icon: Icon }) => (
-          <button key={id} type="button" role="tab" id={`tab-${id}`} aria-selected={tab === id} aria-controls="side-panel" tabIndex={tab === id ? 0 : -1} onClick={() => onTab(id)}
+          <button key={id} type="button" role="tab" id={`tab-${id}`} aria-selected={tab === id} aria-controls="side-panel" tabIndex={tab === id ? 0 : -1} onClick={() => onTab(id)} onKeyDown={onKeyDown}
             className="flex min-h-12 flex-col items-center justify-center gap-0.5 border-b-2 border-transparent text-xs text-ink-soft hover:bg-lifted hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-mark aria-selected:border-mark aria-selected:text-mark">
             <Icon {...icon} />{label}
           </button>

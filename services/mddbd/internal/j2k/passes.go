@@ -14,58 +14,68 @@ func (d *blockDecoder) mask(y int) uint16 {
 // significancePass decodes the insignificant samples that have a significant
 // neighbour (Annex D.3.1).
 func (d *blockDecoder) significancePass(raw bool) {
-	flags := d.flags
 	for top := 0; top < d.height; top += stripeHeight {
 		bottom := min(top+stripeHeight, d.height)
 		for x := range d.width {
-			at := (top+1)*d.stride + x + 1
-			for y := top; y < bottom; y, at = y+1, at+d.stride {
-				f := flags[at]
-				if f&flagSignificant != 0 || f&flagNeighbours == 0 {
-					continue
-				}
-				f &= d.mask(y)
-				if f&flagNeighbours == 0 {
-					continue
-				}
-				if raw {
-					if d.raw.bit() == 1 {
-						d.setSignificant(at, y*d.width+x, d.raw.bit())
-					}
-				} else if d.mq.decode(&d.contexts[d.zero[f&flagNeighbours]]) == 1 {
-					d.decodeSign(at, y*d.width+x, f)
-				}
-				flags[at] |= flagVisited
-			}
+			d.significanceColumn(x, top, bottom, raw)
 		}
+	}
+}
+
+// significanceColumn is the significance pass over one column of a stripe.
+func (d *blockDecoder) significanceColumn(x, top, bottom int, raw bool) {
+	flags := d.flags
+	at := (top+1)*d.stride + x + 1
+	for y := top; y < bottom; y, at = y+1, at+d.stride {
+		f := flags[at]
+		if f&flagSignificant != 0 || f&flagNeighbours == 0 {
+			continue
+		}
+		f &= d.mask(y)
+		if f&flagNeighbours == 0 {
+			continue
+		}
+		if raw {
+			if d.raw.bit() == 1 {
+				d.setSignificant(at, y*d.width+x, d.raw.bit())
+			}
+		} else if d.mq.decode(&d.contexts[d.zero[f&flagNeighbours]]) == 1 {
+			d.decodeSign(at, y*d.width+x, f)
+		}
+		flags[at] |= flagVisited
 	}
 }
 
 // refinementPass decodes one more bit of the samples that were significant
 // before this bit-plane (Annex D.3.3).
 func (d *blockDecoder) refinementPass(raw bool) {
-	flags := d.flags
 	for top := 0; top < d.height; top += stripeHeight {
 		bottom := min(top+stripeHeight, d.height)
 		for x := range d.width {
-			at := (top+1)*d.stride + x + 1
-			for y := top; y < bottom; y, at = y+1, at+d.stride {
-				f := flags[at]
-				if f&(flagSignificant|flagVisited) != flagSignificant {
-					continue
-				}
-				var bit uint32
-				if raw {
-					bit = d.raw.bit()
-				} else {
-					bit = d.mq.decode(&d.contexts[refineContext(f&d.mask(y))])
-				}
-				if bit == 1 {
-					d.samples[y*d.width+x] |= d.bit
-				}
-				flags[at] = f | flagRefined
-			}
+			d.refinementColumn(x, top, bottom, raw)
 		}
+	}
+}
+
+// refinementColumn is the refinement pass over one column of a stripe.
+func (d *blockDecoder) refinementColumn(x, top, bottom int, raw bool) {
+	flags := d.flags
+	at := (top+1)*d.stride + x + 1
+	for y := top; y < bottom; y, at = y+1, at+d.stride {
+		f := flags[at]
+		if f&(flagSignificant|flagVisited) != flagSignificant {
+			continue
+		}
+		var bit uint32
+		if raw {
+			bit = d.raw.bit()
+		} else {
+			bit = d.mq.decode(&d.contexts[refineContext(f&d.mask(y))])
+		}
+		if bit == 1 {
+			d.samples[y*d.width+x] |= d.bit
+		}
+		flags[at] = f | flagRefined
 	}
 }
 
@@ -84,34 +94,39 @@ func refineContext(f uint16) int {
 // cleanupPass decodes everything the other two left out, whole columns of a
 // stripe at once where nothing is near (Annex D.3.4).
 func (d *blockDecoder) cleanupPass() {
-	flags := d.flags
 	for top := 0; top < d.height; top += stripeHeight {
 		bottom := min(top+stripeHeight, d.height)
 		for x := range d.width {
-			at := (top+1)*d.stride + x + 1
-			y := top
-			if bottom-top == stripeHeight && d.quietColumn(at, top) {
-				if d.mq.decode(&d.contexts[contextRun]) == 0 {
-					continue
-				}
-				run := d.mq.decode(&d.contexts[contextPlain])
-				run = run<<1 | d.mq.decode(&d.contexts[contextPlain])
-				y += int(run)
-				at += int(run) * d.stride
-				d.decodeSign(at, y*d.width+x, flags[at]&d.mask(y))
-				y, at = y+1, at+d.stride
-			}
-			for ; y < bottom; y, at = y+1, at+d.stride {
-				f := flags[at]
-				if f&(flagSignificant|flagVisited) != 0 {
-					flags[at] = f &^ flagVisited
-					continue
-				}
-				f &= d.mask(y)
-				if d.mq.decode(&d.contexts[d.zero[f&flagNeighbours]]) == 1 {
-					d.decodeSign(at, y*d.width+x, f)
-				}
-			}
+			d.cleanupColumn(x, top, bottom)
+		}
+	}
+}
+
+// cleanupColumn is the cleanup pass over one column of a stripe.
+func (d *blockDecoder) cleanupColumn(x, top, bottom int) {
+	flags := d.flags
+	at := (top+1)*d.stride + x + 1
+	y := top
+	if bottom-top == stripeHeight && d.quietColumn(at, top) {
+		if d.mq.decode(&d.contexts[contextRun]) == 0 {
+			return
+		}
+		run := d.mq.decode(&d.contexts[contextPlain])
+		run = run<<1 | d.mq.decode(&d.contexts[contextPlain])
+		y += int(run)
+		at += int(run) * d.stride
+		d.decodeSign(at, y*d.width+x, flags[at]&d.mask(y))
+		y, at = y+1, at+d.stride
+	}
+	for ; y < bottom; y, at = y+1, at+d.stride {
+		f := flags[at]
+		if f&(flagSignificant|flagVisited) != 0 {
+			flags[at] = f &^ flagVisited
+			continue
+		}
+		f &= d.mask(y)
+		if d.mq.decode(&d.contexts[d.zero[f&flagNeighbours]]) == 1 {
+			d.decodeSign(at, y*d.width+x, f)
 		}
 	}
 }

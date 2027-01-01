@@ -5,7 +5,7 @@
  */
 import { formatDifference, formatPercent, formatValue } from '@panel/lib/dicom-format';
 import { amountText, rangeOf, sourcesOf } from './measured-value';
-import { WITHIN, changeRange, differenceWithError, rounded, withError } from './measurement-error';
+import { changeRange, differenceWithError, rounded, withError, withinText } from './measurement-error';
 import { clarityTexts } from './places';
 
 /** The three systems, and what has no name, each in its colour on the images and in 3D. */
@@ -22,7 +22,8 @@ const wordsOf = (name) => name.replaceAll(/([A-Z])/g, ' $1').toLowerCase();
 export function vesselName(name) {
   if (name === UNNAMED) return 'vessel without a name';
   const [, base, side] = /^(.*?)(Left|Right)?$/.exec(name);
-  return `${side ? `${side.toLowerCase()} ` : ''}${wordsOf(base)}`;
+  const words = wordsOf(base);
+  return side ? `${side.toLowerCase()} ${words}` : words;
 }
 const titleOf = (name) => capitalised(vesselName(name));
 
@@ -119,17 +120,23 @@ export const segmentTexts = ({ basis, end, gapMm }) => [basis, ...(gapMm ? [`${f
 
 export const vesselNotes = ({ variants, warnings, limits }) => [...variants, ...warnings, ...limits];
 
+/** One vessel as a line, its values named by the heads of the table. */
+function vesselLine({ cells: [name, ...values] }) {
+  const named = values.map((value, at) => `${VESSEL_HEADS[at + 1].toLowerCase()} ${value}`).join(', ');
+  return `${name}: ${named}.`;
+}
+
 /** Everything measured, as sentences for the text of the results. */
 export const vesselFacts = (data) => [
   ...contrastTexts(data), ...coverageTexts(data), ...bloodRows(data).map(({ name, value }) => `${name}: ${value}.`),
-  ...vesselRows(data).map(({ cells: [name, ...values] }) => `${name}: ${values.map((value, at) => `${VESSEL_HEADS[at + 1].toLowerCase()} ${value}`).join(', ')}.`),
+  ...vesselRows(data).map((row) => vesselLine(row)),
   ...pairRows(data).map(({ cells: [name, left, right, change] }) => `${name}: left ${left}, right ${right}, difference ${change}.`),
   ...[...unresolvedPlaces(data), ...calciumPlaces(data)].map(({ text }) => text), ...vesselNotes(data),
 ];
 
 function changedText(change, unit) {
   const share = typeof change.percent === 'number' && change.percent !== 0 ? ` (${formatPercent(change.percent)})` : '';
-  return `${differenceWithError(rounded(change.change), unit, rangeOf({ value: change.change, uncertainty: change.uncertainty }))}${share}${change.notJudged || change.beyondMeasurementError ? '' : `, ${WITHIN}`}`;
+  return `${differenceWithError(rounded(change.change), unit, rangeOf({ value: change.change, uncertainty: change.uncertainty }))}${share}${withinText(!change.notJudged && !change.beyondMeasurementError)}`;
 }
 function changeRow({ vessel, measurement, unit: given, values, perYear, marked }) {
   const unit = unitOf({ measurement, unit: given });

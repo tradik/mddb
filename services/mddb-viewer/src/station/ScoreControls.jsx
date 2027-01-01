@@ -8,7 +8,7 @@ export default function ScoreControls({ review: { sets, scoreSet, setScoreSet } 
   if (sets.length === 0) return null;
   return (
     <div className="mt-3 space-y-1.5">
-      <label className="flex items-center gap-2 whitespace-nowrap">Score map
+      <label className="flex items-center gap-2 whitespace-nowrap">Score map{' '}
         <select value={scoreSet} onChange={(e) => setScoreSet(e.target.value)} className={`${field} min-h-8!`}>
           <option value="">Off</option>
           <option value={ALL_SETS}>All comparisons</option>

@@ -15,7 +15,8 @@ export default function TargetPicker({ station }) {
   const { label, target, isPicking } = overTime;
   const findings = review.areas.slice(0, MOST_FINDINGS);
   const isListed = target?.kind === 'finding' && findings.some((area) => area.id === target.id);
-  const value = isPicking || target?.kind === PLACE ? PLACE : (isListed ? FINDING + target.id : label);
+  let value = isListed ? FINDING + target.id : label;
+  if (isPicking || target?.kind === PLACE) value = PLACE;
   const choose = (next) => {
     if (next === PLACE) overTime.change({ isPicking: true, isSeeking: false });
     else if (next.startsWith(FINDING)) review.select(findings.find((area) => FINDING + area.id === next));

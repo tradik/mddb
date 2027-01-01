@@ -21,6 +21,7 @@ import { vesselTubes } from '../lib/tube-mesh';
 import { useFociMesh } from '../lib/use-foci-mesh';
 import ErrorNote from '../ui/ErrorNote';
 import IconButton from '../ui/IconButton';
+import SceneCanvas from '../ui/SceneCanvas';
 import { button, icon } from '../ui/styles';
 import { SECOND_COLOR } from './FusionLayer';
 import { AREA_COLOR } from './ImageMarks';
@@ -91,13 +92,13 @@ function sceneOf({ collection, first, second, looks, focused, both, hasBones }) 
 /** Turning and zooming without a drag. */
 function ViewButtons({ view }) {
   return (
-    <div role="group" aria-label="3D view" className="flex">
+    <fieldset aria-label="3D view" className="flex">
       <IconButton icon={RotateCcwSquare} label="Turn left" onClick={() => view.orbit(-TURN_STEP, 0)} />
       <IconButton icon={RotateCwSquare} label="Turn right" onClick={() => view.orbit(TURN_STEP, 0)} />
       <IconButton icon={Plus} label="Move closer" onClick={() => view.zoom(1 / ZOOM_STEP)} />
       <IconButton icon={Minus} label="Move away" onClick={() => view.zoom(ZOOM_STEP)} />
       <IconButton icon={RotateCcw} label="Reset the 3D view" onClick={() => view.resetView()} />
-    </div>
+    </fieldset>
   );
 }
 
@@ -121,7 +122,7 @@ function Empty({ station }) {
 export default function SurfacePane({ station }) {
   const { collection, main, second, looks, focused, isAlone, review } = station;
   const canBones = main.series.recognizable !== 'yes';
-  const [hasBones, setBones] = useState(canBones);
+  const [hasBones, setHasBones] = useState(canBones);
   const [date, setDate] = useState('first');
   const [aroundFoci, setAroundFoci] = useState(AROUND_FOCI);
   const { canvasRef, renderer, status } = useMeshRenderer();
@@ -164,9 +165,8 @@ export default function SurfacePane({ station }) {
   return (
     <section aria-label="3D view" data-own-keys onPointerDownCapture={() => station.setActive(SURFACE.id)} onFocusCapture={() => station.setActive(SURFACE.id)}
       className={`relative min-h-0 min-w-0 overflow-hidden bg-black outline-1 -outline-offset-1 ${station.active === SURFACE.id ? 'outline-mark' : 'outline-line'}`}>
-      <canvas ref={canvasRef} role="img" tabIndex={0} onDoubleClick={() => station.toggleMaximised(SURFACE.id)}
-        aria-label={describeScene(scene.map((model) => ({ model: { date: model.label }, result: results[model.url] })))}
-        className="absolute inset-0 h-full w-full cursor-grab touch-none focus-visible:outline-2 focus-visible:-outline-offset-3 focus-visible:outline-mark active:cursor-grabbing" />
+      <SceneCanvas canvasRef={canvasRef} role="img" tabIndex={0} onDoubleClick={() => station.toggleMaximised(SURFACE.id)}
+        aria-label={describeScene(scene.map((model) => ({ model: { date: model.label }, result: results[model.url] })))} />
       {hasAreas && view && (
         <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full" fill="none">
           {areas.map((area) => {
@@ -186,19 +186,19 @@ export default function SurfacePane({ station }) {
       <div className="absolute left-1 top-1 z-10 flex flex-wrap items-center gap-1">
         <h2 className="on-image mx-1.5 flex items-center gap-1.5 text-sm font-semibold"><Box {...icon} /> 3D</h2>
         {renderer && <ViewButtons view={renderer} />}
-        {canBones && <IconButton icon={Bone} label={hasBones ? 'Hide the bones' : 'Show the bones'} aria-pressed={hasBones} onClick={() => setBones(!hasBones)} />}
+        {canBones && <IconButton icon={Bone} label={hasBones ? 'Hide the bones' : 'Show the bones'} aria-pressed={hasBones} onClick={() => setHasBones(!hasBones)} />}
         {dates.map(([id, name]) => <button key={id} type="button" aria-pressed={date === id} disabled={id === 'both' && station.sharedLabels.length === 0} onClick={() => chooseDate(id)} className={`${button} min-h-7! px-2! font-mono text-xs!`}>{name}</button>)}
         {focused && <button type="button" className={`${button} min-h-7! px-2!`} onClick={() => station.setFocused(null)}>Show all organs</button>}
       </div>
       <IconButton icon={isAlone ? Minimize2 : Maximize2} label={isAlone ? 'Show all panes' : 'Fill the station'} shortcut="F" place="left" className="absolute! right-0 top-0 z-10" onClick={() => station.toggleMaximised(SURFACE.id)} />
       <div className="pointer-events-none absolute inset-x-2 bottom-2 space-y-1">
-        {STATUS[status] && <p role="status" className="on-image text-sm text-warn">{STATUS[status]}</p>}
-        {isLoading && status === 'ready' && <p role="status" className="on-image animate-pulse text-sm text-ink-soft motion-reduce:animate-none">Building the 3D surfaces…</p>}
+        {STATUS[status] && <output className="on-image block text-sm text-warn">{STATUS[status]}</output>}
+        {isLoading && status === 'ready' && <output className="on-image block animate-pulse text-sm text-ink-soft motion-reduce:animate-none">Building the 3D surfaces…</output>}
         {failed.map(({ url, label }) => <div key={url} className="pointer-events-auto max-w-md"><ErrorNote error={{ message: `${label}: ${results[url].error}` }} onRetry={() => retry(url)} /></div>)}
         {isBoth && <p className="on-image text-xs text-warn">Each date is moved to its own middle. An offset between them is not a measured change.</p>}
         {liveMasks(shown).length === 0 && tubes.length === 0 && !scene.some(({ group }) => group) && <Empty station={station} />}
         {hasFoci && scene.some(({ isOrgan }) => isOrgan) && (
-          <label className="on-image pointer-events-auto flex w-fit items-center gap-2 text-xs">Organ opacity
+          <label className="on-image pointer-events-auto flex w-fit items-center gap-2 text-xs">Organ opacity{' '}
             <input type="range" min={5} max={100} step={5} value={aroundFoci} onChange={(e) => setAroundFoci(Number(e.target.value))} className="w-32" />
           </label>
         )}

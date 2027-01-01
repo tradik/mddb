@@ -37,6 +37,24 @@ func Around(g *cells.Grid, i int, visit func(j int, mm float64)) {
 	}
 }
 
+// front holds the cells from which the ways go on, in waves by their length.
+type front struct {
+	step  float64
+	waves [][]int32
+}
+
+// wave is the number of the wave for a way of the given length.
+func (f *front) wave(mm float32) int { return int(float64(mm)/f.step + 0.5) }
+
+// add puts a cell in the wave for the length of its way.
+func (f *front) add(cell int, mm float32) {
+	at := f.wave(mm)
+	for len(f.waves) <= at {
+		f.waves = append(f.waves, nil)
+	}
+	f.waves[at] = append(f.waves[at], int32(cell)) // #nosec G115 -- a cell of the grid
+}
+
 // Ways are the lengths of the shortest ways through set from some of its cells.
 // They are followed in steps of a tenth of a cell.
 func Ways(g *cells.Grid, set []bool, from []int32) []float32 {
@@ -47,11 +65,10 @@ func Ways(g *cells.Grid, set []bool, from []int32) []float32 {
 	for _, i := range from {
 		out[i] = 0
 	}
-	step := g.Size[0] / 10
-	waves := [][]int32{from}
-	for n := 0; n < len(waves); n++ {
-		for _, i := range waves[n] {
-			if int(float64(out[i])/step+0.5) != n {
+	open := front{step: g.Size[0] / 10, waves: [][]int32{from}}
+	for n := 0; n < len(open.waves); n++ {
+		for _, i := range open.waves[n] {
+			if open.wave(out[i]) != n {
 				continue // reached on a shorter way
 			}
 			Around(g, int(i), func(j int, mm float64) {
@@ -60,14 +77,10 @@ func Ways(g *cells.Grid, set []bool, from []int32) []float32 {
 					return
 				}
 				out[j] = next
-				at := int(float64(next)/step + 0.5)
-				for len(waves) <= at {
-					waves = append(waves, nil)
-				}
-				waves[at] = append(waves[at], int32(j)) // #nosec G115 -- a cell of the grid
+				open.add(j, next)
 			})
 		}
-		waves[n] = nil
+		open.waves[n] = nil
 	}
 	return out
 }

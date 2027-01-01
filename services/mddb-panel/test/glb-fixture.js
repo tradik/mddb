@@ -8,8 +8,11 @@ export const TETRAHEDRON = {
   indices: [0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3],
 };
 
+/** The `asset.extras` of a surface of bone. */
+const BONE = { intervalMin: 300, intervalMax: 3071 };
+
 /** The description the server writes for `mesh`; without a mesh, that of an empty surface. */
-export function describeMesh(mesh, extras = { intervalMin: 300, intervalMax: 3071 }) {
+export function describeMesh(mesh, extras = BONE) {
   const document = {
     asset: { version: '2.0', generator: 'mddb mesh', extras },
     scene: 0,
