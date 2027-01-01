@@ -212,7 +212,7 @@ func (b *BQIndex) hammingSearch(c *bqCollection, query []float32, topK int, thre
 
 	// Sort by Hamming distance (ascending = closest)
 	sort.Slice(candidates, func(i, j int) bool {
-		return candidates[i].hamDist < candidates[j].hamDist
+		return nearer(candidates[i].hamDist, candidates[j].hamDist, candidates[i].docID, candidates[j].docID)
 	})
 
 	// Re-rank top candidates with exact similarity
@@ -240,9 +240,7 @@ func (b *BQIndex) hammingSearch(c *bqCollection, query []float32, topK int, thre
 		}
 	}
 
-	sort.Slice(results, func(i, j int) bool {
-		return results[i].Score > results[j].Score
-	})
+	sort.Slice(results, func(i, j int) bool { return worse(results[j], results[i]) })
 	if len(results) > topK {
 		results = results[:topK]
 	}

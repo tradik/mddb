@@ -1,6 +1,9 @@
 package vector
 
-import "sort"
+import (
+	"cmp"
+	"sort"
+)
 
 // topK keeps the k best results seen so far in a bounded min-heap (SRCH-013).
 //
@@ -40,6 +43,18 @@ func worse(a, b VectorResult) bool {
 		return a.Score < b.Score
 	}
 	return a.DocID > b.DocID
+}
+
+// nearer orders the candidates of a quantized search before they are re-ranked:
+// smaller approximate distance first, and on a tie the earlier document ID.
+// Documents with one code are equally far from every query, and they arrive in
+// map order; without the tie-break the cut-off for re-ranking fell between them
+// differently on each call, so one query had more than one answer.
+func nearer[D cmp.Ordered](distA, distB D, idA, idB string) bool {
+	if distA != distB {
+		return distA < distB
+	}
+	return idA < idB
 }
 
 // add offers one result.

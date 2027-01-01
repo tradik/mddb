@@ -312,7 +312,9 @@ func (s *SQ4Index) SearchWithFilter(collection string, query []float32, topK int
 		candidates = append(candidates, candidate{docID, dist})
 	}
 
-	sort.Slice(candidates, func(i, j int) bool { return candidates[i].dist < candidates[j].dist })
+	sort.Slice(candidates, func(i, j int) bool {
+		return nearer(candidates[i].dist, candidates[j].dist, candidates[i].docID, candidates[j].docID)
+	})
 
 	// Re-rank exactly, as `sq` does. Four bits is coarse enough that the
 	// approximate order is a shortlist rather than an answer; three times topK
@@ -341,7 +343,7 @@ func (s *SQ4Index) SearchWithFilter(collection string, query []float32, topK int
 		}
 	}
 
-	sort.Slice(results, func(i, j int) bool { return results[i].Score > results[j].Score })
+	sort.Slice(results, func(i, j int) bool { return worse(results[j], results[i]) })
 	if len(results) > topK {
 		results = results[:topK]
 	}

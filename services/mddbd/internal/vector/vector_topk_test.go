@@ -60,3 +60,41 @@ func TestTopKBoundsItsPreallocation(t *testing.T) {
 		t.Fatalf("kept %d results, want %d", n, k)
 	}
 }
+
+// TestQuantizedSearchHasOneAnswer: documents that share a code are equally far
+// from a query, so the order they leave the map in must not decide which of
+// them are re-ranked.
+func TestQuantizedSearchHasOneAnswer(t *testing.T) {
+	const coll = "c"
+	vecs := persistVecs(400, 16, 1)
+	indexes := map[string]VectorSearcher{}
+	for name, idx := range persistIndexes() {
+		switch name {
+		case "pq", "opq", "sq", "sq4", "bq":
+			indexes[name] = idx
+		}
+	}
+	persistFill(t, indexes, coll, vecs)
+	for name, idx := range indexes {
+		for qid, q := range persistVecs(20, 16, 2) {
+			first := idx.Search(coll, q, 10, -1, nil)
+			if len(first) == 0 {
+				t.Fatalf("%s query %s: no results", name, qid)
+			}
+			for range 20 {
+				if again := idx.Search(coll, q, 10, -1, nil); !reflect.DeepEqual(first, again) {
+					t.Fatalf("%s query %s: %v, then %v", name, qid, first, again)
+				}
+			}
+		}
+	}
+}
+
+func TestNearerBreaksTiesByDocumentID(t *testing.T) {
+	if !nearer(1, 2, "b", "a") || nearer(2, 1, "a", "b") {
+		t.Fatal("the smaller distance comes first")
+	}
+	if !nearer(1, 1, "a", "b") || nearer(1, 1, "b", "a") {
+		t.Fatal("equal distances are ordered by document ID")
+	}
+}

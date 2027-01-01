@@ -302,7 +302,7 @@ func (p *PQIndex) adcSearch(c *pqCollection, query []float32, topK int, threshol
 
 	// Sort by approximate distance (ascending = closest)
 	sort.Slice(candidates, func(i, j int) bool {
-		return candidates[i].approxDist < candidates[j].approxDist
+		return nearer(candidates[i].approxDist, candidates[j].approxDist, candidates[i].docID, candidates[j].docID)
 	})
 
 	// Re-rank top candidates with exact similarity
@@ -330,9 +330,7 @@ func (p *PQIndex) adcSearch(c *pqCollection, query []float32, topK int, threshol
 		}
 	}
 
-	sort.Slice(results, func(i, j int) bool {
-		return results[i].Score > results[j].Score
-	})
+	sort.Slice(results, func(i, j int) bool { return worse(results[j], results[i]) })
 	if len(results) > topK {
 		results = results[:topK]
 	}
