@@ -29,7 +29,7 @@
     "@types/chrome": "^0.3.10",
     "@types/jest": "^30.0.0",
     "@types/node": "^26.6.12",
-    "@typescript-eslint/eslint-plugin": "^8.77.0",
+    "@typescript-eslint/eslint-plugin": "^8.79.0",
     "@typescript-eslint/parser": "^8.77.0",
     "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
